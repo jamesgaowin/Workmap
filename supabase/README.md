@@ -1,6 +1,6 @@
 # Supabase (aim.link v2)
 
-- `migrations/20260408120000_aimlink_workspace_project_task_platform.sql` — core workspace, project/task lifecycle, todos, notifications, OAuth bridge.
+- `migrations/20260408210000_aimlink_domain_schema.sql` — business-named schema (workspaces, projects, work tasks, assets, inbox, alerts).
 - See `docs/DATABASE-SCHEMA.md` for table map and RLS overview.
 
 ## Storage

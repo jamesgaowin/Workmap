@@ -84,6 +84,19 @@
 
 ---
 
+### 2026-04-08（数据库表/字段业务命名）
+
+**用户原意**  
+表名和表中的字段名，需根据业务理解重新命名，不需依赖之前的命名。
+
+**实现**  
+- 删除旧迁移 `20260408120000_aimlink_workspace_project_task_platform.sql`，新增 **`20260408210000_aimlink_domain_schema.sql`**：统一改为业务语义英文（如 `workspaces`、`workspace_memberships`、`work_tasks`、`project_access_grants`、`task_blueprints`、`uploaded_assets`、`task_asset_bindings`、`personal_inbox_items`、`user_alert_feed`、`outbound_message_jobs`、`workspace_activity_feed`、`linked_oauth_profiles` 等）；RLS 函数更名为 `is_workspace_participant`、`may_open_project`，触发器与策略全部对齐。  
+- 更新 `docs/DATABASE-SCHEMA.md`、`supabase/README.md`、`docs/PRD.md` REQ-DB-001 / 变更记录。  
+- **注意**：若远端已执行过旧迁移，需 **清空或重置数据库** 后再执行新迁移。  
+**关联**：`supabase/migrations/20260408210000_aimlink_domain_schema.sql`。
+
+---
+
 ### 2026-04-08（迁移 SQL 尾部污染修复）
 
 **用户原意**  

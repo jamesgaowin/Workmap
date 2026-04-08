@@ -1,101 +1,99 @@
 # aim.link v2 — Database schema (Supabase / Postgres)
 
-English identifiers and comments match product-facing language in the app.
+Business-oriented table and column names. App UI copy stays English.
 
-## Tenancy (Vouchap-style spaces)
+**Breaking change (2026-04-08):** The initial migration file was replaced. If you already applied the old `20260408120000_*` migration, reset the remote database or drop those objects before applying `20260408210000_aimlink_domain_schema.sql`.
 
-| Table | Purpose |
-|-------|---------|
-| `profiles` | `auth.users` profile row; `default_space_id`. |
-| `spaces` | Organization / tenant. |
-| `user_spaces` | Membership + role: `owner`, `admin`, `member`, `guest`. |
-
-Triggers: new `spaces` row → creator inserted as `owner` in `user_spaces`. New `auth.users` → `profiles` row.
-
-## Identity bridge (saas-weblogin / middle-platform-oauth)
+## Tenancy
 
 | Table | Purpose |
 |-------|---------|
-| `oauth_external_accounts` | Map external `(provider, external_subject)` to `user_id`; stores optional `claims` json. |
+| `user_profiles` | One row per `auth.users`: `full_name`, `avatar_url`, `default_workspace_id`. |
+| `workspaces` | Tenant (company) root; `public_slug`, `preferences`, `created_by_user_id`. |
+| `workspace_memberships` | `(workspace_id, member_user_id)` with `access_role`: owner \| admin \| member \| guest. |
 
-Supabase Auth remains canonical; this table is for legacy OAuth correlation and auditing.
+Triggers: new workspace → owner row in memberships; new auth user → `user_profiles` row.
+
+## Identity bridge (SSO / legacy login)
+
+| Table | Purpose |
+|-------|---------|
+| `linked_oauth_profiles` | Maps `issuer` + `issuer_subject` to `user_id`; `claims` snapshot. |
 
 ## Custom fields
 
 | Table | Purpose |
 |-------|---------|
-| `custom_field_definitions` | Per-space schema: `entity_scope` `project` \| `task`, `field_type`, `options`, etc. |
-| `custom_field_values` | `(definition_id, entity_id)` → `value` jsonb. |
+| `workspace_field_definitions` | Schema per workspace; `applies_to` = `project` \| `task` (enum `custom_field_host_kind`). |
+| `workspace_field_values` | `host_record_id` points at a project or task row; `value` jsonb. |
 
 ## Projects
 
 | Table | Purpose |
 |-------|---------|
-| `project_status_definitions` | Status catalog per space. |
-| `projects` | Project container; `is_private` + `project_members` for fine-grained access. |
-| `project_members` | `owner`, `maintainer`, `editor`, `viewer`; `permission_flags` jsonb. |
-| `project_task_types` | Which `task_types` are enabled on a project. |
+| `project_lifecycle_phases` | Workspace-level phase catalog for projects (`closes_project`). |
+| `projects` | `title`, `summary`, `lifecycle_phase_id`, `is_members_only`, `preferences`. |
+| `project_access_grants` | `granted_user_id` + `access_level`: owner \| lead \| contributor \| observer. |
 
-Trigger: after `projects` insert, creator is added as `project_members.owner`.
+Trigger: new project → creator gets `owner` grant.
 
-## Task model & workflow
-
-| Table | Purpose |
-|-------|---------|
-| `task_types` | Per-space task kind (`key` unique per space). |
-| `task_status_definitions` | Status nodes per `task_type_id` (`is_initial`, `is_terminal`). |
-| `task_status_transitions` | Allowed edges; optional `guard` jsonb. |
-| `tasks` | Work item: `parent_task_id` (subtasks), `status_id`, assignee/reporter, dates, `metadata`. |
-| `task_dependencies` | Predecessor/successor + `dependency_kind` (FS/SS/FF/SF) + `lag_days`. |
-| `task_status_history` | Status change audit. |
-| `task_activity_log` | General lifecycle events (`action` + `payload`). |
-
-## Collaboration on tasks
+## Task blueprints & workflow
 
 | Table | Purpose |
 |-------|---------|
-| `task_comments` | Threaded comments (`parent_comment_id`); `body` / optional `body_rich`. |
-| `task_comment_mentions` | `(comment_id, user_id)`. |
+| `task_blueprints` | Workspace-level task “kind” (`internal_code`, `title`). |
+| `project_task_blueprints` | Which blueprints are allowed in a project. |
+| `task_workflow_states` | States per blueprint (`is_start_state`, `is_end_state`). |
+| `task_workflow_rules` | Allowed transitions (`from_state_id` → `to_state_id`, `conditions` jsonb). |
 
-## Files (AntFile / TaskResultFile)
-
-| Table | Purpose |
-|-------|---------|
-| `ant_files` | Storage metadata: bucket, path, `display_name`, mime, checksum, `meta` jsonb. |
-| `task_file_links` | Links task ↔ file with `link_role`: `attachment`, `deliverable`, `result`, `reference`. |
-
-Binary objects live in **Supabase Storage**; rows here are the catalog.
-
-## Workbench / middle-platform-todo
+## Work tasks
 
 | Table | Purpose |
 |-------|---------|
-| `todo_items` | Per-user inbox; `workbench_section`, `source_kind`, optional `task_id` / `project_id`. |
+| `work_tasks` | Unit of work: `headline`, `body` / `body_document`, `workflow_state_id`, assignee/reporter, dates, `parent_task_id`. |
+| `task_precedence_links` | Planning links: `upstream_task_id` → `downstream_task_id`, enum `task_precedence_mode`. |
+| `task_workflow_history` | Status change audit. |
+| `task_change_events` | General event log (`event_kind`, `details`). |
 
-RLS: owner-only (`user_id = auth.uid()`).
-
-## Notifications & platform hooks
+## Discussion
 
 | Table | Purpose |
 |-------|---------|
-| `notifications` | In-app inbox for `recipient_id`. |
-| `mp_message_outbox` | Async delivery queue (email/SMS/3P). RLS denies `authenticated`; use `service_role`. |
-| `mp_realtime_outbox` | Append-only events for websocket fanout / sync. |
+| `task_thread_messages` | Threaded posts on a task (`reply_to_message_id`). |
+| `task_thread_mentions` | `(message_id, mentioned_user_id)`. |
 
-Enable **Supabase Realtime** on tables you subscribe to (e.g. `notifications`, `mp_realtime_outbox`, `task_comments`) in Dashboard or SQL `ALTER PUBLICATION`.
+## Files
+
+| Table | Purpose |
+|-------|---------|
+| `uploaded_assets` | Storage metadata: `bucket_name`, `object_path`, `original_filename`, `integrity_hash`. |
+| `task_asset_bindings` | Bind asset to task with `usage`: attachment \| deliverable \| outcome \| reference. |
+
+## Inbox / workbench
+
+| Table | Purpose |
+|-------|---------|
+| `personal_inbox_items` | Per-user queue: `subject`, `workbench_bucket`, `linked_task_id` / `linked_project_id`, enum `inbox_item_origin`. |
+
+RLS: `owner_user_id = auth.uid()` only.
+
+## Alerts & platform hooks
+
+| Table | Purpose |
+|-------|---------|
+| `user_alert_feed` | In-app alerts for `recipient_user_id`. |
+| `outbound_message_jobs` | Async delivery (authenticated denied; use `service_role`). |
+| `workspace_activity_feed` | Append-only feed for realtime / websocket fanout. |
 
 ## RLS helpers
 
-- `user_is_space_member(space_id)`
-- `user_can_access_project(project_id)` — public projects, `project_members`, space `owner`/`admin`, or `created_by`.
+- `is_workspace_participant(workspace_id)`
+- `may_open_project(project_id)`
 
-## Apply migrations
-
-From repo root (with [Supabase CLI](https://supabase.com/docs/guides/cli)):
+## Apply
 
 ```bash
-supabase link --project-ref <ref>
 supabase db push
 ```
 
-Or paste the SQL file into the SQL Editor on a linked project.
+Enable Realtime on tables you subscribe to in the Dashboard. Create Storage bucket aligned with `uploaded_assets.bucket_name` default (`aimlink-files`).

@@ -45,9 +45,9 @@
 
 ### REQ-DB-001 — Supabase 核心域模型（空间 / 项目 / 任务 / 待办 / 通知 / OAuth 桥）
 
-- **描述**：在 **`supabase/migrations`** 落地与产品能力域对齐的表结构：**多空间**（`spaces` + `user_spaces`，可与 Vouchap space 概念对齐）、**项目全生命周期**（状态、成员与权限、自定义字段、`project_task_types`）、**任务全生命周期**（层级、依赖、状态机与历史、活动日志、评论与 @、`ant_files` + `task_file_links` 成果物/附件）、**待办/工作台**（`todo_items`）、**实时/消息中台占位**（`notifications`、`mp_message_outbox`、`mp_realtime_outbox`）、**OAuth 外部账号映射**（`oauth_external_accounts`）。配套 **RLS** 与 **`docs/DATABASE-SCHEMA.md`**。
-- **验收**：迁移可在 Supabase 项目执行无语法错误；`docs/DATABASE-SCHEMA.md` 与表名、域划分一致；Storage bucket 策略与 `ant_files` 由后续 REQ 或运维步骤补齐。
-- **来源**：`PROMPTS-LOG.md` 2026-04-08（数据库域）。
+- **描述**：在 **`supabase/migrations`** 落地与产品能力域对齐的表结构；**表名与字段名为业务语义英文命名**（如 `workspaces`、`workspace_memberships`、`work_tasks`、`uploaded_assets`、`personal_inbox_items`、`user_alert_feed` 等），不绑定历史/Vouchap 字面命名。覆盖：**多租户**、**项目与准入**（`project_access_grants`）、**任务蓝本与工作流**、**协作评论与附件**、**个人收件箱**、**提醒与出队/活动流占位**、**外部 IdP 关联**（`linked_oauth_profiles`）。配套 **RLS** 与 **`docs/DATABASE-SCHEMA.md`**。
+- **验收**：迁移可在 Supabase 项目执行无语法错误；`docs/DATABASE-SCHEMA.md` 与当前迁移一致；Storage 与 Realtime 按运维步骤补齐。
+- **来源**：`PROMPTS-LOG.md` 2026-04-08（数据库域）；2026-04-08 命名修订条。
 
 ---
 
@@ -60,6 +60,7 @@
 | 2026-04-08 | `apps/web` 迁入 `home.email` + `login` 全套 SCSS、`src/assets/home` 与 `img` 资源；`MarketingLanding` + `LoginPanel` 结构对齐 legacy | `PROMPTS-LOG.md` 完全复用条 |
 | 2026-04-08 | 纠正为 **overseas `login.new`**：`antbim-login1` SCSS + `OverseasLoginPanel`，删除 `home.email` 营销页与 `antbim-login` 卡片 | `PROMPTS-LOG.md` overseas 条 |
 | 2026-04-08 | 新增 **REQ-DB-001**；初版 `supabase/migrations` 核心表 + RLS + `docs/DATABASE-SCHEMA.md`、`supabase/README.md` | `PROMPTS-LOG.md` 数据库域条 |
+| 2026-04-08 | **REQ-DB-001**：迁移更名为业务语义表/列（`20260408210000_aimlink_domain_schema.sql`），移除旧迁移文件名 | `PROMPTS-LOG.md` 数据库命名条 |
 
 ---
 
