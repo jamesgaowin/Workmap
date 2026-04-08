@@ -97,6 +97,18 @@
 
 ---
 
+### 2026-04-08（已执行旧迁移后如何上新 schema）
+
+**用户原意**  
+`20260408120000_aimlink_workspace_project_task_platform.sql` 已经执行过了，现在再执行新的 SQL 么？
+
+**结论**  
+不能直接只跑新库创建脚本：会与旧表并存，且 `auth.users` 可能同时存在两套 profile 触发器。应在 **同一条迁移链** 上先执行清理脚本再执行新 schema：`20260408200000_drop_legacy_*` → `20260408210000_aimlink_domain_schema.sql`；或开发环境 **重置项目** 后 `db push`。**旧表数据会随 DROP 丢失**，生产需另做数据迁移方案。
+
+**关联**：`supabase/migrations/20260408200000_drop_legacy_aimlink_schema_20260408120000.sql`。
+
+---
+
 ### 2026-04-08（迁移 SQL 尾部污染修复）
 
 **用户原意**  

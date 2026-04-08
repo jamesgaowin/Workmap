@@ -1,7 +1,8 @@
 # Supabase (aim.link v2)
 
+- `migrations/20260408200000_drop_legacy_aimlink_schema_20260408120000.sql` — only if you previously applied the removed `20260408120000_*` migration; drops those objects before the rename.
 - `migrations/20260408210000_aimlink_domain_schema.sql` — business-named schema (workspaces, projects, work tasks, assets, inbox, alerts).
-- See `docs/DATABASE-SCHEMA.md` for table map and RLS overview.
+- See `docs/DATABASE-SCHEMA.md` for table map, RLS overview, and upgrade order.
 
 ## Storage
 

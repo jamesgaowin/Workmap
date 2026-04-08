@@ -2,7 +2,11 @@
 
 Business-oriented table and column names. App UI copy stays English.
 
-**Breaking change (2026-04-08):** The initial migration file was replaced. If you already applied the old `20260408120000_*` migration, reset the remote database or drop those objects before applying `20260408210000_aimlink_domain_schema.sql`.
+**Upgrading from legacy `20260408120000_*`:** Do **not** only run `20260408210000_*` on a DB that already has the old tables. Apply migrations in repo order:  
+1) `20260408200000_drop_legacy_aimlink_schema_20260408120000.sql` — removes old tables, triggers (`on_auth_user_created`), and helper functions  
+2) `20260408210000_aimlink_domain_schema.sql` — creates the business-named schema  
+
+Or reset the Supabase project (dev) and run `supabase db push` from scratch (**all data in old tables is lost**).
 
 ## Tenancy
 
