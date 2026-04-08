@@ -39,9 +39,9 @@
 
 ### REQ-AUTH-001 — 邮件注册确认与 Google 登录（Web）
 
-- **描述**：在 **`apps/web`** 复用 **overseas** 线 **`saas-weblogin`**（**`origin/master-oversea`**）的 **`login.new`**：**`antbim-home`** 白底壳 + **`antbim-login1`**（顶栏 `antLoge`、`Log In`、侧向 Email/Password 标签、`Or Sign in with` / Google；注册流 `Continue with Google`、`Or`、右侧渐变插图等），样式来自 `login.new/components/login/index.scss`。**认证**由 **Supabase**（8–16 位密码、邮件确认、Google OAuth、reset 邮件）实现，不调用 legacy `standalone/*`。
+- **描述**：在 **`apps/web`** 复用 **overseas** 线 **`saas-weblogin`**（**`origin/master-oversea`**）的 **`login.new`**：**`antbim-home`** 白底壳 + **`antbim-login1`**（顶栏 `antLoge`、`Log In`、侧向 Email/Password 标签、`Or Sign in with` / Google；注册流 `Continue with Google`、`Or`、右侧渐变插图等），样式来自 `login.new/components/login/index.scss`。**认证**由 **Supabase**（8–16 位密码、邮件确认、Google OAuth、reset 邮件）实现，不调用 legacy `standalone/*`。**PKCE** 回调路径 **`/auth/callback`** 对 `?code=` 显式换票；**已登录**访问 **`/signin`** 跳转 **`/app`**；**未确认邮箱**支持 **`auth.resend`（signup）**；首登在无 workspace 成员关系时创建 **默认 workspace** 并写回 **`user_profiles.default_workspace_id`**（见 `lib/auth-helpers.ts`）。
 - **验收**：界面与 **domestic `home.email` 长营销页**区分明显；本地 `VITE_SUPABASE_*`、Redirect URLs、Email 确认、Google Provider 按 `apps/web/README.md`。
-- **来源**：`PROMPTS-LOG.md` 2026-04-08（Web 认证）。
+- **来源**：`PROMPTS-LOG.md` 2026-04-08（Web 认证）；2026-04-08（完善注册登录流程）。
 
 ### REQ-DB-001 — Supabase 核心域模型（空间 / 项目 / 任务 / 待办 / 通知 / OAuth 桥）
 
@@ -61,6 +61,7 @@
 | 2026-04-08 | 纠正为 **overseas `login.new`**：`antbim-login1` SCSS + `OverseasLoginPanel`，删除 `home.email` 营销页与 `antbim-login` 卡片 | `PROMPTS-LOG.md` overseas 条 |
 | 2026-04-08 | 新增 **REQ-DB-001**；初版 `supabase/migrations` 核心表 + RLS + `docs/DATABASE-SCHEMA.md`、`supabase/README.md` | `PROMPTS-LOG.md` 数据库域条 |
 | 2026-04-08 | **REQ-DB-001**：迁移更名为业务语义表/列（`20260408210000_aimlink_domain_schema.sql`），移除旧迁移文件名 | `PROMPTS-LOG.md` 数据库命名条 |
+| 2026-04-08 | **REQ-AUTH-001** 补充：PKCE `exchangeCodeForSession`、已登录 `/signin` 重定向、`resend` 确认邮件、首登默认 workspace、`/app` 会话订阅 | `PROMPTS-LOG.md` 完善注册登录条 |
 
 ---
 

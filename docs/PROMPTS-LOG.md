@@ -121,3 +121,19 @@
 - `supabase/migrations/20260408120000_aimlink_workspace_project_task_platform.sql`
 
 ---
+
+### 2026-04-08（完善 Web 注册 / 登录流程）
+
+**用户原意 / 摘录**  
+已 push；继续完善**注册与登录**流程（端到端：回调、重置密码、未确认邮箱等）。
+
+**实现摘要（代码）**  
+- **实现前**：回调页仅依赖 `getSession` 与短时 `onAuthStateChange`；`/signin` 不拦截已登录；重置页密码长度与登录页不一致；未确认邮箱无重发入口；首登无默认 workspace。  
+- **实现后**：新增 `apps/web/src/lib/auth-helpers.ts`（`authCallbackUrl`、`resetPasswordUrl`、`resendSignupConfirmation`、`ensureDefaultWorkspace` + 并发去重）。`AuthCallbackPage` 对 `?code=` 调用 `exchangeCodeForSession`，并处理 `error`/`error_description`；成功后 `ensureDefaultWorkspace` 再进 `/app`。`SignInPage` 已登录跳转 `/app`。`AppHomePage` 订阅 `onAuthStateChange`（登出回 `/signin`）并多次安全调用 `ensureDefaultWorkspace`。`OverseasLoginPanel`：密码规则统一 **8–16**、忘记密码 `redirectTo` 复用 `resetPasswordUrl`、登录「未确认」与注册完成页支持 **Resend confirmation email**。`ResetPasswordPage` 校验 **8–16** 并与 placeholder 一致。README 补充上述行为说明。  
+- **验证**：`apps/web` 下 `npm run typecheck`、`npm run build` 通过。  
+- **残留**：若 `user_profiles` 行迟到（极端竞态），`ensureDefaultWorkspace` 可能仅打日志；可将 profile 等待策略或 Edge 兜底留作后续。
+
+**关联**  
+- `apps/web/src/lib/auth-helpers.ts`、`AuthCallbackPage.tsx`、`SignInPage.tsx`、`AppHomePage.tsx`、`OverseasLoginPanel.tsx`、`ResetPasswordPage.tsx`、`apps/web/README.md`。
+
+---

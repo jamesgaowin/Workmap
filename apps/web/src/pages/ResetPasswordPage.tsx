@@ -11,8 +11,8 @@ export function ResetPasswordPage() {
 
   const onSubmit = async () => {
     setMessage(null);
-    if (password.length < 6) {
-      setMessage({ type: 'err', text: 'Password must be at least 6 characters.' });
+    if (password.length < 8 || password.length > 16) {
+      setMessage({ type: 'err', text: 'Password must be 8–16 characters.' });
       return;
     }
     if (password !== password2) {
@@ -44,7 +44,9 @@ export function ResetPasswordPage() {
           <input
             type="password"
             autoComplete="new-password"
-            placeholder="New password"
+            minLength={8}
+            maxLength={16}
+            placeholder="New password (8–16 characters)"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="h-[42px] w-full rounded border border-neutral-300 px-3 text-sm outline-none focus:border-brand focus:ring-1 focus:ring-brand"
@@ -55,6 +57,8 @@ export function ResetPasswordPage() {
           <input
             type="password"
             autoComplete="new-password"
+            minLength={8}
+            maxLength={16}
             placeholder="Confirm password"
             value={password2}
             onChange={(e) => setPassword2(e.target.value)}

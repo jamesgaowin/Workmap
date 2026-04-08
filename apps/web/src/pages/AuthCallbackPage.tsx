@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ensureDefaultWorkspace } from '@/lib/auth-helpers';
 import { supabase } from '@/lib/supabase';
 
 export function AuthCallbackPage() {
@@ -10,6 +11,19 @@ export function AuthCallbackPage() {
     let cancelled = false;
 
     const finish = async () => {
+      const params = new URLSearchParams(window.location.search);
+      const qpError = params.get('error_description') ?? params.get('error');
+      if (qpError) {
+        setError(decodeURIComponent(qpError.replace(/\+/g, ' ')));
+        return;
+      }
+
+      const code = params.get('code');
+      if (code) {
+        await supabase.auth.exchangeCodeForSession(code);
+        if (cancelled) return;
+      }
+
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       if (cancelled) return;
       if (sessionError) {
@@ -17,6 +31,8 @@ export function AuthCallbackPage() {
         return;
       }
       if (session) {
+        await ensureDefaultWorkspace(session.user.id);
+        if (cancelled) return;
         navigate('/app', { replace: true });
         return;
       }
@@ -34,6 +50,9 @@ export function AuthCallbackPage() {
       });
       if (cancelled) return;
       if (wait) {
+        const { data: { session: s2 } } = await supabase.auth.getSession();
+        if (s2) await ensureDefaultWorkspace(s2.user.id);
+        if (cancelled) return;
         navigate('/app', { replace: true });
         return;
       }

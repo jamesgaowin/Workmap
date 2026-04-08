@@ -10,6 +10,7 @@ import {
 } from 'antd';
 import { ArrowRightOutlined, LoadingOutlined } from '@ant-design/icons';
 import cn from 'classnames';
+import { authCallbackUrl, resendSignupConfirmation, resetPasswordUrl } from '@/lib/auth-helpers';
 import { supabase } from '@/lib/supabase';
 import { LegalModal } from '@/components/LegalModal';
 import antLoge from '@/assets/home/antLoge.svg';
@@ -27,10 +28,6 @@ const antIcon = <LoadingOutlined style={{ fontSize: 36 }} spin />;
 const EMAIL_RE =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 
-function authCallbackUrl() {
-  return `${window.location.origin}/auth/callback`;
-}
-
 export function OverseasLoginPanel() {
   const navigate = useNavigate();
   const [form] = Form.useForm();
@@ -41,6 +38,9 @@ export function OverseasLoginPanel() {
   const [sentHint, setSentHint] = useState('');
   const [showTerms, setShowTerms] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [resendTargetEmail, setResendTargetEmail] = useState<string | null>(null);
+  const [resendNotice, setResendNotice] = useState<string | null>(null);
+  const [resendBusy, setResendBusy] = useState(false);
   const [win, setWin] = useState({ w: window.innerWidth, h: window.innerHeight });
 
   useEffect(() => {
@@ -52,6 +52,8 @@ export function OverseasLoginPanel() {
   useEffect(() => {
     setErrText(null);
     setIconType('next');
+    setResendTargetEmail(null);
+    setResendNotice(null);
   }, [view]);
 
   const userStyle = useMemo((): CSSProperties => {
@@ -151,8 +153,8 @@ export function OverseasLoginPanel() {
       {
         validator: async (_: unknown, value: string) => {
           if (!value) return Promise.resolve();
-          if (value.length < 8) {
-            return Promise.reject(new Error('Enter at least 8-16 characters'));
+          if (value.length < 8 || value.length > 16) {
+            return Promise.reject(new Error('Password must be 8–16 characters'));
           }
           return Promise.resolve();
         },
@@ -167,8 +169,39 @@ export function OverseasLoginPanel() {
     form.resetFields();
   }, [form]);
 
+  const onResendConfirmation = async (email: string) => {
+    setResendBusy(true);
+    setErrText(null);
+    try {
+      const { error } = await resendSignupConfirmation(email);
+      if (error) setErrText(error.message);
+      else setResendNotice('Check your inbox for the confirmation link.');
+    } finally {
+      setResendBusy(false);
+    }
+  };
+
+  const onResendFromRegisterDone = async () => {
+    const email = String(form.getFieldValue('email') ?? '').trim();
+    if (!email) {
+      setErrText('Email not available. Please sign up again.');
+      return;
+    }
+    setResendBusy(true);
+    setErrText(null);
+    try {
+      const { error } = await resendSignupConfirmation(email);
+      if (error) setErrText(error.message);
+      else setResendNotice('Check your inbox for the confirmation link.');
+    } finally {
+      setResendBusy(false);
+    }
+  };
+
   const onLogin = async () => {
     setErrText(null);
+    setResendNotice(null);
+    setResendTargetEmail(null);
     let values: { email?: string; pwd?: string };
     try {
       values = await form.validateFields(['email', 'pwd']);
@@ -185,11 +218,14 @@ export function OverseasLoginPanel() {
       if (error) {
         if (error.message.toLowerCase().includes('email not confirmed')) {
           setErrText('Please confirm your email first.');
+          setResendTargetEmail((values.email ?? '').trim());
           return;
         }
+        setResendTargetEmail(null);
         setErrText(error.message);
         return;
       }
+      setResendTargetEmail(null);
       navigate('/app', { replace: true });
     } finally {
       setIconType('next');
@@ -240,7 +276,7 @@ export function OverseasLoginPanel() {
     setLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail((values.email ?? '').trim(), {
-        redirectTo: `${window.location.origin}/auth/reset-password`,
+        redirectTo: resetPasswordUrl(),
       });
       if (error) {
         setErrText(error.message);
@@ -280,6 +316,11 @@ export function OverseasLoginPanel() {
             </div>
           )}
           {errText && <div className={`${P}-error`}>{errText}</div>}
+          {resendNotice && (view === 'login' || view === 'register-done') && (
+            <div className={`${P}-error`} style={{ color: '#0d9488' }}>
+              {resendNotice}
+            </div>
+          )}
 
           <div className={`${P}-user`} style={userStyle}>
             <div className={`${P}-header`} style={headerStyle}>
@@ -374,6 +415,18 @@ export function OverseasLoginPanel() {
                             {iconType === 'wait' && <LoadingOutlined />}
                           </Button>
                         </Form.Item>
+                        {resendTargetEmail && (
+                          <Form.Item style={{ marginBottom: 0, textAlign: 'center' }}>
+                            <Button
+                              type="link"
+                              className={`${P}-header-tips-resend`}
+                              loading={resendBusy}
+                              onClick={() => onResendConfirmation(resendTargetEmail)}
+                            >
+                              Resend confirmation email
+                            </Button>
+                          </Form.Item>
+                        )}
                       </>
                     )}
 
@@ -481,6 +534,15 @@ export function OverseasLoginPanel() {
                       We sent a confirmation link to <strong>{form.getFieldValue('email') ?? ''}</strong>. After confirming, you can log in
                       here.
                     </p>
+                    <Button
+                      type="default"
+                      className={`${P}-user-form-submit`}
+                      style={{ marginBottom: 12 }}
+                      loading={resendBusy}
+                      onClick={onResendFromRegisterDone}
+                    >
+                      Resend confirmation email
+                    </Button>
                     <Button type="primary" className={`${P}-user-form-submit`} onClick={goLogin}>
                       Back to log in
                     </Button>

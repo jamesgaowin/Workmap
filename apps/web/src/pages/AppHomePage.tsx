@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
+import { ensureDefaultWorkspace } from '@/lib/auth-helpers';
 import { supabase } from '@/lib/supabase';
 
 export function AppHomePage() {
@@ -8,13 +9,35 @@ export function AppHomePage() {
   const [session, setSession] = useState<Session | null>(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
+    let cancelled = false;
+
+    const load = async () => {
+      const { data: { session: s } } = await supabase.auth.getSession();
+      if (cancelled) return;
       if (!s) {
         navigate('/signin', { replace: true });
         return;
       }
       setSession(s);
+      await ensureDefaultWorkspace(s.user.id);
+    };
+
+    void load();
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+      if (!s) {
+        setSession(null);
+        navigate('/signin', { replace: true });
+        return;
+      }
+      setSession(s);
+      void ensureDefaultWorkspace(s.user.id);
     });
+
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
   }, [navigate]);
 
   const signOut = async () => {
