@@ -36,7 +36,7 @@ Triggers: new workspace → owner row in memberships; new auth user → `user_pr
 | Table | Purpose |
 |-------|---------|
 | `project_lifecycle_phases` | Workspace-level phase catalog for projects (`closes_project`). |
-| `projects` | `title`, `summary`, `lifecycle_phase_id`, `is_members_only`, `preferences`. |
+| `projects` | `title`, `summary`, `lifecycle_phase_id`, `is_members_only`, `preferences`, optional `primary_responsible_user_id` (project lead / 项目负责人). |
 | `project_access_grants` | `granted_user_id` + `access_level`: owner \| lead \| contributor \| observer. |
 
 Trigger: new project → creator gets `owner` grant.

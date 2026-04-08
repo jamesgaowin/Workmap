@@ -17,6 +17,17 @@ Add **both** (adjust host for production):
 
 **Site URL** can be `http://localhost:5173` for local dev.
 
+## Signed-in app (`/app`)
+
+After login, **`/app`** redirects to **`/app/projects`**. Flow (aligned with legacy **create project → roster → assign**):
+
+1. **New project** — creates a `projects` row, links the workspace **general** task blueprint (`internal_code = general`), and grants the creator **owner** on `project_access_grants` (DB trigger).
+2. **Participants** — add users who are already in **`workspace_memberships`** as `project_access_grants` (contributor by default).
+3. **Project lead** — optional `projects.primary_responsible_user_id` (maps to legacy **项目负责人**); must be a current participant.
+4. **Tasks** — create **`work_tasks`** with optional **`assignee_user_id`** (maps to legacy **任务负责人**).
+
+Apply migration **`20260409140000_workspace_default_blueprint_project_lead.sql`** so each workspace gets the default **Open → Done** blueprint (new workspaces via trigger; existing workspaces backfilled).
+
 ## Run
 
 ```bash

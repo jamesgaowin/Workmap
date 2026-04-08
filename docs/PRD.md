@@ -49,6 +49,12 @@
 - **验收**：迁移可在 Supabase 项目执行无语法错误；`docs/DATABASE-SCHEMA.md` 与当前迁移一致；Storage 与 Realtime 按运维步骤补齐。
 - **来源**：`PROMPTS-LOG.md` 2026-04-08（数据库域）；2026-04-08 命名修订条。
 
+### REQ-PROJ-001 — Web：创建项目、项目成员与责任人（对齐 legacy 流程）
+
+- **描述**：在 **`apps/web`** 实现与 **saas-pc4.0** 产品顺序一致的闭环：**创建项目** → **将已有 workspace 成员加入项目**（`project_access_grants`）→ **设置项目负责人**（`projects.primary_responsible_user_id`，对应 legacy **项目负责人**）→ **创建任务并指派负责人**（`work_tasks.assignee_user_id`，对应 legacy **任务负责人**）。每个 workspace 通过迁移/触发器具备默认 **`general`** 任务蓝本（**Open → Done**），新建项目时客户端将蓝本关联到 **`project_task_blueprints`**。**不**在首版实现「通过邮箱邀请新 Auth 用户进 workspace」（需后续 Edge / Admin API）。
+- **验收**：`supabase db push` 含 `20260409140000_workspace_default_blueprint_project_lead.sql`；登录后 **`/app/projects`** 可建项、加人、设 lead、建任务并选 assignee；`apps/web/README.md` 流程说明一致。
+- **来源**：`PROMPTS-LOG.md` 2026-04-09（项目与责任人全流程）。
+
 ---
 
 ## 4. 变更记录
@@ -62,6 +68,7 @@
 | 2026-04-08 | 新增 **REQ-DB-001**；初版 `supabase/migrations` 核心表 + RLS + `docs/DATABASE-SCHEMA.md`、`supabase/README.md` | `PROMPTS-LOG.md` 数据库域条 |
 | 2026-04-08 | **REQ-DB-001**：迁移更名为业务语义表/列（`20260408210000_aimlink_domain_schema.sql`），移除旧迁移文件名 | `PROMPTS-LOG.md` 数据库命名条 |
 | 2026-04-08 | **REQ-AUTH-001** 补充：PKCE `exchangeCodeForSession`、已登录 `/signin` 重定向、`resend` 确认邮件、首登默认 workspace、`/app` 会话订阅 | `PROMPTS-LOG.md` 完善注册登录条 |
+| 2026-04-09 | 新增 **REQ-PROJ-001**；Web **`AppLayout`** + **`/app/projects`** 项目列表/详情；迁移默认蓝本 + **`primary_responsible_user_id`** | `PROMPTS-LOG.md` 项目与责任人条 |
 
 ---
 

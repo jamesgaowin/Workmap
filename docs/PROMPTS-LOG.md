@@ -134,6 +134,25 @@
 - **残留**：若 `user_profiles` 行迟到（极端竞态），`ensureDefaultWorkspace` 可能仅打日志；可将 profile 等待策略或 Edge 兜底留作后续。
 
 **关联**  
-- `apps/web/src/lib/auth-helpers.ts`、`AuthCallbackPage.tsx`、`SignInPage.tsx`、`AppHomePage.tsx`、`OverseasLoginPanel.tsx`、`ResetPasswordPage.tsx`、`apps/web/README.md`。
+- `apps/web/src/lib/auth-helpers.ts`、`AuthCallbackPage.tsx`、`SignInPage.tsx`、`AppHomePage.tsx`（已由后续 **`AppLayout`** 替代）、`OverseasLoginPanel.tsx`、`ResetPasswordPage.tsx`、`apps/web/README.md`。
+
+---
+
+### 2026-04-09（项目创建、成员、项目负责人与任务责任人）
+
+**用户原意 / 摘录**  
+根据**原项目流程**，完整实现**创建项目**，项目内**加人**并**指派责任人**的全流程。
+
+**实现摘要（代码）**  
+- **实现前**：`apps/web` 仅占位 `AppHomePage`；无项目 UI；任务依赖 workspace 级 `task_blueprints` 与 `project_task_blueprints` 关联，缺省蓝本未自动就绪。  
+- **实现后**：  
+  - **迁移** `supabase/migrations/20260409140000_workspace_default_blueprint_project_lead.sql`：`projects.primary_responsible_user_id`；新建 workspace 触发器写入 **general** 蓝本 + **Open/Done** 状态与规则；DO 块回填历史 workspace。  
+  - **Web**：删除 `AppHomePage`，新增 `AppLayout`（会话、workspace 加载、`ensureDefaultWorkspace`）、`WorkspaceContext`、`ProjectListPage`（新建项目并关联 general 蓝本）、`ProjectDetailPage`（Participants 从 `workspace_memberships` 选用户写入 `project_access_grants`；Project lead 下拉写 `primary_responsible_user_id`；Tasks 创建 `work_tasks` 可选 `assignee_user_id`）。辅助逻辑 `lib/project-workflow.ts`。路由 **`/app` → `/app/projects`** 与子路由 **`/app/projects/:projectId`**。  
+  - **文档**：`apps/web/README.md`、`docs/DATABASE-SCHEMA.md`、`docs/PRD.md` REQ-PROJ-001。  
+- **验证**：`npm run typecheck`、`npm run build`（`apps/web`）通过。  
+- **残留**：跨用户演示需多名用户已存在于同一 workspace（Dashboard 手工 `workspace_memberships` 或后续邀请能力）；任务编辑/状态流转 UI 未做。
+
+**关联**  
+- `supabase/migrations/20260409140000_workspace_default_blueprint_project_lead.sql`、`apps/web/src/components/AppLayout.tsx`、`context/WorkspaceContext.tsx`、`pages/ProjectListPage.tsx`、`pages/ProjectDetailPage.tsx`、`lib/project-workflow.ts`、`App.tsx`。
 
 ---
