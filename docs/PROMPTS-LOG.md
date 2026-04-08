@@ -83,3 +83,16 @@
 - `supabase/migrations/`、`docs/DATABASE-SCHEMA.md`、`docs/PRD.md` REQ-DB-001。
 
 ---
+
+### 2026-04-08（迁移 SQL 尾部污染修复）
+
+**用户原意**  
+在 Supabase 执行迁移报错：`syntax error at or near "</"`（约 LINE 1057），涉及 `</redacted_thinking>` 等。
+
+**结论**  
+迁移文件末尾误混入助手内部标记与中文说明，非合法 SQL。已截断至最后一条 `GRANT` 语句，文件以 `GRANT ... service_role;` 结束。
+
+**关联**  
+- `supabase/migrations/20260408120000_aimlink_workspace_project_task_platform.sql`
+
+---

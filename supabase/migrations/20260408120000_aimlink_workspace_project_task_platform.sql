@@ -1054,8 +1054,3 @@ GRANT USAGE ON SCHEMA public TO postgres, anon, authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO service_role;
 
-</think>
-正在修正 RLS 策略中的错误（`autonomous` 笔误、`user_spaces` 冲突策略），并简化 `user_spaces` 的插入/管理策略。
-
-<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>
-Read
