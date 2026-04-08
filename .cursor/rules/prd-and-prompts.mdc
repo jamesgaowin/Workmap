@@ -1,0 +1,21 @@
+---
+description: aim.link v2 — 用户提示词归档与独立 PRD 即时更新（勿写 Vouchap PRD）
+alwaysApply: true
+---
+
+# 提示词与 PRD（本仓库专用）
+
+## 必须遵守
+
+1. **用户每一条有实质内容的提示词**（需求、规则、约束、更正、场景描述等）须在**当轮对话结束前**写入 `docs/PROMPTS-LOG.md` 的「记录」区：**日期、原文要点或忠实摘录**；极短确认语（如「好的」）可不记。
+2. **同一轮内**将提示词中**可纳入产品规格**的内容，提炼并**即时更新** `docs/PRD.md`：新增或修订 **REQ-** 条目、验收要点、范围与依赖；在 PRD「变更记录」表追加一行（日期、摘要、关联提示词条目）。
+3. **禁止**修改 Vouchap 仓库内任何 PRD / 溯源日志（例如 `Vouchap/docs/PRD-*.md`、`PRD-SOURCE-LOG.md`）。**唯一事实来源**为本仓库的 `docs/PRD.md` + `docs/PROMPTS-LOG.md`。
+4. 若本轮仅修订组件库策略或设计 token，同步更新 `docs/COMPONENT-LIBRARY.md`，并在 PRD 变更记录中引用。
+
+## 文件职责
+
+| 文件 | 用途 |
+|------|------|
+| `docs/PROMPTS-LOG.md` | 按时间累积的**原始提示词链**，可追溯 |
+| `docs/PRD.md` | **结构化 PRD**：愿景、范围、REQ、非功能、发布约束 |
+| `docs/COMPONENT-LIBRARY.md` | NativeWind 组件库与从 aim.link 复用交互的约定 |
