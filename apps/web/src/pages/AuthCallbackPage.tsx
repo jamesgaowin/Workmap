@@ -1,0 +1,65 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '@/lib/supabase';
+
+export function AuthCallbackPage() {
+  const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const finish = async () => {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (cancelled) return;
+      if (sessionError) {
+        setError(sessionError.message);
+        return;
+      }
+      if (session) {
+        navigate('/app', { replace: true });
+        return;
+      }
+      const wait = await new Promise<boolean>((resolve) => {
+        const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+          if (s) {
+            sub.subscription.unsubscribe();
+            resolve(true);
+          }
+        });
+        setTimeout(() => {
+          sub.subscription.unsubscribe();
+          resolve(false);
+        }, 4000);
+      });
+      if (cancelled) return;
+      if (wait) {
+        navigate('/app', { replace: true });
+        return;
+      }
+      setError('Could not complete sign-in. Try again from the sign-in page.');
+    };
+
+    void finish();
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate]);
+
+  if (error) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-neutral-100 px-4">
+        <p className="max-w-md text-center text-sm text-red-600">{error}</p>
+        <a href="/signin" className="text-sm font-medium text-brand hover:underline">
+          Back to sign in
+        </a>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-neutral-100 text-sm text-neutral-600">
+      Completing sign-in…
+    </div>
+  );
+}

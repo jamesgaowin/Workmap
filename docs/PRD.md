@@ -37,6 +37,12 @@
 - **验收**：新屏复用已登记 primitive；新增模式先在 `docs/COMPONENT-LIBRARY.md` 登记并实现再接入业务。
 - **来源**：`PROMPTS-LOG.md` 2026-04-08 条。
 
+### REQ-AUTH-001 — 邮件注册确认与 Google 登录（Web）
+
+- **描述**：在 **`apps/web`** 复用 legacy **`aim.link/saas-weblogin`**（`home.email` / `/signin`）的**布局与交互范式**（白卡片、品牌色 `#2253C5`、`More sign-in options`、Google 入口）；**认证能力**由 **Supabase Auth** 提供：**邮箱注册 + 邮件确认链接**、`signInWithOAuth({ provider: 'google' })`（Gmail / Google 单点）。不调用 legacy `standalone/user/email/*`、`google/register` 等接口。
+- **验收**：本地配置 `VITE_SUPABASE_*` 后，可完成注册并收到确认邮件；确认后可密码登录；Google 按钮完成 OAuth 回调进入 `/app`。Supabase 中启用 Email 确认；Google 凭据与重定向 URI 按 `apps/web/README.md` 配置。
+- **来源**：`PROMPTS-LOG.md` 2026-04-08（Web 认证）。
+
 ---
 
 ## 4. 变更记录
@@ -44,6 +50,7 @@
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
 | 2026-04-08 | 新增 REQ-PM-001、REQ-UI-001；确立独立 PRD + 提示词日志机制；确立 NativeWind 组件库策略 | `PROMPTS-LOG.md` 2026-04-08 |
+| 2026-04-08 | 新增 REQ-AUTH-001；实现 `apps/web` 登录/注册/Forgot/Google + `/auth/callback`、对照 `saas-weblogin` UI | `PROMPTS-LOG.md` Web 认证条 |
 
 ---
 

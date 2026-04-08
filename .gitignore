@@ -11,3 +11,4 @@ supabase/.branches
 supabase/.temp
 .vercel
 .wrangler
+apps/web/dist

@@ -2,6 +2,12 @@
 
 Greenfield repo: **Supabase** + **Cloudflare** (web) + **Expo** (app).
 
+## Apps
+
+| Path | Stack | Notes |
+|------|--------|--------|
+| [apps/web](./apps/web) | Vite, React, Tailwind | Sign-in UI modeled on legacy `saas-weblogin` / `signin`; **Supabase** email confirmation + Google OAuth |
+
 ## Documentation
 
 | Document | Purpose |

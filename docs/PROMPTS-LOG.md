@@ -17,3 +17,13 @@
 - `docs/PRD.md` — REQ-PM-001、REQ-UI-001；变更记录 2026-04-08。
 
 ---
+
+### 2026-04-08（Web 认证）
+
+**用户原意 / 摘录**  
+- 首先，**复用** aim.link 中的 **saas-weblogin**，实现**邮件注册确认**和 **Gmail 单点登录**（Google SSO）。
+
+**关联 PRD**  
+- `docs/PRD.md` — REQ-AUTH-001；变更记录 2026-04-08（Web 认证）。
+
+---
