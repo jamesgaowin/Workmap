@@ -1,0 +1,83 @@
+/* Native controls inside legacy .antbim-login layout (replaces Ant Design widgets). */
+
+.antbim-login-user-form {
+  input[type='email'],
+  input[type='password'],
+  input[type='text'],
+  input[type='number'] {
+    width: 100%;
+    height: 42px;
+    padding: 0 11px;
+    border: 1px solid #d9d9d9;
+    border-radius: 4px;
+    font-size: 14px;
+    box-sizing: border-box;
+    background: #fff;
+  }
+
+  input:focus {
+    border-color: #2253c5;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(34, 83, 197, 0.15);
+  }
+
+  input::placeholder {
+    color: #bfbfbf;
+  }
+}
+
+.antbim-login-user-form-check {
+  margin: 0 0 20px 0;
+  display: flex;
+  align-items: flex-start;
+  font-size: 14px;
+  color: #333;
+
+  input[type='checkbox'] {
+    margin-top: 3px;
+    margin-right: 8px;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+}
+
+.ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+  border: 1px solid transparent;
+  cursor: pointer;
+  box-sizing: border-box;
+  padding: 0 15px;
+}
+
+.ant-btn-primary {
+  background-color: #1890ff;
+  border-color: #1890ff;
+  color: #fff;
+}
+
+.ant-btn-primary:hover:not(:disabled) {
+  background-color: #40a9ff;
+  border-color: #40a9ff;
+}
+
+.ant-btn-primary:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.antbim-login-error-banner {
+  font-size: 14px;
+  color: #ff4d4f;
+  margin-bottom: 8px;
+}
+
+.antbim-login-success-banner {
+  font-size: 14px;
+  color: #52c41a;
+  margin-bottom: 8px;
+}

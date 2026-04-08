@@ -16,7 +16,7 @@ export function LegalModal({ open, title, onClose, children }: Props) {
       aria-modal="true"
       aria-labelledby="legal-title"
     >
-      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-lg bg-white shadow-card">
+      <div className="flex max-h-[85vh] w-full max-w-[800px] flex-col rounded-lg bg-white shadow-card">
         <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
           <h2 id="legal-title" className="text-lg font-medium text-neutral-900">
             {title}

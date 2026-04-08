@@ -27,3 +27,13 @@
 - `docs/PRD.md` — REQ-AUTH-001；变更记录 2026-04-08（Web 认证）。
 
 ---
+
+### 2026-04-08（Web 视觉完全对齐 saas-weblogin）
+
+**用户原意 / 摘录**  
+- 模拟跑起来了，但界面跟 **saas-weblogin** 还没有复用，应**完全复用**。
+
+**关联 PRD**  
+- `docs/PRD.md` — REQ-AUTH-001 补充；`apps/web/README.md`。
+
+---

@@ -1,6 +1,6 @@
 # aim.link web (v2)
 
-Auth UI aligned with legacy **`aim.link/saas-weblogin`** (`home.email` / `signin`): card layout, brand color `#2253C5`, “More sign-in options”, Google button.
+Auth and landing page **reuse the original SCSS and assets** from **`aim.link/saas-weblogin`** (`src/pages/home.email/index.scss`, `components/login/index.scss`, `src/assets/home/*`). The scrollable peach marketing shell (`antbim-home`) and fixed login card (`antbim-login`) match the legacy `/signin` layout, including the desktop “Sign in” tab when the card collapses after scroll.
 
 **Auth implementation** uses **Supabase Auth** (not the legacy `standalone/user/*` APIs):
 
