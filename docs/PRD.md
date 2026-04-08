@@ -39,8 +39,8 @@
 
 ### REQ-AUTH-001 — 邮件注册确认与 Google 登录（Web）
 
-- **描述**：在 **`apps/web`** 复用 legacy **`aim.link/saas-weblogin`**（`home.email` / `/signin`）的**布局与交互范式**（白卡片、品牌色 `#2253C5`、`More sign-in options`、Google 入口）；**认证能力**由 **Supabase Auth** 提供：**邮箱注册 + 邮件确认链接**、`signInWithOAuth({ provider: 'google' })`（Gmail / Google 单点）。不调用 legacy `standalone/user/email/*`、`google/register` 等接口。
-- **验收**：本地配置 `VITE_SUPABASE_*` 后，可完成注册并收到确认邮件；确认后可密码登录；Google 按钮完成 OAuth 回调进入 `/app`。Supabase 中启用 Email 确认；Google 凭据与重定向 URI 按 `apps/web/README.md` 配置。页面层须**沿用** `saas-weblogin/home.email` 的 **SCSS（`antbim-home` / `antbim-login`）与静态资源**，长页 + 固定登录卡片 + 滚动折叠行为与 legacy 一致（营销文案 v2 当前为英文，可按需改回原版中文）。
+- **描述**：在 **`apps/web`** 复用 **overseas** 线 **`saas-weblogin`**（**`origin/master-oversea`**）的 **`login.new`**：**`antbim-home`** 白底壳 + **`antbim-login1`**（顶栏 `antLoge`、`Log In`、侧向 Email/Password 标签、`Or Sign in with` / Google；注册流 `Continue with Google`、`Or`、右侧渐变插图等），样式来自 `login.new/components/login/index.scss`。**认证**由 **Supabase**（8–16 位密码、邮件确认、Google OAuth、reset 邮件）实现，不调用 legacy `standalone/*`。
+- **验收**：界面与 **domestic `home.email` 长营销页**区分明显；本地 `VITE_SUPABASE_*`、Redirect URLs、Email 确认、Google Provider 按 `apps/web/README.md`。
 - **来源**：`PROMPTS-LOG.md` 2026-04-08（Web 认证）。
 
 ---
@@ -52,6 +52,7 @@
 | 2026-04-08 | 新增 REQ-PM-001、REQ-UI-001；确立独立 PRD + 提示词日志机制；确立 NativeWind 组件库策略 | `PROMPTS-LOG.md` 2026-04-08 |
 | 2026-04-08 | 新增 REQ-AUTH-001；实现 `apps/web` 登录/注册/Forgot/Google + `/auth/callback`、对照 `saas-weblogin` UI | `PROMPTS-LOG.md` Web 认证条 |
 | 2026-04-08 | `apps/web` 迁入 `home.email` + `login` 全套 SCSS、`src/assets/home` 与 `img` 资源；`MarketingLanding` + `LoginPanel` 结构对齐 legacy | `PROMPTS-LOG.md` 完全复用条 |
+| 2026-04-08 | 纠正为 **overseas `login.new`**：`antbim-login1` SCSS + `OverseasLoginPanel`，删除 `home.email` 营销页与 `antbim-login` 卡片 | `PROMPTS-LOG.md` overseas 条 |
 
 ---
 

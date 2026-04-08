@@ -37,3 +37,13 @@
 - `docs/PRD.md` — REQ-AUTH-001 补充；`apps/web/README.md`。
 
 ---
+
+### 2026-04-08（改用 overseas 登录界面）
+
+**用户原意 / 摘录**  
+- 搞错了，应该用**原应用的 overseas 分支**的登录界面。
+
+**关联 PRD**  
+- `docs/PRD.md` — REQ-AUTH-001 说明同步；对标 `saas-weblogin` 的 `origin/master-oversea` + `login.new`（`antbim-login1`），移除 domestic `home.email` 长页方案。
+
+---

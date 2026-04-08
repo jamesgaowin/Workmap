@@ -1,18 +1,15 @@
-import '@/styles/home-email.scss';
-import '@/styles/login-card.scss';
-import '@/styles/login-native-shim.scss';
-import { LoginPanel } from '@/pages/LoginPanel';
-import { MarketingLanding } from '@/pages/MarketingLanding';
+import '@/styles/login-new-shell.scss';
+import '@/styles/login-overseas-panel.scss';
+import '@/styles/overseas-form-native.scss';
+import { OverseasLoginPanel } from '@/pages/OverseasLoginPanel';
 
 /**
- * Full-page parity with legacy `saas-weblogin` → `home.email` / `/signin`:
- * scrollable `antbim-home` marketing shell + fixed `antbim-login` card (CSS from original SCSS).
+ * Overseas (`master-oversea`) login: `saas-weblogin` / `login.new` — `antbim-home` shell + `antbim-login1` panel.
  */
 export function SignInPage() {
   return (
     <div className="antbim-home">
-      <LoginPanel />
-      <MarketingLanding />
+      <OverseasLoginPanel />
     </div>
   );
 }

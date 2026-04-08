@@ -47,7 +47,7 @@ apps/mobile/          # 仅组合与数据
 
 | 组件 / 模式 | 状态 | Legacy 参照（填路径） |
 |-------------|------|------------------------|
-| Web auth card（登录/注册/forgot + Google 行） | **v1 in `apps/web`** | `saas-weblogin/src/pages/home.email`、`components/login/index.jsx` |
+| Web auth（海外 login.new） | **`apps/web`** `OverseasLoginPanel` + `login-overseas-panel.scss` | `saas-weblogin` `login.new`（`origin/master-oversea`），`antbim-login1` |
 | Tab shell | planned | `saas-mobile-app/App.js` |
 | Primary button / link style | planned | theme primary |
 | List row (task/project) | planned | `saas-mobile-app/src/screens/*` |

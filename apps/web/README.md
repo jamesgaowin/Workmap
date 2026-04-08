@@ -1,6 +1,6 @@
 # aim.link web (v2)
 
-Auth and landing page **reuse the original SCSS and assets** from **`aim.link/saas-weblogin`** (`src/pages/home.email/index.scss`, `components/login/index.scss`, `src/assets/home/*`). The scrollable peach marketing shell (`antbim-home`) and fixed login card (`antbim-login`) match the legacy `/signin` layout, including the desktop “Sign in” tab when the card collapses after scroll.
+Auth UI matches **overseas** deployment: **`saas-weblogin`** branch `origin/master-oversea` / page **`login.new`** — white `antbim-home` shell, **`antbim-login1`** panel SCSS (`login.new/components/login/index.scss`), assets under `src/assets/home` and `src/assets/en` (e.g. `register_user.svg`). This is **not** the domestic long-scroll `home.email` `/signin` layout.
 
 **Auth implementation** uses **Supabase Auth** (not the legacy `standalone/user/*` APIs):
 
