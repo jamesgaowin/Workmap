@@ -63,3 +63,23 @@
 - `apps/web/src/pages/OverseasLoginPanel.tsx`、`SignInPage.tsx`、`main.tsx`、`package.json`。
 
 ---
+
+### 2026-04-08（Supabase 六域能力表结构）
+
+**用户原意 / 摘录**  
+从产品能力域理解，搭建满足以下范围的 Supabase 数据库表：  
+1）多组织/企业（复用 Vouchap 多 space）；2）项目全生命周期；3）任务全生命周期（含 AntFile、TaskResultFile 等）；4）待办与工作台（middle-platform-todo + App 入口）；5）实时与通知（websocket + message）；6）登录与账号（saas-weblogin + middle-platform-oauth）。
+
+**实现前**  
+仓库无 `supabase/migrations`；需与 Vouchap 的 `spaces` / `user_spaces` 命名与 RLS 习惯对齐，并一次覆盖六域，避免后期大范围改名。
+
+**实现后**  
+- 新增 `supabase/migrations/20260408120000_aimlink_workspace_project_task_platform.sql`：`profiles`、`spaces`、`user_spaces`、`oauth_external_accounts`；`custom_field_*`；`project_*`、`task_types`、`task_status_*`、`tasks` 及依赖/历史/活动/评论/提及；`ant_files`、`task_file_links`；`todo_items`；`notifications`、`mp_message_outbox`、`mp_realtime_outbox`；辅助函数与 RLS（`user_is_space_member`、`user_can_access_project`）；触发器：`auth.users` → `profiles`、新建 `spaces` → 拥有者成员、新建 `projects` → 创建者在 `project_members` 为 `owner`。  
+- 文档：`docs/DATABASE-SCHEMA.md`、`supabase/README.md`；PRD **REQ-DB-001**。  
+- **验证**：本地未起 Postgres 时未跑 `db reset`；请在链接项目后执行 `supabase db push` 或 SQL Editor 执行迁移。  
+- **残留**：Storage bucket 策略、Realtime publication、消息/websocket Worker 消费 `mp_*` 表需后续实现。
+
+**关联**  
+- `supabase/migrations/`、`docs/DATABASE-SCHEMA.md`、`docs/PRD.md` REQ-DB-001。
+
+---
