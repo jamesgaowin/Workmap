@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+build/
+.expo/
+web-build/
+.DS_Store
+supabase/.branches
+supabase/.temp
+.vercel
+.wrangler
