@@ -47,3 +47,19 @@
 - `docs/PRD.md` — REQ-AUTH-001 说明同步；对标 `saas-weblogin` 的 `origin/master-oversea` + `login.new`（`antbim-login1`），移除 domestic `home.email` 长页方案。
 
 ---
+
+### 2026-04-08（登录 UI 对齐 login.new 结构）
+
+**用户原意 / 摘录**  
+- 样式选用正确了，但还**未跟原设计的最新代码一致**。
+
+**实现摘要（代码）**  
+- **实现前**：v2 使用原生 input + 自写按钮，`divider` / Google / Sign up 包在 `user-form` 内，注册页多包了 legacy 不存在的 `${prefixCls}-loge`，与 `login.new/components/login/index.jsx` 的 DOM 顺序不一致。  
+- **实现后**：`apps/web` 增加 **antd 4.21.7**、**@ant-design/icons**、**classnames**；`main.tsx` 引入 `antd/dist/antd.css`；`SignInPage` 使用 **ConfigProvider(en_US)**，根节点 `minWidth: 970px`（与 legacy `login.new/index.tsx` 一致）。`OverseasLoginPanel` 改为 **外层 Spin + 内层 100vh 容器**、**Form + Input.Password + Button(ghost/submit)**，**login** 的 **Or Sign in with / platform / Don’t have an account** 移至 **`user-form` 同级**（与 legacy 一致）；**register** 头区为 *Welcome to aim.link* + 副文案 + Google + Or，**去掉注册态顶栏 loge**；**forgot** 为标题 + *We’ll email you…* 两段；右栏 bottom 使用 **antd Divider**；底部 Back / Log in 使用与 legacy 相同的 `btn-back-bottom` / `bottom-resend` 结构。  
+- **验证**：`npm run typecheck` 与 `npm run build` 通过。  
+- **残留**：构建体积因全量 antd css 增大；后续可按需改按需样式或拆 chunk。
+
+**关联**  
+- `apps/web/src/pages/OverseasLoginPanel.tsx`、`SignInPage.tsx`、`main.tsx`、`package.json`。
+
+---

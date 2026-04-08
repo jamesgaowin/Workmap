@@ -1,3 +1,5 @@
+import { ConfigProvider } from 'antd';
+import enUS from 'antd/es/locale/en_US';
 import '@/styles/login-new-shell.scss';
 import '@/styles/login-overseas-panel.scss';
 import '@/styles/overseas-form-native.scss';
@@ -8,8 +10,10 @@ import { OverseasLoginPanel } from '@/pages/OverseasLoginPanel';
  */
 export function SignInPage() {
   return (
-    <div className="antbim-home">
-      <OverseasLoginPanel />
-    </div>
+    <ConfigProvider locale={enUS}>
+      <div className="antbim-home" style={{ minWidth: '970px' }}>
+        <OverseasLoginPanel />
+      </div>
+    </ConfigProvider>
   );
 }
