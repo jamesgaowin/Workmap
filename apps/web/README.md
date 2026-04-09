@@ -18,6 +18,16 @@ Add **both** (adjust host for production):
 
 **Site URL** can be `http://localhost:5173` for local dev.
 
+**Production (Cloudflare Pages custom domain)** — example: **`https://appv2.aim.link`** (DNS → your Pages project). Callbacks use **`window.location.origin`**, so **no code change** when the domain changes; you must allowlist URLs in Supabase:
+
+- **Site URL:** `https://appv2.aim.link` (or your canonical origin).
+- **Redirect URLs:** include  
+  `https://appv2.aim.link/auth/callback` and  
+  `https://appv2.aim.link/auth/reset-password`  
+  (keep localhost entries too if you develop locally).
+
+Google Cloud **Authorized redirect URIs** still list only **`https://<project-ref>.supabase.co/auth/v1/callback`** (Supabase → Google provider), not `appv2.aim.link`.
+
 ## Signed-in app (`/app`)
 
 After login, **`/app`** redirects to **`/app/projects`**. Flow (aligned with legacy **create project → roster → assign**):

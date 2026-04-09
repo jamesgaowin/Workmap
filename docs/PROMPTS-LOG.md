@@ -316,3 +316,19 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `supabase/migrations/20260410120000_create_personal_workspace_rpc.sql`、`apps/web/src/lib/auth-helpers.ts`。
 
 ---
+
+### 2026-04-10（生产域名 appv2.aim.link → Cloudflare Pages）
+
+**用户原意 / 摘录**  
+- 已将应用域名 **`appv2.aim.link`** 解析到 **Cloudflare Pages**。
+
+**实现摘要（代码）**  
+- **无代码变更需求**：**`auth-helpers`** 中 **`authCallbackUrl` / `resetPasswordUrl`** 使用 **`window.location.origin`**，随自定义域名自动正确。  
+- **实现后**：**`apps/web/README.md`** 增加 **Production (Cloudflare Pages)** 小节，列出 Supabase **Site URL**、**Redirect URLs**（`/auth/callback`、`/auth/reset-password`）及 Google 仍指向 **Supabase** 回调的提醒。  
+- **验证**：在 Supabase Dashboard 保存 URL 后，于 **`https://appv2.aim.link`** 实测 OAuth / 邮件链。  
+- **残留**：若另有 **`*.pages.dev`** 预览域，需在 Supabase **Preview** .redirect 中一并配置（如使用）。
+
+**关联**  
+- `apps/web/README.md`。
+
+---
