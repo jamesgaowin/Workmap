@@ -20,10 +20,17 @@
 | Web | Cloudflare Pages / Workers（实现细节另 REQ） |
 | App | Expo、React Native |
 | App UI | **NativeWind**；共享组件见 `docs/COMPONENT-LIBRARY.md` |
+| 工程约定（命名） | 标识符以**业务语义与可维护性**为准，**不必**迁就 legacy 字面命名；见 **REQ-ENG-001** 与 `.cursor/rules/naming-conventions.mdc` |
 
 ---
 
 ## 3. 需求登记（REQ）
+
+### REQ-ENG-001 — 代码命名以可维护性与业务语义为先
+
+- **描述**：变量、函数、类型、组件、模块路径、常量及**本仓库拥有定义权**的配置键等，**无需**为「对齐 **saas-pc4.0 / saas-mobile-app** 等原项目」而沿用其拼写、缩写或历史俗称。命名应反映当前域模型与职责，与 **`docs/PRD.md`**、**`docs/DATABASE-SCHEMA.md`** 术语一致，**优先可读、一致、可搜索**。Legacy 主要用于**行为、流程、视觉与交互**参照；若需记录与旧版概念的一一对应，在**注释或 PRD** 中说明映射即可。
+- **验收**：实现与 CR 以本条及 **`.cursor/rules/naming-conventions.mdc`** 为准；不将「旧代码也叫这个名字」作为必须通过的理由。
+- **来源**：`PROMPTS-LOG.md` 2026-04-08（命名规则）。
 
 ### REQ-PM-001 — 提示词归档与独立 PRD
 
@@ -76,6 +83,7 @@
 | 2026-04-08 | **REQ-AUTH-001** 补充：PKCE `exchangeCodeForSession`、已登录 `/signin` 重定向、`resend` 确认邮件、首登默认 workspace、`/app` 会话订阅 | `PROMPTS-LOG.md` 完善注册登录条 |
 | 2026-04-09 | 新增 **REQ-PROJ-001**；Web **`AppLayout`** + **`/app/projects`** 项目列表/详情；迁移默认蓝本 + **`primary_responsible_user_id`** | `PROMPTS-LOG.md` 项目与责任人条 |
 | 2026-04-08 | 新增 **REQ-WEB-UI-001**；**`pc40-app.scss`** + **`AppLayout`** 侧栏顶栏 + **`ProjectListPage`** 折叠列表行 + **`ProjectDetailPage`** 卡片区块；**`root.tsx`** 全局引入 PC40 样式 | `PROMPTS-LOG.md` 登录后 UI 对齐 PC 4.0 |
+| 2026-04-08 | 新增 **REQ-ENG-001** 与 **`.cursor/rules/naming-conventions.mdc`**：代码命名以业务与可维护性为先，不迁就 legacy 标识符 | `PROMPTS-LOG.md` 命名规则条 |
 
 ---
 

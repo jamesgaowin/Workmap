@@ -399,3 +399,19 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/root.tsx`、`apps/web/src/styles/pc40-app.scss`、`apps/web/src/components/AppLayout.tsx`、`apps/web/src/pages/ProjectListPage.tsx`、`apps/web/src/pages/ProjectDetailPage.tsx`。
 
 ---
+
+### 2026-04-08（命名：不迁就原项目，以业务与可维护性为准）
+
+**用户原意 / 摘录**  
+- 加一条规则：**代码中的变量等对象的命名，不需迁就原项目的命名**，按照业务理解按**最易于后续维护**的原则来命名。
+
+**实现摘要**  
+- **实现后**：新增 **`.cursor/rules/naming-conventions.mdc`**（`alwaysApply: true`）；**`docs/PRD.md`** 增加 **REQ-ENG-001** 与技术栈表中命名约定一行；变更记录追加。
+
+**关联 PRD**  
+- `docs/PRD.md` — **REQ-ENG-001**。
+
+**关联**  
+- `.cursor/rules/naming-conventions.mdc`。
+
+---
