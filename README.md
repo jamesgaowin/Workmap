@@ -17,6 +17,8 @@ The web app lives under **`apps/web`**, but the repo root has **`package.json`**
 
 Do **not** leave the build running only in `apps/web` without either setting **Root directory** to `apps/web` in the dashboard *or* using the root workspace setup above.
 
+**Rollup on Linux (Pages):** `apps/web` declares **`@rollup/rollup-linux-x64-gnu`** under `optionalDependencies` so `npm ci` on Cloudflare’s Linux builders still installs Rollup’s native binary (npm workspaces can otherwise omit it; see [npm/cli#4828](https://github.com/npm/cli/issues/4828)).
+
 ## Documentation
 
 | Document | Purpose |

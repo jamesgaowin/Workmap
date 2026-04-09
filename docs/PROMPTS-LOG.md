@@ -172,3 +172,19 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `package.json`（根）、`package-lock.json`（根）、`wrangler.toml`、`README.md`、`apps/web/README.md`。
 
 ---
+
+### 2026-04-09（Cloudflare 构建 Rollup 缺少 linux-x64-gnu）
+
+**用户原意 / 摘录**  
+构建已通过根目录 **`npm run build`**，但在 **`vite build`** 阶段报错：**Cannot find module `@rollup/rollup-linux-x64-gnu`**，指向 npm optional dependencies / workspaces 问题。
+
+**实现摘要（代码）**  
+- **实现前**：Rollup 的原生包仅作为 rollup 的 optionalDependency，**`npm ci`** 在 Linux + workspace 布局下未装入可解析路径。  
+- **实现后**：在 **`apps/web/package.json`** 增加 **`optionalDependencies["@rollup/rollup-linux-x64-gnu"] = "4.60.1"`**（与 lockfile 中 rollup 版本一致），根目录 **`npm install`** 更新 **`package-lock.json`**，使 Linux CI 必定解析到该包；**`README.md`** 增加一句说明。  
+- **验证**：本地 **`npm run build`** 通过。  
+- **残留**：若将来升级 Vite/Rollup，需同步 bump 该 optional 版本号；若 CF 改用 musl 镜像，可再补 **`@rollup/rollup-linux-x64-musl`**。
+
+**关联**  
+- `apps/web/package.json`、`package-lock.json`、`README.md`。
+
+---
