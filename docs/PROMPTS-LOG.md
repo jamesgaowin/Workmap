@@ -349,6 +349,22 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 
 ---
 
+### 2026-04-11（workspaces RLS：RPC 仍报 violates policy）
+
+**用户原意 / 摘录**  
+- **`new row violates row-level security policy for table "workspaces"`**（再次出现）。
+
+**实现摘要（代码）**  
+- **根因**：**`SECURITY DEFINER`** 仅切换 **`current_user`**；RLS 仍按 **会话用户** 的策略校验，RPC 内 **`INSERT INTO workspaces`** 可能仍不满足 **`workspaces_insert`**，与直连接口行为一致。  
+- **实现后**：新迁移 **`20260411140000_create_personal_workspace_bypass_rls.sql`**（及 **`20260410120000`** 增补）在 RPC 内 **`SET LOCAL row_security = off`** 后再插入，**`created_by_user_id`** 仍强制 **`auth.uid()`**；**`supabase/README.md`** 说明两 migration 职责；**`auth-helpers`** 对 RPC 返回文案含 **row-level security** 时提示执行 **`20260411140000`**；回退 **`insert`** 前 **`refreshSession` + `getUser`** 并用 **`jwtUser.user.id`** 写入。  
+- **验证**：**`npm run typecheck`**；远端执行 SQL 后重试。  
+- **残留**：回退路径仍受 RLS 约束，根本办法仍是跑齐迁移。
+
+**关联**  
+- `supabase/migrations/20260410120000_create_personal_workspace_rpc.sql`、`supabase/migrations/20260411140000_create_personal_workspace_bypass_rls.sql`、`apps/web/src/lib/auth-helpers.ts`、`supabase/README.md`。
+
+---
+
 ### 2026-04-10（生产域名 appv2.aim.link → Cloudflare Pages）
 
 **用户原意 / 摘录**  

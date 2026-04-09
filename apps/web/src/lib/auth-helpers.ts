@@ -98,9 +98,14 @@ export async function ensureDefaultWorkspace(userId: string): Promise<void> {
     if (!rpc.error && rpc.data) {
       newWorkspaceId = rpc.data as string;
     } else if (rpcMissing) {
+      await supabase.auth.refreshSession();
+      const { data: jwtUser, error: userErr } = await supabase.auth.getUser();
+      if (userErr || !jwtUser.user?.id || jwtUser.user.id !== userId) {
+        throw new Error(userErr?.message ?? 'Session not valid for workspace create.');
+      }
       const { data: row, error: insErr } = await supabase
         .from('workspaces')
-        .insert({ name: 'My workspace', created_by_user_id: userId })
+        .insert({ name: 'My workspace', created_by_user_id: jwtUser.user.id })
         .select('id')
         .single();
       if (insErr || !row?.id) {
@@ -111,6 +116,11 @@ export async function ensureDefaultWorkspace(userId: string): Promise<void> {
       }
       newWorkspaceId = row.id;
     } else {
+      if (rpcMsg.includes('row-level security')) {
+        throw new Error(
+          'Run migration 20260411140000_create_personal_workspace_bypass_rls.sql in Supabase SQL Editor (see supabase/README.md), then retry.',
+        );
+      }
       throw new Error(rpc.error?.message ?? 'Could not create workspace.');
     }
 

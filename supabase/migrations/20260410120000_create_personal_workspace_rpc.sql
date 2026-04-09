@@ -15,6 +15,9 @@ BEGIN
     RAISE EXCEPTION 'Not authenticated';
   END IF;
 
+  -- RLS applies to the session user even inside SECURITY DEFINER; see migration 20260411140000.
+  SET LOCAL row_security = off;
+
   INSERT INTO public.workspaces (name, created_by_user_id)
   VALUES ('My workspace', uid)
   RETURNING id INTO ws_id;
