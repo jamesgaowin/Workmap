@@ -37,6 +37,8 @@ Apply migration **`20260409140000_workspace_default_blueprint_project_lead.sql`*
 
 **Cloudflare Pages:** add both in **Settings → Environment variables** for **Production** and **Preview**, then redeploy. Without them, production shows an on-page “Configuration required” notice instead of the app.
 
+Build-time fallbacks **`SUPABASE_URL`** / **`SUPABASE_ANON_KEY`** are also read (see root **`vite.config.ts`** `define`). After push, check Cloudflare’s **build** log for **`[aimlink build env]`** (`yes`/`no` only)—if **`VITE_*`** stay **`no`**, the build container did not receive those variables. Full troubleshooting: repo **root `README.md` → Cloudflare Pages**.
+
 ## Run
 
 ```bash

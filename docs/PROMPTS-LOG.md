@@ -204,3 +204,19 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/main.tsx`、`root.tsx`、`components/ErrorBoundary.tsx`、`public/_redirects`、`README.md`、`apps/web/README.md`。
 
 ---
+
+### 2026-04-09（Cloudflare 已填 VITE_* 仍显示 Configuration required）
+
+**用户原意 / 摘录**  
+- 在再次构建前已在 Cloudflare 填入 **`VITE_SUPABASE_URL`** 与 **`VITE_SUPABASE_ANON_KEY`**，部署后仍出现 **Configuration required** 提示。
+
+**实现摘要（代码）**  
+- **实现前**：部分 Pages / monorepo 构建环境下，Vite 默认从 `process.env` 注入 `import.meta.env` 的行为不可靠，导致 Dashboard 已配置变量但产物仍为“空”。  
+- **实现后**：**`apps/web/vite.config.ts`** 用 **`loadEnv` + `define`** 显式写入 **`import.meta.env.VITE_SUPABASE_URL`** / **`VITE_SUPABASE_ANON_KEY`**，并支持 **`SUPABASE_URL`** / **`SUPABASE_ANON_KEY`** 作为后备名；根目录 **`scripts/log-build-env.mjs`** + **`package.json` build** 在构建前打印各名是否设置（不打印值）；**`README.md`** 补充排查与 Root directory 注意；**`main.tsx`** 配置页增加构建日志与后备变量说明。  
+- **验证**：本地 **`npm run typecheck`**、**npm run build**；远端以 Cloudflare 构建日志中 **`[aimlink build env]`** 是否 **`yes`** 为准。  
+- **残留**：若日志始终为 **`no`**，需核对变量所属 **Production/Preview**、是否绑定到正确 **Pages 项目**、以及是否仅绑在 Worker 而非静态构建进程。
+
+**关联**  
+- `apps/web/vite.config.ts`、`scripts/log-build-env.mjs`、`package.json`、`README.md`、`apps/web/src/main.tsx`。
+
+---
