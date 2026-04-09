@@ -300,3 +300,19 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/lib/supabase.ts`、`apps/web/package.json`、`package-lock.json`、`apps/web/README.md`。
 
 ---
+
+### 2026-04-10（workspaces RLS：new row violates policy）
+
+**用户原意 / 摘录**  
+- **`new row violates row-level security policy for table "workspaces"`**。
+
+**实现摘要（代码）**  
+- **根因**：客户端对 **`workspaces`** 的 **`INSERT`** 依赖策略 **`WITH CHECK (created_by_user_id = auth.uid())`**；若请求侧 **`auth.uid()`** 为空或会话与传入 **`userId` 不一致**，校验失败。另：**`SECURITY DEFINER` RPC** 为 Supabase 推荐的“代用户建租户”方式，避免仅靠匿名 REST 直插。  
+- **实现后**：新增迁移 **`20260410120000_create_personal_workspace_rpc.sql`** — 函数 **`public.create_personal_workspace()`**（**`SECURITY DEFINER`**，仅用 **`auth.uid()`** 写入 **`created_by_user_id`**），**`GRANT EXECUTE … TO authenticated`**；**`auth-helpers.ts`** 在 **`ensureDefaultWorkspace`** 开头校验 **`getSession()`** 与 **`userId`**，创建空间改为 **`rpc('create_personal_workspace')`**。  
+- **验证**：**`npm run typecheck`**；远端需在 Supabase **执行该迁移**（CLI / Dashboard SQL）后重试注册或首次进 **`/app`**。  
+- **残留**：若仍报错，在 SQL Editor 查 **`auth.uid()`** 与策略是否被手工改过。
+
+**关联**  
+- `supabase/migrations/20260410120000_create_personal_workspace_rpc.sql`、`apps/web/src/lib/auth-helpers.ts`。
+
+---

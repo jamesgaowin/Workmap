@@ -57,6 +57,12 @@ export async function ensureDefaultWorkspace(userId: string): Promise<void> {
   if (pending) return pending;
 
   const run = async () => {
+    const { data: { session }, error: sessionErr } = await supabase.auth.getSession();
+    if (sessionErr) throw new Error(sessionErr.message);
+    if (!session?.user?.id || session.user.id !== userId) {
+      throw new Error('Session not ready or user mismatch. Try signing in again.');
+    }
+
     const { data: profile, error: profileError } = await supabase
       .from('user_profiles')
       .select('default_workspace_id')
@@ -80,17 +86,13 @@ export async function ensureDefaultWorkspace(userId: string): Promise<void> {
       return;
     }
 
-    const { data: workspace, error: insertError } = await supabase
-      .from('workspaces')
-      .insert({ name: 'My workspace', created_by_user_id: userId })
-      .select('id')
-      .single();
+    const { data: workspaceId, error: rpcError } = await supabase.rpc('create_personal_workspace');
 
-    if (insertError || !workspace?.id) {
-      throw new Error(insertError?.message ?? 'Could not create workspace.');
+    if (rpcError || !workspaceId) {
+      throw new Error(rpcError?.message ?? 'Could not create workspace.');
     }
 
-    await setUserDefaultWorkspace(userId, workspace.id);
+    await setUserDefaultWorkspace(userId, workspaceId as string);
   };
 
   const p = run().finally(() => {
