@@ -19,14 +19,15 @@ export function AuthCallbackPage() {
           return;
         }
 
-        const code = params.get('code');
-        if (code) {
-          const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
-          if (cancelled) return;
-          if (exchangeError) {
-            setError(exchangeError.message);
-            return;
-          }
+        // PKCE: `createBrowserClient` uses `detectSessionInUrl`. The client's `initialize()` path
+        // (`_getSessionFromURL`) already calls `_exchangeCodeForSession` and clears the verifier cookie.
+        // Calling `exchangeCodeForSession` here runs *after* that completes (see auth-js: exchange awaits
+        // `initializePromise`) → second exchange → "PKCE code verifier not found". So we only initialize + getSession.
+        const { error: initError } = await supabase.auth.initialize();
+        if (cancelled) return;
+        if (initError) {
+          setError(initError.message);
+          return;
         }
 
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();

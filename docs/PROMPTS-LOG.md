@@ -301,6 +301,22 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 
 ---
 
+### 2026-04-10（再次出现 PKCE code verifier not found）
+
+**用户原意 / 摘录**  
+- 仍报错 **PKCE code verifier not found in storage**（官方提示含 SSR）。
+
+**实现摘要（代码）**  
+- **根因**：**`@supabase/auth-js`** 在 **`detectSessionInUrl`** 下，**`initialize()`** 的 **`_getSessionFromURL`** 已对 **`?code=`** 调用 **`_exchangeCodeForSession` 并删除 verifier cookie**；**`AuthCallbackPage`** 又 **`await exchangeCodeForSession(code)`**（且该方法 **`await initializePromise`**，即在第一次兑换**之后**再执行）→ **第二次兑换**读不到 verifier → 与用户看到的错误一致。与是否已用 **`@supabase/ssr`** 无关。  
+- **实现后**：**`AuthCallbackPage`** 移除手动的 **`exchangeCodeForSession`**，改为 **`await supabase.auth.initialize()`** 检查错误后 **`getSession()`**；**`apps/web/README.md`** PKCE 条补充「勿二次 exchange」。  
+- **验证**：**`npm run typecheck`**。  
+- **残留**：若确为跨浏览器/清空存储，仍会用 **`initialize` 的错误** 展示。
+
+**关联**  
+- `apps/web/src/pages/AuthCallbackPage.tsx`、`apps/web/README.md`。
+
+---
+
 ### 2026-04-10（workspaces RLS：new row violates policy）
 
 **用户原意 / 摘录**  
