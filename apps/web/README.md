@@ -34,6 +34,7 @@ Apply migration **`20260409140000_workspace_default_blueprint_project_lead.sql`*
 |----------|------|
 | `VITE_SUPABASE_URL` | **Build time** (Vite embeds into the bundle) |
 | `VITE_SUPABASE_ANON_KEY` | **Build time** |
+| `SUPABASE_*` / `PUBLIC_SUPABASE_*` | **Build time** (same values; accepted as fallbacks) |
 
 **Cloudflare Pages:** add both in **Settings → Environment variables** for **Production** and **Preview**, then redeploy. Without them, production shows an on-page “Configuration required” notice instead of the app.
 

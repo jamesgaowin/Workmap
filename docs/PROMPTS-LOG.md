@@ -236,3 +236,19 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/public/_redirects`（已移除）、`scripts/log-build-env.mjs`、`README.md`。
 
 ---
+
+### 2026-04-09（配置页文案 / PUBLIC_* 后备）
+
+**用户原意 / 摘录**  
+- 再次看到 **Configuration required** 全文（含 Troubleshooting 段落）。
+
+**实现摘要（代码）**  
+- **实现前**：页面仅写「二者缺一」；根据先前 CF 日志常见为 **仅缺 URL**。  
+- **实现后**：**`main.tsx`** 按实际缺项列出 **Project URL** 与 **anon key** 分别说明；**`vite.config.ts`** 增加 **`PUBLIC_SUPABASE_*`** 与文件内同名后备；**`log-build-env.mjs`** 打印 **`PUBLIC_*`** 行并增加「URL 有 / key 无」的 **hint**；**`README.md` / `apps/web/README.md`** 补充后备名表。  
+- **验证**：**`npm run typecheck`**、**npm run build`**。  
+- **残留**：仍为 **构建期** 注入；Dashboard 未设任一名则行为不变。
+
+**关联**  
+- `apps/web/src/main.tsx`、`apps/web/vite.config.ts`、`scripts/log-build-env.mjs`、`README.md`、`apps/web/README.md`。
+
+---
