@@ -13,17 +13,18 @@ import cn from 'classnames';
 import { authCallbackUrl, resendSignupConfirmation, resetPasswordUrl } from '@/lib/auth-helpers';
 import { supabase } from '@/lib/supabase';
 import { LegalModal } from '@/components/LegalModal';
-import antLoge from '@/assets/home/antLoge.svg';
+import brandMarkSvg from '@/assets/home/brand-mark.svg';
 import googleImg from '@/assets/img/google.png';
 import registerUserImg from '@/assets/en/register_user.svg';
 import arrow from '@/assets/home/arrow.svg';
 import blueLeft from '@/assets/home/blueLeft.svg';
 
-const P = 'antbim-login1';
+/** BEM prefix for overseas auth panel styles (`login-overseas-panel.scss`). */
+const loginPanelPrefix = 'aimlink-login-panel';
 
 type View = 'login' | 'register' | 'register-done' | 'forgot' | 'forgot-sent';
 
-const antIcon = <LoadingOutlined style={{ fontSize: 36 }} spin />;
+const spinIndicator = <LoadingOutlined style={{ fontSize: 36 }} spin />;
 
 const EMAIL_RE =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
@@ -93,7 +94,7 @@ export function OverseasLoginPanel() {
 
   const headerStyle = useMemo(() => ({ alignItems: 'center' as const }), []);
 
-  const antLogeStyle = useMemo(
+  const brandMarkStyle = useMemo(
     () => ({ height: win.h < 500 ? '50px' : '65px' }),
     [win.h],
   );
@@ -308,34 +309,34 @@ export function OverseasLoginPanel() {
 
   return (
     <>
-      <Spin spinning={loading} style={{ height: '100vh', maxHeight: '100vh' }} indicator={antIcon} size="large">
+      <Spin spinning={loading} style={{ height: '100vh', maxHeight: '100vh' }} indicator={spinIndicator} size="large">
         <div style={{ height: '100vh', maxHeight: '100vh' }}>
           {showTopLogo && (
-            <div className={`${P}-antLoge`} style={antLogeStyle}>
-              <img src={antLoge} alt="antLoge" />
+            <div className={`${loginPanelPrefix}-brand-mark`} style={brandMarkStyle}>
+              <img src={brandMarkSvg} alt="aim.link" />
             </div>
           )}
-          {errText && <div className={`${P}-error`}>{errText}</div>}
+          {errText && <div className={`${loginPanelPrefix}-error`}>{errText}</div>}
           {resendNotice && (view === 'login' || view === 'register-done') && (
-            <div className={`${P}-error`} style={{ color: '#0d9488' }}>
+            <div className={`${loginPanelPrefix}-error`} style={{ color: '#0d9488' }}>
               {resendNotice}
             </div>
           )}
 
-          <div className={`${P}-user`} style={userStyle}>
-            <div className={`${P}-header`} style={headerStyle}>
+          <div className={`${loginPanelPrefix}-user`} style={userStyle}>
+            <div className={`${loginPanelPrefix}-header`} style={headerStyle}>
               {view === 'login' && (
-                <div className={`${P}-header-title`} style={headerTitleStyle}>
-                  Log <span className={`${P}-header-title-span`}>In</span>
+                <div className={`${loginPanelPrefix}-header-title`} style={headerTitleStyle}>
+                  Log <span className={`${loginPanelPrefix}-header-title-span`}>In</span>
                 </div>
               )}
 
               {view === 'forgot' && (
                 <>
-                  <div className={`${P}-header-title`} style={headerTitleStyle}>
+                  <div className={`${loginPanelPrefix}-header-title`} style={headerTitleStyle}>
                     Forgot your password?
                   </div>
-                  <div className={`${P}-register`}>
+                  <div className={`${loginPanelPrefix}-register`}>
                     We&apos;ll email you instructions on how to reset your password
                   </div>
                 </>
@@ -343,58 +344,58 @@ export function OverseasLoginPanel() {
 
               {view === 'register' && (
                 <>
-                  <div className={`${P}-header-title`} style={headerTitleStyle}>
+                  <div className={`${loginPanelPrefix}-header-title`} style={headerTitleStyle}>
                     Welcome to aim.link
                   </div>
-                  <div className={`${P}-register`}>
+                  <div className={`${loginPanelPrefix}-register`}>
                     Get started - it&apos;s free. No credit card needed.
                   </div>
-                  <div className={`${P}-registerPlatform`}>
-                    <div className={`${P}-registerPlatform-item`} role="button" tabIndex={0} onClick={onGoogle}>
-                      <img className={`${P}-registerPlatform-item-img`} src={googleImg} alt="" />
+                  <div className={`${loginPanelPrefix}-registerPlatform`}>
+                    <div className={`${loginPanelPrefix}-registerPlatform-item`} role="button" tabIndex={0} onClick={onGoogle}>
+                      <img className={`${loginPanelPrefix}-registerPlatform-item-img`} src={googleImg} alt="" />
                       <span>Continue with Google</span>
                     </div>
                   </div>
-                  <div className={`${P}-registerDivider`}>
-                    <span className={`${P}-registerDivider-title`}>Or</span>
+                  <div className={`${loginPanelPrefix}-registerDivider`}>
+                    <span className={`${loginPanelPrefix}-registerDivider-title`}>Or</span>
                   </div>
                 </>
               )}
 
               {view === 'register-done' && (
-                <div className={`${P}-header-title`} style={headerTitleStyle}>
+                <div className={`${loginPanelPrefix}-header-title`} style={headerTitleStyle}>
                   Check your email
                 </div>
               )}
 
               {view === 'forgot-sent' && (
-                <div className={`${P}-header-title`} style={headerTitleStyle}>
+                <div className={`${loginPanelPrefix}-header-title`} style={headerTitleStyle}>
                   Check your email
                 </div>
               )}
             </div>
 
-            <div className={`${P}-user-form`} style={formStyle}>
+            <div className={`${loginPanelPrefix}-user-form`} style={formStyle}>
               <Spin spinning={false}>
                 {(view === 'login' || view === 'forgot' || view === 'register') && (
                   <Form form={form} layout="vertical">
                     {view === 'login' && (
                       <>
-                        <div className={`${P}-user-label`}>Email</div>
+                        <div className={`${loginPanelPrefix}-user-label`}>Email</div>
                         <Form.Item name="email" style={{ marginBottom: '20px', marginTop: '10px' }} rules={emailRules} validateTrigger={['onBlur']}>
                           <Input placeholder="Example@company.com" autoComplete="username" />
                         </Form.Item>
-                        <div className={`${P}-user-label`} style={{ left: '-80px', top: '67px' }}>
+                        <div className={`${loginPanelPrefix}-user-label`} style={{ left: '-80px', top: '67px' }}>
                           Password
                         </div>
                         <Form.Item name="pwd" style={{ marginBottom: '20px' }} rules={pwdRules} validateTrigger={['onBlur']}>
                           <Input.Password minLength={8} maxLength={16} autoComplete="current-password" />
                         </Form.Item>
                         <Form.Item style={{ marginBottom: '20px', height: '20px', lineHeight: '20px', marginTop: '-10px' }}>
-                          <div className={`${P}-tips`}>
+                          <div className={`${loginPanelPrefix}-tips`}>
                             <Button
                               ghost
-                              className={`${P}-header-tips-resend`}
+                              className={`${loginPanelPrefix}-header-tips-resend`}
                               style={{ float: 'left', height: '20px' }}
                               onClick={() => {
                                 setView('forgot');
@@ -406,7 +407,7 @@ export function OverseasLoginPanel() {
                           </div>
                         </Form.Item>
                         <Form.Item>
-                          <Button className={`${P}-user-form-submit`} type="primary" onClick={onLogin}>
+                          <Button className={`${loginPanelPrefix}-user-form-submit`} type="primary" onClick={onLogin}>
                             {iconType === 'next' && (
                               <span>
                                 Next <ArrowRightOutlined />
@@ -419,7 +420,7 @@ export function OverseasLoginPanel() {
                           <Form.Item style={{ marginBottom: 0, textAlign: 'center' }}>
                             <Button
                               type="link"
-                              className={`${P}-header-tips-resend`}
+                              className={`${loginPanelPrefix}-header-tips-resend`}
                               loading={resendBusy}
                               onClick={() => onResendConfirmation(resendTargetEmail)}
                             >
@@ -436,7 +437,7 @@ export function OverseasLoginPanel() {
                           <Input placeholder="Example@company.com" autoComplete="username" />
                         </Form.Item>
                         <Form.Item style={{ marginTop: '36px' }}>
-                          <Button className={`${P}-user-form-submit`} type="primary" onClick={onForgot}>
+                          <Button className={`${loginPanelPrefix}-user-form-submit`} type="primary" onClick={onForgot}>
                             {iconType === 'next' && (
                               <span>
                                 Next <ArrowRightOutlined />
@@ -445,8 +446,8 @@ export function OverseasLoginPanel() {
                             {iconType === 'wait' && <LoadingOutlined />}
                           </Button>
                         </Form.Item>
-                        <div className={`${P}-tips`}>
-                          <Button ghost className={`${P}-header-tips-resend`} onClick={goLogin}>
+                        <div className={`${loginPanelPrefix}-tips`}>
+                          <Button ghost className={`${loginPanelPrefix}-header-tips-resend`} onClick={goLogin}>
                             Back to log in
                           </Button>
                         </div>
@@ -490,11 +491,11 @@ export function OverseasLoginPanel() {
                             },
                           ]}
                         >
-                          <Checkbox className={`${P}-register-check`}>
+                          <Checkbox className={`${loginPanelPrefix}-register-check`}>
                             I agree to the{' '}
                             <Button
                               type="link"
-                              className={`${P}-header-tips-resend`}
+                              className={`${loginPanelPrefix}-header-tips-resend`}
                               style={{ padding: 0, height: 'auto' }}
                               onClick={(e) => {
                                 e.preventDefault();
@@ -506,7 +507,7 @@ export function OverseasLoginPanel() {
                             and{' '}
                             <Button
                               type="link"
-                              className={`${P}-header-tips-resend`}
+                              className={`${loginPanelPrefix}-header-tips-resend`}
                               style={{ padding: 0, height: 'auto' }}
                               onClick={(e) => {
                                 e.preventDefault();
@@ -518,7 +519,7 @@ export function OverseasLoginPanel() {
                           </Checkbox>
                         </Form.Item>
                         <Form.Item>
-                          <Button className={`${P}-user-form-submit`} type="primary" onClick={onRegister}>
+                          <Button className={`${loginPanelPrefix}-user-form-submit`} type="primary" onClick={onRegister}>
                             {iconType === 'next' && <span>Continue</span>}
                             {iconType === 'wait' && <LoadingOutlined />}
                           </Button>
@@ -536,14 +537,14 @@ export function OverseasLoginPanel() {
                     </p>
                     <Button
                       type="default"
-                      className={`${P}-user-form-submit`}
+                      className={`${loginPanelPrefix}-user-form-submit`}
                       style={{ marginBottom: 12 }}
                       loading={resendBusy}
                       onClick={onResendFromRegisterDone}
                     >
                       Resend confirmation email
                     </Button>
-                    <Button type="primary" className={`${P}-user-form-submit`} onClick={goLogin}>
+                    <Button type="primary" className={`${loginPanelPrefix}-user-form-submit`} onClick={goLogin}>
                       Back to log in
                     </Button>
                   </>
@@ -554,7 +555,7 @@ export function OverseasLoginPanel() {
                     <p style={{ fontSize: 16, color: '#666', lineHeight: 1.6, marginBottom: 24 }}>
                       {sentHint}
                     </p>
-                    <Button type="primary" className={`${P}-user-form-submit`} onClick={goLogin}>
+                    <Button type="primary" className={`${loginPanelPrefix}-user-form-submit`} onClick={goLogin}>
                       Back to log in
                     </Button>
                   </>
@@ -564,25 +565,25 @@ export function OverseasLoginPanel() {
 
             {view === 'login' && (
               <>
-                <div className={`${P}-divider`}>
-                  <span className={`${P}-divider-title`}>Or Sign in with</span>
+                <div className={`${loginPanelPrefix}-divider`}>
+                  <span className={`${loginPanelPrefix}-divider-title`}>Or Sign in with</span>
                 </div>
-                <div className={`${P}-platform`}>
+                <div className={`${loginPanelPrefix}-platform`}>
                   <div
-                    className={cn(`${P}-platform-item`, `${P}-platform-item-active`)}
+                    className={cn(`${loginPanelPrefix}-platform-item`, `${loginPanelPrefix}-platform-item-active`)}
                     role="button"
                     tabIndex={0}
                     onClick={onGoogle}
                   >
-                    <img className={`${P}-platform-item-img`} src={googleImg} alt="" />
+                    <img className={`${loginPanelPrefix}-platform-item-img`} src={googleImg} alt="" />
                     <span>Google</span>
                   </div>
                 </div>
-                <div className={`${P}-tips`}>
+                <div className={`${loginPanelPrefix}-tips`}>
                   Don&apos;t have an account yet?
                   <Button
                     ghost
-                    className={`${P}-header-tips-resend`}
+                    className={`${loginPanelPrefix}-header-tips-resend`}
                     onClick={() => {
                       setView('register');
                       setErrText(null);
@@ -598,15 +599,15 @@ export function OverseasLoginPanel() {
 
           {view === 'register' && (
             <>
-              <div className={`${P}-right`} style={rightStyle}>
+              <div className={`${loginPanelPrefix}-right`} style={rightStyle}>
                 <img src={registerUserImg} alt="register" />
                 <div className="bottom-divider">
                   <Divider style={{ background: 'rgba(255,255,255,0.3)', height: '4px' }} />
                 </div>
               </div>
-              <div className={`${P}-btn-back-bottom`} style={formCorpDivStyle}>
+              <div className={`${loginPanelPrefix}-btn-back-bottom`} style={formCorpDivStyle}>
                 <div
-                  className={`${P}-btn-back-bottom-div`}
+                  className={`${loginPanelPrefix}-btn-back-bottom-div`}
                   role="button"
                   tabIndex={0}
                   style={backBottomStyle}
@@ -615,21 +616,21 @@ export function OverseasLoginPanel() {
                   <img
                     src={arrow}
                     alt=""
-                    className={`${P}-btn-back-bottom-div-arrow`}
+                    className={`${loginPanelPrefix}-btn-back-bottom-div-arrow`}
                     style={{ transform: 'rotateY(180deg)', width: 20, height: 20, marginRight: 5 }}
                   />
                   <img
                     src={blueLeft}
                     alt=""
-                    className={`${P}-btn-back-bottom-div-blueLeft`}
+                    className={`${loginPanelPrefix}-btn-back-bottom-div-blueLeft`}
                     style={{ width: 20, height: 10, marginRight: 5 }}
                   />
                   Back
                 </div>
               </div>
-              <div className={`${P}-bottom`} style={bottomStyle}>
+              <div className={`${loginPanelPrefix}-bottom`} style={bottomStyle}>
                 Already have an account?
-                <Button ghost className={`${P}-bottom-resend`} style={logInStyle} onClick={goLogin}>
+                <Button ghost className={`${loginPanelPrefix}-bottom-resend`} style={logInStyle} onClick={goLogin}>
                   Log in
                 </Button>
               </div>
@@ -639,12 +640,12 @@ export function OverseasLoginPanel() {
       </Spin>
 
       <LegalModal open={showTerms} title="Terms of Service" onClose={() => setShowTerms(false)}>
-        <div className={`${P}-agree-content`}>
+        <div className={`${loginPanelPrefix}-agree-content`}>
           <p>Placeholder terms for aim.link v2.</p>
         </div>
       </LegalModal>
       <LegalModal open={showPrivacy} title="Privacy Policy" onClose={() => setShowPrivacy(false)}>
-        <div className={`${P}-agree-content`}>
+        <div className={`${loginPanelPrefix}-agree-content`}>
           <p>Placeholder privacy policy.</p>
         </div>
       </LegalModal>

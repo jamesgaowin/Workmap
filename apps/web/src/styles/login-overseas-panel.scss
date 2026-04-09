@@ -1,4 +1,4 @@
-$prefix: antbim-login1;
+$prefix: aimlink-login-panel;
 
 .#{$prefix} {
   min-height: 460px;
@@ -106,7 +106,7 @@ $prefix: antbim-login1;
     }
   }
 
-  &-antLoge {
+  &-brand-mark {
     width: 100%;
     min-width: 730px;
     background: #F7F7F7;
@@ -149,11 +149,11 @@ $prefix: antbim-login1;
         color: #2253C5;
         border: 1px solid #2253C5;
 
-        .antbim-login1-btn-back-bottom-div-arrow {
+        .aimlink-login-panel-btn-back-bottom-div-arrow {
           display: none;
         }
 
-        .antbim-login1-btn-back-bottom-div-blueLeft {
+        .aimlink-login-panel-btn-back-bottom-div-blueLeft {
           display: block;
         }
       }
@@ -891,11 +891,11 @@ $prefix: antbim-login1;
         color: #2253C5;
         border: 1px solid #2253C5;
 
-        .antbim-login1-formCorp-back-arrow {
+        .aimlink-login-panel-formCorp-back-arrow {
           display: none;
         }
 
-        .antbim-login1-formCorp-back-blueLeft {
+        .aimlink-login-panel-formCorp-back-blueLeft {
           display: block;
         }
       }
@@ -1220,7 +1220,7 @@ $prefix: antbim-login1;
 //   height: auto !important;
 //   min-height: 24px !important;
 // }
-.antbim-login1-user .ant-form-item-explain {
+.aimlink-login-panel-user .ant-form-item-explain {
   height: 24px !important;
   min-height: 24px !important;
 }

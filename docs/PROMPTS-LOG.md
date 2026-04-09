@@ -415,3 +415,22 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `.cursor/rules/naming-conventions.mdc`。
 
 ---
+
+### 2026-04-08（去掉「蚂蚁分工」遗留的 ant 前缀命名；antd 除外）
+
+**用户原意 / 摘录**  
+- 原项目最初产品命名是**蚂蚁分工**，会出现 **ant** 前缀；**如非引用 Ant Design**，其他命名中的 **ant** 应更换掉，按**业务与可维护性**修改。
+
+**实现摘要（代码）**  
+- **实现前**：**`apps/web`** 登录相关存在 **`antbim-home`**、**`antbim-login1`** BEM、**`antLoge`/`antLoge.svg`**、TS 中 **`antIcon`** 等；**`pc40-app.scss`** 注释含 legacy **`ant4-*`** 字面。  
+- **实现后**：壳类名 **`aimlink-auth-shell`**；面板 **`$prefix: aimlink-login-panel`**，全量替换 **`antbim-login1` → `aimlink-login-panel`**；顶栏图 **`brand-mark.svg`** + **`brandMarkSvg` / `brandMarkStyle`**；**`loginPanelPrefix`**、**`spinIndicator`**；BEM 块 **`…-brand-mark`**；**`OverseasLoginPanel`** / **SignInPage** / **README** / **PRD REQ-AUTH-001** / **COMPONENT-LIBRARY** 同步；**`.cursor/rules/naming-conventions.mdc`** 增「蚂蚁分工历史前缀」说明；**保留** SCSS 中 **`.ant-input` / `.ant-btn`** 等 **Ant Design** 选择器。  
+- **验证**：**`npm run typecheck`**、**`npm run build`** 通过。  
+- **残留**：仓库内历史 **`PROMPTS-LOG`** 旧条仍可出现 legacy 名字作史料；以 **PRD / 当前代码** 为准。
+
+**关联 PRD**  
+- `docs/PRD.md` — **REQ-AUTH-001** 修订、变更记录；**REQ-ENG-001**、**naming-conventions.mdc**。
+
+**关联**  
+- `apps/web/src/assets/home/brand-mark.svg`、`apps/web/src/pages/OverseasLoginPanel.tsx`、`SignInPage.tsx`、`src/styles/login-*.scss`、`overseas-form-native.scss`、`pc40-app.scss`。
+
+---

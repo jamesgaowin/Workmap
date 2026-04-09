@@ -1,11 +1,11 @@
 /* Native inputs where overseas UI used Ant Design Form controls. */
-.antbim-login1-user-form {
+.aimlink-login-panel-user-form {
   position: relative;
 }
 
-.antbim-login1-user-form input[type='email'],
-.antbim-login1-user-form input[type='password'],
-.antbim-login1-user-form input[type='text'] {
+.aimlink-login-panel-user-form input[type='email'],
+.aimlink-login-panel-user-form input[type='password'],
+.aimlink-login-panel-user-form input[type='text'] {
   width: 100%;
   height: 42px;
   font-size: 16px;
@@ -19,19 +19,19 @@
   background: #fff;
 }
 
-.antbim-login1-user-form input::placeholder {
+.aimlink-login-panel-user-form input::placeholder {
   color: #999999;
   font-size: 16px;
   font-weight: normal;
 }
 
-.antbim-login1-user-form input:focus {
+.aimlink-login-panel-user-form input:focus {
   outline: none;
   border-color: #2253c5;
   box-shadow: 0 0 0 2px rgba(34, 83, 197, 0.12);
 }
 
-button.antbim-login1-header-tips-resend {
+button.aimlink-login-panel-header-tips-resend {
   background: transparent;
   border: none;
   color: #2253c5;
@@ -42,11 +42,11 @@ button.antbim-login1-header-tips-resend {
   float: left;
 }
 
-button.antbim-login1-header-tips-resend:hover {
+button.aimlink-login-panel-header-tips-resend:hover {
   text-decoration: underline;
 }
 
-button.antbim-login1-bottom-resend {
+button.aimlink-login-panel-bottom-resend {
   background: transparent;
   border: none;
   color: #2253c5;
@@ -56,7 +56,7 @@ button.antbim-login1-bottom-resend {
   text-decoration: underline;
 }
 
-button.antbim-login1-user-form-submit {
+button.aimlink-login-panel-user-form-submit {
   width: 100%;
   height: 42px;
   font-size: 18px;
@@ -68,17 +68,17 @@ button.antbim-login1-user-form-submit {
   box-shadow: none;
 }
 
-button.antbim-login1-user-form-submit:hover:not(:disabled) {
+button.aimlink-login-panel-user-form-submit:hover:not(:disabled) {
   background-color: #40a9ff;
   border-color: #40a9ff;
 }
 
-button.antbim-login1-user-form-submit:disabled {
+button.aimlink-login-panel-user-form-submit:disabled {
   opacity: 0.65;
   cursor: not-allowed;
 }
 
-.antbim-login1-register-check {
+.aimlink-login-panel-register-check {
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -86,23 +86,23 @@ button.antbim-login1-user-form-submit:disabled {
   margin-bottom: 16px;
 }
 
-.antbim-login1-register-check input {
+.aimlink-login-panel-register-check input {
   margin-top: 3px;
 }
 
-.antbim-login1-banner-error {
+.aimlink-login-panel-banner-error {
   color: #ff4d4f;
   font-size: 14px;
   margin-bottom: 8px;
 }
 
-.antbim-login1-banner-ok {
+.aimlink-login-panel-banner-ok {
   color: #52c41a;
   font-size: 14px;
   margin-bottom: 8px;
 }
 
-.antbim-login1-bottom-resend {
+.aimlink-login-panel-bottom-resend {
   font-size: 16px;
   border: none;
   padding: 0;
@@ -113,6 +113,6 @@ button.antbim-login1-user-form-submit:disabled {
   margin-left: 4px;
 }
 
-.antbim-login1-bottom-resend:hover {
+.aimlink-login-panel-bottom-resend:hover {
   text-decoration: underline;
 }

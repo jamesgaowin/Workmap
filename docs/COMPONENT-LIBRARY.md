@@ -47,7 +47,7 @@ apps/mobile/          # 仅组合与数据
 
 | 组件 / 模式 | 状态 | Legacy 参照（填路径） |
 |-------------|------|------------------------|
-| Web auth（海外 login.new） | **`apps/web`** `OverseasLoginPanel` + `login-overseas-panel.scss` | `saas-weblogin` `login.new`（`origin/master-oversea`），`antbim-login1` |
+| Web auth（海外 login.new） | **`apps/web`** `OverseasLoginPanel` + `login-overseas-panel.scss`（BEM 根 **`aimlink-login-panel`**，壳 **`aimlink-auth-shell`**） | `saas-weblogin` `login.new`（`origin/master-oversea`）；legacy 前缀已替换 |
 | Tab shell | planned | `saas-mobile-app/App.js` |
 | Primary button / link style | planned | theme primary |
 | List row (task/project) | planned | `saas-mobile-app/src/screens/*` |

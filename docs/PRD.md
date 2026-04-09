@@ -46,7 +46,7 @@
 
 ### REQ-AUTH-001 — 邮件注册确认与 Google 登录（Web）
 
-- **描述**：在 **`apps/web`** 复用 **overseas** 线 **`saas-weblogin`**（**`origin/master-oversea`**）的 **`login.new`**：**`antbim-home`** 白底壳 + **`antbim-login1`**（顶栏 `antLoge`、`Log In`、侧向 Email/Password 标签、`Or Sign in with` / Google；注册流 `Continue with Google`、`Or`、右侧渐变插图等），样式来自 `login.new/components/login/index.scss`。**认证**由 **Supabase**（8–16 位密码、邮件确认、Google OAuth、reset 邮件）实现，不调用 legacy `standalone/*`。**PKCE** 回调路径 **`/auth/callback`** 对 `?code=` 显式换票；**已登录**访问 **`/signin`** 跳转 **`/app`**；**未确认邮箱**支持 **`auth.resend`（signup）**；首登在无 workspace 成员关系时创建 **默认 workspace** 并写回 **`user_profiles.default_workspace_id`**（见 `lib/auth-helpers.ts`）。
+- **描述**：在 **`apps/web`** 复用 **overseas** 线 **`saas-weblogin`**（**`origin/master-oversea`**）的 **`login.new`** 布局与交互：**`aimlink-auth-shell`** 白底全屏壳 + **`aimlink-login-panel`** BEM 样式块（顶栏 **`brand-mark`**、`Log In`、侧向 Email/Password 标签、`Or Sign in with` / Google；注册流 `Continue with Google`、`Or`、右侧渐变插图等），视觉 ported 自 `login.new/components/login/index.scss`（legacy 曾用 `antbim-*` / `antLoge` 等前缀，v2 已改为业务向命名，见 **REQ-ENG-001**）。**认证**由 **Supabase**（8–16 位密码、邮件确认、Google OAuth、reset 邮件）实现，不调用 legacy `standalone/*`。**PKCE** 回调路径 **`/auth/callback`** 对 `?code=` 显式换票；**已登录**访问 **`/signin`** 跳转 **`/app`**；**未确认邮箱**支持 **`auth.resend`（signup）**；首登在无 workspace 成员关系时创建 **默认 workspace** 并写回 **`user_profiles.default_workspace_id`**（见 `lib/auth-helpers.ts`）。
 - **验收**：界面与 **domestic `home.email` 长营销页**区分明显；本地 `VITE_SUPABASE_*`、Redirect URLs、Email 确认、Google Provider 按 `apps/web/README.md`。
 - **来源**：`PROMPTS-LOG.md` 2026-04-08（Web 认证）；2026-04-08（完善注册登录流程）。
 
@@ -84,6 +84,7 @@
 | 2026-04-09 | 新增 **REQ-PROJ-001**；Web **`AppLayout`** + **`/app/projects`** 项目列表/详情；迁移默认蓝本 + **`primary_responsible_user_id`** | `PROMPTS-LOG.md` 项目与责任人条 |
 | 2026-04-08 | 新增 **REQ-WEB-UI-001**；**`pc40-app.scss`** + **`AppLayout`** 侧栏顶栏 + **`ProjectListPage`** 折叠列表行 + **`ProjectDetailPage`** 卡片区块；**`root.tsx`** 全局引入 PC40 样式 | `PROMPTS-LOG.md` 登录后 UI 对齐 PC 4.0 |
 | 2026-04-08 | 新增 **REQ-ENG-001** 与 **`.cursor/rules/naming-conventions.mdc`**：代码命名以业务与可维护性为先，不迁就 legacy 标识符 | `PROMPTS-LOG.md` 命名规则条 |
+| 2026-04-08 | **REQ-AUTH-001** 与 **`apps/web`**：登录 SCSS/TS 去掉历史 **`antbim-*` / `antLoge`**，改为 **`aimlink-auth-shell`**、**`aimlink-login-panel`**、**`brand-mark.svg`**；命名规则补充「蚂蚁分工」前缀说明 | `PROMPTS-LOG.md` 去 ant 历史前缀条 |
 
 ---
 

@@ -15,3 +15,7 @@ alwaysApply: true
 
 - 避免：仅因旧项目叫 `ant4-project` 就把新代码里的 layout 也叫 `ant4` 前缀且语义含糊。
 - 推荐：`pc40-*` 作为 **仅用于 UI 皮肤/布局** 的 class 前缀可保留；**业务逻辑**里仍用 `project`、`workspace` 等清晰英文名。
+
+## 与「蚂蚁分工」历史前缀的关系
+
+原产品常带有 **`antbim-*`**、**`antLoge`** 等 **BIM/品牌历史命名**，**非** Ant Design API。v2 中应改为 **业务向前缀**（如认证壳 **`aimlink-auth-shell`**、登录面板 BEM 根 **`aimlink-login-panel`**、顶栏图形 **`brand-mark`**），**保留**样式里对 **`.ant-*`** 的选择器（antd 组件输出）。

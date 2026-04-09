@@ -9,7 +9,7 @@ import { OverseasLoginPanel } from '@/pages/OverseasLoginPanel';
 import { supabase } from '@/lib/supabase';
 
 /**
- * Overseas (`master-oversea`) login: `saas-weblogin` / `login.new` — `antbim-home` shell + `antbim-login1` panel.
+ * Overseas (`master-oversea`) login: `saas-weblogin` / `login.new` — `aimlink-auth-shell` + `aimlink-login-panel` (see SCSS).
  */
 export function SignInPage() {
   const navigate = useNavigate();
@@ -26,7 +26,7 @@ export function SignInPage() {
 
   return (
     <ConfigProvider locale={enUS}>
-      <div className="antbim-home" style={{ minWidth: '970px' }}>
+      <div className="aimlink-auth-shell" style={{ minWidth: '970px' }}>
         <OverseasLoginPanel />
       </div>
     </ConfigProvider>

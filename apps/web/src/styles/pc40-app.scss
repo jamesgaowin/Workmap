@@ -1,4 +1,4 @@
-// Tokens aligned with saas-pc4.0 `ant4-project` / `ant4-project-list` (Ant Design grays + brand).
+// Layout tokens aligned with legacy PC project list (Ant Design grays + brand); class prefix is `pc40-`, not legacy names.
 $pc40-brand: #2253c5;
 $pc40-text: rgba(0, 0, 0, 0.85);
 $pc40-text-secondary: rgba(0, 0, 0, 0.45);
@@ -88,7 +88,7 @@ $pc40-sider-width: 220px;
   overflow: auto;
 }
 
-// --- Project shell (mirrors .ant4-project) ---
+// --- Project shell (legacy PC project list density) ---
 .pc40-project {
   width: 100%;
   display: flex;
