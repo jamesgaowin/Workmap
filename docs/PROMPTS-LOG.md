@@ -284,3 +284,19 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/pages/AuthCallbackPage.tsx`。
 
 ---
+
+### 2026-04-09（PKCE code verifier not found in storage）
+
+**用户原意 / 摘录**  
+- 报错：**PKCE code verifier not found in storage**（含 SSR / 换浏览器等提示原文）。
+
+**实现摘要（代码）**  
+- **根因**：默认 **`@supabase/supabase-js` `createClient`** 将 PKCE verifier 放在 **localStorage**；OAuth 跨站返回后部分环境（分区存储、清理、`www`/裸域不一致等）读不到 verifier。  
+- **实现后**：在 **`apps/web/package.json`** 增加 **`@supabase/ssr`**；**`lib/supabase.ts`** 在 URL/key 齐全时使用 **`createBrowserClient`**（cookie 存储 + PKCE）；无 env 时仍用 **`createClient`** 避免模块初始化抛错。**`apps/web/README.md`** 补充同源与 cookie 说明。  
+- **验证**：**`npm run typecheck`**、**npm run build`**。  
+- **残留**：若用户在另一设备打开邮件链接仍会失败（符合 PKCE 设计）；需同名 **Redirect URLs** 与 **Site URL**。
+
+**关联**  
+- `apps/web/src/lib/supabase.ts`、`apps/web/package.json`、`package-lock.json`、`apps/web/README.md`。
+
+---

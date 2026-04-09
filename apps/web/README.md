@@ -6,6 +6,7 @@ Auth UI matches **overseas** deployment: **`saas-weblogin`** branch `origin/mast
 
 - **Email + password** sign-up with **email confirmation** (enable “Confirm email” in Supabase → Authentication → Providers → Email). The UI can **resend** the confirmation message (`auth.resend`); redirect uses **`/auth/callback`**, which calls **`exchangeCodeForSession`** when `?code=` is present (PKCE), then provisions a **default workspace** if the user has none.
 - **Google** via **Sign in with Google**: create OAuth credentials in Google Cloud, then paste **Web client ID + secret** into Supabase → Authentication → Google. In Google Cloud → **Authorized redirect URIs**, add Supabase’s callback exactly as shown in the Supabase Google provider settings (`https://<project-ref>.supabase.co/auth/v1/callback`), **not** your app’s `/auth/callback` URL.
+- **PKCE verifier:** The web client uses **`@supabase/ssr` → `createBrowserClient`**, which keeps the PKCE **code verifier in cookies** (not `localStorage`), matching Supabase’s guidance for fewer “code verifier not found” errors after OAuth. You must still start and complete the flow in the **same browser profile**, on the **same origin** (avoid mixing `www` vs apex, or opening the magic link in another app/device).
 - **Signed-in users** who open **`/signin`** are redirected to **`/app`**.
 
 ## Redirect URLs (Authentication → URL configuration)
