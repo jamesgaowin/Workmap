@@ -1,0 +1,6 @@
+# Cloudflare Pages (Git integration): build output for the Vite app under apps/web.
+# Build command (repo root): npm run build
+# Install: npm ci   (uses root package-lock.json + workspaces)
+name = "aimlink-v2"
+compatibility_date = "2024-12-01"
+pages_build_output_dir = "apps/web/dist"

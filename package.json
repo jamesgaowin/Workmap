@@ -1,0 +1,15 @@
+{
+  "name": "aimlink-v2",
+  "private": true,
+  "workspaces": [
+    "apps/web"
+  ],
+  "scripts": {
+    "build": "npm run build -w @aimlink/web",
+    "dev": "npm run dev -w @aimlink/web",
+    "typecheck": "npm run typecheck -w @aimlink/web"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

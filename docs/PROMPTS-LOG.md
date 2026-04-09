@@ -156,3 +156,19 @@
 - `supabase/migrations/20260409140000_workspace_default_blueprint_project_lead.sql`、`apps/web/src/components/AppLayout.tsx`、`context/WorkspaceContext.tsx`、`pages/ProjectListPage.tsx`、`pages/ProjectDetailPage.tsx`、`lib/project-workflow.ts`、`App.tsx`。
 
 ---
+
+### 2026-04-09（Cloudflare Pages 根目录构建 ENOENT package.json）
+
+**用户原意 / 摘录**  
+Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`** 报错 **`ENOENT`**，找不到根目录 **`package.json`**（实际项目在 **`apps/web`**）。
+
+**实现摘要（代码）**  
+- **实现前**：仅 **`apps/web/package.json`**，Pages 默认在仓库根执行安装/构建即失败。  
+- **实现后**：仓库根新增 **`package.json`**（**npm workspaces**，`apps/web` 为 `@aimlink/web`），根脚本 **`npm run build`** 代理 **`npm run build -w @aimlink/web`**；根 **`package-lock.json`** 由 **`npm install`** 生成；删除子包内旧 **`apps/web/package-lock.json`** 以免与 workspace 锁文件重复。新增 **`wrangler.toml`** 设置 **`pages_build_output_dir = "apps/web/dist"`**；根 **`README.md`**、**`apps/web/README.md`** 写明 Pages 构建命令与输出目录。  
+- **验证**：在仓库根执行 **`npm run build`** 成功，产物在 **`apps/web/dist`**。  
+- **残留**：若 Dashboard 仍配置 **Root directory = apps/web**，可继续用子目录方案，与根 workspace 二选一即可。
+
+**关联**  
+- `package.json`（根）、`package-lock.json`（根）、`wrangler.toml`、`README.md`、`apps/web/README.md`。
+
+---

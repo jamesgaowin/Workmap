@@ -39,6 +39,6 @@ npm run dev
 
 ## Build (e.g. Cloudflare Pages)
 
-- Build command: `npm run build`
-- Output directory: `dist`
-- Root directory: `apps/web` (if the Pages project mounts the monorepo)
+**Preferred (monorepo root):** from repository root, `npm ci && npm run build` — output is **`apps/web/dist`**. See root [`README.md`](../../README.md) and [`wrangler.toml`](../../wrangler.toml).
+
+**Alternative:** set the Pages **Root directory** to `apps/web`, then build command `npm run build` and output directory `dist`.

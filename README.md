@@ -8,6 +8,15 @@ Greenfield repo: **Supabase** + **Cloudflare** (web) + **Expo** (app).
 |------|--------|--------|
 | [apps/web](./apps/web) | Vite, React, Tailwind | Sign-in UI modeled on legacy `saas-weblogin` / `signin`; **Supabase** email confirmation + Google OAuth |
 
+## Cloudflare Pages
+
+The web app lives under **`apps/web`**, but the repo root has **`package.json`** (npm workspaces) so the default build command **`npm run build`** works from **`/`**.
+
+- **Build command:** `npm run build` (or `npm ci && npm run build` if you prefer a clean install).
+- **Build output directory:** `apps/web/dist` (also declared in [`wrangler.toml`](./wrangler.toml) as `pages_build_output_dir` for Pages + Wrangler).
+
+Do **not** leave the build running only in `apps/web` without either setting **Root directory** to `apps/web` in the dashboard *or* using the root workspace setup above.
+
 ## Documentation
 
 | Document | Purpose |
