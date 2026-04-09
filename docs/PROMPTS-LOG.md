@@ -268,3 +268,19 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/lib/auth-helpers.ts`、`apps/web/src/components/AppLayout.tsx`。
 
 ---
+
+### 2026-04-09（Auth 回调页卡在 Completing sign-in）
+
+**用户原意 / 摘录**  
+- **Completing sign-in…** 停留不动。
+
+**实现摘要（代码）**  
+- **根因**：**`AuthCallbackPage`** 的 **`finish()`** 无 **`try/catch`**；**`ensureDefaultWorkspace`** 或 **`exchangeCodeForSession`** 抛错时 Promise 拒绝，**`error` 状态不更新**，界面一直显示加载文案。  
+- **实现后**：**`try/catch`** 统一 **`setError`**；校验 **`exchangeCodeForSession`** 返回的 **`error`**；成功跳转前 **`replaceState`** 去掉 query 中的 **`code`**，减轻刷新重复兑换；**`onAuthStateChange`** 分支在 **`getSession`** 仍为空时显式错误而非静默。  
+- **验证**：**`npm run typecheck`**。  
+- **残留**：若仍卡住且无红字，需看浏览器 Network 是否挂起（再考虑超时 UI）。
+
+**关联**  
+- `apps/web/src/pages/AuthCallbackPage.tsx`。
+
+---

@@ -11,52 +11,69 @@ export function AuthCallbackPage() {
     let cancelled = false;
 
     const finish = async () => {
-      const params = new URLSearchParams(window.location.search);
-      const qpError = params.get('error_description') ?? params.get('error');
-      if (qpError) {
-        setError(decodeURIComponent(qpError.replace(/\+/g, ' ')));
-        return;
-      }
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const qpError = params.get('error_description') ?? params.get('error');
+        if (qpError) {
+          setError(decodeURIComponent(qpError.replace(/\+/g, ' ')));
+          return;
+        }
 
-      const code = params.get('code');
-      if (code) {
-        await supabase.auth.exchangeCodeForSession(code);
-        if (cancelled) return;
-      }
-
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-      if (cancelled) return;
-      if (sessionError) {
-        setError(sessionError.message);
-        return;
-      }
-      if (session) {
-        await ensureDefaultWorkspace(session.user.id);
-        if (cancelled) return;
-        navigate('/app', { replace: true });
-        return;
-      }
-      const wait = await new Promise<boolean>((resolve) => {
-        const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
-          if (s) {
-            sub.subscription.unsubscribe();
-            resolve(true);
+        const code = params.get('code');
+        if (code) {
+          const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+          if (cancelled) return;
+          if (exchangeError) {
+            setError(exchangeError.message);
+            return;
           }
-        });
-        setTimeout(() => {
-          sub.subscription.unsubscribe();
-          resolve(false);
-        }, 4000);
-      });
-      if (cancelled) return;
-      if (wait) {
-        const { data: { session: s2 } } = await supabase.auth.getSession();
-        if (s2) await ensureDefaultWorkspace(s2.user.id);
+        }
+
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
         if (cancelled) return;
-        navigate('/app', { replace: true });
-        return;
+        if (sessionError) {
+          setError(sessionError.message);
+          return;
+        }
+        if (session) {
+          await ensureDefaultWorkspace(session.user.id);
+          if (cancelled) return;
+          window.history.replaceState({}, '', `${window.location.pathname}`);
+          navigate('/app', { replace: true });
+          return;
+        }
+        const wait = await new Promise<boolean>((resolve) => {
+          const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+            if (s) {
+              sub.subscription.unsubscribe();
+              resolve(true);
+            }
+          });
+          setTimeout(() => {
+            sub.subscription.unsubscribe();
+            resolve(false);
+          }, 4000);
+        });
+        if (cancelled) return;
+        if (wait) {
+          const { data: { session: s2 } } = await supabase.auth.getSession();
+          if (cancelled) return;
+          if (!s2) {
+            setError('Could not complete sign-in. Try again from the sign-in page.');
+            return;
+          }
+          await ensureDefaultWorkspace(s2.user.id);
+          if (cancelled) return;
+          window.history.replaceState({}, '', `${window.location.pathname}`);
+          navigate('/app', { replace: true });
+          return;
+        }
+        setError('Could not complete sign-in. Try again from the sign-in page.');
+      } catch (e) {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : 'Sign-in failed.');
+        }
       }
-      setError('Could not complete sign-in. Try again from the sign-in page.');
     };
 
     void finish();
