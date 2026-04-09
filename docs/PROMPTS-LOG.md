@@ -220,3 +220,19 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/vite.config.ts`、`scripts/log-build-env.mjs`、`package.json`、`README.md`、`apps/web/src/main.tsx`。
 
 ---
+
+### 2026-04-09（CF 构建日志：anon yes / URL no；_redirects infinite loop）
+
+**用户原意 / 摘录**  
+- 粘贴 Cloudflare Pages 完整构建日志：`[aimlink build env]` 显示 **`VITE_SUPABASE_URL: no`**、**`VITE_SUPABASE_ANON_KEY: yes`**；**`_redirects`** 规则 **`/* /index.html 200`** 被判定 **Infinite loop**、**Parsed 0 valid redirect rules**。
+
+**实现摘要（代码）**  
+- **诊断**：缺 **`VITE_SUPABASE_URL`**（或 **`SUPABASE_URL`**）为根因，配置页要求 URL 与 anon key **同时**非空；**`wrangler.toml` Build environment variables: (none)** 仅表示文件内未声明 vars，与 Dashboard 注入不矛盾（anon 已为 yes 可证）。  
+- **实现后**：删除 **`apps/web/public/_redirects`**（Pages 无根级 **`404.html`** 时默认 SPA，无需 Netlify 式 rewrite）；**`README.md`** 增加一句说明；**`log-build-env.mjs`** 在 anon 有而 URL 无时打印一行 **hint**（仍不打印密钥）。  
+- **验证**：用户需在 Dashboard 为 **Production（及所用 Preview）** 增补 **`VITE_SUPABASE_URL`**（形如 `https://<ref>.supabase.co`）后 **Redeploy**；下次构建日志应 **`VITE_SUPABASE_URL: yes`**。  
+- **残留**：若变量名误用（如仅设 `NEXT_PUBLIC_*`）仍会 **no**。
+
+**关联**  
+- `apps/web/public/_redirects`（已移除）、`scripts/log-build-env.mjs`、`README.md`。
+
+---

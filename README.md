@@ -25,6 +25,8 @@ Optional **fallback names** (same build-time requirement): **`SUPABASE_URL`** an
 
 **If the dashboard shows variables but the log stays `no`:** confirm they are attached to **this** Pages project and environment (**Production** vs **Preview** branch deploy); use **Plaintext** (or ensure secrets still participate in the **build** step—Workers-only bindings do not apply to static **`vite build`**). If the Pages **Root directory** is **`apps/web`**, environment variables must still be available to the process that runs **`npm run build`** from that root (prefer configuring the **repo root** as Pages root and keep **`npm run build`** as documented above so one `package.json` owns the pipeline).
 
+**SPA routing on Pages:** If there is **no** top-level **`404.html`**, Cloudflare serves unknown paths as an SPA (see [Serving Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/)). Do **not** add Netlify-style **`/* /index.html 200`** in **`_redirects`** — Pages rejects it as an infinite loop and the rule is ignored.
+
 ## Documentation
 
 | Document | Purpose |
