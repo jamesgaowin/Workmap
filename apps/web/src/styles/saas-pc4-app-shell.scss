@@ -1,0 +1,427 @@
+// PC 4.0 app chrome: top navigation, project left rail, operator second row.
+// Sources (aim.link/saas-pc4.0):
+// - src/layouts/header/index.scss — .ant4-header, .ant4-header-nav, .ant4-header-right
+// - src/layouts/header/components/photo/index.scss — .ant4-header-user-avatar
+// - src/components/common/left.drawer/index.scss — .ant4-drawer, .ant4-drawer-collapse
+// - src/components/common/side.menu/index.scss — .ant4-sidebar-*
+// - src/pages/project/operate.bar/index.jsx — .ant4-operator-bar DOM (styles inferred + components/work/operate.bar/header usage)
+
+.ant4-pc.pc40-app-chrome {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-G0);
+}
+
+.ant4-app-chrome-header {
+  flex-shrink: 0;
+  background: var(--nav-bg);
+  box-shadow: var(--nav-shadow);
+  z-index: 12;
+}
+
+.ant4-pc .ant4-header {
+  --nav-text-color: var(--color-G30);
+  --nav-text-color-selected: var(--color-B80);
+  --nav-menu-radius: var(--border-radius-sm);
+  --nav-menu-bg-hover: #081033;
+  --nav-menu-bg-selected: var(--color-G0);
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding: var(--padding-lg) 0;
+  color: var(--nav-text-color);
+}
+
+.ant4-pc .ant4-header-left {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-left: var(--padding-xl);
+  width: 135px;
+  flex-shrink: 0;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 1px;
+    background: var(--color-G0);
+    opacity: 0.5;
+  }
+}
+
+.ant4-pc .ant4-header-left-brand {
+  display: inline-flex;
+  align-items: center;
+  margin-left: var(--margin-md);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-G20);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.ant4-pc .ant4-header-left-brand:hover {
+  color: var(--color-G0);
+}
+
+.ant4-pc .ant4-header-nav {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  flex-shrink: 0;
+  width: 0;
+  padding: 0 var(--padding-xl);
+}
+
+.ant4-pc .ant4-header-nav-menu {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--padding-md);
+  height: 32px;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  border-radius: var(--border-radius-sm);
+  color: var(--color-G30);
+  white-space: nowrap;
+  user-select: none;
+  transition: all ease-in-out 0.3s;
+  cursor: pointer;
+  z-index: 10;
+  text-decoration: none;
+}
+
+.ant4-pc .ant4-header-nav-menu:not(.ant4-header-nav-menu-act):not(.ant4-header-nav-menu--disabled):hover {
+  color: var(--color-G0);
+  background-color: var(--nav-menu-bg-hover);
+}
+
+.ant4-pc .ant4-header-nav-menu-act {
+  color: var(--primary-color);
+  background-color: var(--color-G10);
+}
+
+.ant4-pc .ant4-header-nav-menu--disabled {
+  cursor: default;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.ant4-pc .ant4-header-nav-menu + .ant4-header-nav-menu {
+  margin-left: var(--margin-lg);
+}
+
+.ant4-pc .ant4-header-nav-menu-child {
+  display: flex;
+  align-items: center;
+  height: 32px;
+}
+
+.ant4-pc .ant4-header-nav-menu-icon {
+  margin-right: var(--margin-xxs);
+  font-size: var(--font-size-xl);
+}
+
+.ant4-pc .ant4-header-right {
+  display: flex;
+  align-items: center;
+  user-select: none;
+  column-gap: var(--gap-lg);
+  padding-right: var(--padding-xl);
+  flex-shrink: 0;
+}
+
+.ant4-pc .ant4-header-user {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--padding-md);
+  position: relative;
+  margin-left: var(--margin-xxs);
+  padding: 0 var(--padding-xl);
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  max-width: min(320px, 40vw);
+}
+
+.ant4-pc .ant4-header-user::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 1px;
+  background-color: rgba(255, 255, 255, 0.5);
+}
+
+.ant4-pc .ant4-header-user-avatar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  font-size: var(--font-size-md);
+  color: var(--color-G0);
+  background: var(--primary-color);
+  border: 1px solid var(--color-G10);
+  border-radius: 100%;
+}
+
+.ant4-pc .ant4-header-user-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  text-align: left;
+}
+
+.ant4-pc .ant4-header-user-name {
+  font-size: var(--font-size-sm);
+  color: var(--color-G20);
+  max-width: 100%;
+}
+
+/* --- Static left rail (legacy LeftDrawer + drawer body) --- */
+
+.ant4-pc .ant4-drawer-static {
+  --menu-width: 240px;
+  position: relative;
+  flex-shrink: 0;
+  width: 240px;
+  transition:
+    width 0.3s cubic-bezier(0.7, 0.3, 0.1, 1),
+    border-color 0.2s ease;
+  z-index: 11;
+  overflow: visible;
+  border-right: 1px solid var(--color-G40);
+  background: var(--color-G10);
+}
+
+.ant4-pc .ant4-drawer-static.ant4-drawer-hidden {
+  width: 0;
+  min-width: 0;
+  border-right-color: transparent;
+  background: transparent;
+}
+
+.ant4-pc .ant4-drawer-static-panel {
+  width: 240px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: var(--padding-xl) 0;
+  box-sizing: border-box;
+  background: var(--color-G10);
+  box-shadow: 1px 0 1px 0 rgba(0, 0, 0, 0.12);
+}
+
+.ant4-pc .ant4-drawer-static.ant4-drawer-hidden .ant4-drawer-static-panel {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ant4-pc .ant4-drawer-static .ant4-drawer-collapse {
+  position: absolute;
+  right: -10px;
+  top: 10px;
+  color: var(--color-G60);
+  width: 20px;
+  line-height: var(--line-height-xs);
+  text-align: center;
+  height: 20px;
+  border-radius: 50%;
+  background-color: var(--color-G0);
+  font-size: var(--font-size-xs);
+  box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.1);
+  transition: transform 0.3s;
+  transform: scale(0);
+  z-index: 12;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ant4-pc .ant4-drawer-static .ant4-drawer-collapse:hover {
+  background-color: var(--primary-color);
+  color: var(--color-G0);
+}
+
+.ant4-pc .ant4-drawer-static:not(.ant4-drawer-hidden):hover .ant4-drawer-collapse,
+.ant4-pc .ant4-drawer-static.ant4-drawer-hidden .ant4-drawer-collapse {
+  transform: scale(1);
+}
+
+.ant4-pc .ant4-drawer-static.ant4-drawer-hidden .ant4-drawer-collapse {
+  left: 8px;
+  right: unset;
+  transform: scale(1) rotate(180deg);
+}
+
+.ant4-pc .ant4-drawer-collapse-icon {
+  font-size: 14px;
+  line-height: 1;
+  font-weight: 600;
+}
+
+.ant4-pc .ant4-project-left .ant4-sidebar {
+  flex: 1;
+  min-height: 0;
+}
+
+/* --- Side menu (from side.menu/index.scss, minus drag/drop & popover ops) --- */
+
+.ant4-pc .ant4-sidebar {
+  width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.ant4-pc .ant4-sidebar-wrapper {
+  margin: 0;
+  width: 100%;
+  height: auto;
+  list-style: none;
+  padding: 0;
+}
+
+.ant4-pc .ant4-sidebar-menu {
+  font-size: var(--font-size-sm);
+  color: var(--text-color);
+  font-weight: var(--font-weight-medium);
+}
+
+.ant4-pc .ant4-sidebar-menu + .ant4-sidebar-menu {
+  margin-top: var(--margin-md);
+}
+
+.ant4-pc .ant4-sidebar-menu-wrapper {
+  padding: 0 var(--padding-xxl);
+  display: flex;
+  align-items: center;
+  width: var(--menu-width);
+  height: 40px;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+}
+
+.ant4-pc .ant4-sidebar-menu-wrapper .ant4-sidebar-menu-icon,
+.ant4-pc .ant4-sidebar-menu-wrapper .anticon.ant4-sidebar-menu-icon {
+  margin-right: var(--margin-lg);
+  font-size: var(--font-size-xl);
+}
+
+.ant4-pc .ant4-sidebar-menu-title {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  flex-shrink: 0;
+  width: 0;
+}
+
+.ant4-pc .ant4-sidebar-menu-txt {
+  margin-left: var(--margin-lg);
+  font-size: var(--font-size-xs);
+  text-align: right;
+}
+
+.ant4-pc .ant4-sidebar-menu-wrapper:hover {
+  background-color: var(--color-G30);
+}
+
+.ant4-pc .ant4-sidebar-menu-selected > .ant4-sidebar-menu-wrapper {
+  color: var(--primary-color);
+  background-color: var(--color-B20);
+}
+
+/* --- Operator bar second row --- */
+
+.ant4-pc .ant4-operator {
+  margin-bottom: 0;
+}
+
+.ant4-pc .ant4-operator-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--margin-sm);
+  padding: 0 var(--margin-xxl) var(--padding-md);
+}
+
+.ant4-pc .ant4-operator-bar-left,
+.ant4-pc .ant4-operator-bar-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--margin-sm);
+}
+
+.ant4-pc .ant4-operator-bar-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--padding-xxs);
+  padding: 0 var(--padding-md);
+  min-height: 30px;
+  font-size: var(--font-size-sm);
+  color: var(--text-color);
+  border-radius: var(--border-radius-sm);
+  cursor: default;
+  user-select: none;
+}
+
+.ant4-pc .ant4-operator-bar-item .anticon {
+  font-size: var(--font-size-md);
+  color: var(--text-secondary-color);
+}
+
+.ant4-pc .ant4-operator-bar-item:not(.ant4-disabled):hover {
+  background: var(--color-G20);
+  cursor: pointer;
+}
+
+.ant4-pc .ant4-disabled {
+  opacity: 0.55;
+  cursor: not-allowed !important;
+  pointer-events: none;
+}
+
+.ant4-pc button.ant4-operator-create-left.ant4-disabled,
+.ant4-pc button.ant4-operator-create-left:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Main column under chrome header */
+
+.ant4-pc.pc40-app-chrome .pc40-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-G0);
+  overflow: hidden;
+}
+
+.ant4-pc.pc40-app-chrome .pc40-app-shell-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}

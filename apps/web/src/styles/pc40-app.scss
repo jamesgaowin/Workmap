@@ -6,7 +6,6 @@ $pc40-border: #f0f0f0;
 $pc40-bg-page: #f0f2f5;
 $pc40-bg-panel: #fff;
 $pc40-bg-hover: #fafafa;
-$pc40-sider-width: 220px;
 
 .pc40-app-spin {
   min-height: 100vh;
@@ -14,72 +13,6 @@ $pc40-sider-width: 220px;
   align-items: center;
   justify-content: center;
   background: $pc40-bg-page;
-}
-
-.pc40-app-layout {
-  min-height: 100vh;
-}
-
-.pc40-sider {
-  background: $pc40-bg-panel !important;
-  border-right: 1px solid $pc40-border !important;
-  box-shadow: 1px 0 0 rgba(0, 0, 0, 0.04);
-}
-
-.pc40-sider-brand {
-  height: 48px;
-  display: flex;
-  align-items: center;
-  padding: 0 16px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid $pc40-border;
-  font-weight: 600;
-  font-size: 15px;
-  color: $pc40-text;
-  letter-spacing: -0.02em;
-}
-
-.pc40-sider-brand a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.pc40-sider-brand a:hover {
-  color: $pc40-brand;
-}
-
-.pc40-sider-menu.ant-menu-inline {
-  border-right: 0;
-}
-
-.pc40-main {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  background: $pc40-bg-page;
-}
-
-.pc40-topbar {
-  height: 48px;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  background: $pc40-bg-panel;
-  border-bottom: 1px solid $pc40-border;
-}
-
-.pc40-user-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 240px;
-}
-
-.pc40-user-trigger .pc40-user-email {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .pc40-content {

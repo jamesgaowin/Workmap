@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PlusOutlined, RightOutlined } from '@ant-design/icons';
+import { RightOutlined } from '@ant-design/icons';
 import { Form, Input, Modal, Spin, message } from 'antd';
+import { ProjectLeftRail, type ProjectMenuKey } from '@/components/pc40/ProjectLeftRail';
+import { ProjectOperatorBlock } from '@/components/pc40/ProjectOperatorBlock';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { createProjectWithBlueprint } from '@/lib/project-workflow';
 import { supabase } from '@/lib/supabase';
@@ -13,7 +15,15 @@ type ProjectRow = {
   created_at: string;
 };
 
-/** DOM/class names mirror saas-pc4.0 project page + list.view (flat list, `isNoGroup`). */
+const SECTION_TITLES: Record<ProjectMenuKey, string> = {
+  participating: 'Participating',
+  owned: 'Owned',
+  created: 'Created',
+  all: 'All projects',
+  archived: 'Archived',
+};
+
+/** DOM/classes mirror saas-pc4.0 project page + operate.bar + list.view (flat list). */
 export function ProjectListPage() {
   const navigate = useNavigate();
   const { session, workspaceId } = useWorkspace();
@@ -22,6 +32,11 @@ export function ProjectListPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [form] = Form.useForm<{ title: string; summary?: string }>();
+
+  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [menuKey, setMenuKey] = useState<ProjectMenuKey>('all');
+
+  const sectionTitle = useMemo(() => SECTION_TITLES[menuKey], [menuKey]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -67,23 +82,20 @@ export function ProjectListPage() {
 
   return (
     <div className="ant4-project">
+      <ProjectLeftRail
+        open={drawerOpen}
+        onToggleOpen={() => setDrawerOpen((v) => !v)}
+        selected={menuKey}
+        onSelect={setMenuKey}
+        archivedCount={0}
+      />
       <div className="ant4-project-wrapper">
         <div className="ant4-project-filter">
-          <div className="ant4-operator">
-            <div className="ant4-operator-header">
-              <div className="ant4-operator-title">All projects</div>
-              <div className="ant4-operator-create">
-                <button
-                  type="button"
-                  className="ant4-operator-create-left"
-                  onClick={() => setModalOpen(true)}
-                >
-                  <PlusOutlined />
-                  <span>New project</span>
-                </button>
-              </div>
-            </div>
-          </div>
+          <ProjectOperatorBlock
+            title={sectionTitle}
+            archivedView={menuKey === 'archived'}
+            onNewProject={() => setModalOpen(true)}
+          />
         </div>
 
         <div className="ant4-project-list">

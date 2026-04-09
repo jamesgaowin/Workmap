@@ -64,7 +64,7 @@
 
 ### REQ-WEB-UI-001 — Web 主壳与项目列表对标 saas-pc4.0（首阶段）
 
-- **描述**：登录后 **`apps/web`** 与 **`saas-pc4.0`** 的 **DOM/CSS 可追溯对齐**：主内容包在 **`.ant4-pc`** 内并加载 **legacy 同源 design tokens**（**`saas-pc4-theme-scope.scss`**，对应 `saas-pc4.0/src/assets/styles/theme.scss`）；**项目列表**使用与 legacy **`project/index.jsx` + `list.view`（不分组列表）** 相同的 **类名**：**`ant4-project`**、**`ant4-project-wrapper`**、**`ant4-project-filter`**、**`ant4-operator`**（顶栏标题 + 新建）、**`ant4-project-list`**、**`ant4-project-list-item`** / **`__wrapper`** / **`__info`** / **`__name`** / **`__extra`**（**76px** 行高），样式 **`saas-pc4-project-port.scss`** 标注移植自 **`project/index.scss`** 与 **`list.view/index.scss`**。应用壳层（侧栏 / 顶栏）仍用 **`pc40-app.scss`**；**项目详情**暂为 **`pc40-page` / `pc40-card-section`**（后续可继续贴 legacy 详情结构）。占位菜单（Tasks / Statistics）表示 PC 4.0 其余模块分期接入。
+- **描述**：登录后 **`apps/web`** 与 **`saas-pc4.0`** 的 **DOM/CSS 可追溯对齐**：根壳为 **`.ant4-pc.pc40-app-chrome`**，加载 **legacy 同源 tokens**（**`saas-pc4-theme-scope.scss`**）。**顶栏**使用与 **`layouts/header/index.jsx`** 一致的 **`ant4-header` / `ant4-header-left` / `ant4-header-nav` / `ant4-header-right`**（**`Pc40NavHeader`** + **`saas-pc4-app-shell.scss`**，背景 **`--nav-bg`**）。**项目列表页**在 **`ant4-project`** 下增加 **`ant4-drawer-static` + `ant4-project-left` + `ant4-sidebar-*`**（对应 **LeftDrawer + SideMenu + Archived**，**`ProjectLeftRail`**；侧栏筛选逻辑可后接）。**OperateBar 第二行**为 **`ant4-operator-bar` / `ant4-operator-bar-left` / `ant4-operator-bar-right` / `ant4-operator-bar-item`**（**`ProjectOperatorBlock`**；排序/分组/视图/搜索/筛选/More 现为占位 **`ant4-disabled`**）。列表主区仍为 **`ant4-project-wrapper` → `ant4-project-filter` → `ant4-project-list`**（**`saas-pc4-project-port.scss`** 注释对齐 **`project/index.scss` + `list.view`**）。**`pc40-app.scss`** 保留 **详情页 `pc40-page` / `pc40-card-section`** 与 **`pc40-content` / `pc40-app-shell-main`** 填充规则；**已移除**浅灰独立 **`Sider`**（主导航迁入顶栏，与 PC4 一致）。占位 **Tasks / Statistics** 仍在顶栏。
 - **验收**：代码审查可见 **`.ant4-*` 与 legacy 项目页对应关系**；列表行为：新建、点击进入详情；文案 **English**；`npm run typecheck` + `npm run build` 通过。
 - **来源**：`PROMPTS-LOG.md` 2026-04-08（登录后主壳对齐 PC 4.0）；2026-04-08（显性复用 ant4 结构条）。
 
@@ -86,6 +86,7 @@
 | 2026-04-08 | 新增 **REQ-ENG-001** 与 **`.cursor/rules/naming-conventions.mdc`**：代码命名以业务与可维护性为先，不迁就 legacy 标识符 | `PROMPTS-LOG.md` 命名规则条 |
 | 2026-04-08 | **REQ-AUTH-001** 与 **`apps/web`**：登录 SCSS/TS 去掉历史 **`antbim-*` / `antLoge`**，改为 **`aimlink-auth-shell`**、**`aimlink-login-panel`**、**`brand-mark.svg`**；命名规则补充「蚂蚁分工」前缀说明 | `PROMPTS-LOG.md` 去 ant 历史前缀条 |
 | 2026-04-08 | **REQ-WEB-UI-001** 加强：**`saas-pc4-theme-scope.scss`** + **`saas-pc4-project-port.scss`**；**`ProjectListPage`** 使用 **`ant4-project` / `ant4-project-list` / `ant4-operator`** 与 legacy 同源类名；**`AppLayout`** 内 **`ant4-pc`** 包裹 **`Outlet`** | `PROMPTS-LOG.md` 显性复用 PC4 条 |
+| 2026-04-08 | **REQ-WEB-UI-001**：**PC4 深色顶栏**（**`Pc40NavHeader`** + **`saas-pc4-app-shell.scss`**）、**项目左轨**（**`ProjectLeftRail`**）、**`ant4-operator-bar`**（**`ProjectOperatorBlock`**）；**`AppLayout`** 去独立浅色 **`Sider`** | `PROMPTS-LOG.md` 结构优先对齐条 |
 
 ---
 

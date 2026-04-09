@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import 'antd/dist/antd.css';
 import '@/styles/saas-pc4-theme-scope.scss';
+import '@/styles/saas-pc4-app-shell.scss';
 import '@/styles/saas-pc4-project-port.scss';
 import '@/styles/pc40-app.scss';
 import '@/index.css';

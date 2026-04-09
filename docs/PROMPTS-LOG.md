@@ -453,3 +453,25 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/styles/saas-pc4-theme-scope.scss`、`saas-pc4-project-port.scss`、`root.tsx`、`AppLayout.tsx`、`ProjectListPage.tsx`、`pc40-app.scss`、`README.md`。
 
 ---
+
+### 2026-04-08（结构优先：顶栏 + 项目左栏 + OperateBar 第二行）
+
+**用户原意 / 摘录**  
+- 结构和样式应**尽可能复用**，尤其是**通用组件**；部分功能模块会舍弃；**优先对齐**与 PC4 一致的**结构**。
+
+**Assistant（实现前）**  
+- 计划：在 **`apps/web`** 用与 **`saas-pc4.0`** 同源的 **`ant4-*`** 类名补齐 **全局深色顶栏**（`layouts/header`）、**项目页左侧轨**（`LeftDrawer` + `SideMenu` + Archived 静态 DOM）、**`operate.bar` 第二行**（`ant4-operator-bar`）；交互与数据可后置，侧栏筛选、工具栏操作暂占位或 **`ant4-disabled`**。去掉易与项目左栏重复的浅色 **`Ant Layout Sider`**。
+
+**Assistant（实现后）**  
+- **新增**：**`saas-pc4-app-shell.scss`**（顶栏、静态 `ant4-drawer`、侧栏、`ant4-operator-bar`）；**`Pc40NavHeader`**、**`ProjectLeftRail`**、**`ProjectOperatorBlock`**；**`root.tsx`** 引入 app-shell 样式。  
+- **修改**：**`AppLayout`** → **`ant4-pc pc40-app-chrome`** + **顶栏** + **`main.pc40-content`**，**移除 Sider**；**`ProjectListPage`** → **`ProjectLeftRail` + `ProjectOperatorBlock`** + 原列表；**`pc40-app.scss`** 删除已弃用侧栏/浅顶栏规则。  
+- **验证**：**`npm run typecheck`**、**`npm run build`** 通过。  
+- **残留**：列表数据**未**按侧栏 **Participating / Owned / …** 过滤；**Archived** 计数为 **0**；**顶栏 Tasks/Statistics** 仍为禁用占位。
+
+**关联 PRD**  
+- `docs/PRD.md` — **REQ-WEB-UI-001** 描述与变更记录。
+
+**关联**  
+- `apps/web/src/components/pc40/*`、`saas-pc4-app-shell.scss`、`AppLayout.tsx`、`ProjectListPage.tsx`、`pc40-app.scss`、`root.tsx`。
+
+---
