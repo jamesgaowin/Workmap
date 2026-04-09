@@ -188,3 +188,19 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/package.json`、`package-lock.json`、`README.md`。
 
 ---
+
+### 2026-04-09（Cloudflare 部署成功但白屏）
+
+**用户原意 / 摘录**  
+构建已通过，但**访问白屏**。
+
+**实现摘要（代码）**  
+- **实现前**：生产构建若未注入 **`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`**，仍加载含空配置的 Supabase 与整棵 React 树，易在运行时静默失败；子路径亦可能未回退 **`index.html`**。  
+- **实现后**：**`main.tsx`** 在生产且缺少上述变量时**不**动态加载应用，仅展示英文 **Configuration required** 说明（需在 Pages **构建时**配置环境变量）；否则 **`import('./root')`** 再挂载。**`ErrorBoundary`** 包裹 **`App`**。**`public/_redirects`**：`/* /index.html 200` 供 SPA 路由。文档：**根 `README.md`**、**`apps/web/README.md`** 写明 Cloudflare 环境变量与构建时注入。  
+- **验证**：本地 **`npm run build`** / **`npm run typecheck`**；**`dist/_redirects`** 存在。  
+- **残留**：若白屏由 Cloudflare **Rocket Loader / Auto Minify** 破坏 JS，需在 Dashboard 关闭；用户需在 Pages 为 **Production 与 Preview** 同时配置变量并**重新部署**。
+
+**关联**  
+- `apps/web/src/main.tsx`、`root.tsx`、`components/ErrorBoundary.tsx`、`public/_redirects`、`README.md`、`apps/web/README.md`。
+
+---

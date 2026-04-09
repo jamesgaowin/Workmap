@@ -28,6 +28,15 @@ After login, **`/app`** redirects to **`/app/projects`**. Flow (aligned with leg
 
 Apply migration **`20260409140000_workspace_default_blueprint_project_lead.sql`** so each workspace gets the default **Open → Done** blueprint (new workspaces via trigger; existing workspaces backfilled).
 
+## Environment variables
+
+| Variable | When |
+|----------|------|
+| `VITE_SUPABASE_URL` | **Build time** (Vite embeds into the bundle) |
+| `VITE_SUPABASE_ANON_KEY` | **Build time** |
+
+**Cloudflare Pages:** add both in **Settings → Environment variables** for **Production** and **Preview**, then redeploy. Without them, production shows an on-page “Configuration required” notice instead of the app.
+
 ## Run
 
 ```bash
@@ -36,6 +45,8 @@ cp .env.example .env
 npm install
 npm run dev
 ```
+
+From the **monorepo root**, use `npm run dev` (workspace) or `npm run dev -w @aimlink/web`.
 
 ## Build (e.g. Cloudflare Pages)
 

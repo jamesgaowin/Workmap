@@ -19,6 +19,8 @@ Do **not** leave the build running only in `apps/web` without either setting **R
 
 **Rollup on Linux (Pages):** `apps/web` declares **`@rollup/rollup-linux-x64-gnu`** under `optionalDependencies` so `npm ci` on Cloudflare’s Linux builders still installs Rollup’s native binary (npm workspaces can otherwise omit it; see [npm/cli#4828](https://github.com/npm/cli/issues/4828)).
 
+**Supabase env at build time:** Set **`VITE_SUPABASE_URL`** and **`VITE_SUPABASE_ANON_KEY`** under **Settings → Environment variables** for both **Production** and **Preview**. Vite inlines `VITE_*` during **`npm run build`**; if they are missing, the deployed site shows a configuration message instead of a blank page.
+
 ## Documentation
 
 | Document | Purpose |
