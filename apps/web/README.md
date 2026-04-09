@@ -30,6 +30,8 @@ Google Cloud **Authorized redirect URIs** still list only **`https://<project-re
 
 ## Signed-in app (`/app`)
 
+**PC 4.0 UI parity (traceable reuse)** — logged-in routes render inside **`.ant4-pc`** (see `AppLayout`). Theme CSS variables are copied from **`saas-pc4.0/src/assets/styles/theme.scss`** (`saas-pc4-theme-scope.scss`). The project list uses the same **class names** as legacy **`saas-pc4.0/src/pages/project/`** (`ant4-project`, `ant4-project-list`, `ant4-project-list-item`, …) with styles in **`saas-pc4-project-port.scss`** (ported from `project/index.scss` + `list.view/index.scss`). This is intentional so diffs against the old repo are meaningful; full feature parity (filters, grouping, board/table views, etc.) is not in scope for the first web iteration.
+
 After login, **`/app`** redirects to **`/app/projects`**. Flow (aligned with legacy **create project → roster → assign**):
 
 1. **New project** — creates a `projects` row, links the workspace **general** task blueprint (`internal_code = general`), and grants the creator **owner** on `project_access_grants` (DB trigger).

@@ -434,3 +434,22 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/assets/home/brand-mark.svg`、`apps/web/src/pages/OverseasLoginPanel.tsx`、`SignInPage.tsx`、`src/styles/login-*.scss`、`overseas-form-native.scss`、`pc40-app.scss`。
 
 ---
+
+### 2026-04-08（界面与功能与交代复用差距大；显性对齐 saas-pc4.0 DOM/CSS）
+
+**用户原意 / 摘录**  
+- **软件界面和功能**，跟之前交代复用的**差距巨大**，完全是**另行设计**的，**毫无复用痕迹**。
+
+**实现摘要（代码）**  
+- **根因说明**：此前 **`pc40-*`** 为「观感近似」的自写 BEM，**类名与 legacy 不一致**，审查时无法对照 **`saas-pc4.0`**；且 **未迁入** PC4 **CSS 变量**（`--color-G*`、`--padding-*` 等），故视觉上仍像新设计。  
+- **实现后**：新增 **`apps/web/src/styles/saas-pc4-theme-scope.scss`**（自 **`saas-pc4.0/src/assets/styles/theme.scss`** 复制 **`.ant4-pc`** 变量块）；新增 **`saas-pc4-project-port.scss`**（自 **`project/index.scss`**、**`list.view/index.scss`** 移植 **`ant4-project` / `ant4-project-list` / `ant4-operator`** 等规则，注释标明源路径）；**`root.tsx`** 于 **`antd.css`** 之后加载上述两份 + 保留 **`pc40-app.scss`** 壳层；**`AppLayout`** 用 **`<div className="ant4-pc pc40-app-shell-main">`** 包裹 **`Outlet`**；**`ProjectListPage`** 改为与 legacy **不分组列表**（`isNoGroup`）一致的 **DOM**：**`ant4-project` → `ant4-project-wrapper` → `ant4-project-filter`（`ant4-operator` 顶栏 + 新建）→ `ant4-project-list` → `ant4-project-list-item`（76px 行）**；**`pc40-content`** 改为 flex 填满主列。  
+- **功能边界**：仍为 v2 **最小闭环**（列表/详情/成员/任务），**未**实现 legacy **OperateBar** 全量（排序/分组/视图切换/筛选/导出等）——后续按 REQ 分期接 **`ant4-operator-bar`** 等。  
+- **验证**：**`npm run typecheck`**、**`npm run build`** 通过。  
+
+**关联 PRD**  
+- `docs/PRD.md` — **REQ-WEB-UI-001** 修订、变更记录。
+
+**关联**  
+- `apps/web/src/styles/saas-pc4-theme-scope.scss`、`saas-pc4-project-port.scss`、`root.tsx`、`AppLayout.tsx`、`ProjectListPage.tsx`、`pc40-app.scss`、`README.md`。
+
+---

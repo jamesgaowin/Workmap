@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RightOutlined } from '@ant-design/icons';
-import { Button, Collapse, Form, Input, Modal, Spin, message } from 'antd';
+import { PlusOutlined, RightOutlined } from '@ant-design/icons';
+import { Form, Input, Modal, Spin, message } from 'antd';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { createProjectWithBlueprint } from '@/lib/project-workflow';
 import { supabase } from '@/lib/supabase';
-
-const { Panel } = Collapse;
 
 type ProjectRow = {
   id: string;
@@ -15,6 +13,7 @@ type ProjectRow = {
   created_at: string;
 };
 
+/** DOM/class names mirror saas-pc4.0 project page + list.view (flat list, `isNoGroup`). */
 export function ProjectListPage() {
   const navigate = useNavigate();
   const { session, workspaceId } = useWorkspace();
@@ -67,59 +66,61 @@ export function ProjectListPage() {
   };
 
   return (
-    <div className="pc40-project">
-      <div className="pc40-project-filter">
-        <span className="pc40-project-filter__title">Projects</span>
-        <Button type="primary" onClick={() => setModalOpen(true)}>
-          New project
-        </Button>
-      </div>
+    <div className="ant4-project">
+      <div className="ant4-project-wrapper">
+        <div className="ant4-project-filter">
+          <div className="ant4-operator">
+            <div className="ant4-operator-header">
+              <div className="ant4-operator-title">All projects</div>
+              <div className="ant4-operator-create">
+                <button
+                  type="button"
+                  className="ant4-operator-create-left"
+                  onClick={() => setModalOpen(true)}
+                >
+                  <PlusOutlined />
+                  <span>New project</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
 
-      <div className="pc40-project-wrapper">
-        <Spin spinning={loading}>
-          <Collapse bordered={false} defaultActiveKey={['all']} className="pc40-project-collapse">
-            <Panel
-              key="all"
-              header={
-                <span className="pc40-collapse-head">
-                  <span>All projects</span>
-                  <span className="pc40-count-badge">{rows.length}</span>
-                </span>
-              }
-            >
+        <div className="ant4-project-list">
+          <Spin spinning={loading} wrapperClassName="ant4-project-list-spin" size="large">
+            <div className="ant4-project-list-wrapper">
               {rows.length === 0 && !loading ? (
-                <div className="pc40-list-empty">No projects yet. Create one to get started.</div>
+                <div className="ant4-project-list-empty">No projects yet. Create one to get started.</div>
               ) : (
                 rows.map((r) => (
-                  <div
-                    key={r.id}
-                    className="pc40-list-item"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => navigate(`/app/projects/${r.id}`)}
-                    onKeyDown={(ev) => {
-                      if (ev.key === 'Enter' || ev.key === ' ') {
-                        ev.preventDefault();
-                        navigate(`/app/projects/${r.id}`);
-                      }
-                    }}
-                  >
-                    <div className="pc40-list-item__row">
-                      <div className="pc40-list-item__body">
-                        <div className="pc40-list-item__name">{r.title}</div>
-                        <div className="pc40-list-item__meta">
+                  <div key={r.id} className="ant4-project-list-item">
+                    <div
+                      className="ant4-project-list-item__wrapper"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => navigate(`/app/projects/${r.id}`)}
+                      onKeyDown={(ev) => {
+                        if (ev.key === 'Enter' || ev.key === ' ') {
+                          ev.preventDefault();
+                          navigate(`/app/projects/${r.id}`);
+                        }
+                      }}
+                    >
+                      <div className="ant4-project-list-item__info">
+                        <div className="ant4-project-list-item__name ant4-ellipsis">{r.title}</div>
+                        <div className="ant4-project-list-item__extra">
                           <span>{r.summary?.trim() ? r.summary : '—'}</span>
                           <span>{new Date(r.created_at).toLocaleString()}</span>
                         </div>
                       </div>
-                      <RightOutlined className="pc40-list-item__chev" />
+                      <RightOutlined className="ant4-project-list-item__trail-icon" aria-hidden />
                     </div>
                   </div>
                 ))
               )}
-            </Panel>
-          </Collapse>
-        </Spin>
+            </div>
+          </Spin>
+        </div>
       </div>
 
       <Modal

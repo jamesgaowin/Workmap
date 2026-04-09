@@ -175,7 +175,9 @@ export function AppLayout() {
               </Dropdown>
             </div>
             <Content className="pc40-content">
-              <Outlet />
+              <div className="ant4-pc pc40-app-shell-main">
+                <Outlet />
+              </div>
             </Content>
           </Layout>
         </Layout>

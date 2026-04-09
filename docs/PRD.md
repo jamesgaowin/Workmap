@@ -64,9 +64,9 @@
 
 ### REQ-WEB-UI-001 — Web 主壳与项目列表对标 saas-pc4.0（首阶段）
 
-- **描述**：登录后 **`apps/web`** 的**布局与交互范式**以 **`saas-pc4.0`**（`ant4-project` / 项目列表折叠分组 + 行式列表等）为参照：**左侧 Sider + Menu**、主区 **`#f0f2f5` 底 + 顶栏用户区 + 白底内容卡片**；**项目列表**采用 **`Collapse` 分组标题 + 数量徽标 + 约 76px 行高**的可点击行进入详情；**项目详情**使用 **`pc40-page` / `pc40-card-section`** 区块；占位菜单项（Tasks / Statistics）可 disabled 表示后续 PC 4.0 能力分期接入。样式集中于 **`apps/web/src/styles/pc40-app.scss`**，在 **`root.tsx`** 于 `antd.css` 之后加载。
-- **验收**：登录后视觉与 legacy PC 4.0 **壳层与列表**无明显「营销站 / Tailwind 默认壳」割裂；产品文案 **English**；`npm run typecheck` + `npm run build` 通过。
-- **来源**：`PROMPTS-LOG.md` 2026-04-08（登录后主壳对齐 PC 4.0）。
+- **描述**：登录后 **`apps/web`** 与 **`saas-pc4.0`** 的 **DOM/CSS 可追溯对齐**：主内容包在 **`.ant4-pc`** 内并加载 **legacy 同源 design tokens**（**`saas-pc4-theme-scope.scss`**，对应 `saas-pc4.0/src/assets/styles/theme.scss`）；**项目列表**使用与 legacy **`project/index.jsx` + `list.view`（不分组列表）** 相同的 **类名**：**`ant4-project`**、**`ant4-project-wrapper`**、**`ant4-project-filter`**、**`ant4-operator`**（顶栏标题 + 新建）、**`ant4-project-list`**、**`ant4-project-list-item`** / **`__wrapper`** / **`__info`** / **`__name`** / **`__extra`**（**76px** 行高），样式 **`saas-pc4-project-port.scss`** 标注移植自 **`project/index.scss`** 与 **`list.view/index.scss`**。应用壳层（侧栏 / 顶栏）仍用 **`pc40-app.scss`**；**项目详情**暂为 **`pc40-page` / `pc40-card-section`**（后续可继续贴 legacy 详情结构）。占位菜单（Tasks / Statistics）表示 PC 4.0 其余模块分期接入。
+- **验收**：代码审查可见 **`.ant4-*` 与 legacy 项目页对应关系**；列表行为：新建、点击进入详情；文案 **English**；`npm run typecheck` + `npm run build` 通过。
+- **来源**：`PROMPTS-LOG.md` 2026-04-08（登录后主壳对齐 PC 4.0）；2026-04-08（显性复用 ant4 结构条）。
 
 ---
 
@@ -85,6 +85,7 @@
 | 2026-04-08 | 新增 **REQ-WEB-UI-001**；**`pc40-app.scss`** + **`AppLayout`** 侧栏顶栏 + **`ProjectListPage`** 折叠列表行 + **`ProjectDetailPage`** 卡片区块；**`root.tsx`** 全局引入 PC40 样式 | `PROMPTS-LOG.md` 登录后 UI 对齐 PC 4.0 |
 | 2026-04-08 | 新增 **REQ-ENG-001** 与 **`.cursor/rules/naming-conventions.mdc`**：代码命名以业务与可维护性为先，不迁就 legacy 标识符 | `PROMPTS-LOG.md` 命名规则条 |
 | 2026-04-08 | **REQ-AUTH-001** 与 **`apps/web`**：登录 SCSS/TS 去掉历史 **`antbim-*` / `antLoge`**，改为 **`aimlink-auth-shell`**、**`aimlink-login-panel`**、**`brand-mark.svg`**；命名规则补充「蚂蚁分工」前缀说明 | `PROMPTS-LOG.md` 去 ant 历史前缀条 |
+| 2026-04-08 | **REQ-WEB-UI-001** 加强：**`saas-pc4-theme-scope.scss`** + **`saas-pc4-project-port.scss`**；**`ProjectListPage`** 使用 **`ant4-project` / `ant4-project-list` / `ant4-operator`** 与 legacy 同源类名；**`AppLayout`** 内 **`ant4-pc`** 包裹 **`Outlet`** | `PROMPTS-LOG.md` 显性复用 PC4 条 |
 
 ---
 

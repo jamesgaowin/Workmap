@@ -84,136 +84,19 @@ $pc40-sider-width: 220px;
 
 .pc40-content {
   flex: 1;
-  padding: 16px 16px 24px;
-  overflow: auto;
-}
-
-// --- Project shell (legacy PC project list density) ---
-.pc40-project {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-}
-
-.pc40-project-filter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding-bottom: 12px;
-}
-
-.pc40-project-filter__title {
-  font-size: 16px;
-  font-weight: 500;
-  color: $pc40-text;
-}
-
-.pc40-project-wrapper {
-  flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: $pc40-bg-panel;
-  border: 1px solid $pc40-border;
-  border-radius: 2px;
+  padding: 0;
+  overflow: hidden;
 }
 
-.pc40-project-collapse.ant-collapse-borderless {
-  background: $pc40-bg-panel;
-}
-
-.pc40-project-collapse .ant-collapse-item > .ant-collapse-header {
-  display: flex;
-  align-items: center;
-  padding: 16px 20px;
-  border-bottom: 1px solid $pc40-border;
-}
-
-.pc40-project-collapse .ant-collapse-arrow {
-  color: rgba(0, 0, 0, 0.45) !important;
-}
-
-.pc40-project-collapse .ant-collapse-content-box {
-  padding: 0 !important;
-}
-
-.pc40-collapse-head {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  color: $pc40-text;
-  font-weight: 500;
-  font-size: 14px;
-}
-
-.pc40-count-badge {
-  min-width: 20px;
-  height: 16px;
-  line-height: 16px;
-  padding: 0 8px;
-  font-size: 12px;
-  border-radius: 2px;
-  background: #f5f5f5;
-  color: $pc40-text-secondary;
-}
-
-.pc40-list-empty {
-  padding: 48px 24px;
-  text-align: center;
-  color: $pc40-text-secondary;
-  font-size: 14px;
-}
-
-.pc40-list-item {
-  background: $pc40-bg-panel;
-  padding: 0 24px;
-  border-bottom: 1px solid $pc40-border;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.pc40-list-item:hover {
-  background: $pc40-bg-hover;
-}
-
-.pc40-list-item__row {
-  min-height: 76px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.pc40-list-item__body {
+/** Fills main column; children (e.g. `.ant4-project`) use saas-pc4.0 layout tokens under `.ant4-pc`. */
+.pc40-app-shell-main {
   flex: 1;
-  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 6px;
-}
-
-.pc40-list-item__name {
-  font-size: 14px;
-  font-weight: 500;
-  color: $pc40-text;
-  line-height: 1.35;
-}
-
-.pc40-list-item__meta {
-  font-size: 12px;
-  color: $pc40-text-secondary;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-.pc40-list-item__chev {
-  color: $pc40-text-secondary;
-  font-size: 12px;
 }
 
 // --- Project detail ---

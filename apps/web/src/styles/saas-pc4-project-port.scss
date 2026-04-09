@@ -1,0 +1,221 @@
+// Fill app shell column (flex parent: `.pc40-app-shell-main`).
+.ant4-pc .ant4-project {
+  flex: 1;
+  min-height: 0;
+}
+
+// Ported from aim.link/saas-pc4.0 (structural parity for Web v2):
+// - src/pages/project/index.scss  → .ant4-project
+// - src/pages/project/list.view/index.scss → .ant4-project-list (list + row; simplified)
+// - src/pages/project/operate.bar/index.jsx structure → .ant4-operator (header row only)
+//
+// Requires parent `.ant4-pc` for CSS variables (saas-pc4-theme-scope.scss).
+
+$color-G20: #f0f0f0;
+$prefix: ant4-project-list;
+
+// --- project/index.scss (ant4-project) ---
+.ant4-project {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  position: relative;
+
+  &-left {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+
+    .ant4-sidebar {
+      flex: 1;
+    }
+  }
+
+  &-filter {
+    padding-bottom: var(--padding-md);
+  }
+
+  &-wrapper {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .ant4-operator-create {
+    > div {
+      height: 100%;
+    }
+
+    &-left {
+      border-radius: var(--border-radius-sm);
+    }
+  }
+
+  &-refresh {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: var(--margin-md);
+    height: 32px;
+
+    .anticon {
+      font-size: var(--font-size-md);
+
+      :hover {
+        color: var(--color-B50);
+      }
+    }
+
+    &-tip {
+      margin-left: var(--margin-xxs);
+    }
+  }
+
+  &-refresh[data-border='show'] {
+    border-bottom: 1px solid $color-G20;
+  }
+}
+
+// --- operate.bar: header row (simplified; full bar is much larger in legacy) ---
+.ant4-pc .ant4-operator {
+  &-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 26px var(--margin-xxl) 0;
+    padding-bottom: var(--padding-md);
+  }
+
+  &-title {
+    flex: 1;
+    font-size: var(--font-size-xxl);
+    font-family: 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-weight: var(--font-weight-medium);
+    color: var(--color-G70);
+  }
+
+  &-create {
+    display: flex;
+    align-items: center;
+  }
+
+  &-create-left {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--padding-xxs);
+    height: 32px;
+    padding: 0 var(--padding-lg);
+    background: var(--primary-color);
+    color: var(--color-G0);
+    font-size: var(--font-size-sm);
+    border: none;
+    border-radius: var(--border-radius-sm);
+    cursor: pointer;
+    line-height: 1;
+
+    .anticon {
+      font-size: 14px;
+      color: var(--color-G0);
+    }
+
+    &:hover {
+      background: var(--primary-color-hover);
+    }
+  }
+}
+
+// --- list.view/index.scss (ant4-project-list): flat list path (legacy `isNoGroup` maps rows directly).
+.#{$prefix} {
+  margin: 0 var(--margin-xs);
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+
+  &-spin {
+    height: 100%;
+
+    .ant-spin-container {
+      height: 100%;
+    }
+  }
+}
+
+.#{$prefix}-wrapper {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: var(--padding-md);
+}
+
+.#{$prefix}-item {
+  min-width: 100%;
+  padding: 0 var(--padding-xxl);
+  background: var(--color-G0);
+
+  &:hover {
+    background: var(--color-G10);
+  }
+}
+
+.#{$prefix}-item__wrapper {
+  height: 76px;
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 100%;
+  width: fit-content;
+  border-bottom: solid 1px var(--color-G40);
+}
+
+.#{$prefix}-item__info {
+  width: 0;
+  min-width: 100px;
+  margin-left: var(--margin-xl);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  flex: 1;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.#{$prefix}-item__name {
+  font-size: var(--font-size-sm);
+  color: var(--text-color);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-sm);
+}
+
+.#{$prefix}-item__extra {
+  display: flex;
+  align-items: center;
+  margin-top: var(--margin-sm);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary-color);
+
+  span {
+    white-space: nowrap;
+  }
+
+  > span + span {
+    margin-left: var(--margin-xl);
+  }
+}
+
+.#{$prefix}-item__trail-icon {
+  margin-left: var(--margin-md);
+  margin-right: var(--margin-sm);
+  color: var(--text-tertiary-color);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.#{$prefix}-empty {
+  padding: 48px var(--padding-xxl);
+  text-align: center;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary-color);
+}
