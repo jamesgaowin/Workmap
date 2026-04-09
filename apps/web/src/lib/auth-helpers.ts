@@ -86,13 +86,35 @@ export async function ensureDefaultWorkspace(userId: string): Promise<void> {
       return;
     }
 
-    const { data: workspaceId, error: rpcError } = await supabase.rpc('create_personal_workspace');
+    let newWorkspaceId: string;
 
-    if (rpcError || !workspaceId) {
-      throw new Error(rpcError?.message ?? 'Could not create workspace.');
+    const rpc = await supabase.rpc('create_personal_workspace');
+    const rpcMsg = rpc.error?.message ?? '';
+    const rpcMissing =
+      rpcMsg.includes('Could not find the function') ||
+      rpcMsg.includes('schema cache') ||
+      rpc.error?.code === 'PGRST202';
+
+    if (!rpc.error && rpc.data) {
+      newWorkspaceId = rpc.data as string;
+    } else if (rpcMissing) {
+      const { data: row, error: insErr } = await supabase
+        .from('workspaces')
+        .insert({ name: 'My workspace', created_by_user_id: userId })
+        .select('id')
+        .single();
+      if (insErr || !row?.id) {
+        throw new Error(
+          insErr?.message ??
+            'Could not create workspace. Apply migration 20260410120000_create_personal_workspace_rpc.sql in the Supabase SQL Editor (see supabase/README.md), then retry.',
+        );
+      }
+      newWorkspaceId = row.id;
+    } else {
+      throw new Error(rpc.error?.message ?? 'Could not create workspace.');
     }
 
-    await setUserDefaultWorkspace(userId, workspaceId as string);
+    await setUserDefaultWorkspace(userId, newWorkspaceId);
   };
 
   const p = run().finally(() => {

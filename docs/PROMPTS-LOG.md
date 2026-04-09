@@ -333,6 +333,22 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 
 ---
 
+### 2026-04-10（Could not find create_personal_workspace in schema cache）
+
+**用户原意 / 摘录**  
+- **`Could not find the function public.create_personal_workspace without parameters in the schema cache`**。
+
+**实现摘要（代码）**  
+- **根因**：Supabase **PostgREST** 仅暴露已存在于数据库的 RPC；远程项目**未执行**迁移 **`20260410120000_create_personal_workspace_rpc.sql`**（或刚执行、缓存未刷新）时出现该文案。  
+- **实现后**：**`auth-helpers.ts`** 在识别 RPC 缺失（**PGRST202** / 文案含 **Could not find the function** / **schema cache**）时**回退**为客户端 **`workspaces` insert**（与迁移前行为一致）；否则仍走 RPC。**`supabase/README.md`** 写明必跑迁移与 Dashboard SQL 路径。  
+- **验证**：**`npm run typecheck`**。  
+- **残留**：仍应在生产库执行该迁移；回退在部分 RLS/会话边界下可能再次失败，以 RPC 为准。
+
+**关联**  
+- `apps/web/src/lib/auth-helpers.ts`、`supabase/README.md`。
+
+---
+
 ### 2026-04-10（生产域名 appv2.aim.link → Cloudflare Pages）
 
 **用户原意 / 摘录**  
