@@ -21,7 +21,37 @@ export async function resendSignupConfirmation(email: string): Promise<{ error: 
 
 const ensureWorkspaceInFlight = new Map<string, Promise<void>>();
 
-/** First-time users: create a personal workspace when they have no memberships and no default_workspace_id. */
+/** Persist default workspace whether the profile row already exists (trigger-created or legacy) or not. */
+async function setUserDefaultWorkspace(userId: string, workspaceId: string): Promise<void> {
+  const { data: existing, error: selErr } = await supabase
+    .from('user_profiles')
+    .select('id')
+    .eq('id', userId)
+    .maybeSingle();
+
+  if (selErr) throw new Error(selErr.message);
+
+  if (existing) {
+    const { error } = await supabase
+      .from('user_profiles')
+      .update({ default_workspace_id: workspaceId })
+      .eq('id', userId);
+    if (error) throw new Error(error.message);
+    return;
+  }
+
+  const { error } = await supabase.from('user_profiles').insert({
+    id: userId,
+    default_workspace_id: workspaceId,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Ensures `user_profiles.default_workspace_id` is set:
+ * - reuse an existing membership's workspace (invited users with null default), or
+ * - create a personal workspace when the user has no memberships.
+ */
 export async function ensureDefaultWorkspace(userId: string): Promise<void> {
   const pending = ensureWorkspaceInFlight.get(userId);
   if (pending) return pending;
@@ -33,14 +63,22 @@ export async function ensureDefaultWorkspace(userId: string): Promise<void> {
       .eq('id', userId)
       .maybeSingle();
 
-    if (profileError || profile?.default_workspace_id) return;
+    if (profileError) throw new Error(profileError.message);
+    if (profile?.default_workspace_id) return;
 
-    const { count, error: countError } = await supabase
+    const { data: membership, error: memErr } = await supabase
       .from('workspace_memberships')
-      .select('*', { count: 'exact', head: true })
-      .eq('member_user_id', userId);
+      .select('workspace_id')
+      .eq('member_user_id', userId)
+      .order('joined_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
 
-    if (countError || (count ?? 0) > 0) return;
+    if (memErr) throw new Error(memErr.message);
+    if (membership?.workspace_id) {
+      await setUserDefaultWorkspace(userId, membership.workspace_id);
+      return;
+    }
 
     const { data: workspace, error: insertError } = await supabase
       .from('workspaces')
@@ -49,16 +87,10 @@ export async function ensureDefaultWorkspace(userId: string): Promise<void> {
       .single();
 
     if (insertError || !workspace?.id) {
-      console.warn('[ensureDefaultWorkspace] workspace insert', insertError);
-      return;
+      throw new Error(insertError?.message ?? 'Could not create workspace.');
     }
 
-    const { error: updateError } = await supabase
-      .from('user_profiles')
-      .update({ default_workspace_id: workspace.id })
-      .eq('id', userId);
-
-    if (updateError) console.warn('[ensureDefaultWorkspace] profile update', updateError);
+    await setUserDefaultWorkspace(userId, workspace.id);
   };
 
   const p = run().finally(() => {

@@ -252,3 +252,19 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/main.tsx`、`apps/web/vite.config.ts`、`scripts/log-build-env.mjs`、`README.md`、`apps/web/README.md`。
 
 ---
+
+### 2026-04-09（生产：No default workspace）
+
+**用户原意 / 摘录**  
+- 截图：已进入应用但红字 **No default workspace. Try signing out and back in.**  
+
+**实现摘要（代码）**  
+- **根因**：**`ensureDefaultWorkspace`** 在 **`workspace_memberships` 已有行**（或历史数据）但 **`default_workspace_id` 为空** 时直接 **return**，从不回填；另若 **`user_profiles` 无行**，仅 **`update`** 会 0 行成功且无报错，导致仍为无默认工作区。  
+- **实现后**：**`auth-helpers.ts`** — 无默认时优先取用户**最早加入**的一条 **`workspace_memberships.workspace_id`** 并 **`setUserDefaultWorkspace`**；若无成员资格再 **insert workspace**；**`setUserDefaultWorkspace`** 在 profile 不存在时 **insert**，存在则 **update**；创建/更新失败 **throw** 以便 **`AppLayout`** 显示具体错误而非笼统提示。  
+- **验证**：**`npm run typecheck`**。  
+- **残留**：若 RLS/DB 拒绝写入，用户会看到 Supabase 错误信息；需对照策略与迁移。
+
+**关联**  
+- `apps/web/src/lib/auth-helpers.ts`、`apps/web/src/components/AppLayout.tsx`。
+
+---
