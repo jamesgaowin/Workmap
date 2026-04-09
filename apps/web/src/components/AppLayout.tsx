@@ -1,20 +1,30 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom';
-import { ConfigProvider, Layout, Spin } from 'antd';
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  AppstoreOutlined,
+  BarChartOutlined,
+  LogoutOutlined,
+  ProjectOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
+import { ConfigProvider, Dropdown, Layout, Menu, Spin } from 'antd';
 import enUS from 'antd/es/locale/en_US';
 import type { Session } from '@supabase/supabase-js';
 import { WorkspaceProvider } from '@/context/WorkspaceContext';
 import { ensureDefaultWorkspace } from '@/lib/auth-helpers';
 import { supabase } from '@/lib/supabase';
 
-const { Header, Content } = Layout;
+const { Sider, Content } = Layout;
 
 export function AppLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [session, setSession] = useState<Session | null>(null);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const selectedNavKey = location.pathname.startsWith('/app/projects') ? 'projects' : 'projects';
 
   const refreshWorkspace = useCallback(async (s: Session) => {
     await ensureDefaultWorkspace(s.user.id);
@@ -88,7 +98,7 @@ export function AppLayout() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-neutral-100">
+      <div className="pc40-app-spin">
         <Spin size="large" />
       </div>
     );
@@ -116,32 +126,58 @@ export function AppLayout() {
   return (
     <ConfigProvider locale={enUS}>
       <WorkspaceProvider value={{ session, workspaceId, refreshWorkspace: () => refreshWorkspace(session) }}>
-        <Layout className="min-h-screen bg-neutral-100">
-          <Header className="flex h-14 items-center justify-between bg-white px-4 shadow-sm">
-            <div className="flex items-center gap-6">
-              <Link to="/app/projects" className="text-base font-medium text-neutral-900 hover:text-brand">
-                aim.link
-              </Link>
-              <Link to="/app/projects" className="text-sm text-neutral-600 hover:text-brand">
+        <Layout className="pc40-app-layout">
+          <Sider width={220} theme="light" className="pc40-sider" breakpoint="lg" collapsedWidth={0}>
+            <div className="pc40-sider-brand">
+              <Link to="/app/projects">aim.link</Link>
+            </div>
+            <Menu
+              mode="inline"
+              selectedKeys={[selectedNavKey]}
+              className="pc40-sider-menu"
+              onClick={({ key }) => {
+                if (key === 'projects') navigate('/app/projects');
+              }}
+            >
+              <Menu.Item key="projects" icon={<ProjectOutlined />}>
                 Projects
-              </Link>
-            </div>
-            <div className="flex items-center gap-4">
-              <span className="max-w-[200px] truncate text-sm text-neutral-600">
-                {session.user.email ?? session.user.id}
-              </span>
-              <button
-                type="button"
-                onClick={signOut}
-                className="rounded border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-800 hover:bg-neutral-50"
+              </Menu.Item>
+              <Menu.Item key="tasks" icon={<AppstoreOutlined />} disabled title="Planned parity with PC 4.0 task views">
+                Tasks
+              </Menu.Item>
+              <Menu.Item key="stats" icon={<BarChartOutlined />} disabled title="Planned parity with PC 4.0 statistics">
+                Statistics
+              </Menu.Item>
+            </Menu>
+          </Sider>
+          <Layout className="pc40-main">
+            <div className="pc40-topbar">
+              <Dropdown
+                overlay={
+                  <Menu
+                    onClick={({ key, domEvent }) => {
+                      domEvent?.preventDefault();
+                      if (key === 'logout') void signOut();
+                    }}
+                  >
+                    <Menu.Item key="logout" icon={<LogoutOutlined />}>
+                      Sign out
+                    </Menu.Item>
+                  </Menu>
+                }
+                placement="bottomRight"
+                trigger={['click']}
               >
-                Sign out
-              </button>
+                <button type="button" className="pc40-user-trigger ant-btn ant-btn-link">
+                  <UserOutlined />
+                  <span className="pc40-user-email">{session.user.email ?? session.user.id}</span>
+                </button>
+              </Dropdown>
             </div>
-          </Header>
-          <Content className="p-6">
-            <Outlet />
-          </Content>
+            <Content className="pc40-content">
+              <Outlet />
+            </Content>
+          </Layout>
         </Layout>
       </WorkspaceProvider>
     </ConfigProvider>

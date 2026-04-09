@@ -380,3 +380,22 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/README.md`。
 
 ---
+
+### 2026-04-08（登录后主壳 / 项目 UI 对齐 saas-pc4.0）
+
+**用户原意 / 摘录**  
+- 登录已成功，但 **UI 和交互与 PC 4.0 完全不一样**，需**充分复用原项目的交互和 UI 方案**。
+
+**实现摘要（代码）**  
+- **实现前**：主区偏 Tailwind 默认布局；项目列表以 Table 为主，与 **`saas-pc4.0`** 侧栏 + 折叠列表 + 大行点击交互不一致；详情区为圆角 shadow 卡片；**`pc40-app.scss`** 已存在但未在入口全局加载；**`AppLayout`** 未收敛为 PC 4.0 侧栏范式。  
+- **实现后**：**`root.tsx`** 在 **`antd.css`** 之后 **`import '@/styles/pc40-app.scss'`**；**`AppLayout`** 改为 **Light Sider（≈220px）+ `Menu`（Projects + disabled 占位 Tasks/Statistics）+ 顶栏用户 Dropdown**，主内容 **`pc40-content`**；**`ProjectListPage`** 改为 **`pc40-project` 工具条（New project）+ `Collapse` 分组（All projects + count badge）+ `pc40-list-item` 行（76px 行高、点击进入详情）**；**`ProjectDetailPage`** 使用 **`pc40-page` / `pc40-card-section` / `pc40-page-head`**，说明文案改为**全英文**；**`AppLayout`** 移除重复 scss import。  
+- **验证**：**`npm run typecheck`**、**`npm run build`** 通过。  
+- **残留**：**`saas-pc4.0`** 任务看板、统计、设置等体量巨大，**非本轮 1:1**；后续按模块继续对齐并迭代 REQ。
+
+**关联 PRD**  
+- `docs/PRD.md` — **REQ-WEB-UI-001**、变更记录 2026-04-08。
+
+**关联**  
+- `apps/web/src/root.tsx`、`apps/web/src/styles/pc40-app.scss`、`apps/web/src/components/AppLayout.tsx`、`apps/web/src/pages/ProjectListPage.tsx`、`apps/web/src/pages/ProjectDetailPage.tsx`。
+
+---

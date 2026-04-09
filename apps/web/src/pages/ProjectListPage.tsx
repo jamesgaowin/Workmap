@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Button, Form, Input, Modal, Table, message } from 'antd';
+import { useNavigate } from 'react-router-dom';
+import { RightOutlined } from '@ant-design/icons';
+import { Button, Collapse, Form, Input, Modal, Spin, message } from 'antd';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { createProjectWithBlueprint } from '@/lib/project-workflow';
 import { supabase } from '@/lib/supabase';
+
+const { Panel } = Collapse;
 
 type ProjectRow = {
   id: string;
@@ -64,42 +67,60 @@ export function ProjectListPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-medium text-neutral-900">Projects</h1>
+    <div className="pc40-project">
+      <div className="pc40-project-filter">
+        <span className="pc40-project-filter__title">Projects</span>
         <Button type="primary" onClick={() => setModalOpen(true)}>
           New project
         </Button>
       </div>
-      <Table<ProjectRow>
-        loading={loading}
-        rowKey="id"
-        dataSource={rows}
-        pagination={false}
-        columns={[
-          {
-            title: 'Title',
-            dataIndex: 'title',
-            render: (t: string, r) => (
-              <Link to={`/app/projects/${r.id}`} className="font-medium text-brand hover:underline">
-                {t}
-              </Link>
-            ),
-          },
-          {
-            title: 'Summary',
-            dataIndex: 'summary',
-            ellipsis: true,
-            render: (s: string | null) => s ?? '—',
-          },
-          {
-            title: 'Created',
-            dataIndex: 'created_at',
-            width: 200,
-            render: (d: string) => new Date(d).toLocaleString(),
-          },
-        ]}
-      />
+
+      <div className="pc40-project-wrapper">
+        <Spin spinning={loading}>
+          <Collapse bordered={false} defaultActiveKey={['all']} className="pc40-project-collapse">
+            <Panel
+              key="all"
+              header={
+                <span className="pc40-collapse-head">
+                  <span>All projects</span>
+                  <span className="pc40-count-badge">{rows.length}</span>
+                </span>
+              }
+            >
+              {rows.length === 0 && !loading ? (
+                <div className="pc40-list-empty">No projects yet. Create one to get started.</div>
+              ) : (
+                rows.map((r) => (
+                  <div
+                    key={r.id}
+                    className="pc40-list-item"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => navigate(`/app/projects/${r.id}`)}
+                    onKeyDown={(ev) => {
+                      if (ev.key === 'Enter' || ev.key === ' ') {
+                        ev.preventDefault();
+                        navigate(`/app/projects/${r.id}`);
+                      }
+                    }}
+                  >
+                    <div className="pc40-list-item__row">
+                      <div className="pc40-list-item__body">
+                        <div className="pc40-list-item__name">{r.title}</div>
+                        <div className="pc40-list-item__meta">
+                          <span>{r.summary?.trim() ? r.summary : '—'}</span>
+                          <span>{new Date(r.created_at).toLocaleString()}</span>
+                        </div>
+                      </div>
+                      <RightOutlined className="pc40-list-item__chev" />
+                    </div>
+                  </div>
+                ))
+              )}
+            </Panel>
+          </Collapse>
+        </Spin>
+      </div>
 
       <Modal
         title="New project"

@@ -55,6 +55,12 @@
 - **验收**：`supabase db push` 含 `20260409140000_workspace_default_blueprint_project_lead.sql`；登录后 **`/app/projects`** 可建项、加人、设 lead、建任务并选 assignee；`apps/web/README.md` 流程说明一致。
 - **来源**：`PROMPTS-LOG.md` 2026-04-09（项目与责任人全流程）。
 
+### REQ-WEB-UI-001 — Web 主壳与项目列表对标 saas-pc4.0（首阶段）
+
+- **描述**：登录后 **`apps/web`** 的**布局与交互范式**以 **`saas-pc4.0`**（`ant4-project` / 项目列表折叠分组 + 行式列表等）为参照：**左侧 Sider + Menu**、主区 **`#f0f2f5` 底 + 顶栏用户区 + 白底内容卡片**；**项目列表**采用 **`Collapse` 分组标题 + 数量徽标 + 约 76px 行高**的可点击行进入详情；**项目详情**使用 **`pc40-page` / `pc40-card-section`** 区块；占位菜单项（Tasks / Statistics）可 disabled 表示后续 PC 4.0 能力分期接入。样式集中于 **`apps/web/src/styles/pc40-app.scss`**，在 **`root.tsx`** 于 `antd.css` 之后加载。
+- **验收**：登录后视觉与 legacy PC 4.0 **壳层与列表**无明显「营销站 / Tailwind 默认壳」割裂；产品文案 **English**；`npm run typecheck` + `npm run build` 通过。
+- **来源**：`PROMPTS-LOG.md` 2026-04-08（登录后主壳对齐 PC 4.0）。
+
 ---
 
 ## 4. 变更记录
@@ -69,6 +75,7 @@
 | 2026-04-08 | **REQ-DB-001**：迁移更名为业务语义表/列（`20260408210000_aimlink_domain_schema.sql`），移除旧迁移文件名 | `PROMPTS-LOG.md` 数据库命名条 |
 | 2026-04-08 | **REQ-AUTH-001** 补充：PKCE `exchangeCodeForSession`、已登录 `/signin` 重定向、`resend` 确认邮件、首登默认 workspace、`/app` 会话订阅 | `PROMPTS-LOG.md` 完善注册登录条 |
 | 2026-04-09 | 新增 **REQ-PROJ-001**；Web **`AppLayout`** + **`/app/projects`** 项目列表/详情；迁移默认蓝本 + **`primary_responsible_user_id`** | `PROMPTS-LOG.md` 项目与责任人条 |
+| 2026-04-08 | 新增 **REQ-WEB-UI-001**；**`pc40-app.scss`** + **`AppLayout`** 侧栏顶栏 + **`ProjectListPage`** 折叠列表行 + **`ProjectDetailPage`** 卡片区块；**`root.tsx`** 全局引入 PC40 样式 | `PROMPTS-LOG.md` 登录后 UI 对齐 PC 4.0 |
 
 ---
 

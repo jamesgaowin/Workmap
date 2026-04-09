@@ -7,6 +7,7 @@ import {
   Modal,
   Select,
   Space,
+  Spin,
   Table,
   Typography,
   message,
@@ -259,15 +260,21 @@ export function ProjectDetailPage() {
   }
 
   if (pageLoading) {
-    return <Text>Loading…</Text>;
+    return (
+      <div className="pc40-page flex min-h-[240px] items-center justify-center">
+        <Spin size="large" />
+      </div>
+    );
   }
 
   if (notFound) {
     return (
-      <div>
+      <div className="pc40-page">
         <Text type="danger">Project not found or access denied.</Text>
         <div className="mt-4">
-          <Link to="/app/projects">Back to projects</Link>
+          <Link to="/app/projects" className="pc40-page-head__back">
+            Back to projects
+          </Link>
         </div>
       </div>
     );
@@ -284,19 +291,20 @@ export function ProjectDetailPage() {
   }));
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
-      <div>
-        <Link to="/app/projects" className="text-sm text-brand hover:underline">
+    <div className="pc40-page">
+      <div className="pc40-page-head">
+        <Link to="/app/projects" className="pc40-page-head__back">
           ← Projects
         </Link>
-        <h1 className="mt-2 text-2xl font-medium text-neutral-900">{projectTitle}</h1>
-        {projectSummary ? <p className="mt-2 text-sm text-neutral-600">{projectSummary}</p> : null}
+        <h1>{projectTitle}</h1>
+        {projectSummary ? <p className="pc40-page-head__summary">{projectSummary}</p> : null}
       </div>
 
-      <section className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-4 text-lg font-medium text-neutral-900">Project lead</h2>
-        <p className="mb-3 text-sm text-neutral-500">
-          Maps to the legacy product role &quot;project owner / 项目负责人&quot;. Must be someone already on the project.
+      <section className="pc40-card-section">
+        <h2>Project lead</h2>
+        <p className="pc40-card-section__hint">
+          The accountable owner for this project (legacy PC 4.0 &quot;project owner&quot; concept). Must be someone
+          already listed as a participant.
         </p>
         <Space wrap>
           <Select
@@ -311,13 +319,12 @@ export function ProjectDetailPage() {
         </Space>
       </section>
 
-      <section className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+      <section className="pc40-card-section">
+        <div className="pc40-card-section__toolbar">
           <div>
-            <h2 className="text-lg font-medium text-neutral-900">Participants</h2>
-            <p className="mt-1 text-sm text-neutral-500">
-              Add workspace members to this project (same idea as legacy project roster). Only users who already belong
-              to this workspace are listed.
+            <h2>Participants</h2>
+            <p className="pc40-card-section__hint" style={{ marginBottom: 0 }}>
+              Add workspace members to this project roster. Only members of this workspace appear in the picker.
             </p>
           </div>
           <Button type="primary" onClick={() => setAddOpen(true)} disabled={addOptions.length === 0}>
@@ -343,17 +350,19 @@ export function ProjectDetailPage() {
           ]}
         />
         {addOptions.length === 0 ? (
-          <p className="mt-3 text-sm text-neutral-500">No additional workspace members to add.</p>
+          <p className="mt-3 text-sm" style={{ color: 'rgba(0,0,0,0.45)' }}>
+            No additional workspace members to add.
+          </p>
         ) : null}
       </section>
 
-      <section className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+      <section className="pc40-card-section">
+        <div className="pc40-card-section__toolbar">
           <div>
-            <h2 className="text-lg font-medium text-neutral-900">Tasks</h2>
-            <p className="mt-1 text-sm text-neutral-500">
-              Create work items and assign a responsible person (task assignee / 任务负责人), matching the legacy flow
-              after the roster is in place.
+            <h2>Tasks</h2>
+            <p className="pc40-card-section__hint" style={{ marginBottom: 0 }}>
+              Create work items and assign a responsible person (legacy assignee), after participants are on the
+              project.
             </p>
           </div>
           <Button type="primary" onClick={() => setTaskOpen(true)} disabled={!blueprintReady}>
