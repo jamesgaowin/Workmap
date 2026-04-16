@@ -66,6 +66,13 @@
   color: var(--text-secondary-color, rgba(0, 0, 0, 0.45));
 }
 
+.ant4-activity-select-empty {
+  display: block;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--text-secondary-color, rgba(0, 0, 0, 0.45));
+}
+
 .ant4-activity-feed {
   margin: 0;
   padding: 0;
@@ -112,4 +119,13 @@
   font-size: 11px;
   line-height: 16px;
   color: var(--text-tertiary-color, #999);
+}
+
+.ant4-pc .ant4-activity-open-task.ant-btn-link {
+  height: auto;
+  padding: 0 2px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 16px;
+  vertical-align: baseline;
 }

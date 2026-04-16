@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import cn from 'classnames';
+import { formatSidebarCount } from '@/lib/format-count';
 import { BellOutlined, MessageOutlined, UnorderedListOutlined } from '@ant-design/icons';
 
 export type MessagesNavKey = 'unread' | 'atme' | 'all';
@@ -25,7 +26,7 @@ export function MessagesLeftRail({ open, onToggleOpen, selected, onSelect, count
         type="button"
         className="ant4-drawer-collapse"
         onClick={onToggleOpen}
-        title={open ? 'Collapse navigation' : 'Expand navigation'}
+        title={open ? 'Collapse sidebar' : 'Expand sidebar'}
         aria-expanded={open}
       >
         <span className="ant4-drawer-collapse-icon" aria-hidden>
@@ -55,7 +56,9 @@ export function MessagesLeftRail({ open, onToggleOpen, selected, onSelect, count
                   >
                     {item.icon}
                     <div className="ant4-sidebar-menu-title ant4-ellipsis">{item.title}</div>
-                    <div className="ant4-sidebar-menu-txt">{counts[item.key]}</div>
+                    <div className="ant4-sidebar-menu-txt ant4-sidebar-menu-badge">
+                      {formatSidebarCount(counts[item.key])}
+                    </div>
                   </div>
                 </li>
               ))}

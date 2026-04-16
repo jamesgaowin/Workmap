@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, Collapse, Spin, Tree, Typography, message } from 'antd';
 import type { DataNode } from 'antd/es/tree';
+import { useTaskDrawer } from '@/context/TaskDrawerContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { supabase } from '@/lib/supabase';
 
@@ -13,10 +14,13 @@ type TaskRow = { id: string; project_id: string; list_id: string; parent_task_id
 
 export function ProjectMapPage() {
   const { workspaceId } = useWorkspace();
+  const { openTask } = useTaskDrawer();
   const [projects, setProjects] = useState<Proj[]>([]);
   const [lists, setLists] = useState<ListRow[]>([]);
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [openPanelKeys, setOpenPanelKeys] = useState<string[]>([]);
+  const panelsInitRef = useRef(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -68,6 +72,18 @@ export function ProjectMapPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    panelsInitRef.current = false;
+    setOpenPanelKeys([]);
+  }, [workspaceId]);
+
+  useEffect(() => {
+    if (!panelsInitRef.current && projects.length > 0) {
+      panelsInitRef.current = true;
+      setOpenPanelKeys([projects[0]!.id]);
+    }
+  }, [projects]);
+
   const treeForList = (listId: string): DataNode[] => {
     const inList = tasks.filter((t) => t.list_id === listId);
     const byParent = new Map<string | null, TaskRow[]>();
@@ -92,13 +108,24 @@ export function ProjectMapPage() {
         <Text type="secondary">All projects, lists, and task hierarchies in this workspace.</Text>
       </div>
       <Spin spinning={loading} className="ant4-project-map-page__spin">
-        <Collapse className="ant4-project-map-collapse">
+        <Collapse
+          className="ant4-project-map-collapse"
+          activeKey={openPanelKeys}
+          onChange={(k) => {
+            const next = Array.isArray(k) ? k : k ? [k] : [];
+            setOpenPanelKeys(next);
+          }}
+        >
           {projects.map((p) => (
             <Collapse.Panel
               header={
                 <span>
                   {p.title}{' '}
-                  <Link to={`/app/projects/${p.id}`} onClick={(e) => e.stopPropagation()}>
+                  <Link
+                    to={`/app/projects/${p.id}`}
+                    className="ant4-map-project-open"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     Open
                   </Link>
                 </span>
@@ -112,7 +139,17 @@ export function ProjectMapPage() {
                     {treeForList(l.id).length === 0 ? (
                       <Text type="secondary">No tasks in this list.</Text>
                     ) : (
-                      <Tree defaultExpandAll treeData={treeForList(l.id)} />
+                      <Tree
+                        className="ant4-project-map-tree"
+                        showLine
+                        blockNode
+                        defaultExpandAll
+                        treeData={treeForList(l.id)}
+                        onSelect={(keys) => {
+                          const id = keys[0];
+                          if (id) openTask(String(id));
+                        }}
+                      />
                     )}
                   </Card>
                 ))}

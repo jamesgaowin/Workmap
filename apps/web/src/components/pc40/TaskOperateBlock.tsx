@@ -48,11 +48,16 @@ export function TaskOperateBlock({
 
   return (
     <div className="ant4-operator">
-      <div className="ant4-operator-header">
+      <div className="ant4-operator-header" title={scopeDescription}>
         <div className="ant4-operator-title">Tasks</div>
         <div className="ant4-operator-create">
-          <button type="button" className="ant4-operator-create-left" onClick={onNewTask}>
-            <PlusOutlined />
+          <button
+            type="button"
+            className="ant4-operator-create-left"
+            onClick={onNewTask}
+            aria-label="Create new task"
+          >
+            <PlusOutlined aria-hidden />
             <span>New task</span>
           </button>
         </div>
@@ -90,11 +95,12 @@ export function TaskOperateBlock({
           </div>
         </div>
         <div className="ant4-operator-bar-right">
-          <div className="ant4-operator-bar-item" style={{ minWidth: 200 }}>
-            <SearchOutlined />
+          <div className="ant4-operator-bar-item ant4-operator-bar-item--search" style={{ minWidth: 200 }}>
+            <SearchOutlined aria-hidden />
             <Input
               allowClear
               placeholder="Search"
+              aria-label="Search tasks"
               value={searchText}
               onChange={(e) => onSearchTextChange(e.target.value)}
               bordered={false}

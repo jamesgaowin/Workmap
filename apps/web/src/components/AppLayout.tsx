@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ConfigProvider, Spin } from 'antd';
 import enUS from 'antd/es/locale/en_US';
@@ -233,6 +233,12 @@ export function AppLayout() {
     }
   }, [loading, session, workspaceId, loadError, location.pathname, featureNav, navigate]);
 
+  useLayoutEffect(() => {
+    const el = document.getElementById('main-content');
+    if (el) el.scrollTop = 0;
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
   if (loading) {
     return (
       <div className="pc40-app-spin">
@@ -248,7 +254,9 @@ export function AppLayout() {
   if (loadError || !workspaceId) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-neutral-100 px-4">
-        <p className="max-w-md text-center text-sm text-red-600">{loadError ?? 'Workspace unavailable.'}</p>
+        <p className="ant4-app-boot-error max-w-md text-center text-sm">
+          {loadError ?? 'Workspace unavailable.'}
+        </p>
         <button
           type="button"
           onClick={signOut}
@@ -277,6 +285,9 @@ export function AppLayout() {
       >
         <TaskDrawerProvider>
           <div className="ant4-pc pc40-app-chrome">
+            <a href="#main-content" className="pc40-skip-to-content">
+              Skip to content
+            </a>
             <Pc40NavHeader
               session={session}
               workspaces={workspaces}
@@ -289,7 +300,7 @@ export function AppLayout() {
               recentAlerts={recentAlerts}
               onRefreshRecentAlerts={() => void refreshRecentAlerts(session.user.id, workspaceId)}
             />
-            <main className="pc40-content">
+            <main id="main-content" className="pc40-content" tabIndex={-1}>
               <div className="pc40-app-shell-main">
                 <Outlet />
               </div>

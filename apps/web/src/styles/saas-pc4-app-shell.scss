@@ -57,12 +57,16 @@
 .ant4-pc .ant4-header-left-brand {
   display: inline-flex;
   align-items: center;
-  margin-left: var(--margin-md);
+  margin-left: var(--margin-sm);
+  padding: 4px 8px;
+  margin-right: calc(-1 * var(--margin-xs));
+  min-height: 28px;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   color: var(--color-G20);
   white-space: nowrap;
   text-decoration: none;
+  border-radius: var(--border-radius-sm);
 }
 
 .ant4-pc .ant4-header-left-brand:hover {
@@ -98,12 +102,12 @@
 
 .ant4-pc .ant4-header-nav-menu:not(.ant4-header-nav-menu-act):not(.ant4-header-nav-menu--disabled):hover {
   color: var(--color-G0);
-  background-color: var(--nav-menu-bg-hover);
+  background-color: rgba(8, 16, 51, 0.72);
 }
 
 .ant4-pc .ant4-header-nav-menu-act {
   color: var(--primary-color);
-  background-color: var(--color-G10);
+  background-color: rgba(255, 255, 255, 0.96);
 }
 
 .ant4-pc .ant4-header-nav-menu--disabled {
@@ -135,16 +139,26 @@
   padding-right: var(--padding-xl);
   flex-shrink: 0;
 
-  .ant-input-affix-wrapper {
+  .ant4-header-search.ant-input-affix-wrapper {
     height: 24px;
     min-height: 24px;
     padding: 0 8px;
     font-size: 12px;
     border-radius: 2px;
+    transition: box-shadow 0.15s ease, border-color 0.15s ease;
   }
 
-  .ant-input-affix-wrapper .ant-input {
+  .ant4-header-search.ant-input-affix-wrapper .ant-input {
     font-size: 12px;
+  }
+
+  .ant4-header-search.ant-input-affix-wrapper:hover {
+    border-color: var(--color-B40);
+  }
+
+  .ant4-header-search.ant-input-affix-wrapper-focused {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px rgba(73, 131, 255, 0.18);
   }
 }
 
@@ -317,6 +331,20 @@
   width: 100%;
   overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+  background:
+    linear-gradient(var(--color-G10) 28%, transparent),
+    linear-gradient(transparent, var(--color-G10) 72%) 0 100%,
+    radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0)) 0 0,
+    radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0)) 0 100%;
+  background-color: var(--color-G10);
+  background-repeat: no-repeat;
+  background-size:
+    100% 32px,
+    100% 32px,
+    100% 10px,
+    100% 10px;
+  background-attachment: local, local, scroll, scroll;
 }
 
 .ant4-pc .ant4-sidebar-wrapper {
@@ -335,6 +363,24 @@
 
 .ant4-pc .ant4-sidebar-menu + .ant4-sidebar-menu {
   margin-top: 2px;
+}
+
+.ant4-pc .ant4-project-left .ant4-sidebar-wrapper + .ant4-sidebar-wrapper {
+  margin-top: var(--margin-sm);
+}
+
+.ant4-pc .ant4-sidebar-menu-badge.ant4-sidebar-menu-txt {
+  margin-left: var(--margin-xs);
+  min-width: 1.25rem;
+  padding: 0 5px;
+  height: 18px;
+  line-height: 18px;
+  font-size: 10px;
+  font-weight: 500;
+  text-align: center;
+  color: var(--text-secondary-color);
+  background: var(--color-G20);
+  border-radius: 9px;
 }
 
 .ant4-pc .ant4-sidebar-menu-wrapper {
@@ -430,6 +476,12 @@
 .ant4-pc .ant4-operator-bar-item .anticon {
   font-size: 12px;
   color: var(--text-secondary-color);
+}
+
+.ant4-pc .ant4-operator-bar-item--search {
+  gap: var(--padding-xs);
+  padding-left: var(--padding-sm);
+  padding-right: var(--padding-sm);
 }
 
 .ant4-pc .ant4-operator-bar-item:not(.ant4-disabled):hover {

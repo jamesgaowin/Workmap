@@ -56,10 +56,11 @@ export function ProjectOperatorBlock({
             type="button"
             className={`ant4-operator-create-left${archivedView ? ' ant4-disabled' : ''}`}
             disabled={archivedView}
+            aria-label={archivedView ? 'New project unavailable in archived view' : 'New project'}
             title={
               archivedView
                 ? 'Create is unavailable in archived view (structure placeholder).'
-                : undefined
+                : 'Create a new project'
             }
             onClick={onNewProject}
           >
@@ -72,14 +73,15 @@ export function ProjectOperatorBlock({
         <div className="ant4-operator-bar-left">
           <div
             className={cn('ant4-operator-bar-item', !onViewModeChange && 'ant4-disabled')}
-            title={onViewModeChange ? 'Sort: last update' : 'Sort (coming soon)'}
+            role="presentation"
+            title={onViewModeChange ? 'Sort by last update' : 'Sort (coming soon)'}
           >
-            <SortAscendingOutlined />
+            <SortAscendingOutlined aria-hidden />
             <span>Last Update</span>
           </div>
 
-          <div className="ant4-operator-bar-item ant4-disabled" title="Grouping (coming soon)">
-            <GroupOutlined />
+          <div className="ant4-operator-bar-item ant4-disabled" title="Grouping (coming soon)" role="presentation">
+            <GroupOutlined aria-hidden />
             <span>No Grouping</span>
           </div>
 
@@ -89,6 +91,8 @@ export function ProjectOperatorBlock({
                 className="ant4-operator-bar-item cursor-pointer"
                 role="button"
                 tabIndex={0}
+                title="Switch list / table / card view"
+                aria-label={`View mode: ${viewLabel}`}
                 onKeyDown={(ev) => {
                   if (ev.key === 'Enter' || ev.key === ' ') {
                     ev.preventDefault();
@@ -96,7 +100,7 @@ export function ProjectOperatorBlock({
                   }
                 }}
               >
-                <TableOutlined />
+                <TableOutlined aria-hidden />
                 <span>{viewLabel}</span>
               </div>
             </Dropdown>
@@ -112,11 +116,12 @@ export function ProjectOperatorBlock({
         </div>
         <div className="ant4-operator-bar-right">
           {onSearchTextChange ? (
-            <div className="ant4-operator-bar-item" style={{ minWidth: 200 }}>
-              <SearchOutlined />
+            <div className="ant4-operator-bar-item ant4-operator-bar-item--search" style={{ minWidth: 200 }}>
+              <SearchOutlined aria-hidden />
               <Input
                 allowClear
                 placeholder="Search"
+                aria-label="Search projects"
                 value={searchText}
                 onChange={(e) => onSearchTextChange(e.target.value)}
                 bordered={false}

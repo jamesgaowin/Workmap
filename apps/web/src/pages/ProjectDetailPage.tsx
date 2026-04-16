@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEventHandler } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CalendarOutlined, CaretRightOutlined, EyeOutlined, MoreOutlined, UserOutlined } from '@ant-design/icons';
+import {
+  CalendarOutlined,
+  CaretRightOutlined,
+  EyeOutlined,
+  FileOutlined,
+  MoreOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
 import {
   Button,
   Card,
@@ -547,7 +554,7 @@ export function ProjectDetailPage() {
   return (
     <div className="pc40-page ant4-project-detail">
       <div className="pc40-page-head">
-        <Link to="/app/projects" className="pc40-page-head__back">
+        <Link to="/app/projects" className="pc40-page-head__back ant4-project-detail-back-link">
           ← Projects
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -555,10 +562,15 @@ export function ProjectDetailPage() {
             <h1>{projectTitle}</h1>
             {projectSummary ? <p className="pc40-page-head__summary">{projectSummary}</p> : null}
           </div>
-          <Button onClick={() => {
-            settingsForm.setFieldsValue({ title: projectTitle, summary: projectSummary ?? '' });
-            setSettingsOpen(true);
-          }}>
+          <Button
+            size="small"
+            className="ant4-project-detail-settings-btn"
+            aria-label="Project settings"
+            onClick={() => {
+              settingsForm.setFieldsValue({ title: projectTitle, summary: projectSummary ?? '' });
+              setSettingsOpen(true);
+            }}
+          >
             Project settings
           </Button>
         </div>
@@ -572,7 +584,12 @@ export function ProjectDetailPage() {
           onChange={(v) => setListFilter(v)}
           options={[{ value: 'all', label: 'All lists' }, ...listOptions]}
         />
-        <Button type="primary" onClick={() => void openNewTaskModal()} disabled={!blueprintReady || !lists.length}>
+        <Button
+          type="primary"
+          aria-label="Create new task"
+          onClick={() => void openNewTaskModal()}
+          disabled={!blueprintReady || !lists.length}
+        >
           New task
         </Button>
         <div className="ant4-project-detail-toolbar-right">
@@ -707,6 +724,7 @@ export function ProjectDetailPage() {
             rowKey="id"
             dataSource={filteredTasks}
             pagination={false}
+            locale={{ emptyText: 'No data.' }}
             columns={taskColumns}
           />
         </TabPane>
@@ -752,7 +770,8 @@ export function ProjectDetailPage() {
               <ul className="ant4-project-detail-files-list">
                 {files.map((f) => (
                   <li key={f.id} className="ant4-project-detail-files-row">
-                    <span>
+                    <span className="ant4-project-detail-files-row__name">
+                      <FileOutlined className="ant4-project-detail-files-row__icon" aria-hidden />
                       <Text strong>{f.filename}</Text>
                       {f.caption ? (
                         <Text type="secondary" className="ml-2">
@@ -794,13 +813,14 @@ export function ProjectDetailPage() {
         </TabPane>
       </Tabs>
 
-      <section className="pc40-card-section ant4-project-detail-overview mt-8">
-        <h2>Project lead</h2>
+      <section className="pc40-card-section ant4-project-detail-overview ant4-project-detail-overview--lead">
+        <h2 className="ant4-section-title">Project lead</h2>
         <Space wrap>
           <Select
             allowClear
             placeholder="Unassigned"
-            className="min-w-[220px]"
+            className="ant4-project-detail-lead-select"
+            style={{ minWidth: 260 }}
             value={primaryResponsible ?? undefined}
             options={participantOptions}
             onChange={(v) => void savePrimaryResponsible((v as string | undefined) ?? null)}
@@ -809,33 +829,43 @@ export function ProjectDetailPage() {
         </Space>
       </section>
 
-      <section className="pc40-card-section ant4-project-detail-overview">
+      <section className="pc40-card-section ant4-project-detail-overview ant4-project-detail-overview--participants">
         <div className="pc40-card-section__toolbar">
           <div>
-            <h2>Participants</h2>
+            <h2 className="ant4-section-title">Participants</h2>
           </div>
-          <Button type="primary" onClick={() => setAddOpen(true)} disabled={addOptions.length === 0}>
+          <Button
+            type="primary"
+            aria-label="Add project participant"
+            onClick={() => setAddOpen(true)}
+            disabled={addOptions.length === 0}
+          >
             Add participant
           </Button>
         </div>
-        <Table<GrantRow>
-          rowKey="id"
-          dataSource={grants}
-          pagination={false}
-          columns={[
-            {
-              title: 'User',
-              dataIndex: 'granted_user_id',
-              render: (uid: string) => displayName(profileMap, uid),
-            },
-            {
-              title: 'Access',
-              dataIndex: 'access_level',
-              width: 160,
-              render: (lvl: string) => ACCESS_LABELS[lvl] ?? lvl,
-            },
-          ]}
-        />
+        {grants.length === 0 ? (
+          <Text type="secondary">No participants yet. Add workspace members who should access this project.</Text>
+        ) : (
+          <Table<GrantRow>
+            rowKey="id"
+            dataSource={grants}
+            pagination={false}
+            locale={{ emptyText: 'No data.' }}
+            columns={[
+              {
+                title: 'User',
+                dataIndex: 'granted_user_id',
+                render: (uid: string) => displayName(profileMap, uid),
+              },
+              {
+                title: 'Access',
+                dataIndex: 'access_level',
+                width: 160,
+                render: (lvl: string) => ACCESS_LABELS[lvl] ?? lvl,
+              },
+            ]}
+          />
+        )}
       </section>
 
       <Modal

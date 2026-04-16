@@ -68,7 +68,8 @@ export function SearchPage() {
         .or(`title.ilike.${like},summary.ilike.${like}`)
         .limit(50);
       if (e1) throw e1;
-      setProjects((ps ?? []) as { id: string; title: string }[]);
+      const plist = ((ps ?? []) as { id: string; title: string }[]).slice().sort((a, b) => a.title.localeCompare(b.title));
+      setProjects(plist);
 
       const baseSelect = 'id, headline, project_id, projects(title)';
       const { data: th, error: e2 } = await supabase
@@ -115,7 +116,8 @@ export function SearchPage() {
         ...((tb ?? []) as Record<string, unknown>[]),
         ...tp,
       ]);
-      setTasks(merged.slice(0, 50));
+      const sortedTasks = merged.slice(0, 50).sort((a, b) => a.headline.localeCompare(b.headline));
+      setTasks(sortedTasks);
     } catch (e) {
       message.error(e instanceof Error ? e.message : 'Search failed.');
     } finally {
@@ -135,7 +137,7 @@ export function SearchPage() {
         <Input.Search
           size="middle"
           enterButton={<SearchOutlined />}
-          placeholder="Search projects and tasks"
+          placeholder="Search projects and tasks…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onSearch={(v) => void run(v)}
@@ -149,7 +151,9 @@ export function SearchPage() {
           <div className="ant4-search-panel__head">Projects</div>
           <div className="ant4-search-panel__body">
             {projects.length === 0 ? (
-              <div className="ant4-search-panel__empty">{q.trim() ? 'No project matches.' : 'Enter a keyword to search.'}</div>
+              <div className="ant4-search-panel__empty">
+                {q.trim() ? 'No matching projects.' : 'Type a keyword, then press Enter or click the search icon.'}
+              </div>
             ) : (
               <ul className="ant4-search-result-list">
                 {projects.map((p) => (
@@ -167,7 +171,9 @@ export function SearchPage() {
           <div className="ant4-search-panel__head">Tasks</div>
           <div className="ant4-search-panel__body">
             {tasks.length === 0 ? (
-              <div className="ant4-search-panel__empty">{q.trim() ? 'No task matches.' : 'Enter a keyword to search.'}</div>
+              <div className="ant4-search-panel__empty">
+                {q.trim() ? 'No matching tasks.' : 'Type a keyword, then press Enter or click the search icon.'}
+              </div>
             ) : (
               <ul className="ant4-search-result-list">
                 {tasks.map((t) => (

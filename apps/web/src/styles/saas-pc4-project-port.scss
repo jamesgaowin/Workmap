@@ -353,7 +353,7 @@ $prefix: ant4-project-list;
 
   &:hover {
     border-color: var(--color-B40);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   }
 }
 
@@ -389,8 +389,18 @@ $prefix: ant4-project-list;
 
 .ant4-project-card-item__tools {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 2px;
+  right: 2px;
+}
+
+.ant4-pc .ant4-project-card-settings.ant-btn.ant-btn-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 2px;
 }
 
 // --- Project detail page (tasklist style parity with legacy screenshot) ---
@@ -692,4 +702,8 @@ $prefix: ant4-project-list;
     font-size: 12px;
     padding: 6px 10px;
   }
+}
+
+.ant4-pc .ant4-project-detail .pc40-card-section.ant4-project-detail-overview {
+  margin-bottom: 20px;
 }

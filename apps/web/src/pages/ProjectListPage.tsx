@@ -35,7 +35,7 @@ const SECTION_TITLES: Record<ProjectMenuKey, string> = {
   managed: 'Managed',
   starred: 'Starred',
   all: 'All Projects',
-  archived: 'Archived Projects',
+  archived: 'Archived',
 };
 
 /** DOM/classes mirror saas-pc4.0 project page + operate.bar + list.view. */
@@ -305,11 +305,15 @@ export function ProjectListPage() {
         </div>
 
         <div className="ant4-project-list">
-          <Spin spinning={loading} wrapperClassName="ant4-project-list-spin" size="large">
+          <Spin spinning={loading} wrapperClassName="ant4-project-list-spin">
             <div className="ant4-project-list-wrapper">
               {displayRows.length === 0 && !loading ? (
                 <div className="ant4-project-list-empty">
-                  No projects match this view. Create one or adjust search.
+                  {menuKey === 'archived'
+                    ? 'No archived projects.'
+                    : searchText.trim()
+                      ? 'No projects match your search.'
+                      : 'No projects in this view. Create a project or pick another filter.'}
                 </div>
               ) : viewMode === 'table' ? (
                 <div>
@@ -331,6 +335,7 @@ export function ProjectListPage() {
                   <Table<ProjectRow>
                     rowKey="id"
                     dataSource={displayRows}
+                    locale={{ emptyText: 'No data.' }}
                     pagination={{ pageSize: 20 }}
                     rowSelection={
                       menuKey === 'archived'
@@ -353,6 +358,7 @@ export function ProjectListPage() {
                         <Button
                           type="text"
                           size="small"
+                          className="ant4-project-card-settings"
                           icon={<SettingOutlined />}
                           aria-label="Project settings"
                           onClick={(e) => openQuickSettings(r, e)}
@@ -399,6 +405,7 @@ export function ProjectListPage() {
                         <Button
                           type="text"
                           size="small"
+                          className="ant4-project-card-settings"
                           icon={<SettingOutlined />}
                           aria-label="Project settings"
                           onClick={(e) => openQuickSettings(r, e)}
@@ -471,6 +478,7 @@ export function ProjectListPage() {
                         <Button
                           type="text"
                           size="small"
+                          className="ant4-project-card-settings"
                           icon={<SettingOutlined />}
                           aria-label="Project settings"
                           onClick={(e) => openQuickSettings(r, e)}

@@ -628,3 +628,42 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `saas-pc4-settings-port.scss`、`root.tsx`、`SettingsLayout.tsx`、`TeamSettingsPage.tsx`、`MembersSettingsPage.tsx`、`ProjectAccessSettingsPage.tsx`、`OrgStructureSettingsPage.tsx`、`TagsSettingsPage.tsx`、`FeaturePermissionsSettingsPage.tsx`、`RecycleBinSettingsPage.tsx`、`AdministratorsSettingsPage.tsx`、`KaPeopleSettingsPage.tsx`。
 
 ---
+
+### 2026-04-16（继续：Todo / Task 批量与视图细对齐 pc4.0）
+
+**用户原意 / 摘录**  
+- 「继续，行动呀！」（延续 batch3：Todo 批量与快捷行、Task 批量条/时间视图/看板）
+
+**Assistant（实现前）**  
+- 对照 **saas-pc4.0** `QuickTask` 占位（`locales.commonComponent.task.info35` en-US）、`BatchEdit` 批量文案（`TASK_BATCH_OPERABLE_TITLE`）、任务时间分区顺序（`DATE_BUCKET_ORDER`）；在 v2 可落地范围内补齐 **personal_inbox** 快捷插入与多选完成、任务中心样式与结构。
+
+**Assistant（实现后）**  
+- **Todo**（`TodoPage.tsx` + `saas-pc4-todo-port.scss`）：**More** 下拉（选中完成、全选当前列表、清除、全部完成确认）；行首 **Checkbox** + 顶部批量条；**快捷录入** 使用 legacy 英文占位，**Enter** 写入 `personal_inbox_items`（`manual`）；默认展开 **Overdue / Today**，其余分组默认收起；空列表文案 **Empty**；滚动区 **scrollbar-gutter** + 细滚动条。  
+- **Task**（`TasksPage.tsx` + `saas-pc4-task-port.scss`）：批量条类名 **`ant4-task-bulk-bar`**，主文案 **Batch selected N task(s)**，蓝本不一致提示与 **Apply**；**Board** 改为横向固定 **272px** 列、卡片按钮 **12px/18px** 行高；**Time** 视图在有过滤结果时 **固定五段顺序**、每段显示 **(count)**，空段 **No tasks**，整表无数据 **No tasks for this filter.**  
+- **验证**：`npm run build -w @aimlink/web` 通过。  
+
+**关联**  
+- `apps/web/src/pages/TodoPage.tsx`、`TasksPage.tsx`；`apps/web/src/styles/saas-pc4-todo-port.scss`、`saas-pc4-task-port.scss`；`docs/PRD.md` 变更记录。
+
+---
+
+### 2026-04-16（继续：不用确认，收尾 batch3 样式与文档）
+
+**用户原意 / 摘录**  
+- 「继续，不用问我，全部搞定你的 todo」（batch3 项目/消息/搜索/活动/地图/导航/全局样式与文档等待办）
+
+**Assistant（实现前）**  
+- 对照上一轮摘要：补齐 **Activity**、**Project map**、**顶栏/侧栏** 与 **项目卡片** 余量；**ProjectMap** 切换 workspace 时折叠状态复位；树节点与 Mind map 一致可打开任务抽屉；补 **运维/样式溯源** 短文；跑 **`typecheck` + `build`**。
+
+**Assistant（实现后）**  
+- **`ProjectMapPage`**：`workspaceId` 变化时重置展开状态；**受控 Collapse**；**Tree** `showLine` + `blockNode` + `onSelect` → **`openTask`**；**Open** 链接类名 **`ant4-map-project-open`**。  
+- **`ActivityPage`**：**Select** `notFoundContent`；空态分 **workspace / project**；时间 **medium + short**（无秒）；**Open task** 类名 **`ant4-activity-open-task`**。  
+- **样式**：`saas-pc4-dynamic-port.scss`（空选项、行内链接）；`saas-pc4-app-shell.scss`（品牌点击区、顶栏选中/悬停、**`ant4-header-search`** 焦点、侧栏 **scroll + fade**、分组间距、**badge** 胶囊）；`saas-pc4-project-port.scss`（卡片 hover 阴影减弱、**`ant4-project-card-settings`** 点击区）；`pc40-app.scss`（地图 Open/树缩进、**&lt;1024px** 边距）；**`ProjectListPage`** 设置钮统一 class；**`Pc40NavHeader`** 搜索框 **`ant4-header-search`**；**`ProjectOperatorBlock`** 搜索行 **`ant4-operator-bar-item--search`** 间距（与同文件 SCSS）；**`TaskOperateBlock`**：`scopeDescription` 写入 header **`title`**，任务搜索行间距与 **`aria-label`**，消除 **TS6133**。  
+- **文档**：`apps/web/src/components/pc40/README.md`、`docs/DEPLOYMENT-CHECKLIST.md`、`docs/ANTD-OVERRIDES.md`、`docs/VISUAL-REGRESSION-PLAN.md`。  
+- **验证**：`npm run typecheck`、`npm run build` 通过；构建仍有 Sass legacy API 与 chunk 大于 500kB **既有** 警告。  
+- **残留**：全站 **`message.error` / success** 可逐文件改为 **`ANTD-OVERRIDES.md`** 中的 toast 句式；无 CI 时 pipeline、**ESLint** 未接入（已加 **`apps/web/.prettierrc`** 约定）。
+
+**关联**  
+- `ProjectMapPage.tsx`、`ActivityPage.tsx`、`Pc40NavHeader.tsx`、`ProjectListPage.tsx`、`TaskOperateBlock.tsx`；`saas-pc4-app-shell.scss`、`saas-pc4-dynamic-port.scss`、`saas-pc4-project-port.scss`、`pc40-app.scss`；`docs/PRD.md` 变更记录。
+
+---

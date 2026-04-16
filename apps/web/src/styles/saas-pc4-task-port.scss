@@ -122,6 +122,96 @@
   }
 }
 
+.ant4-task-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--margin-md);
+  padding: 8px 12px;
+  background: var(--color-G10);
+  border: 1px solid var(--color-G30);
+  border-radius: var(--border-radius-sm);
+
+  &__title {
+    font-size: var(--font-size-sm);
+    color: var(--color-G70);
+    font-weight: var(--font-weight-medium);
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+
+  &__warn {
+    font-weight: 400;
+    color: var(--color-R70);
+  }
+
+  &__select {
+    min-width: 200px;
+  }
+}
+
+.ant4-task-board {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: var(--padding-md);
+}
+
+.ant4-task-board-column {
+  flex: 0 0 272px;
+  width: 272px;
+  max-width: 272px;
+}
+
+.ant4-task-board-card {
+  .ant-card-head {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: var(--font-size-sm);
+  }
+
+  .ant-card-head-title {
+    padding: 8px 0;
+    font-size: var(--font-size-sm);
+  }
+
+  .ant-card-body {
+    padding: 10px 12px;
+  }
+}
+
+.ant4-task-board-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.ant4-task-board-empty {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary-color);
+  padding: 4px 0;
+}
+
+.ant4-task-board-card-btn.ant-btn {
+  height: auto;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: normal;
+  text-align: left;
+}
+
+.ant4-task-timeview-empty {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary-color);
+  padding: 12px 8px;
+}
+
 .ant4-task-timeview-lane {
   margin-bottom: var(--margin-xl);
 }
@@ -134,6 +224,17 @@
   background: var(--color-G10);
   border-radius: var(--border-radius-sm);
   margin-bottom: var(--margin-md);
+}
+
+.ant4-task-timeview-lane-count {
+  font-weight: 400;
+  color: var(--text-secondary-color);
+}
+
+.ant4-task-timeview-lane-empty {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary-color);
+  padding: 6px 12px;
 }
 
 .ant4-task-timeview-lane-body {

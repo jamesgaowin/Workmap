@@ -98,6 +98,7 @@ export function ActivityPage() {
                 className="ant4-activity-workspace__select"
                 value={projectFilter}
                 onChange={(v) => setProjectFilter(v)}
+                notFoundContent={<span className="ant4-activity-select-empty">No projects available.</span>}
                 options={[
                   { value: 'all', label: 'All projects' },
                   ...projects.map((p) => ({ value: p.id, label: p.title })),
@@ -106,7 +107,11 @@ export function ActivityPage() {
             </div>
             <Spin spinning={loading}>
               {rows.length === 0 ? (
-                <div className="ant4-activity-workspace__empty">No activity for this filter.</div>
+                <div className="ant4-activity-workspace__empty">
+                  {projectFilter === 'all'
+                    ? 'No activity yet in this workspace.'
+                    : 'No activity for this project.'}
+                </div>
               ) : (
                 <ul className="ant4-activity-feed">
                   {rows.map((item) => (
@@ -120,7 +125,12 @@ export function ActivityPage() {
                         </div>
                         <div className="ant4-activity-feed__summary">{item.summary}</div>
                         <div className="ant4-activity-feed__meta">
-                          <span>{new Date(item.created_at).toLocaleString()}</span>
+                          <span>
+                            {new Date(item.created_at).toLocaleString(undefined, {
+                              dateStyle: 'medium',
+                              timeStyle: 'short',
+                            })}
+                          </span>
                           {item.project_id ? (
                             <>
                               {' · '}
@@ -130,7 +140,11 @@ export function ActivityPage() {
                           {item.task_id ? (
                             <>
                               {' · '}
-                              <Button type="link" className="px-0 align-baseline" onClick={() => openTask(item.task_id!)}>
+                              <Button
+                                type="link"
+                                className="ant4-activity-open-task"
+                                onClick={() => openTask(item.task_id!)}
+                              >
                                 Open task
                               </Button>
                             </>

@@ -26,6 +26,20 @@ function looksLikeMention(r: AlertRow) {
   return t.includes('@');
 }
 
+function formatMessageTime(iso: string) {
+  try {
+    return new Date(iso).toLocaleString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return iso;
+  }
+}
+
 export function MessagesPage() {
   const { session, workspaceId, refreshWorkspaces } = useWorkspace();
   const [rows, setRows] = useState<AlertRow[]>([]);
@@ -34,6 +48,8 @@ export function MessagesPage() {
   const [hasMore, setHasMore] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [navKey, setNavKey] = useState<MessagesNavKey>('unread');
+  const [unreadHeadCount, setUnreadHeadCount] = useState(0);
+  const [totalHeadCount, setTotalHeadCount] = useState(0);
 
   const fetchSlice = useCallback(
     async (from: number, to: number) => {
@@ -48,6 +64,22 @@ export function MessagesPage() {
     [session.user.id, workspaceId],
   );
 
+  const refreshHeadCounts = useCallback(async () => {
+    const { count: un, error: e1 } = await supabase
+      .from('user_alert_feed')
+      .select('id', { count: 'exact', head: true })
+      .eq('recipient_user_id', session.user.id)
+      .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
+      .is('seen_at', null);
+    const { count: tot, error: e2 } = await supabase
+      .from('user_alert_feed')
+      .select('id', { count: 'exact', head: true })
+      .eq('recipient_user_id', session.user.id)
+      .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`);
+    if (!e1 && un != null) setUnreadHeadCount(un);
+    if (!e2 && tot != null) setTotalHeadCount(tot);
+  }, [session.user.id, workspaceId]);
+
   const load = useCallback(async () => {
     setLoading(true);
     const { data, error } = await fetchSlice(0, PAGE_SIZE - 1);
@@ -59,7 +91,8 @@ export function MessagesPage() {
     const list = (data ?? []) as AlertRow[];
     setRows(list);
     setHasMore(list.length === PAGE_SIZE);
-  }, [fetchSlice]);
+    await refreshHeadCounts();
+  }, [fetchSlice, refreshHeadCounts]);
 
   useEffect(() => {
     void load();
@@ -82,20 +115,25 @@ export function MessagesPage() {
   };
 
   const counts = useMemo(() => {
-    const unread = rows.filter((r) => !r.seen_at).length;
-    const atme = rows.filter((r) => looksLikeMention(r)).length;
+    const atmeInLoaded = rows.filter((r) => looksLikeMention(r)).length;
     return {
-      unread,
-      atme,
-      all: rows.length,
+      unread: unreadHeadCount,
+      atme: atmeInLoaded,
+      all: totalHeadCount,
     } satisfies Record<MessagesNavKey, number>;
-  }, [rows]);
+  }, [rows, unreadHeadCount, totalHeadCount]);
 
   const displayed = useMemo(() => {
     if (navKey === 'unread') return rows.filter((r) => !r.seen_at);
     if (navKey === 'atme') return rows.filter((r) => looksLikeMention(r));
     return rows;
   }, [rows, navKey]);
+
+  const emptyCopy: Record<MessagesNavKey, string> = {
+    unread: 'No unread messages.',
+    atme: 'No mentions in loaded messages.',
+    all: 'No messages.',
+  };
 
   const markOneRead = async (id: string) => {
     const { error } = await supabase
@@ -155,13 +193,15 @@ export function MessagesPage() {
             Mark all read
           </div>
         </div>
-        <div className="news-box">
+        <div className="news-box news-box--scroll">
           {loading ? (
             <Spin />
           ) : (
-            <div className="h-full overflow-y-auto">
+            <div className="news-box-scroll-inner">
               {displayed.length === 0 ? (
-                <div className="flex h-48 items-center justify-center text-sm text-neutral-500">No notifications.</div>
+                <div className="flex h-48 items-center justify-center text-sm text-neutral-500">
+                  {emptyCopy[navKey]}
+                </div>
               ) : (
                 displayed.map((item) => (
                   <div
@@ -187,7 +227,7 @@ export function MessagesPage() {
                     <div className="news-log-box">
                       <div className="news-title-box">
                         <div className="news-title">{item.subject}</div>
-                        <div className="news-time">{new Date(item.issued_at).toLocaleString()}</div>
+                        <div className="news-time">{formatMessageTime(item.issued_at)}</div>
                       </div>
                       {item.detail ? (
                         <div className="news-log">
@@ -199,9 +239,9 @@ export function MessagesPage() {
                 ))
               )}
               {hasMore && rows.length > 0 ? (
-                <div className="flex justify-center py-4">
-                  <Button type="default" loading={loadingMore} onClick={() => void loadMore()}>
-                    Load more
+                <div className="news-load-more-wrap">
+                  <Button type="default" size="small" loading={loadingMore} onClick={() => void loadMore()}>
+                    Load more messages
                   </Button>
                 </div>
               ) : null}

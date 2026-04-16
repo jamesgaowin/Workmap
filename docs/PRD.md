@@ -87,6 +87,8 @@
 | 2026-04-08 | **REQ-AUTH-001** 与 **`apps/web`**：登录 SCSS/TS 去掉历史 **`antbim-*` / `antLoge`**，改为 **`aimlink-auth-shell`**、**`aimlink-login-panel`**、**`brand-mark.svg`**；命名规则补充「蚂蚁分工」前缀说明 | `PROMPTS-LOG.md` 去 ant 历史前缀条 |
 | 2026-04-08 | **REQ-WEB-UI-001** 加强：**`saas-pc4-theme-scope.scss`** + **`saas-pc4-project-port.scss`**；**`ProjectListPage`** 使用 **`ant4-project` / `ant4-project-list` / `ant4-operator`** 与 legacy 同源类名；**`AppLayout`** 内 **`ant4-pc`** 包裹 **`Outlet`** | `PROMPTS-LOG.md` 显性复用 PC4 条 |
 | 2026-04-08 | **REQ-WEB-UI-001**：**PC4 深色顶栏**（**`Pc40NavHeader`** + **`saas-pc4-app-shell.scss`**）、**项目左轨**（**`ProjectLeftRail`**）、**`ant4-operator-bar`**（**`ProjectOperatorBlock`**）；**`AppLayout`** 去独立浅色 **`Sider`** | `PROMPTS-LOG.md` 结构优先对齐条 |
+| 2026-04-16 | **REQ-WEB-UI-001** 延续：Web **To-do** 对齐 pc4.0 — 快捷录入行（legacy **`info35`** 英文占位）、**More** 批量完成菜单、行多选与批量条；**Task** 列表批量条文案（`Batch selected N tasks`）、**Time** 视图固定分区顺序与空态、**Board** 固定列宽与卡片字号 | `PROMPTS-LOG.md` 2026-04-16（继续行动） |
+| 2026-04-16 | **REQ-WEB-UI-001** 延续：**Activity**（筛选空项、空态、时间格式、Open task 样式）、**Project map**（首项展开、树线与缩进、Open 链接、树节点打开任务抽屉）、**顶栏/侧栏**（品牌区、搜索焦点、侧栏滚动与 badge、分组间距）、**项目卡片**（hover 阴影、设置钮热区）、**窄视口（1024px 以下）** 主区边距；新增 **`pc40/README`**、**`DEPLOYMENT-CHECKLIST`**、**`ANTD-OVERRIDES`**、**`VISUAL-REGRESSION-PLAN`** | `PROMPTS-LOG.md` 2026-04-16（batch3 收尾） |
 
 ---
 

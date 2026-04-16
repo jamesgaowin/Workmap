@@ -62,9 +62,6 @@ export function Pc40NavHeader({
   const [searchQ, setSearchQ] = useState('');
   const moreMenu = (
     <Menu onClick={({ key }) => navigate(String(key))}>
-      <Menu.Item key="/app/project-map" icon={<ClusterOutlined />}>
-        Project map
-      </Menu.Item>
       <Menu.Item key="/app/messages" icon={<MessageOutlined />}>
         Messages
       </Menu.Item>
@@ -74,6 +71,9 @@ export function Pc40NavHeader({
       <Menu.Item key="/app/settings/team" icon={<SettingOutlined />}>
         Settings
       </Menu.Item>
+      <Menu.Item key="/app/project-map" icon={<ClusterOutlined />}>
+        Project map
+      </Menu.Item>
     </Menu>
   );
 
@@ -81,7 +81,7 @@ export function Pc40NavHeader({
     <header className="ant4-app-chrome-header">
       <div className="ant4-header">
         <div className="ant4-header-left">
-          <Link to="/app/todo" className="ant4-header-left-brand">
+          <Link to="/app/todo" className="ant4-header-left-brand" aria-label="aim.link home">
             aim.link
           </Link>
         </div>
@@ -154,6 +154,7 @@ export function Pc40NavHeader({
             size="small"
             placeholder="Search…"
             prefix={<SearchOutlined />}
+            className="ant4-header-search"
             style={{ width: 160 }}
             value={searchQ}
             onChange={(e) => setSearchQ(e.target.value)}
@@ -210,7 +211,7 @@ export function Pc40NavHeader({
             placement="bottomRight"
           >
             <button type="button" className="ant4-header-icon-btn" aria-label="Messages">
-              <Badge count={unreadAlerts} size="small">
+              <Badge count={unreadAlerts} overflowCount={99} size="small">
                 <BellOutlined style={{ fontSize: 18 }} />
               </Badge>
             </button>

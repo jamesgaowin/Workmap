@@ -1,0 +1,126 @@
+// Cross-page polish aligned with pc4.0 tokens (import after saas-pc4-theme-scope.scss).
+
+.ant4-pc {
+  /* --- Focus: replace harsh default outline in chrome --- */
+  a:focus-visible,
+  button:focus-visible,
+  .ant4-header-nav-menu:focus-visible,
+  .ant4-drawer-collapse:focus-visible,
+  .ant4-sidebar-menu-wrapper:focus-visible,
+  .ant-input-affix-wrapper-focused {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 1px;
+  }
+
+  .ant-input-affix-wrapper:focus,
+  .ant-input-affix-wrapper-focused {
+    box-shadow: 0 0 0 2px rgba(73, 131, 255, 0.12);
+  }
+
+  /* --- Links in main content --- */
+  .pc40-app-shell-main a:not(.ant-btn):not(.ant4-header-left-brand),
+  .ant4-search-result-row__title {
+    color: var(--primary-color);
+  }
+
+  .pc40-app-shell-main a:not(.ant-btn):not(.ant4-header-left-brand):hover {
+    text-decoration: underline;
+  }
+
+  /* --- Modal (pc4 density) --- */
+  .ant-modal-content {
+    border-radius: var(--border-radius-md);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  }
+
+  .ant-modal-header {
+    padding: 12px 16px;
+    border-radius: var(--border-radius-md) var(--border-radius-md) 0 0;
+  }
+
+  .ant-modal-title {
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .ant-modal-body {
+    padding: 16px;
+  }
+
+  /* --- Tags & small chips --- */
+  .ant-tag {
+    border-radius: 2px;
+    font-size: 10px;
+    line-height: 16px;
+    padding: 0 5px;
+    margin: 0;
+  }
+
+  /* --- Buttons / inputs: single radius step --- */
+  .ant-btn {
+    border-radius: 2px;
+  }
+
+  .ant-input,
+  .ant-input-affix-wrapper,
+  .ant-select-selector {
+    border-radius: 2px !important;
+  }
+
+  .ant-table-thead > tr > th {
+    background: var(--color-G10);
+    border-bottom: 1px solid var(--color-G30);
+  }
+
+  .ant-table-tbody > tr.ant-table-row:hover > td {
+    background: var(--color-G10);
+  }
+
+  .ant-empty-description {
+    color: var(--text-secondary-color);
+  }
+
+  .ant-form-item-explain-error {
+    color: var(--color-R70);
+  }
+
+  .ant-alert-error .ant-alert-message {
+    color: var(--color-R80);
+  }
+
+  .ant4-app-boot-error {
+    color: var(--color-R70);
+  }
+}
+
+/* Skip link (batch3-65) */
+.pc40-skip-to-content {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 10000;
+  padding: 8px 12px;
+  background: var(--color-G0);
+  color: var(--primary-color);
+  border: 1px solid var(--color-G30);
+  border-radius: 2px;
+  font-size: var(--font-size-sm);
+}
+
+.pc40-skip-to-content:focus {
+  left: 8px;
+}
+
+.pc40-app-shell-main {
+  scroll-padding-bottom: 24px;
+}
+
+/* Section titles in detail pages */
+.ant4-pc .ant4-section-title,
+.ant4-project-detail-overview > h2,
+.pc40-card-section__toolbar h2 {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-G70);
+  margin: 0 0 var(--margin-md);
+}

@@ -9,6 +9,7 @@ import '@/styles/saas-pc4-task-port.scss';
 import '@/styles/saas-pc4-dynamic-port.scss';
 import '@/styles/saas-pc4-news-port.scss';
 import '@/styles/saas-pc4-settings-port.scss';
+import '@/styles/saas-pc4-global-polish.scss';
 import '@/styles/pc40-app.scss';
 import '@/index.css';
 import { App } from '@/App';

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type Key } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Col, Row, Select, Spin, Table, Typography, message } from 'antd';
+import { Button, Card, Select, Spin, Table, Typography, message } from 'antd';
 import { TaskCreateCenterModal } from '@/components/pc40/TaskCreateCenterModal';
 import { TaskOperateBlock, type TaskCenterViewMode } from '@/components/pc40/TaskOperateBlock';
 import { TasksLeftRail, type TasksMenuKey } from '@/components/pc40/TasksLeftRail';
@@ -310,15 +310,19 @@ export function TasksPage() {
           <div className="view-list">
             <Spin spinning={loading}>
               {viewMode === 'list' && selectedRowKeys.length > 0 ? (
-                <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-neutral-200 bg-neutral-50 px-3 py-2">
-                  <span className="text-sm text-neutral-700">
-                    {selectedRowKeys.length} selected
+                <div className="ant4-task-bulk-bar">
+                  <span className="ant4-task-bulk-bar__title">
+                    Batch selected {selectedRowKeys.length} task{selectedRowKeys.length === 1 ? '' : 's'}
                     {!bulkBlueprintId && selectedRowKeys.length > 1 ? (
-                      <span className="text-amber-700"> — pick tasks with one blueprint to bulk-edit status.</span>
+                      <span className="ant4-task-bulk-bar__warn">
+                        {' '}
+                        — Select tasks that use the same workflow blueprint to change status in batch.
+                      </span>
                     ) : null}
                   </span>
                   <Select
-                    placeholder="New status"
+                    placeholder="Status"
+                    className="ant4-task-bulk-bar__select"
                     style={{ minWidth: 200 }}
                     disabled={!bulkBlueprintId}
                     value={bulkStateId ?? undefined}
@@ -327,7 +331,7 @@ export function TasksPage() {
                     allowClear
                   />
                   <Button type="primary" disabled={!bulkStateId} onClick={() => void applyBulkState()}>
-                    Apply status
+                    Apply
                   </Button>
                 </div>
               ) : null}
@@ -335,6 +339,7 @@ export function TasksPage() {
                 <Table<Row>
                   rowKey="id"
                   pagination={{ pageSize: 30 }}
+                  locale={{ emptyText: 'No data.' }}
                   dataSource={displayRows}
                   rowSelection={{
                     selectedRowKeys,
@@ -347,56 +352,75 @@ export function TasksPage() {
                 boardOrder.length === 0 ? (
                   <Text type="secondary">No workflow states in the current result set.</Text>
                 ) : (
-                  <Row gutter={[16, 16]}>
+                  <div className="ant4-task-board">
                     {boardOrder.map((sid) => (
-                      <Col key={sid} xs={24} sm={12} md={8} lg={6}>
-                        <Card title={stateLabels.get(sid) ?? 'State'} size="small">
-                          <div className="flex flex-col gap-2">
-                            {displayRows
-                              .filter((t) => t.workflow_state_id === sid)
-                              .map((t) => (
-                                <Button key={t.id} block type="default" onClick={() => openTask(t.id)}>
-                                  {t.headline}
-                                </Button>
-                              ))}
+                      <div key={sid} className="ant4-task-board-column">
+                        <Card
+                          className="ant4-task-board-card"
+                          title={stateLabels.get(sid) ?? 'State'}
+                          size="small"
+                        >
+                          <div className="ant4-task-board-card-body">
+                            {displayRows.filter((t) => t.workflow_state_id === sid).length === 0 ? (
+                              <div className="ant4-task-board-empty">No tasks</div>
+                            ) : (
+                              displayRows
+                                .filter((t) => t.workflow_state_id === sid)
+                                .map((t) => (
+                                  <Button
+                                    key={t.id}
+                                    block
+                                    type="default"
+                                    className="ant4-task-board-card-btn"
+                                    onClick={() => openTask(t.id)}
+                                  >
+                                    {t.headline}
+                                  </Button>
+                                ))
+                            )}
                           </div>
                         </Card>
-                      </Col>
+                      </div>
                     ))}
-                  </Row>
+                  </div>
                 )
               ) : null}
               {viewMode === 'time' ? (
                 <div className="ant4-task-timeview">
-                  {DATE_BUCKET_ORDER.map((bk) => {
-                    const items = displayRows.filter((r) => bucketForDueOn(r.due_on) === bk);
-                    if (items.length === 0) return null;
-                    return (
-                      <div key={bk} className="ant4-task-timeview-lane">
-                        <div className="ant4-task-timeview-lane-title">
-                          {DATE_BUCKET_LABEL[bk]} <span className="text-neutral-500">({items.length})</span>
-                        </div>
-                        <div className="ant4-task-timeview-lane-body">
-                          {items.map((t) => (
-                            <div key={t.id} className="ant4-task-timeview-row">
-                              <Button type="link" className="px-0" onClick={() => openTask(t.id)}>
-                                {t.headline}
-                              </Button>
-                              <div className="ant4-task-timeview-row-meta">
-                                {t.projects?.title ? (
-                                  <Link to={`/app/projects/${t.project_id}`}>{t.projects.title}</Link>
-                                ) : null}
-                                {t.due_on ? <span className="text-neutral-500">Due {t.due_on}</span> : null}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
                   {displayRows.length === 0 ? (
-                    <Text type="secondary">No tasks for this filter.</Text>
-                  ) : null}
+                    <div className="ant4-task-timeview-empty">No tasks for this filter.</div>
+                  ) : (
+                    DATE_BUCKET_ORDER.map((bk) => {
+                      const items = displayRows.filter((r) => bucketForDueOn(r.due_on) === bk);
+                      return (
+                        <div key={bk} className="ant4-task-timeview-lane">
+                          <div className="ant4-task-timeview-lane-title">
+                            {DATE_BUCKET_LABEL[bk]}
+                            <span className="ant4-task-timeview-lane-count"> ({items.length})</span>
+                          </div>
+                          <div className="ant4-task-timeview-lane-body">
+                            {items.length === 0 ? (
+                              <div className="ant4-task-timeview-lane-empty">No tasks</div>
+                            ) : (
+                              items.map((t) => (
+                                <div key={t.id} className="ant4-task-timeview-row">
+                                  <Button type="link" className="px-0" onClick={() => openTask(t.id)}>
+                                    {t.headline}
+                                  </Button>
+                                  <div className="ant4-task-timeview-row-meta">
+                                    {t.projects?.title ? (
+                                      <Link to={`/app/projects/${t.project_id}`}>{t.projects.title}</Link>
+                                    ) : null}
+                                    {t.due_on ? <span className="text-neutral-500">Due {t.due_on}</span> : null}
+                                  </div>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               ) : null}
             </Spin>

@@ -285,3 +285,34 @@ $pc40-bg-hover: #fafafa;
     padding: 10px 12px;
   }
 }
+
+.ant4-map-project-open {
+  font-size: 12px;
+  font-weight: 400;
+  margin-left: 4px;
+}
+
+.ant4-project-map-tree.ant-tree {
+  font-size: 12px;
+}
+
+.ant4-project-map-tree .ant-tree-indent-unit {
+  width: 16px;
+}
+
+@media (max-width: 1023px) {
+  .ant4-pc .pc40-page {
+    max-width: none;
+    margin: 0;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .ant4-pc .ant4-project-detail {
+    padding: 12px 12px 20px;
+  }
+
+  .ant4-pc .ant4-project-map-page {
+    padding: 12px 12px 20px;
+  }
+}

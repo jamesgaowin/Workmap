@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Dropdown, Input, Menu, Spin, message } from 'antd';
-import { CaretRightOutlined, SearchOutlined, SortAscendingOutlined } from '@ant-design/icons';
+import { Button, Checkbox, Dropdown, Input, Menu, Modal, Spin, message } from 'antd';
+import {
+  CaretRightOutlined,
+  MoreOutlined,
+  SearchOutlined,
+  SortAscendingOutlined,
+} from '@ant-design/icons';
 import { TodoLeftRail, type TodoNavKey } from '@/components/pc40/TodoLeftRail';
 import {
   DATE_BUCKET_ORDER,
@@ -49,6 +54,10 @@ const SORT_LABEL: Record<SortKey, string> = {
   '2': 'No Grouping',
 };
 
+/** Legacy `locales.commonComponent.task.info35` (en-US, saas-pc4.0). */
+const QUICK_INBOX_PLACEHOLDER =
+  'Task title, @Executor, @Reviewer1, @Reviewer2… #Deadline, ENTER to create';
+
 function navShowsInbox(nav: TodoNavKey) {
   return nav === 'myTodo' || nav === 'allTask' || nav === 'todayAdd';
 }
@@ -73,13 +82,17 @@ export function TodoPage() {
   const [searchDraft, setSearchDraft] = useState('');
   const [searchValue, setSearchValue] = useState('');
   const [isSearch, setIsSearch] = useState(false);
+  /** Match pc4.0 default: focus near-term groups; expand the rest as needed. */
   const [openGroups, setOpenGroups] = useState<Record<DateBucketKey, boolean>>(() => ({
     overdue: true,
     today: true,
-    week: true,
-    later: true,
-    none: true,
+    week: false,
+    later: false,
+    none: false,
   }));
+  const [quickDraft, setQuickDraft] = useState('');
+  const [selectedTodoIds, setSelectedTodoIds] = useState<string[]>([]);
+  const [quickSubmitting, setQuickSubmitting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -104,6 +117,10 @@ export function TodoPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    setSelectedTodoIds([]);
+  }, [navKey, searchValue]);
 
   const openCount = rows.length;
 
@@ -155,6 +172,43 @@ export function TodoPage() {
     if (error) message.error(error.message);
     else {
       message.success('Marked done.');
+      setSelectedTodoIds((prev) => prev.filter((id) => id !== item.id));
+      await load();
+    }
+  };
+
+  const markDoneMany = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    const { error } = await supabase
+      .from('personal_inbox_items')
+      .update({ progress: 'done', finished_at: new Date().toISOString() })
+      .in('id', ids)
+      .eq('owner_user_id', session.user.id);
+    if (error) message.error(error.message);
+    else {
+      message.success(ids.length === 1 ? 'Marked done.' : `Marked ${ids.length} items done.`);
+      setSelectedTodoIds([]);
+      await load();
+    }
+  };
+
+  const quickCreateInbox = async () => {
+    const subject = quickDraft.trim();
+    if (!subject) return;
+    setQuickSubmitting(true);
+    const { error } = await supabase.from('personal_inbox_items').insert({
+      workspace_id: workspaceId,
+      owner_user_id: session.user.id,
+      subject: subject.slice(0, 200),
+      origin_kind: 'manual',
+      progress: 'pending',
+      created_by_user_id: session.user.id,
+    });
+    setQuickSubmitting(false);
+    if (error) message.error(error.message);
+    else {
+      setQuickDraft('');
+      message.success('Added to inbox.');
       await load();
     }
   };
@@ -172,16 +226,67 @@ export function TodoPage() {
     </Menu>
   );
 
+  const moreMenu = (
+    <Menu
+      onClick={({ key }) => {
+        if (key === 'markSelected') void markDoneMany(selectedTodoIds);
+        if (key === 'selectAll') setSelectedTodoIds(visibleRows.map((r) => r.id));
+        if (key === 'clear') setSelectedTodoIds([]);
+        if (key === 'markAllVisible') {
+          Modal.confirm({
+            title: 'Mark all visible items complete?',
+            content: `This will complete ${visibleRows.length} inbox item(s) in the current list.`,
+            okText: 'Mark complete',
+            cancelText: 'Cancel',
+            onOk: () => void markDoneMany(visibleRows.map((r) => r.id)),
+          });
+        }
+      }}
+    >
+      <Menu.Item key="markSelected" disabled={selectedTodoIds.length === 0}>
+        Mark selected complete
+      </Menu.Item>
+      <Menu.Item key="selectAll" disabled={visibleRows.length === 0}>
+        Select all in view
+      </Menu.Item>
+      <Menu.Item key="clear" disabled={selectedTodoIds.length === 0}>
+        Clear selection
+      </Menu.Item>
+      <Menu.Divider />
+      <Menu.Item key="markAllVisible" disabled={visibleRows.length === 0} danger>
+        Mark all visible complete…
+      </Menu.Item>
+    </Menu>
+  );
+
   const showQuick = navShowsInbox(navKey) && (navKey === 'myTodo' || navKey === 'allTask') && searchValue === '';
 
   const toggleGroup = (g: DateBucketKey) => {
     setOpenGroups((o) => ({ ...o, [g]: !o[g] }));
   };
 
+  const toggleTodoSelected = (id: string, checked: boolean) => {
+    setSelectedTodoIds((prev) => {
+      if (checked) return prev.includes(id) ? prev : [...prev, id];
+      return prev.filter((x) => x !== id);
+    });
+  };
+
   const renderItem = (item: InboxRow) => (
     <div key={item.id} className="ant4-todo-item">
       <div className="ant4-todo-item-box">
         <div className="ant4-todo-item-content">
+          <div
+            className="ant4-todo-item-check"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+          >
+            <Checkbox
+              checked={selectedTodoIds.includes(item.id)}
+              onChange={(e) => toggleTodoSelected(item.id, e.target.checked)}
+              aria-label={`Select ${item.subject}`}
+            />
+          </div>
           <div className="ant4-todo-item-left">
             <div className="ant4-todo-left-name">
               <span className="ant4-todo-item-left-name">{item.subject}</span>
@@ -266,6 +371,11 @@ export function TodoPage() {
                     {SORT_LABEL[sortKey]}
                   </div>
                 </Dropdown>
+                <Dropdown overlay={moreMenu} trigger={['click']} overlayClassName="ant4-todo-dropdown">
+                  <Button type="text" size="small" className="ant4-todo-more" icon={<MoreOutlined />} aria-label="More actions">
+                    More
+                  </Button>
+                </Dropdown>
                 <Button type="link" className="ml-2" onClick={() => void load()}>
                   Refresh
                 </Button>
@@ -274,7 +384,35 @@ export function TodoPage() {
           </div>
         </div>
 
-        {showQuick ? <div className="ant4-todo-quick" /> : null}
+        {showQuick ? (
+          <div className="ant4-todo-quick">
+            <div className="ant4-quick-task">
+              <Input
+                value={quickDraft}
+                placeholder={QUICK_INBOX_PLACEHOLDER}
+                disabled={quickSubmitting}
+                allowClear
+                bordered={false}
+                onChange={(e) => setQuickDraft(e.target.value)}
+                onPressEnter={() => void quickCreateInbox()}
+              />
+            </div>
+          </div>
+        ) : null}
+
+        {navShowsInbox(navKey) && selectedTodoIds.length > 0 ? (
+          <div className="ant4-todo-selection-bar">
+            <span className="ant4-todo-selection-bar__text">
+              Batch selected {selectedTodoIds.length} item{selectedTodoIds.length === 1 ? '' : 's'}
+            </span>
+            <Button type="link" size="small" className="px-1" onClick={() => void markDoneMany(selectedTodoIds)}>
+              Mark complete
+            </Button>
+            <Button type="link" size="small" className="px-1" onClick={() => setSelectedTodoIds([])}>
+              Clear
+            </Button>
+          </div>
+        ) : null}
 
         <div className="ant4-todo-scroll">
           <div className="ant4-todo-scroll-container">
@@ -286,9 +424,7 @@ export function TodoPage() {
                     &quot;Pending review&quot; for your inbox.
                   </div>
                 ) : visibleRows.length === 0 ? (
-                  <div className="px-8 py-6 text-sm text-neutral-500">
-                    No open to-do items. Assign tasks (responsible / confirmer) to receive workbench entries.
-                  </div>
+                  <div className="ant4-todo-empty">Empty</div>
                 ) : (
                   DATE_BUCKET_ORDER.map((bk) => {
                     const items = grouped.get(bk) ?? [];
