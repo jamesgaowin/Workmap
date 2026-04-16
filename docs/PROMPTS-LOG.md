@@ -667,3 +667,62 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `ProjectMapPage.tsx`、`ActivityPage.tsx`、`Pc40NavHeader.tsx`、`ProjectListPage.tsx`、`TaskOperateBlock.tsx`；`saas-pc4-app-shell.scss`、`saas-pc4-dynamic-port.scss`、`saas-pc4-project-port.scss`、`pc40-app.scss`；`docs/PRD.md` 变更记录。
 
 ---
+
+### 2026-04-16（逐页对照：项目详情任务区 vs saas-pc4.0 `project.details/taskAndFile`）
+
+**用户原意 / 摘录**  
+- 「继续继续，你需要一个页面一个页面对比着来。项目内任务列表等还差得远呢」
+
+**Assistant（实现前）**  
+- 对照 legacy **`pages/project.details/taskAndFile`**：**左侧 240px 清单**（All tasks + 各 list + **完成/总数** 计数）、**右侧** 顶条（搜索、新建、Filter/More 占位）+ **listing/table/board** 内容区；**列表行** 对齐 **`TaskListItem`** 约 **76px** 行高、底边 **G40**、表头与列（Task / Responsible / Confirmer / Due）。
+
+**Assistant（实现后）**  
+- 新增 **`saas-pc4-project-detail-task-shell.scss`**（**`ant4-project-details-task-*`**），**`root.tsx`** 引入。  
+- **`ProjectDetailPage`**：**Task list / Table / Kanban** 三态使用 **分栏壳**（左清单 + 右工具条 + Tabs 内容）；**Mind map / Files** 全宽无左栏。侧栏 **All tasks** 与 **`project_lists`** 切换 **`listFilter`**；计数取蓝本 **最后一档 workflow state** 为「完成」。工具条 **本地搜索**（标题 `includes`）作用于 **list/table/kanban/mind** 数据源 **`filteredTasksForView`**。  
+- **任务列表**：表头与行改为 **grid** 列对齐；**Responsible / Confirmer / Due** 独立列；**Due** 使用 **`formatDueCell`**（medium date）；子任务 **`marginLeft` 16px/级**；空列表文案 **No tasks in this list.**；**次级导航** 顺序：**Task list → Table → Kanban → Mind map → Files**，占位 **WBS/Gantt/Process** 置后。  
+- **验证**：`npm run typecheck`、`npm run build` 通过。  
+- **残留**：无 legacy **OperateBar** 全量（排序/分组/批量 **BatchEdit**、拖拽 **dnd**）；完成态判定依赖「末态 = Done」启发式；下一步可对照 **`components/work/list.view`** 做快捷行、多选、虚拟列表。
+
+**关联**  
+- `ProjectDetailPage.tsx`、`saas-pc4-project-detail-task-shell.scss`、`saas-pc4-project-port.scss`、`root.tsx`；`docs/PRD.md` 变更记录。
+
+---
+
+### 2026-04-16（项目详情任务区：快捷行 + 第二操作条 + Kanban 列）
+
+**用户原意 / 摘录**  
+- 「继续，为何总一直没搞定呢？你都能看代码上的结构和具体UI细节的」（延续：对照 pc4.0 把项目内任务区做完整，避免半成品）
+
+**Assistant（实现前）**  
+- 上一轮已具备 `submitQuickTask` / 占位常量，但 **UI 未接线**；**Board** 仍用未导入的 **`Row`/`Col`** 会阻塞构建；需补齐：**列表顶快捷录入**、**工具条第二行**（Sort / No grouping / 当前视图 / Save view，占位 disabled + `title`）、**Kanban** 与任务中心一致的 **272px 横向滚动列** 与列内 **No tasks** 空态。
+
+**Assistant（实现后）**  
+- **`ProjectDetailPage`**：**List** 表头上方 **`Input`**（`PROJECT_TASK_QUICK_PLACEHOLDER`、`Enter` → `submitQuickTask`、提交中 **`Spin` suffix**）；**`taskToolbar`** 包 **`ant4-project-details-task-toolbar-wrap`**，新增 **`ant4-project-details-task-operate`** 左右分组；**Board** 改为 **`ant4-project-detail-kanban-track`** + 固定 **`272px`** 列，无 workflow 时整区文案、列内无任务 **No tasks**。  
+- **样式**：**`saas-pc4-project-detail-task-shell.scss`**（wrap / operate）；**`saas-pc4-project-port.scss`**（**`ant4-project-tasklist-quick`**、kanban track/col/empty）。  
+- **验证**：`npm run typecheck`、`npm run build -w @aimlink/web` 通过。  
+- **残留**：排序/分组/保存视图仍为占位；无 legacy 级 **BatchEdit / dnd**；快捷任务未做「当前筛选 list」以外的父任务等高级选项。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`；`apps/web/src/styles/saas-pc4-project-detail-task-shell.scss`、`saas-pc4-project-port.scss`；`docs/PRD.md` 变更记录。
+
+---
+
+### 2026-04-16（项目详情页与截图 / pc4 主流程对齐）
+
+**用户原意 / 摘录**  
+- 「项目详情页是差距最大的」（附 legacy 风格截图：顶行 **List:** 下拉 + **New task** + **Search/Filter/More**；次级导航 **WBS → Gantt → Process → Table → Kanban → Task list → Overview → Files**；列表表头 **Task title / Executor / Reviewer / Deadline**）
+
+**Assistant（实现前）**  
+- 当前页为「先次级导航、任务区内再搜索」且导航顺序与截图不一致；**Overview** 未独立为 Tab；列表列名与截图英文不一致。
+
+**Assistant（实现后）**  
+- **`ProjectDetailPage`**：在标题区下方、**次级导航之上**增加 **`ant4-project-detail-control`**（**List:** + `Select` **All lists**、**New task**、`Popover`+**Search**（antd4 `visible`/`onVisibleChange`）、**Filter**/**More** 占位）；任务区内工具条仅保留第二行 **Sort / No grouping / …**（`--operate-only` 去顶部分割线）。  
+- **次级导航顺序**与截图一致；新增 **Overview** Tab（Summary 卡片 + Project lead + Participants）；非 Overview 时仍在主内容下展示 lead/participants（与「任务 Tab + 下方卡片」一致）；Overview 时去掉底部重复。  
+- **列表 / 表格**列标题改为 **Task title、Executor、Reviewer、Deadline**；新建任务表单标签 **Executor (assignee)** / **Reviewer (confirmer)**。  
+- **样式**：`saas-pc4-project-port.scss`（control、overview tab）；`saas-pc4-project-detail-task-shell.scss`（operate-only）。  
+- **验证**：`npm run typecheck`、`npm run build -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`；`saas-pc4-project-port.scss`、`saas-pc4-project-detail-task-shell.scss`；`docs/PRD.md` 变更记录。
+
+---

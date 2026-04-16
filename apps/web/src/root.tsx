@@ -4,6 +4,7 @@ import 'antd/dist/antd.css';
 import '@/styles/saas-pc4-theme-scope.scss';
 import '@/styles/saas-pc4-app-shell.scss';
 import '@/styles/saas-pc4-project-port.scss';
+import '@/styles/saas-pc4-project-detail-task-shell.scss';
 import '@/styles/saas-pc4-todo-port.scss';
 import '@/styles/saas-pc4-task-port.scss';
 import '@/styles/saas-pc4-dynamic-port.scss';

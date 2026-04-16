@@ -89,6 +89,9 @@
 | 2026-04-08 | **REQ-WEB-UI-001**：**PC4 深色顶栏**（**`Pc40NavHeader`** + **`saas-pc4-app-shell.scss`**）、**项目左轨**（**`ProjectLeftRail`**）、**`ant4-operator-bar`**（**`ProjectOperatorBlock`**）；**`AppLayout`** 去独立浅色 **`Sider`** | `PROMPTS-LOG.md` 结构优先对齐条 |
 | 2026-04-16 | **REQ-WEB-UI-001** 延续：Web **To-do** 对齐 pc4.0 — 快捷录入行（legacy **`info35`** 英文占位）、**More** 批量完成菜单、行多选与批量条；**Task** 列表批量条文案（`Batch selected N tasks`）、**Time** 视图固定分区顺序与空态、**Board** 固定列宽与卡片字号 | `PROMPTS-LOG.md` 2026-04-16（继续行动） |
 | 2026-04-16 | **REQ-WEB-UI-001** 延续：**Activity**（筛选空项、空态、时间格式、Open task 样式）、**Project map**（首项展开、树线与缩进、Open 链接、树节点打开任务抽屉）、**顶栏/侧栏**（品牌区、搜索焦点、侧栏滚动与 badge、分组间距）、**项目卡片**（hover 阴影、设置钮热区）、**窄视口（1024px 以下）** 主区边距；新增 **`pc40/README`**、**`DEPLOYMENT-CHECKLIST`**、**`ANTD-OVERRIDES`**、**`VISUAL-REGRESSION-PLAN`** | `PROMPTS-LOG.md` 2026-04-16（batch3 收尾） |
+| 2026-04-16 | **REQ-WEB-UI-001** 延续：**项目详情**任务区对照 **`project.details/taskAndFile`** — 左栏 **Task lists**（All tasks + 各 list **完成/总数**）、右栏 **搜索 + New task + Filter/More 占位**；**Task list** 行 **~76px**、表头与 **Responsible/Confirmer/Due** 列网格对齐；次级导航顺序与文案 **Task list / Mind map**；**`saas-pc4-project-detail-task-shell.scss`** | `PROMPTS-LOG.md` 2026-04-16（项目详情任务列表） |
+| 2026-04-16 | **REQ-WEB-UI-001** 延续：**项目详情** — **Task list** 顶行 **快捷录入**（legacy 风格英文占位、Enter 创建）；工具条 **第二行** Sort / No grouping / 当前视图标签 / Save view（占位）；**Kanban** **272px** 列横向滚动 + 列内 **No tasks** | `PROMPTS-LOG.md` 2026-04-16（项目详情任务区：快捷行 + 操作条 + Kanban） |
+| 2026-04-16 | **REQ-WEB-UI-001** 延续：**项目详情** — **List:** 顶行（下拉 **All lists**、**New task**、**Search** Popover、Filter/More 占位）在 **次级导航之上**；导航顺序 **WBS / Gantt / Process map / Table / Kanban / Task list / Overview / Mind map / Files**；**Overview** Tab（摘要 + lead + participants）；列表/表格列名 **Task title / Executor / Reviewer / Deadline** | `PROMPTS-LOG.md` 2026-04-16（项目详情页与截图对齐） |
 
 ---
 
