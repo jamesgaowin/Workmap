@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BellOutlined } from '@ant-design/icons';
-import { Badge, Spin, message } from 'antd';
+import { Badge, Button, Spin, message } from 'antd';
 import { MessagesLeftRail, type MessagesNavKey } from '@/components/pc40/MessagesLeftRail';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { supabase } from '@/lib/supabase';
@@ -19,6 +19,8 @@ const NAV_TITLE: Record<MessagesNavKey, string> = {
   all: 'All',
 };
 
+const PAGE_SIZE = 50;
+
 function looksLikeMention(r: AlertRow) {
   const t = `${r.subject ?? ''} ${r.detail ?? ''}`;
   return t.includes('@');
@@ -28,29 +30,56 @@ export function MessagesPage() {
   const { session, workspaceId, refreshWorkspaces } = useWorkspace();
   const [rows, setRows] = useState<AlertRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [navKey, setNavKey] = useState<MessagesNavKey>('unread');
 
+  const fetchSlice = useCallback(
+    async (from: number, to: number) => {
+      return supabase
+        .from('user_alert_feed')
+        .select('id, subject, detail, issued_at, seen_at')
+        .eq('recipient_user_id', session.user.id)
+        .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
+        .order('issued_at', { ascending: false })
+        .range(from, to);
+    },
+    [session.user.id, workspaceId],
+  );
+
   const load = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('user_alert_feed')
-      .select('id, subject, detail, issued_at, seen_at')
-      .eq('recipient_user_id', session.user.id)
-      .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
-      .order('issued_at', { ascending: false })
-      .limit(100);
+    const { data, error } = await fetchSlice(0, PAGE_SIZE - 1);
     setLoading(false);
     if (error) {
       message.error(error.message);
       return;
     }
-    setRows((data ?? []) as AlertRow[]);
-  }, [session.user.id, workspaceId]);
+    const list = (data ?? []) as AlertRow[];
+    setRows(list);
+    setHasMore(list.length === PAGE_SIZE);
+  }, [fetchSlice]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const loadMore = async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    const from = rows.length;
+    const to = from + PAGE_SIZE - 1;
+    const { data, error } = await fetchSlice(from, to);
+    setLoadingMore(false);
+    if (error) {
+      message.error(error.message);
+      return;
+    }
+    const next = (data ?? []) as AlertRow[];
+    setRows((prev) => [...prev, ...next]);
+    setHasMore(next.length === PAGE_SIZE);
+  };
 
   const counts = useMemo(() => {
     const unread = rows.filter((r) => !r.seen_at).length;
@@ -169,6 +198,13 @@ export function MessagesPage() {
                   </div>
                 ))
               )}
+              {hasMore && rows.length > 0 ? (
+                <div className="flex justify-center py-4">
+                  <Button type="default" loading={loadingMore} onClick={() => void loadMore()}>
+                    Load more
+                  </Button>
+                </div>
+              ) : null}
             </div>
           )}
         </div>

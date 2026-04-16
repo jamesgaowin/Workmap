@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Table, Tabs, Typography, message } from 'antd';
+import { Button, Card, Modal, Table, Tabs, Typography, message } from 'antd';
 
 const { TabPane } = Tabs;
 import { useWorkspace } from '@/context/WorkspaceContext';
@@ -135,6 +135,91 @@ export function RecycleBinSettingsPage() {
     }
   };
 
+  const purgeProject = (id: string) => {
+    Modal.confirm({
+      title: 'Permanently delete this project?',
+      content: 'This removes the project record from the workspace. It cannot be undone.',
+      okText: 'Delete forever',
+      okType: 'danger',
+      onOk: async () => {
+        const { error } = await supabase.from('projects').delete().eq('id', id);
+        if (error) message.error(error.message);
+        else {
+          message.success('Project purged.');
+          await load();
+        }
+      },
+    });
+  };
+
+  const purgeTask = (id: string) => {
+    Modal.confirm({
+      title: 'Permanently delete this task?',
+      content: 'This cannot be undone.',
+      okText: 'Delete forever',
+      okType: 'danger',
+      onOk: async () => {
+        const { error } = await supabase.from('work_tasks').delete().eq('id', id);
+        if (error) message.error(error.message);
+        else {
+          message.success('Task purged.');
+          await load();
+        }
+      },
+    });
+  };
+
+  const purgeList = (id: string) => {
+    Modal.confirm({
+      title: 'Permanently delete this list?',
+      content: 'This cannot be undone.',
+      okText: 'Delete forever',
+      okType: 'danger',
+      onOk: async () => {
+        const { error } = await supabase.from('project_lists').delete().eq('id', id);
+        if (error) message.error(error.message);
+        else {
+          message.success('List purged.');
+          await load();
+        }
+      },
+    });
+  };
+
+  const purgeAsset = (id: string) => {
+    Modal.confirm({
+      title: 'Permanently delete this file record?',
+      content: 'Storage blobs are not removed by this action.',
+      okText: 'Delete forever',
+      okType: 'danger',
+      onOk: async () => {
+        const { error } = await supabase.from('uploaded_assets').delete().eq('id', id);
+        if (error) message.error(error.message);
+        else {
+          message.success('File record purged.');
+          await load();
+        }
+      },
+    });
+  };
+
+  const purgeFileLink = (id: string) => {
+    Modal.confirm({
+      title: 'Permanently delete this link?',
+      content: 'This cannot be undone.',
+      okText: 'Delete forever',
+      okType: 'danger',
+      onOk: async () => {
+        const { error } = await supabase.from('project_asset_links').delete().eq('id', id);
+        if (error) message.error(error.message);
+        else {
+          message.success('Link purged.');
+          await load();
+        }
+      },
+    });
+  };
+
   const restoreFileLink = async (id: string) => {
     const { error } = await supabase
       .from('project_asset_links')
@@ -187,9 +272,14 @@ export function RecycleBinSettingsPage() {
                 {
                   title: '',
                   render: (_, r) => (
-                    <Button type="link" onClick={() => void restoreProject(r.id)}>
-                      Restore
-                    </Button>
+                    <span className="flex flex-wrap gap-2">
+                      <Button type="link" onClick={() => void restoreProject(r.id)}>
+                        Restore
+                      </Button>
+                      <Button type="link" danger onClick={() => purgeProject(r.id)}>
+                        Purge
+                      </Button>
+                    </span>
                   ),
                 },
               ]}
@@ -206,9 +296,14 @@ export function RecycleBinSettingsPage() {
                 {
                   title: '',
                   render: (_, r) => (
-                    <Button type="link" onClick={() => void restoreList(r.id)}>
-                      Restore
-                    </Button>
+                    <span className="flex flex-wrap gap-2">
+                      <Button type="link" onClick={() => void restoreList(r.id)}>
+                        Restore
+                      </Button>
+                      <Button type="link" danger onClick={() => purgeList(r.id)}>
+                        Purge
+                      </Button>
+                    </span>
                   ),
                 },
               ]}
@@ -225,9 +320,14 @@ export function RecycleBinSettingsPage() {
                 {
                   title: '',
                   render: (_, r) => (
-                    <Button type="link" onClick={() => void restoreTask(r.id)}>
-                      Restore
-                    </Button>
+                    <span className="flex flex-wrap gap-2">
+                      <Button type="link" onClick={() => void restoreTask(r.id)}>
+                        Restore
+                      </Button>
+                      <Button type="link" danger onClick={() => purgeTask(r.id)}>
+                        Purge
+                      </Button>
+                    </span>
                   ),
                 },
               ]}
@@ -249,9 +349,14 @@ export function RecycleBinSettingsPage() {
                 {
                   title: '',
                   render: (_, r) => (
-                    <Button type="link" onClick={() => void restoreAsset(r.id)}>
-                      Restore
-                    </Button>
+                    <span className="flex flex-wrap gap-2">
+                      <Button type="link" onClick={() => void restoreAsset(r.id)}>
+                        Restore
+                      </Button>
+                      <Button type="link" danger onClick={() => purgeAsset(r.id)}>
+                        Purge
+                      </Button>
+                    </span>
                   ),
                 },
               ]}
@@ -269,9 +374,14 @@ export function RecycleBinSettingsPage() {
                 {
                   title: '',
                   render: (_, r) => (
-                    <Button type="link" onClick={() => void restoreFileLink(r.id)}>
-                      Restore
-                    </Button>
+                    <span className="flex flex-wrap gap-2">
+                      <Button type="link" onClick={() => void restoreFileLink(r.id)}>
+                        Restore
+                      </Button>
+                      <Button type="link" danger onClick={() => purgeFileLink(r.id)}>
+                        Purge
+                      </Button>
+                    </span>
                   ),
                 },
               ]}

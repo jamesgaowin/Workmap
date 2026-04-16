@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ConfigProvider, Spin } from 'antd';
 import enUS from 'antd/es/locale/en_US';
 import type { Session } from '@supabase/supabase-js';
@@ -10,12 +10,35 @@ import { ensureDefaultWorkspace } from '@/lib/auth-helpers';
 import { fetchUserWorkspaces, setDefaultWorkspace } from '@/lib/workspace-registry';
 import { supabase } from '@/lib/supabase';
 import { Pc40NavHeader, type AlertPreview } from '@/components/pc40/Pc40NavHeader';
+import { getOnboardingCompletedAt } from '@/lib/user-preferences';
+import { parseWorkspaceFeatureNav, type V2FeatureNav } from '@/lib/workspace-preferences';
+
+function firstAllowedAppPath(fn: V2FeatureNav): string {
+  if (fn.todo) return '/app/todo';
+  if (fn.tasks) return '/app/tasks';
+  if (fn.projects) return '/app/projects';
+  if (fn.activity) return '/app/activity';
+  if (fn.projectMap) return '/app/project-map';
+  return '/app/settings/team';
+}
+
+function pathViolatesFeatureNav(pathname: string, fn: V2FeatureNav): boolean {
+  if (pathname.startsWith('/app/todo')) return !fn.todo;
+  if (pathname.startsWith('/app/tasks')) return !fn.tasks;
+  if (pathname.startsWith('/app/projects')) return !fn.projects;
+  if (pathname.startsWith('/app/activity')) return !fn.activity;
+  if (pathname.startsWith('/app/project-map')) return !fn.projectMap;
+  return false;
+}
 
 export function AppLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [session, setSession] = useState<Session | null>(null);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
+  const [featureNav, setFeatureNav] = useState<V2FeatureNav>(() => parseWorkspaceFeatureNav({}));
+  const [userPreferences, setUserPreferences] = useState<Record<string, unknown> | null>(null);
   const [unreadAlerts, setUnreadAlerts] = useState(0);
   const [recentAlerts, setRecentAlerts] = useState<AlertPreview[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -49,23 +72,47 @@ export function AppLayout() {
     return list;
   }, []);
 
+  const refreshWorkspaceFlags = useCallback(async (wid: string) => {
+    const { data: ws, error } = await supabase
+      .from('workspaces')
+      .select('preferences')
+      .eq('id', wid)
+      .maybeSingle();
+    if (error) throw error;
+    setFeatureNav(parseWorkspaceFeatureNav(ws?.preferences));
+  }, []);
+
+  const refreshUserPreferences = useCallback(async (uid: string) => {
+    const { data: prof, error } = await supabase
+      .from('user_profiles')
+      .select('preferences')
+      .eq('id', uid)
+      .maybeSingle();
+    if (error) throw error;
+    const p = prof?.preferences;
+    setUserPreferences(p && typeof p === 'object' && !Array.isArray(p) ? (p as Record<string, unknown>) : {});
+  }, []);
+
   const bootSession = useCallback(
     async (s: Session) => {
       await ensureDefaultWorkspace(s.user.id);
       const { data: prof, error } = await supabase
         .from('user_profiles')
-        .select('default_workspace_id')
+        .select('default_workspace_id, preferences')
         .eq('id', s.user.id)
         .maybeSingle();
 
       if (error) throw error;
       const wid = prof?.default_workspace_id;
       if (!wid) throw new Error('No default workspace. Try signing out and back in.');
+      const p = prof?.preferences;
+      setUserPreferences(p && typeof p === 'object' && !Array.isArray(p) ? (p as Record<string, unknown>) : {});
       setWorkspaceId(wid);
+      await refreshWorkspaceFlags(wid);
       await loadWorkspacesForUser(s.user.id);
       await refreshAlertCount(s.user.id, wid);
     },
-    [loadWorkspacesForUser, refreshAlertCount],
+    [loadWorkspacesForUser, refreshAlertCount, refreshWorkspaceFlags],
   );
 
   useEffect(() => {
@@ -133,11 +180,12 @@ export function AppLayout() {
       if (!session?.user?.id) return;
       await setDefaultWorkspace(session.user.id, nextId);
       setWorkspaceId(nextId);
+      await refreshWorkspaceFlags(nextId);
       await loadWorkspacesForUser(session.user.id);
       await refreshAlertCount(session.user.id, nextId);
       navigate('/app/projects', { replace: true });
     },
-    [session?.user?.id, loadWorkspacesForUser, navigate, refreshAlertCount],
+    [session?.user?.id, loadWorkspacesForUser, navigate, refreshAlertCount, refreshWorkspaceFlags],
   );
 
   const refreshWorkspaces = useCallback(async () => {
@@ -145,6 +193,21 @@ export function AppLayout() {
     await loadWorkspacesForUser(session.user.id);
     await refreshAlertCount(session.user.id, workspaceId);
   }, [session?.user?.id, workspaceId, loadWorkspacesForUser, refreshAlertCount]);
+
+  useEffect(() => {
+    if (loading || !session?.user || !workspaceId || loadError) return;
+    if (location.pathname.startsWith('/app/onboarding')) return;
+    if (
+      location.pathname.startsWith('/app/settings') ||
+      location.pathname.startsWith('/app/search') ||
+      location.pathname.startsWith('/app/messages')
+    ) {
+      return;
+    }
+    if (pathViolatesFeatureNav(location.pathname, featureNav)) {
+      navigate(firstAllowedAppPath(featureNav), { replace: true });
+    }
+  }, [loading, session, workspaceId, loadError, location.pathname, featureNav, navigate]);
 
   if (loading) {
     return (
@@ -173,6 +236,11 @@ export function AppLayout() {
     );
   }
 
+  const onboardingDone = getOnboardingCompletedAt(userPreferences);
+  if (!onboardingDone && !location.pathname.startsWith('/app/onboarding')) {
+    return <Navigate to="/app/onboarding" replace />;
+  }
+
   return (
     <ConfigProvider locale={enUS}>
       <WorkspaceProvider
@@ -180,8 +248,12 @@ export function AppLayout() {
           session,
           workspaceId,
           workspaces,
+          featureNav,
+          userPreferences,
           switchWorkspace,
           refreshWorkspaces,
+          refreshWorkspaceFlags: () => refreshWorkspaceFlags(workspaceId),
+          refreshUserPreferences: () => refreshUserPreferences(session.user.id),
         }}
       >
         <TaskDrawerProvider>
@@ -190,6 +262,7 @@ export function AppLayout() {
               session={session}
               workspaces={workspaces}
               currentWorkspaceId={workspaceId}
+              featureNav={featureNav}
               onSwitchWorkspace={switchWorkspace}
               onSignOut={signOut}
               unreadAlerts={unreadAlerts}

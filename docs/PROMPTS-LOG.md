@@ -527,3 +527,23 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `TaskOperateBlock.tsx`、`TaskCreateCenterModal.tsx`、`TasksPage.tsx`、`TodoPage.tsx`、`MessagesPage.tsx`、`TaskDetailDrawer.tsx`、`ProjectDetailPage.tsx`、`project-workflow.ts`、`date-buckets.ts`、`20260415193000_sync_inbox_reminds_from_task_due.sql`、`UI-SOURCE-MAP.md`。
 
 ---
+
+### 2026-04-15（继续缩小差距：引导落库、功能权限、批量状态、分页与回收站清理）
+
+**用户原意 / 摘录**  
+- **有差距就继续干，别停下**（承接上一轮「下一批」清单）。
+
+**Assistant（实现后）**  
+- **新手引导**：`OnboardingPage` 将完成时间写入 `user_profiles.preferences.v2.onboardingCompletedAt`；`AppLayout` 未完成的用户重定向至 `/app/onboarding`（完成后刷新偏好）。  
+- **功能权限**：`workspaces.preferences.v2.featureNav` 布尔开关；**Feature permissions** 设置页（owner/admin）；`Pc40NavHeader` 按开关隐藏主导航；访问被禁用模块时跳转到第一个仍启用的模块（设置/搜索/消息不受开关影响）。  
+- **任务中心**：列表多选 + **同 `blueprint_id` 校验**下的批量 **`workflow_state_id` 更新**。  
+- **消息**：首屏 50 条 + **Load more**（`range` 追加）。  
+- **搜索**：任务匹配 **标题 / 正文**，并合并 **项目标题命中** 的项目下任务；项目匹配 **标题 / summary**。  
+- **项目列表**：表格/卡片/列表视图提供 **快捷项目设置**（标题、摘要、归档/恢复）；避免嵌套 `button` 破坏可访问性。  
+- **回收站**：管理员对软删记录 **Purge**（`DELETE`）；迁移 **`20260416120000_projects_purge_delete_rls.sql`**：项目 **硬删** 仅允许 **`deleted_at IS NOT NULL` 且 workspace admin**（与软删流程一致）。  
+- **验证**：`npm run typecheck`、`npm run build` 通过；需 **`db push`** 应用新项目删除策略。
+
+**关联**  
+- `user-preferences.ts`、`workspace-preferences.ts`、`AppLayout.tsx`、`WorkspaceContext.tsx`、`OnboardingPage.tsx`、`FeaturePermissionsSettingsPage.tsx`、`TasksPage.tsx`、`MessagesPage.tsx`、`SearchPage.tsx`、`ProjectListPage.tsx`、`RecycleBinSettingsPage.tsx`、`Pc40NavHeader.tsx`、`20260416120000_projects_purge_delete_rls.sql`。
+
+---

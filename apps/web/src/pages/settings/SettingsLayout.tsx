@@ -12,6 +12,10 @@ const items = [
   },
   { key: '/app/settings/org', label: <Link to="/app/settings/org">Org structure</Link> },
   { key: '/app/settings/tags', label: <Link to="/app/settings/tags">Tags</Link> },
+  {
+    key: '/app/settings/features',
+    label: <Link to="/app/settings/features">Feature permissions</Link>,
+  },
   { key: '/app/settings/recycle', label: <Link to="/app/settings/recycle">Recycle bin</Link> },
 ];
 

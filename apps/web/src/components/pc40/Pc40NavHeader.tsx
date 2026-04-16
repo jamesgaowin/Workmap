@@ -16,6 +16,7 @@ import {
 } from '@ant-design/icons';
 import { Badge, Dropdown, Input, Menu } from 'antd';
 import type { WorkspaceSummary } from '@/context/WorkspaceContext';
+import type { V2FeatureNav } from '@/lib/workspace-preferences';
 
 const HELP_URL = 'https://alidocs.dingtalk.com/i/p/w0oXW58Z166NQG1J';
 
@@ -30,6 +31,7 @@ export type Pc40NavHeaderProps = {
   session: Session;
   workspaces: WorkspaceSummary[];
   currentWorkspaceId: string;
+  featureNav: V2FeatureNav;
   onSwitchWorkspace: (id: string) => void | Promise<void>;
   onSignOut: () => void | Promise<void>;
   unreadAlerts: number;
@@ -45,6 +47,7 @@ export function Pc40NavHeader({
   session,
   workspaces,
   currentWorkspaceId,
+  featureNav,
   onSwitchWorkspace,
   onSignOut,
   unreadAlerts,
@@ -64,62 +67,72 @@ export function Pc40NavHeader({
           </Link>
         </div>
         <nav className="ant4-header-nav" aria-label="Main">
-          <NavLink
-            to="/app/todo"
-            className={({ isActive }) =>
-              `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
-            }
-          >
-            <span className="ant4-header-nav-menu-child">
-              <CheckSquareOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-              To-do
-            </span>
-          </NavLink>
-          <NavLink
-            to="/app/tasks"
-            className={({ isActive }) =>
-              `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
-            }
-          >
-            <span className="ant4-header-nav-menu-child">
-              <AppstoreOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-              Tasks
-            </span>
-          </NavLink>
-          <NavLink
-            to="/app/projects"
-            className={({ isActive }) =>
-              `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
-            }
-            end={false}
-          >
-            <span className="ant4-header-nav-menu-child">
-              <ProjectOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-              Projects
-            </span>
-          </NavLink>
-          <NavLink
-            to="/app/activity"
-            className={({ isActive }) =>
-              `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
-            }
-          >
-            <span className="ant4-header-nav-menu-child">
-              <RadarChartOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-              Activity
-            </span>
-          </NavLink>
-          <NavLink
-            to="/app/project-map"
-            className={({ isActive }) =>
-              `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
-            }
-          >
-            <span className="ant4-header-nav-menu-child">
-              <ClusterOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-              Project map
-            </span>
-          </NavLink>
+          {featureNav.todo ? (
+            <NavLink
+              to="/app/todo"
+              className={({ isActive }) =>
+                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+              }
+            >
+              <span className="ant4-header-nav-menu-child">
+                <CheckSquareOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+                To-do
+              </span>
+            </NavLink>
+          ) : null}
+          {featureNav.tasks ? (
+            <NavLink
+              to="/app/tasks"
+              className={({ isActive }) =>
+                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+              }
+            >
+              <span className="ant4-header-nav-menu-child">
+                <AppstoreOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+                Tasks
+              </span>
+            </NavLink>
+          ) : null}
+          {featureNav.projects ? (
+            <NavLink
+              to="/app/projects"
+              className={({ isActive }) =>
+                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+              }
+              end={false}
+            >
+              <span className="ant4-header-nav-menu-child">
+                <ProjectOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+                Projects
+              </span>
+            </NavLink>
+          ) : null}
+          {featureNav.activity ? (
+            <NavLink
+              to="/app/activity"
+              className={({ isActive }) =>
+                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+              }
+            >
+              <span className="ant4-header-nav-menu-child">
+                <RadarChartOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+                Activity
+              </span>
+            </NavLink>
+          ) : null}
+          {featureNav.projectMap ? (
+            <NavLink
+              to="/app/project-map"
+              className={({ isActive }) =>
+                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+              }
+            >
+              <span className="ant4-header-nav-menu-child">
+                <ClusterOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+                Project map
+              </span>
+            </NavLink>
+          ) : null}
         </nav>
         <div className="ant4-header-right" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Input
@@ -187,6 +200,7 @@ export function Pc40NavHeader({
                   else if (key === 'settings-tags') navigate('/app/settings/tags');
                   else if (key === 'settings-recycle') navigate('/app/settings/recycle');
                   else if (key === 'settings-project-access') navigate('/app/settings/project-access');
+                  else if (key === 'settings-features') navigate('/app/settings/features');
                   else if (key === 'onboarding') navigate('/app/onboarding');
                 }}
               >
@@ -206,6 +220,7 @@ export function Pc40NavHeader({
                   <Menu.Item key="settings-project-access">Project access</Menu.Item>
                   <Menu.Item key="settings-org">Org structure</Menu.Item>
                   <Menu.Item key="settings-tags">Tags</Menu.Item>
+                  <Menu.Item key="settings-features">Feature permissions</Menu.Item>
                   <Menu.Item key="settings-recycle">Recycle bin</Menu.Item>
                 </Menu.SubMenu>
                 <Menu.Item key="manual" icon={<BookOutlined />}>

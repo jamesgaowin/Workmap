@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type Key } from 'react';
+import { useCallback, useEffect, useMemo, useState, type Key, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RightOutlined } from '@ant-design/icons';
+import { RightOutlined, SettingOutlined } from '@ant-design/icons';
 import { Button, Form, Input, Modal, Spin, Table, message } from 'antd';
 import {
   ProjectLeftRail,
@@ -20,6 +20,7 @@ type ProjectRow = {
   title: string;
   summary: string | null;
   created_at: string;
+  archived_at: string | null;
 };
 
 const SECTION_TITLES: Record<ProjectMenuKey, string> = {
@@ -47,6 +48,9 @@ export function ProjectListPage() {
   const [viewMode, setViewMode] = useState<ProjectViewMode>('list');
   const [selectedRowKeys, setSelectedRowKeys] = useState<Key[]>([]);
   const [archiving, setArchiving] = useState(false);
+  const [quickProject, setQuickProject] = useState<ProjectRow | null>(null);
+  const [quickSaving, setQuickSaving] = useState(false);
+  const [quickForm] = Form.useForm<{ title: string; summary?: string }>();
 
   const sectionTitle = useMemo(() => SECTION_TITLES[menuKey], [menuKey]);
 
@@ -74,7 +78,7 @@ export function ProjectListPage() {
     setLoading(true);
     let q = supabase
       .from('projects')
-      .select('id, title, summary, created_at, created_by_user_id')
+      .select('id, title, summary, created_at, created_by_user_id, archived_at')
       .eq('workspace_id', workspaceId)
       .is('deleted_at', null)
       .order('created_at', { ascending: false });
@@ -146,6 +150,57 @@ export function ProjectListPage() {
       message.error(e instanceof Error ? e.message : 'Archive failed.');
     } finally {
       setArchiving(false);
+    }
+  };
+
+  const openQuickSettings = (r: ProjectRow, e?: MouseEvent) => {
+    e?.stopPropagation();
+    e?.preventDefault();
+    setQuickProject(r);
+    quickForm.setFieldsValue({ title: r.title, summary: r.summary ?? '' });
+  };
+
+  const saveQuickSettings = async () => {
+    if (!quickProject) return;
+    try {
+      const v = await quickForm.validateFields();
+      setQuickSaving(true);
+      const { error } = await supabase
+        .from('projects')
+        .update({ title: v.title, summary: v.summary ?? null })
+        .eq('id', quickProject.id)
+        .is('deleted_at', null);
+      if (error) throw error;
+      message.success('Project updated.');
+      setQuickProject(null);
+      await load();
+    } catch (e) {
+      if (e && typeof e === 'object' && 'errorFields' in e) return;
+      message.error(e instanceof Error ? e.message : 'Update failed.');
+    } finally {
+      setQuickSaving(false);
+    }
+  };
+
+  const toggleArchiveQuick = async () => {
+    if (!quickProject) return;
+    setQuickSaving(true);
+    try {
+      const nextArchived = quickProject.archived_at ? null : new Date().toISOString();
+      const { error } = await supabase
+        .from('projects')
+        .update({ archived_at: nextArchived })
+        .eq('id', quickProject.id)
+        .is('deleted_at', null);
+      if (error) throw error;
+      message.success(quickProject.archived_at ? 'Project restored.' : 'Project archived.');
+      setQuickProject(null);
+      await load();
+      await loadArchivedCount();
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : 'Could not change archive state.');
+    } finally {
+      setQuickSaving(false);
     }
   };
 
@@ -237,6 +292,20 @@ export function ProjectListPage() {
                     })}
                     columns={[
                     {
+                      title: '',
+                      key: 'settings',
+                      width: 48,
+                      render: (_: unknown, r: ProjectRow) => (
+                        <Button
+                          type="text"
+                          size="small"
+                          icon={<SettingOutlined />}
+                          aria-label="Project settings"
+                          onClick={(e) => openQuickSettings(r, e)}
+                        />
+                      ),
+                    },
+                    {
                       title: 'Title',
                       dataIndex: 'title',
                       render: (t: string) => (
@@ -260,47 +329,69 @@ export function ProjectListPage() {
               ) : viewMode === 'card' ? (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {displayRows.map((r) => (
-                    <button
+                    <div
                       key={r.id}
-                      type="button"
-                      className="rounded-lg border border-neutral-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-300 hover:shadow"
-                      onClick={() => navigate(`/app/projects/${r.id}`)}
+                      className="flex rounded-lg border border-neutral-200 bg-white shadow-sm transition hover:border-blue-300 hover:shadow"
                     >
-                      <div className="ant4-ellipsis text-base font-semibold text-neutral-900">
-                        {r.title}
+                      <button
+                        type="button"
+                        className="min-w-0 flex-1 p-4 text-left"
+                        onClick={() => navigate(`/app/projects/${r.id}`)}
+                      >
+                        <div className="ant4-ellipsis text-base font-semibold text-neutral-900">{r.title}</div>
+                        <div className="mt-2 line-clamp-3 text-sm text-neutral-600">
+                          {r.summary?.trim() ? r.summary : '—'}
+                        </div>
+                        <div className="mt-3 text-xs text-neutral-400">
+                          {new Date(r.created_at).toLocaleString()}
+                        </div>
+                      </button>
+                      <div className="flex shrink-0 items-start p-2">
+                        <Button
+                          type="text"
+                          size="small"
+                          icon={<SettingOutlined />}
+                          aria-label="Project settings"
+                          onClick={(e) => openQuickSettings(r, e)}
+                        />
                       </div>
-                      <div className="mt-2 line-clamp-3 text-sm text-neutral-600">
-                        {r.summary?.trim() ? r.summary : '—'}
-                      </div>
-                      <div className="mt-3 text-xs text-neutral-400">
-                        {new Date(r.created_at).toLocaleString()}
-                      </div>
-                    </button>
+                    </div>
                   ))}
                 </div>
               ) : (
                 displayRows.map((r) => (
                   <div key={r.id} className="ant4-project-list-item">
-                    <div
-                      className="ant4-project-list-item__wrapper"
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => navigate(`/app/projects/${r.id}`)}
-                      onKeyDown={(ev) => {
-                        if (ev.key === 'Enter' || ev.key === ' ') {
-                          ev.preventDefault();
-                          navigate(`/app/projects/${r.id}`);
-                        }
-                      }}
-                    >
-                      <div className="ant4-project-list-item__info">
-                        <div className="ant4-project-list-item__name ant4-ellipsis">{r.title}</div>
-                        <div className="ant4-project-list-item__extra">
-                          <span>{r.summary?.trim() ? r.summary : '—'}</span>
-                          <span>{new Date(r.created_at).toLocaleString()}</span>
+                    <div className="flex w-full items-stretch">
+                      <div
+                        className="ant4-project-list-item__wrapper min-w-0 flex-1"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => navigate(`/app/projects/${r.id}`)}
+                        onKeyDown={(ev) => {
+                          if (ev.key === 'Enter' || ev.key === ' ') {
+                            ev.preventDefault();
+                            navigate(`/app/projects/${r.id}`);
+                          }
+                        }}
+                      >
+                        <div className="ant4-project-list-item__info">
+                          <div className="ant4-project-list-item__name ant4-ellipsis">{r.title}</div>
+                          <div className="ant4-project-list-item__extra">
+                            <span>{r.summary?.trim() ? r.summary : '—'}</span>
+                            <span>{new Date(r.created_at).toLocaleString()}</span>
+                          </div>
                         </div>
                       </div>
-                      <RightOutlined className="ant4-project-list-item__trail-icon" aria-hidden />
+                      <div className="flex shrink-0 items-center gap-1 pr-3">
+                        <Button
+                          type="text"
+                          size="small"
+                          icon={<SettingOutlined />}
+                          aria-label="Project settings"
+                          onClick={(e) => openQuickSettings(r, e)}
+                        />
+                        <RightOutlined className="ant4-project-list-item__trail-icon" aria-hidden />
+                      </div>
                     </div>
                   </div>
                 ))
@@ -309,6 +400,40 @@ export function ProjectListPage() {
           </Spin>
         </div>
       </div>
+
+      <Modal
+        title="Quick project settings"
+        visible={!!quickProject}
+        onCancel={() => setQuickProject(null)}
+        onOk={() => void saveQuickSettings()}
+        confirmLoading={quickSaving}
+        destroyOnClose
+        footer={[
+          <Button
+            key="archive"
+            danger={!quickProject?.archived_at}
+            loading={quickSaving}
+            onClick={() => void toggleArchiveQuick()}
+          >
+            {quickProject?.archived_at ? 'Restore from archive' : 'Archive project'}
+          </Button>,
+          <Button key="cancel" onClick={() => setQuickProject(null)}>
+            Cancel
+          </Button>,
+          <Button key="ok" type="primary" loading={quickSaving} onClick={() => void saveQuickSettings()}>
+            Save
+          </Button>,
+        ]}
+      >
+        <Form form={quickForm} layout="vertical" className="mt-2">
+          <Form.Item name="title" label="Title" rules={[{ required: true, message: 'Required' }]}>
+            <Input placeholder="Project name" maxLength={200} />
+          </Form.Item>
+          <Form.Item name="summary" label="Summary">
+            <Input.TextArea placeholder="Optional description" rows={3} maxLength={2000} />
+          </Form.Item>
+        </Form>
+      </Modal>
 
       <Modal
         title="New project"

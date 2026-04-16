@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import type { V2FeatureNav } from '@/lib/workspace-preferences';
 
 export type WorkspaceSummary = {
   id: string;
@@ -10,8 +11,12 @@ export type WorkspaceContextValue = {
   session: Session;
   workspaceId: string;
   workspaces: WorkspaceSummary[];
+  featureNav: V2FeatureNav;
+  userPreferences: Record<string, unknown> | null;
   switchWorkspace: (workspaceId: string) => Promise<void>;
   refreshWorkspaces: () => Promise<void>;
+  refreshWorkspaceFlags: () => Promise<void>;
+  refreshUserPreferences: () => Promise<void>;
 };
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);

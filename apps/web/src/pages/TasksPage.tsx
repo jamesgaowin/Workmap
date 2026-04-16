@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type Key } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Col, Row, Spin, Table, Typography, message } from 'antd';
+import { Button, Card, Col, Row, Select, Spin, Table, Typography, message } from 'antd';
 import { TaskCreateCenterModal } from '@/components/pc40/TaskCreateCenterModal';
 import { TaskOperateBlock, type TaskCenterViewMode } from '@/components/pc40/TaskOperateBlock';
 import { TasksLeftRail, type TasksMenuKey } from '@/components/pc40/TasksLeftRail';
@@ -16,6 +16,7 @@ type Row = {
   id: string;
   headline: string;
   project_id: string;
+  blueprint_id: string;
   assignee_user_id: string | null;
   confirmer_user_id: string | null;
   workflow_state_id: string | null;
@@ -36,6 +37,9 @@ export function TasksPage() {
   const [viewMode, setViewMode] = useState<TaskCenterViewMode>('list');
   const [searchText, setSearchText] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [selectedRowKeys, setSelectedRowKeys] = useState<Key[]>([]);
+  const [bulkStateId, setBulkStateId] = useState<string | null>(null);
+  const [bulkStateOptions, setBulkStateOptions] = useState<{ id: string; display_label: string }[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -43,7 +47,7 @@ export function TasksPage() {
     let q = supabase
       .from('work_tasks')
       .select(
-        'id, headline, project_id, assignee_user_id, confirmer_user_id, workflow_state_id, due_on, projects(title)',
+        'id, headline, project_id, blueprint_id, assignee_user_id, confirmer_user_id, workflow_state_id, due_on, projects(title)',
       )
       .eq('workspace_id', workspaceId)
       .is('deleted_at', null);
@@ -85,6 +89,7 @@ export function TasksPage() {
         id: r.id as string,
         headline: r.headline as string,
         project_id: r.project_id as string,
+        blueprint_id: r.blueprint_id as string,
         assignee_user_id: (r.assignee_user_id as string | null) ?? null,
         confirmer_user_id: (r.confirmer_user_id as string | null) ?? null,
         workflow_state_id: (r.workflow_state_id as string | null) ?? null,
@@ -140,6 +145,74 @@ export function TasksPage() {
         r.headline.toLowerCase().includes(q) || (r.projects?.title ?? '').toLowerCase().includes(q),
     );
   }, [rows, searchText]);
+
+  useEffect(() => {
+    setSelectedRowKeys([]);
+    setBulkStateId(null);
+    setBulkStateOptions([]);
+  }, [menuKey, viewMode]);
+
+  const selectedRows = useMemo(
+    () => displayRows.filter((r) => selectedRowKeys.includes(r.id)),
+    [displayRows, selectedRowKeys],
+  );
+
+  const bulkBlueprintId = useMemo(() => {
+    const ids = [...new Set(selectedRows.map((r) => r.blueprint_id))];
+    return ids.length === 1 ? ids[0]! : null;
+  }, [selectedRows]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      if (!bulkBlueprintId) {
+        setBulkStateOptions([]);
+        setBulkStateId(null);
+        return;
+      }
+      const { data, error } = await supabase
+        .from('task_workflow_states')
+        .select('id, display_label, list_position')
+        .eq('blueprint_id', bulkBlueprintId)
+        .order('list_position', { ascending: true });
+      if (cancelled) return;
+      if (error) {
+        message.error(error.message);
+        return;
+      }
+      setBulkStateOptions((data ?? []) as { id: string; display_label: string }[]);
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [bulkBlueprintId]);
+
+  const applyBulkState = async () => {
+    if (!bulkStateId || selectedRowKeys.length === 0) return;
+    if (!bulkBlueprintId) {
+      message.warning('Select tasks that share the same workflow blueprint.');
+      return;
+    }
+    const mismatched = selectedRows.filter((r) => r.blueprint_id !== bulkBlueprintId);
+    if (mismatched.length > 0) {
+      message.warning('All selected tasks must use the same workflow blueprint.');
+      return;
+    }
+    const { error } = await supabase
+      .from('work_tasks')
+      .update({ workflow_state_id: bulkStateId })
+      .in('id', selectedRowKeys as string[])
+      .eq('workspace_id', workspaceId)
+      .eq('blueprint_id', bulkBlueprintId);
+    if (error) message.error(error.message);
+    else {
+      message.success('Status updated.');
+      setSelectedRowKeys([]);
+      setBulkStateId(null);
+      await load();
+    }
+  };
 
   const boardOrder = useMemo(() => {
     const inRows = [...new Set(rows.map((r) => r.workflow_state_id).filter((x): x is string => !!x))];
@@ -208,11 +281,37 @@ export function TasksPage() {
         <div className="ant4-task-list">
           <div className="view-list">
             <Spin spinning={loading}>
+              {viewMode === 'list' && selectedRowKeys.length > 0 ? (
+                <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-neutral-200 bg-neutral-50 px-3 py-2">
+                  <span className="text-sm text-neutral-700">
+                    {selectedRowKeys.length} selected
+                    {!bulkBlueprintId && selectedRowKeys.length > 1 ? (
+                      <span className="text-amber-700"> — pick tasks with one blueprint to bulk-edit status.</span>
+                    ) : null}
+                  </span>
+                  <Select
+                    placeholder="New status"
+                    style={{ minWidth: 200 }}
+                    disabled={!bulkBlueprintId}
+                    value={bulkStateId ?? undefined}
+                    onChange={(v) => setBulkStateId(v)}
+                    options={bulkStateOptions.map((s) => ({ value: s.id, label: s.display_label }))}
+                    allowClear
+                  />
+                  <Button type="primary" disabled={!bulkStateId} onClick={() => void applyBulkState()}>
+                    Apply status
+                  </Button>
+                </div>
+              ) : null}
               {viewMode === 'list' ? (
                 <Table<Row>
                   rowKey="id"
                   pagination={{ pageSize: 30 }}
                   dataSource={displayRows}
+                  rowSelection={{
+                    selectedRowKeys,
+                    onChange: (keys) => setSelectedRowKeys(keys),
+                  }}
                   columns={tableColumns}
                 />
               ) : null}

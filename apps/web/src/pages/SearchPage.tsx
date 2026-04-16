@@ -7,13 +7,42 @@ import { supabase } from '@/lib/supabase';
 
 const { Text } = Typography;
 
+type TaskHit = {
+  id: string;
+  headline: string;
+  project_id: string;
+  projects: { title: string } | null;
+};
+
+function normalizeProject(
+  pr: { title: string } | { title: string }[] | null | undefined,
+): { title: string } | null {
+  const proj = Array.isArray(pr) ? pr[0] : pr;
+  return proj ? { title: proj.title } : null;
+}
+
+function mergeTaskRows(raw: Record<string, unknown>[]): TaskHit[] {
+  const map = new Map<string, TaskHit>();
+  for (const r of raw) {
+    const id = r.id as string;
+    const pr = normalizeProject(r.projects as { title: string } | { title: string }[] | null | undefined);
+    map.set(id, {
+      id,
+      headline: r.headline as string,
+      project_id: r.project_id as string,
+      projects: pr,
+    });
+  }
+  return [...map.values()];
+}
+
 export function SearchPage() {
   const [params, setParams] = useSearchParams();
   const q0 = params.get('q') ?? '';
   const { workspaceId } = useWorkspace();
   const [q, setQ] = useState(q0);
   const [projects, setProjects] = useState<{ id: string; title: string }[]>([]);
-  const [tasks, setTasks] = useState<{ id: string; headline: string; project_id: string }[]>([]);
+  const [tasks, setTasks] = useState<TaskHit[]>([]);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -36,20 +65,57 @@ export function SearchPage() {
         .select('id, title')
         .eq('workspace_id', workspaceId)
         .is('deleted_at', null)
-        .ilike('title', like)
+        .or(`title.ilike.${like},summary.ilike.${like}`)
         .limit(50);
       if (e1) throw e1;
       setProjects((ps ?? []) as { id: string; title: string }[]);
 
-      const { data: ts, error: e2 } = await supabase
+      const baseSelect = 'id, headline, project_id, projects(title)';
+      const { data: th, error: e2 } = await supabase
         .from('work_tasks')
-        .select('id, headline, project_id')
+        .select(baseSelect)
         .eq('workspace_id', workspaceId)
         .is('deleted_at', null)
         .ilike('headline', like)
-        .limit(50);
+        .limit(40);
       if (e2) throw e2;
-      setTasks((ts ?? []) as { id: string; headline: string; project_id: string }[]);
+      const { data: tb, error: e3 } = await supabase
+        .from('work_tasks')
+        .select(baseSelect)
+        .eq('workspace_id', workspaceId)
+        .is('deleted_at', null)
+        .ilike('body', like)
+        .limit(40);
+      if (e3) throw e3;
+
+      const { data: matchProjects, error: e4 } = await supabase
+        .from('projects')
+        .select('id')
+        .eq('workspace_id', workspaceId)
+        .is('deleted_at', null)
+        .ilike('title', like)
+        .limit(80);
+      if (e4) throw e4;
+      const pids = [...new Set((matchProjects ?? []).map((p) => p.id as string))];
+      let tp: Record<string, unknown>[] = [];
+      if (pids.length > 0) {
+        const { data: byProj, error: e5 } = await supabase
+          .from('work_tasks')
+          .select(baseSelect)
+          .eq('workspace_id', workspaceId)
+          .is('deleted_at', null)
+          .in('project_id', pids)
+          .limit(60);
+        if (e5) throw e5;
+        tp = (byProj ?? []) as Record<string, unknown>[];
+      }
+
+      const merged = mergeTaskRows([
+        ...((th ?? []) as Record<string, unknown>[]),
+        ...((tb ?? []) as Record<string, unknown>[]),
+        ...tp,
+      ]);
+      setTasks(merged.slice(0, 50));
     } catch (e) {
       message.error(e instanceof Error ? e.message : 'Search failed.');
     } finally {
@@ -96,11 +162,17 @@ export function SearchPage() {
             renderItem={(t) => (
               <List.Item>
                 <div>
-                  <Link to={`/app/projects/${t.project_id}`}>{t.headline}</Link>
+                  <Link to={`/app/projects/${t.project_id}`} onClick={(e) => e.stopPropagation()}>
+                    {t.headline}
+                  </Link>
                   <div>
                     <Text type="secondary" className="text-xs">
-                      In project{' '}
-                      <Link to={`/app/projects/${t.project_id}`}>{t.project_id.slice(0, 8)}…</Link>
+                      Project:{' '}
+                      {t.projects?.title ? (
+                        <Link to={`/app/projects/${t.project_id}`}>{t.projects.title}</Link>
+                      ) : (
+                        <Link to={`/app/projects/${t.project_id}`}>{t.project_id.slice(0, 8)}…</Link>
+                      )}
                     </Text>
                   </div>
                 </div>

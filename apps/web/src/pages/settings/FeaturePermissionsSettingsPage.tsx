@@ -1,0 +1,103 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Button, Card, Form, Switch, Typography, message } from 'antd';
+import { useWorkspace } from '@/context/WorkspaceContext';
+import { supabase } from '@/lib/supabase';
+import { mergeWorkspaceFeatureNav, type V2FeatureNavKey } from '@/lib/workspace-preferences';
+
+const { Paragraph } = Typography;
+
+const SWITCHES: { key: V2FeatureNavKey; label: string }[] = [
+  { key: 'todo', label: 'To-do' },
+  { key: 'tasks', label: 'Tasks' },
+  { key: 'projects', label: 'Projects' },
+  { key: 'activity', label: 'Activity' },
+  { key: 'projectMap', label: 'Project map' },
+];
+
+export function FeaturePermissionsSettingsPage() {
+  const { workspaceId, session, featureNav, refreshWorkspaceFlags } = useWorkspace();
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form] = Form.useForm<Record<V2FeatureNavKey, boolean>>();
+
+  const checkAdmin = useCallback(async () => {
+    const { data } = await supabase
+      .from('workspace_memberships')
+      .select('access_role')
+      .eq('workspace_id', workspaceId)
+      .eq('member_user_id', session.user.id)
+      .maybeSingle();
+    const role = data?.access_role;
+    setIsAdmin(role === 'owner' || role === 'admin');
+  }, [workspaceId, session.user.id]);
+
+  useEffect(() => {
+    void checkAdmin();
+  }, [checkAdmin]);
+
+  useEffect(() => {
+    form.setFieldsValue(featureNav);
+  }, [form, featureNav]);
+
+  const onSave = async () => {
+    if (!isAdmin) return;
+    setSaving(true);
+    try {
+      const v = await form.validateFields();
+      const { data: ws, error: readErr } = await supabase
+        .from('workspaces')
+        .select('preferences')
+        .eq('id', workspaceId)
+        .maybeSingle();
+      if (readErr) throw readErr;
+      const patch: Partial<Record<V2FeatureNavKey, boolean>> = {};
+      SWITCHES.forEach(({ key }) => {
+        patch[key] = v[key];
+      });
+      const nextPrefs = mergeWorkspaceFeatureNav(ws?.preferences, patch);
+      const { error: writeErr } = await supabase
+        .from('workspaces')
+        .update({ preferences: nextPrefs })
+        .eq('id', workspaceId);
+      if (writeErr) throw writeErr;
+      message.success('Feature permissions saved.');
+      await refreshWorkspaceFlags();
+    } catch (e) {
+      if (e && typeof e === 'object' && 'errorFields' in e) return;
+      message.error(e instanceof Error ? e.message : 'Save failed.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!isAdmin) {
+    return (
+      <div className="pc40-page">
+        <h1>Feature permissions</h1>
+        <Paragraph type="secondary">Only workspace owners and admins can change these switches.</Paragraph>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pc40-page">
+      <h1>Feature permissions</h1>
+      <Paragraph type="secondary">
+        Toggle primary navigation modules for all members in this workspace. Disabled areas redirect to the first
+        available module.
+      </Paragraph>
+      <Card className="mt-4">
+        <Form form={form} layout="vertical" onFinish={() => void onSave()}>
+          {SWITCHES.map(({ key, label }) => (
+            <Form.Item key={key} name={key} label={label} valuePropName="checked">
+              <Switch />
+            </Form.Item>
+          ))}
+          <Button type="primary" htmlType="submit" loading={saving}>
+            Save
+          </Button>
+        </Form>
+      </Card>
+    </div>
+  );
+}
