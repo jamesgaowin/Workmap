@@ -14,8 +14,8 @@ export type MessagesLeftRailProps = {
 
 const ITEMS: { key: MessagesNavKey; title: string; icon: ReactNode }[] = [
   { key: 'unread', title: 'Unread', icon: <BellOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'atme', title: '@Mentions', icon: <MessageOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'all', title: 'All', icon: <UnorderedListOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'atme', title: 'Mentions', icon: <MessageOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'all', title: 'All messages', icon: <UnorderedListOutlined className="ant4-sidebar-menu-icon" /> },
 ];
 
 export function MessagesLeftRail({ open, onToggleOpen, selected, onSelect, counts }: MessagesLeftRailProps) {

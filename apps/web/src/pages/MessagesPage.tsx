@@ -15,8 +15,8 @@ type AlertRow = {
 
 const NAV_TITLE: Record<MessagesNavKey, string> = {
   unread: 'Unread',
-  atme: '@Mentions',
-  all: 'All',
+  atme: 'Mentions',
+  all: 'All messages',
 };
 
 const PAGE_SIZE = 50;

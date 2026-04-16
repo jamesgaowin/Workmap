@@ -40,7 +40,7 @@ export function App() {
         <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
         <Route path="/organization" element={<OrganizationPage />} />
         <Route path="/app" element={<AppLayout />}>
-          <Route index element={<Navigate to="todo" replace />} />
+          <Route index element={<Navigate to="tasks" replace />} />
           <Route path="onboarding" element={<OnboardingPage />} />
           <Route path="todo" element={<TodoPage />} />
           <Route path="tasks" element={<TasksPage />} />

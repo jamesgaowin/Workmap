@@ -8,6 +8,7 @@ import {
   CheckSquareOutlined,
   ClusterOutlined,
   LogoutOutlined,
+  MessageOutlined,
   ProjectOutlined,
   RadarChartOutlined,
   SearchOutlined,
@@ -67,19 +68,6 @@ export function Pc40NavHeader({
           </Link>
         </div>
         <nav className="ant4-header-nav" aria-label="Main">
-          {featureNav.todo ? (
-            <NavLink
-              to="/app/todo"
-              className={({ isActive }) =>
-                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
-              }
-            >
-              <span className="ant4-header-nav-menu-child">
-                <CheckSquareOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-                To-do
-              </span>
-            </NavLink>
-          ) : null}
           {featureNav.tasks ? (
             <NavLink
               to="/app/tasks"
@@ -88,8 +76,21 @@ export function Pc40NavHeader({
               }
             >
               <span className="ant4-header-nav-menu-child">
-                <AppstoreOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+                <CheckSquareOutlined className="ant4-header-nav-menu-icon" aria-hidden />
                 Tasks
+              </span>
+            </NavLink>
+          ) : null}
+          {featureNav.todo ? (
+            <NavLink
+              to="/app/todo"
+              className={({ isActive }) =>
+                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+              }
+            >
+              <span className="ant4-header-nav-menu-child">
+                <AppstoreOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+                To-do
               </span>
             </NavLink>
           ) : null}
@@ -133,6 +134,17 @@ export function Pc40NavHeader({
               </span>
             </NavLink>
           ) : null}
+          <NavLink
+            to="/app/messages"
+            className={({ isActive }) =>
+              `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+            }
+          >
+            <span className="ant4-header-nav-menu-child">
+              <MessageOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+              Messages
+            </span>
+          </NavLink>
         </nav>
         <div className="ant4-header-right" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Input

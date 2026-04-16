@@ -12,13 +12,13 @@ export type TasksLeftRailProps = {
 };
 
 const ITEMS: { key: TasksMenuKey; title: string; icon: ReactNode }[] = [
-  { key: 'mine', title: 'My assignments', icon: <UserOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'mine', title: 'My tasks', icon: <UserOutlined className="ant4-sidebar-menu-icon" /> },
   {
     key: 'participating',
     title: 'Participating',
     icon: <TeamOutlined className="ant4-sidebar-menu-icon" />,
   },
-  { key: 'workspace', title: 'All visible', icon: <AppstoreOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'workspace', title: 'All tasks', icon: <AppstoreOutlined className="ant4-sidebar-menu-icon" /> },
 ];
 
 export function TasksLeftRail({ open, onToggleOpen, selected, onSelect }: TasksLeftRailProps) {
