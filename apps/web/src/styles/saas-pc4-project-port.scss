@@ -213,6 +213,45 @@ $prefix: ant4-project-list;
   flex-shrink: 0;
 }
 
+.#{$prefix}-item__metrics {
+  flex-shrink: 0;
+  width: 220px;
+  padding-right: var(--padding-lg);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.#{$prefix}-item__metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  min-width: 54px;
+  font-size: 10px;
+  color: var(--text-tertiary-color);
+
+  strong {
+    font-size: 12px;
+    color: var(--text-secondary-color);
+    font-weight: 500;
+  }
+}
+
+.#{$prefix}-item__progress {
+  width: 80px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--color-G20);
+  overflow: hidden;
+
+  > span {
+    display: block;
+    height: 100%;
+    background: #45c27d;
+  }
+}
+
 .#{$prefix}-empty {
   padding: 48px var(--padding-xxl);
   text-align: center;
@@ -264,4 +303,142 @@ $prefix: ant4-project-list;
     font-size: var(--font-size-sm);
     color: var(--text-secondary-color);
   }
+}
+
+// --- Project detail page (tasklist style parity with legacy screenshot) ---
+.ant4-project-detail {
+  padding: 12px 24px 24px;
+
+  .pc40-page-head {
+    margin-bottom: 10px;
+  }
+
+  .pc40-page-head h1 {
+    margin-top: 4px;
+    font-size: 30px;
+    line-height: 1.2;
+    font-weight: 500;
+  }
+
+  .ant-tabs-nav {
+    margin-bottom: 6px;
+  }
+
+  .ant-tabs-tab {
+    padding: 8px 2px 6px;
+    font-size: 12px;
+  }
+
+  .ant-tabs-tab + .ant-tabs-tab {
+    margin-left: 18px;
+  }
+
+  .ant-tabs-tabpane {
+    padding-top: 0;
+  }
+}
+
+.ant4-project-detail-toolbar {
+  margin-top: 8px;
+  margin-bottom: 8px;
+  align-items: center;
+
+  .ant-select-selector,
+  .ant-btn {
+    height: 26px !important;
+    font-size: 12px;
+  }
+
+  .ant-btn-primary {
+    padding: 0 10px;
+  }
+}
+
+.ant4-project-detail-toolbar-right {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ant4-project-tasklist-card.ant-card {
+  border-radius: 2px;
+}
+
+.ant4-project-tasklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ant4-project-tasklist-row {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  border-bottom: 1px solid var(--color-G20);
+  transition: background-color 0.15s ease;
+}
+
+.ant4-project-tasklist-row:hover {
+  background: var(--color-G10);
+}
+
+.ant4-project-tasklist-row-index {
+  width: 36px;
+  text-align: right;
+  padding-right: 10px;
+  font-size: 12px;
+  color: var(--text-tertiary-color);
+}
+
+.ant4-project-tasklist-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
+}
+
+.ant4-project-tasklist-row-title.ant-btn-link {
+  justify-content: flex-start;
+  padding: 0;
+  height: auto;
+  line-height: 18px;
+  font-size: 13px;
+  color: var(--text-color);
+  text-align: left;
+}
+
+.ant4-project-tasklist-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 16px;
+  font-size: 11px;
+  color: var(--text-secondary-color);
+}
+
+.ant4-project-tasklist-tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 2px;
+  padding: 0 6px;
+  line-height: 16px;
+  font-size: 10px;
+}
+
+.ant4-project-tasklist-tag--state {
+  color: #fff;
+  background: #39ae4e;
+}
+
+.ant4-project-tasklist-tag--overdue {
+  color: var(--color-R70);
+  background: var(--color-R20);
+}
+
+.ant4-project-tasklist-row-trail {
+  margin-right: 4px;
+  color: var(--color-B80);
 }

@@ -23,6 +23,12 @@ type ProjectRow = {
   archived_at: string | null;
 };
 
+type ProjectStat = {
+  total: number;
+  completed: number;
+  overdue: number;
+};
+
 const SECTION_TITLES: Record<ProjectMenuKey, string> = {
   participating: 'Participating',
   owned: 'Owned',
@@ -52,6 +58,7 @@ export function ProjectListPage() {
   const [quickProject, setQuickProject] = useState<ProjectRow | null>(null);
   const [quickSaving, setQuickSaving] = useState(false);
   const [quickForm] = Form.useForm<{ title: string; summary?: string }>();
+  const [projectStats, setProjectStats] = useState<Map<string, ProjectStat>>(new Map());
 
   const sectionTitle = useMemo(() => SECTION_TITLES[menuKey], [menuKey]);
 
@@ -120,7 +127,49 @@ export function ProjectListPage() {
       message.error(error.message);
       return;
     }
-    setRows((data ?? []) as ProjectRow[]);
+    const projects = (data ?? []) as ProjectRow[];
+    setRows(projects);
+    const projectIds = projects.map((p) => p.id);
+    if (projectIds.length === 0) {
+      setProjectStats(new Map());
+      return;
+    }
+    const { data: allStates } = await supabase
+      .from('task_workflow_states')
+      .select('id, display_label');
+    const completedStates = new Set(
+      ((allStates ?? []) as { id: string; display_label: string }[])
+        .filter((s) => {
+          const label = s.display_label.toLowerCase();
+          return label.includes('done') || label.includes('complete') || label.includes('completed');
+        })
+        .map((s) => s.id),
+    );
+    const { data: taskRows } = await supabase
+      .from('work_tasks')
+      .select('project_id, due_on, workflow_state_id')
+      .in('project_id', projectIds)
+      .is('deleted_at', null);
+    const now = new Date();
+    const stats = new Map<string, ProjectStat>();
+    for (const id of projectIds) {
+      stats.set(id, { total: 0, completed: 0, overdue: 0 });
+    }
+    for (const row of (taskRows ?? []) as {
+      project_id: string;
+      due_on: string | null;
+      workflow_state_id: string | null;
+    }[]) {
+      const curr = stats.get(row.project_id);
+      if (!curr) continue;
+      curr.total += 1;
+      if (row.workflow_state_id && completedStates.has(row.workflow_state_id)) curr.completed += 1;
+      if (row.due_on) {
+        const due = new Date(`${row.due_on}T23:59:59`);
+        if (!Number.isNaN(due.getTime()) && due < now) curr.overdue += 1;
+      }
+    }
+    setProjectStats(stats);
   }, [workspaceId, menuKey, session.user.id]);
 
   useEffect(() => {
@@ -381,7 +430,34 @@ export function ProjectListPage() {
                           <div className="ant4-project-list-item__name ant4-ellipsis">{r.title}</div>
                           <div className="ant4-project-list-item__extra">
                             <span>{r.summary?.trim() ? r.summary : '—'}</span>
-                            <span>{new Date(r.created_at).toLocaleString()}</span>
+                            <span>{new Date(r.created_at).toLocaleDateString()}</span>
+                          </div>
+                        </div>
+                        <div className="ant4-project-list-item__metrics">
+                          <div className="ant4-project-list-item__metric">
+                            <span>Overdue</span>
+                            <strong>{projectStats.get(r.id)?.overdue ?? 0}</strong>
+                          </div>
+                          <div className="ant4-project-list-item__metric">
+                            <span>
+                              {projectStats.get(r.id)?.completed ?? 0}/{projectStats.get(r.id)?.total ?? 0}
+                            </span>
+                            <strong>Completed/all</strong>
+                          </div>
+                          <div className="ant4-project-list-item__progress">
+                            <span
+                              style={{
+                                width: `${
+                                  (projectStats.get(r.id)?.total ?? 0) > 0
+                                    ? Math.round(
+                                        ((projectStats.get(r.id)?.completed ?? 0) /
+                                          (projectStats.get(r.id)?.total ?? 1)) *
+                                          100,
+                                      )
+                                    : 0
+                                }%`,
+                              }}
+                            />
                           </div>
                         </div>
                       </div>

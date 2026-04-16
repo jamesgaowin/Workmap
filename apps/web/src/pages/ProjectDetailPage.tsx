@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEventHandler } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  CaretRightOutlined,
   Button,
   Card,
   Col,
@@ -58,6 +59,17 @@ function displayName(map: Map<string, { full_name: string | null }>, userId: str
   const n = map.get(userId)?.full_name;
   if (n && n.trim()) return n;
   return `${userId.slice(0, 8)}…`;
+}
+
+function formatOverdue(dueOn: string | null): string | null {
+  if (!dueOn) return null;
+  const due = new Date(`${dueOn}T23:59:59`);
+  const now = new Date();
+  if (Number.isNaN(due.getTime())) return null;
+  if (due >= now) return null;
+  const diffMs = now.getTime() - due.getTime();
+  const diffDays = Math.max(1, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+  return `Overdue ${diffDays}d`;
 }
 
 export function ProjectDetailPage() {
@@ -532,7 +544,7 @@ export function ProjectDetailPage() {
   }
 
   return (
-    <div className="pc40-page">
+    <div className="pc40-page ant4-project-detail">
       <div className="pc40-page-head">
         <Link to="/app/projects" className="pc40-page-head__back">
           ← Projects
@@ -551,7 +563,7 @@ export function ProjectDetailPage() {
         </div>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="ant4-project-detail-toolbar mb-4 flex flex-wrap items-center gap-3">
         <Text type="secondary">List:</Text>
         <Select
           style={{ minWidth: 200 }}
@@ -562,28 +574,52 @@ export function ProjectDetailPage() {
         <Button type="primary" onClick={() => void openNewTaskModal()} disabled={!blueprintReady || !lists.length}>
           New task
         </Button>
+        <div className="ant4-project-detail-toolbar-right">
+          <Button size="small">Search</Button>
+          <Button size="small">Filter</Button>
+          <Button size="small">More</Button>
+        </div>
       </div>
 
       <Tabs defaultActiveKey="list">
         <TabPane tab="List view" key="list">
-          <Card size="small">
+          <Card size="small" className="ant4-project-tasklist-card">
             {!blueprintReady ? (
               <Text type="warning">No task blueprint linked.</Text>
             ) : (
-              <ul className="list-none space-y-1 p-0">
-                {listViewRows.map(({ task: t, depth }) => (
+              <ul className="ant4-project-tasklist">
+                {listViewRows.map(({ task: t, depth }, idx) => (
                   <li
                     key={t.id}
-                    style={{ paddingLeft: depth * 16 }}
-                    className="flex flex-wrap items-center gap-2 border-b border-neutral-100 py-2"
+                    style={{ paddingLeft: depth * 14 }}
+                    className="ant4-project-tasklist-row"
                   >
-                    <Button type="link" className="px-0" onClick={() => openTask(t.id)}>
-                      {t.headline}
-                    </Button>
-                    <Text type="secondary" className="text-xs">
-                      {t.workflow_state_id ? stateLabels.get(t.workflow_state_id) : ''}
-                      {t.due_on ? ` · Due ${t.due_on}` : ''}
-                    </Text>
+                    <div className="ant4-project-tasklist-row-index">{idx + 1}</div>
+                    <div className="ant4-project-tasklist-row-main">
+                      <Button type="link" className="ant4-project-tasklist-row-title" onClick={() => openTask(t.id)}>
+                        {t.headline}
+                      </Button>
+                      <div className="ant4-project-tasklist-row-meta">
+                        {t.workflow_state_id ? (
+                          <span className="ant4-project-tasklist-tag ant4-project-tasklist-tag--state">
+                            {stateLabels.get(t.workflow_state_id) ?? 'State'}
+                          </span>
+                        ) : null}
+                        {formatOverdue(t.due_on) ? (
+                          <span className="ant4-project-tasklist-tag ant4-project-tasklist-tag--overdue">
+                            {formatOverdue(t.due_on)}
+                          </span>
+                        ) : null}
+                        {t.assignee_user_id ? <span>{displayName(profileMap, t.assignee_user_id)}</span> : null}
+                        <span>0</span>
+                      </div>
+                    </div>
+                    <Button
+                      type="text"
+                      className="ant4-project-tasklist-row-trail"
+                      icon={<CaretRightOutlined />}
+                      onClick={() => openTask(t.id)}
+                    />
                   </li>
                 ))}
               </ul>
