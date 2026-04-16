@@ -9,7 +9,7 @@ import { TaskDetailDrawer } from '@/components/TaskDetailDrawer';
 import { ensureDefaultWorkspace } from '@/lib/auth-helpers';
 import { fetchUserWorkspaces, setDefaultWorkspace } from '@/lib/workspace-registry';
 import { supabase } from '@/lib/supabase';
-import { Pc40NavHeader } from '@/components/pc40/Pc40NavHeader';
+import { Pc40NavHeader, type AlertPreview } from '@/components/pc40/Pc40NavHeader';
 
 export function AppLayout() {
   const navigate = useNavigate();
@@ -17,8 +17,20 @@ export function AppLayout() {
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
   const [unreadAlerts, setUnreadAlerts] = useState(0);
+  const [recentAlerts, setRecentAlerts] = useState<AlertPreview[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const refreshRecentAlerts = useCallback(async (uid: string, wid: string) => {
+    const { data, error } = await supabase
+      .from('user_alert_feed')
+      .select('id, subject, issued_at, seen_at')
+      .eq('recipient_user_id', uid)
+      .or(`workspace_id.eq.${wid},workspace_id.is.null`)
+      .order('issued_at', { ascending: false })
+      .limit(5);
+    if (!error && data) setRecentAlerts(data as AlertPreview[]);
+  }, []);
 
   const refreshAlertCount = useCallback(async (uid: string, wid: string) => {
     const { count, error } = await supabase
@@ -28,7 +40,8 @@ export function AppLayout() {
       .or(`workspace_id.eq.${wid},workspace_id.is.null`)
       .is('seen_at', null);
     if (!error && count != null) setUnreadAlerts(count);
-  }, []);
+    await refreshRecentAlerts(uid, wid);
+  }, [refreshRecentAlerts]);
 
   const loadWorkspacesForUser = useCallback(async (userId: string) => {
     const list = await fetchUserWorkspaces(userId);
@@ -181,6 +194,8 @@ export function AppLayout() {
               onSignOut={signOut}
               unreadAlerts={unreadAlerts}
               onAlertsOpened={() => void refreshAlertCount(session.user.id, workspaceId)}
+              recentAlerts={recentAlerts}
+              onRefreshRecentAlerts={() => void refreshRecentAlerts(session.user.id, workspaceId)}
             />
             <main className="pc40-content">
               <div className="pc40-app-shell-main">

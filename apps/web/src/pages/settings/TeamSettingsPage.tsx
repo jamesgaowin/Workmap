@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Button, Card, Form, Input, message } from 'antd';
+import { Button, Card, Form, Input, Typography, message } from 'antd';
+
+const { Paragraph } = Typography;
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { supabase } from '@/lib/supabase';
 
@@ -45,6 +47,13 @@ export function TeamSettingsPage() {
             Save
           </Button>
         </Form>
+      </Card>
+      <Card title="Sign-in & authorization" className="mt-4 max-w-xl">
+        <Paragraph type="secondary">
+          Authentication uses Supabase Auth (email, OAuth providers you enable in the dashboard). There is no
+          separate “authorization officer” list in this build—workspace membership and roles under{' '}
+          <strong>Members & access</strong> control who can administer the team.
+        </Paragraph>
       </Card>
     </div>
   );

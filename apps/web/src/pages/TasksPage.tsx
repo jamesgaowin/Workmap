@@ -46,6 +46,25 @@ export function TasksPage() {
 
     if (menuKey === 'mine') {
       q = q.or(`assignee_user_id.eq.${uid},confirmer_user_id.eq.${uid},created_by_user_id.eq.${uid}`);
+    } else if (menuKey === 'participating') {
+      const { data: gs, error: ge } = await supabase
+        .from('project_access_grants')
+        .select('project_id')
+        .eq('granted_user_id', uid);
+      if (ge) {
+        message.error(ge.message);
+        setLoading(false);
+        return;
+      }
+      const pids = [...new Set((gs ?? []).map((g) => g.project_id as string))];
+      if (pids.length === 0) {
+        setRows([]);
+        setLoading(false);
+        setStateLabels(new Map());
+        setStateOrder([]);
+        return;
+      }
+      q = q.in('project_id', pids);
     }
 
     const { data, error } = await q.order('updated_at', { ascending: false }).limit(400);
@@ -140,30 +159,35 @@ export function TasksPage() {
   ];
 
   return (
-    <div className="ant4-project">
+    <div className="ant4-task">
       <TasksLeftRail
         open={drawerOpen}
         onToggleOpen={() => setDrawerOpen((v) => !v)}
         selected={menuKey}
         onSelect={setMenuKey}
       />
-      <div className="ant4-project-wrapper">
-        <div className="pc40-page px-4 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1>Tasks</h1>
-              <Text type="secondary">
+      <div className="ant4-task-wrapper">
+        <div className="ant4-task-filter">
+          <div className="second-menu flex flex-row items-center justify-between px-4">
+            <div className="text-sm font-medium text-neutral-800">
+              Tasks
+              <Text type="secondary" className="ml-3 font-normal">
                 {menuKey === 'mine'
                   ? 'Items you own, are assigned to, or must confirm.'
-                  : 'All tasks in projects you can access (same visibility as project task tabs).'}
+                  : menuKey === 'participating'
+                    ? 'Tasks in projects where you are a participant.'
+                    : 'All tasks in projects you can access.'}
               </Text>
             </div>
-            <Button onClick={() => void load()}>Refresh</Button>
+            <Button size="small" onClick={() => void load()}>
+              Refresh
+            </Button>
           </div>
-
-          <Card className="mt-4" size="small">
+        </div>
+        <div className="ant4-task-list">
+          <div className="view-list">
             <Spin spinning={loading}>
-              <Tabs activeKey={mainTab} onChange={setMainTab}>
+              <Tabs activeKey={mainTab} onChange={setMainTab} destroyInactiveTabPane>
                 <TabPane tab="List" key="list">
                   <Table<Row>
                     rowKey="id"
@@ -197,7 +221,7 @@ export function TasksPage() {
                 </TabPane>
               </Tabs>
             </Spin>
-          </Card>
+          </div>
         </div>
       </div>
     </div>

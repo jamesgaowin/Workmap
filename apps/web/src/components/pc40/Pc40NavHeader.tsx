@@ -19,6 +19,13 @@ import type { WorkspaceSummary } from '@/context/WorkspaceContext';
 
 const HELP_URL = 'https://alidocs.dingtalk.com/i/p/w0oXW58Z166NQG1J';
 
+export type AlertPreview = {
+  id: string;
+  subject: string;
+  issued_at: string;
+  seen_at: string | null;
+};
+
 export type Pc40NavHeaderProps = {
   session: Session;
   workspaces: WorkspaceSummary[];
@@ -27,6 +34,8 @@ export type Pc40NavHeaderProps = {
   onSignOut: () => void | Promise<void>;
   unreadAlerts: number;
   onAlertsOpened: () => void;
+  recentAlerts: AlertPreview[];
+  onRefreshRecentAlerts: () => void | Promise<void>;
 };
 
 /**
@@ -40,6 +49,8 @@ export function Pc40NavHeader({
   onSignOut,
   unreadAlerts,
   onAlertsOpened,
+  recentAlerts,
+  onRefreshRecentAlerts,
 }: Pc40NavHeaderProps) {
   const navigate = useNavigate();
   const [searchQ, setSearchQ] = useState('');
@@ -125,13 +136,31 @@ export function Pc40NavHeader({
             }}
           />
           <Dropdown
+            onVisibleChange={(open) => {
+              if (open) void onRefreshRecentAlerts();
+            }}
             overlay={
               <Menu
                 onClick={({ key }) => {
-                  if (key === 'all') navigate('/app/messages');
+                  if (key === 'all' || String(key).startsWith('msg:')) navigate('/app/messages');
                   onAlertsOpened();
                 }}
               >
+                {recentAlerts.length === 0 ? (
+                  <Menu.Item key="empty" disabled>
+                    No recent notifications
+                  </Menu.Item>
+                ) : (
+                  recentAlerts.map((a) => (
+                    <Menu.Item key={`msg:${a.id}`}>
+                      <span className={a.seen_at ? '' : 'font-medium'}>{a.subject}</span>
+                      <div className="text-xs text-neutral-500">
+                        {new Date(a.issued_at).toLocaleString()}
+                      </div>
+                    </Menu.Item>
+                  ))
+                )}
+                <Menu.Divider />
                 <Menu.Item key="all">Open message center</Menu.Item>
               </Menu>
             }
@@ -157,6 +186,7 @@ export function Pc40NavHeader({
                   else if (key === 'settings-org') navigate('/app/settings/org');
                   else if (key === 'settings-tags') navigate('/app/settings/tags');
                   else if (key === 'settings-recycle') navigate('/app/settings/recycle');
+                  else if (key === 'settings-project-access') navigate('/app/settings/project-access');
                   else if (key === 'onboarding') navigate('/app/onboarding');
                 }}
               >
@@ -173,6 +203,7 @@ export function Pc40NavHeader({
                 <Menu.SubMenu key="settings" icon={<SettingOutlined />} title="Settings">
                   <Menu.Item key="settings-team">Team profile</Menu.Item>
                   <Menu.Item key="settings-members">Members & access</Menu.Item>
+                  <Menu.Item key="settings-project-access">Project access</Menu.Item>
                   <Menu.Item key="settings-org">Org structure</Menu.Item>
                   <Menu.Item key="settings-tags">Tags</Menu.Item>
                   <Menu.Item key="settings-recycle">Recycle bin</Menu.Item>

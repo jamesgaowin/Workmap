@@ -1,0 +1,26 @@
+// Ported from aim.link/saas-pc4.0/src/pages/dynamic/index.scss
+
+.ant4-pc .pc40-app-shell-main > .ant4-dynamic-tab-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ant4-dynamic-tab-main {
+  min-height: 100%;
+
+  .ant-tabs-nav {
+    padding: 0 15px;
+    margin-bottom: 0;
+  }
+
+  .ant-tabs-content {
+    min-height: calc(100vh - 64px - 48px);
+  }
+
+  .ant-tabs-tabpane {
+    height: calc(100vh - 64px - 48px);
+    overflow: auto;
+  }
+}

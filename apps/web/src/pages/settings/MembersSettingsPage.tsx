@@ -89,8 +89,9 @@ export function MembersSettingsPage() {
     <div className="pc40-page">
       <h1>Members & access</h1>
       <Paragraph type="secondary">
-        Workspace members and per-member feature caps (JSON map of feature key → boolean). Empty object means all
-        features allowed. Invite flows use Supabase Auth / admin APIs outside this UI.
+        <strong>Admins:</strong> use <em>Make admin</em> / <em>Make member</em> to assign workspace administrators.
+        Owners and admins can edit per-member feature caps. Feature caps are a JSON map of feature key → boolean;
+        an empty object means all features allowed. Invitations use Supabase Auth outside this UI.
       </Paragraph>
       <Card className="mt-4">
         <Table<Row>

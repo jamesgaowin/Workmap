@@ -1,0 +1,288 @@
+// Ported from aim.link/saas-pc4.0 — To-do module (pages/todo/index.scss, todo.list/index.scss, todo.item partial).
+// Scoped under .ant4-pc via theme tokens in saas-pc4-theme-scope.scss.
+
+$prefix: 'ant4-todo';
+
+.ant4-pc .pc40-app-shell-main > .#{$prefix}-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+
+.#{$prefix}-container {
+  display: flex;
+  flex-direction: row;
+  height: 100%;
+  width: 100%;
+  position: relative;
+
+  .#{$prefix} {
+    flex: 1 1;
+    height: 100%;
+    overflow: hidden;
+
+    .#{$prefix}-quick {
+      padding: 0 30px var(--padding-xl);
+
+      .ant4-quick-task {
+        margin: 0 auto;
+      }
+    }
+
+    .#{$prefix}-member-authorize {
+      height: 56px;
+      padding: var(--padding-xl) 30px 0;
+
+      .ant4-member-authorize-box {
+        width: 100%;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        padding: 0 var(--padding-xl);
+        border: solid var(--border-width) rgba(73, 131, 255, 0.6);
+        background-color: rgba(73, 131, 255, 0.1);
+        border-radius: var(--border-radius-sm);
+      }
+    }
+
+    .#{$prefix}-header {
+      height: 56px;
+      margin: 0 auto;
+      padding: 0 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+
+      .#{$prefix}-header-left {
+        display: flex;
+        align-items: center;
+
+        .ant-dropdown-trigger {
+          width: 24px;
+          height: 24px;
+          padding: 1px 3px;
+          text-align: center;
+          margin-right: var(--margin-xl);
+          border-radius: var(--border-radius-sm);
+          background-color: var(--color-G20);
+          cursor: pointer;
+
+          .anticon {
+            color: var(--color-G60);
+            padding: var(--padding-xs);
+          }
+
+          &:hover {
+            background-color: var(--color-G30);
+          }
+        }
+
+        .ant-dropdown-open {
+          background-color: var(--color-G30);
+
+          .anticon {
+            color: var(--color-G70);
+          }
+        }
+
+        .#{$prefix}-header-left-title {
+          color: var(--color-G70);
+          font-size: var(--font-size-md);
+          font-weight: var(--font-weight-medium);
+        }
+
+        .#{$prefix}-header-left-count {
+          padding: 0 var(--padding-md);
+          background: var(--color-G30);
+          border-radius: var(--border-radius-sm);
+          font-size: var(--font-size-xs);
+          font-weight: var(--font-weight-medium);
+          margin-left: var(--margin-md);
+        }
+      }
+
+      .#{$prefix}-header-right {
+        display: flex;
+        align-items: center;
+
+        .#{$prefix}-header-right-search {
+          display: flex;
+          margin-right: var(--margin-xll);
+
+          .ant4-icon-search {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            flex: 0 0 auto;
+            height: 32px;
+            padding: var(--padding-sm) var(--padding-lg);
+            border-radius: var(--border-radius-sm);
+            background-color: var(--color-G20);
+            color: var(--text-color);
+            font-weight: var(--font-weight-medium);
+
+            .anticon {
+              margin-right: var(--margin-xxs);
+              font-size: var(--font-size-md);
+            }
+
+            &:hover {
+              background-color: var(--color-G30);
+            }
+          }
+        }
+
+        .#{$prefix}-header-right-sort {
+          height: 32px;
+          display: flex;
+          align-items: center;
+          padding: var(--padding-sm) var(--padding-lg);
+          cursor: pointer;
+          border-radius: var(--border-radius-sm);
+          background-color: var(--color-G20);
+          color: var(--text-color);
+          font-weight: var(--font-weight-medium);
+
+          .anticon {
+            margin-right: var(--margin-xxs);
+          }
+
+          &:hover {
+            background-color: var(--color-G30);
+          }
+        }
+      }
+    }
+  }
+}
+
+.#{$prefix}-dropdown {
+  .ant-dropdown-menu-item,
+  .ant-dropdown-menu-submenu-title {
+    padding: var(--padding-lmd) var(--padding-xl);
+    line-height: var(--line-height-xs);
+  }
+}
+
+.ant4-todo-scroll {
+  height: calc(100% - 126px);
+  margin: 0 var(--margin-xxs);
+
+  .ant4-todo-scroll-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow-y: overlay;
+    overflow-x: hidden;
+
+    > div {
+      margin: 0 auto;
+    }
+  }
+
+  .ant4-todo-group-content {
+    .ant4-todo-item {
+      position: relative;
+
+      .drag-icon {
+        display: none;
+      }
+    }
+  }
+}
+
+.ant4-todo-scroll-auth {
+  height: calc(100% - 182px);
+}
+
+.ant4-todo-item {
+  position: relative;
+  background-color: var(--color-G0);
+  user-select: none;
+  z-index: 1;
+
+  .drag-icon {
+    cursor: pointer;
+    position: absolute;
+    top: 30px;
+  }
+}
+
+.ant4-todo-item-box {
+  border-radius: var(--border-radius-md);
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--color-G10);
+  }
+}
+
+.ant4-todo-item-content {
+  height: 76px;
+  border-bottom: var(--border-width) solid var(--color-G40);
+  display: flex;
+  margin: 0 26px;
+  position: relative;
+  align-items: center;
+
+  &:hover {
+    .ant4-todo-item-right {
+      display: flex;
+    }
+  }
+
+  .ant4-todo-item-left {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    padding-top: 30px;
+
+    .ant4-todo-left-name {
+      color: var(--color-G70);
+      display: flex;
+      align-items: center;
+      height: 30px;
+      width: 90%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      font-weight: 500;
+
+      .ant4-todo-item-left-name {
+        line-height: 30px;
+        height: 30px;
+        width: fit-content;
+        white-space: nowrap;
+        overflow: hidden;
+        max-width: calc(100% - 160px);
+        text-overflow: ellipsis;
+        flex-shrink: 0;
+        font-weight: 500;
+      }
+    }
+
+    .ant4-todo-left-info {
+      height: 30px;
+      display: flex;
+      align-items: center;
+      color: var(--color-G60);
+      font-size: var(--font-size-xs);
+
+      > span {
+        margin-right: var(--margin-lmd);
+      }
+    }
+  }
+
+  .ant4-todo-item-right {
+    margin: 0 var(--margin-xl);
+    align-items: center;
+    display: none;
+    gap: var(--margin-md);
+  }
+}
+
+/* v2: always show row actions (legacy hides until hover). */
+.ant4-pc .ant4-todo-item-content .ant4-todo-item-right.ant4-todo-item-right--always {
+  display: flex;
+}

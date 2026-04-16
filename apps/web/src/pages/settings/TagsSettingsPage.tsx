@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Form, Input, Select, Table, Typography, message } from 'antd';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Button, Card, Form, Input, Radio, Select, Table, Typography, message } from 'antd';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { supabase } from '@/lib/supabase';
 
@@ -12,6 +12,7 @@ export function TagsSettingsPage() {
   const [tags, setTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(true);
   const [form] = Form.useForm<{ tag_kind: 'project' | 'task'; name: string; color?: string }>();
+  const [tagTab, setTagTab] = useState<'project' | 'task'>('project');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -37,6 +38,10 @@ export function TagsSettingsPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    form.setFieldsValue({ tag_kind: tagTab });
+  }, [tagTab, form]);
+
   const createTag = async () => {
     try {
       const v = await form.validateFields();
@@ -56,6 +61,8 @@ export function TagsSettingsPage() {
     }
   };
 
+  const filteredTags = useMemo(() => tags.filter((t) => t.tag_kind === tagTab), [tags, tagTab]);
+
   const remove = async (id: string) => {
     const { error } = await supabase.from('workspace_tags').delete().eq('id', id);
     if (error) message.error(error.message);
@@ -68,12 +75,21 @@ export function TagsSettingsPage() {
   return (
     <div className="pc40-page">
       <h1>Tags</h1>
-      <Paragraph type="secondary">Project tags and task tags for classification.</Paragraph>
+      <Paragraph type="secondary">Project tags and task tags for classification (retained settings scope).</Paragraph>
+      <Radio.Group
+        value={tagTab}
+        onChange={(e) => setTagTab(e.target.value)}
+        className="mt-2"
+        buttonStyle="solid"
+      >
+        <Radio.Button value="project">Project tags</Radio.Button>
+        <Radio.Button value="task">Task tags</Radio.Button>
+      </Radio.Group>
       <Card className="mt-4">
         <Table<Tag>
           loading={loading}
           rowKey="id"
-          dataSource={tags}
+          dataSource={filteredTags}
           pagination={false}
           columns={[
             { title: 'Kind', dataIndex: 'tag_kind', width: 100 },
@@ -93,7 +109,7 @@ export function TagsSettingsPage() {
         />
       </Card>
       <Card title="New tag" className="mt-4 max-w-md">
-        <Form form={form} layout="vertical" initialValues={{ tag_kind: 'task' }}>
+        <Form form={form} layout="vertical" initialValues={{ tag_kind: 'project' }}>
           <Form.Item name="tag_kind" label="Kind" rules={[{ required: true }]}>
             <Select
               options={[

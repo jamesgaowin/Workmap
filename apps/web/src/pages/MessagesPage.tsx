@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, List, Spin, Typography, message } from 'antd';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BellOutlined } from '@ant-design/icons';
+import { Badge, Spin, message } from 'antd';
+import { MessagesLeftRail, type MessagesNavKey } from '@/components/pc40/MessagesLeftRail';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { supabase } from '@/lib/supabase';
-
-const { Text } = Typography;
 
 type AlertRow = {
   id: string;
@@ -13,10 +13,23 @@ type AlertRow = {
   seen_at: string | null;
 };
 
+const NAV_TITLE: Record<MessagesNavKey, string> = {
+  unread: 'Unread',
+  atme: '@Mentions',
+  all: 'All',
+};
+
+function looksLikeMention(r: AlertRow) {
+  const t = `${r.subject ?? ''} ${r.detail ?? ''}`;
+  return t.includes('@');
+}
+
 export function MessagesPage() {
   const { session, workspaceId, refreshWorkspaces } = useWorkspace();
   const [rows, setRows] = useState<AlertRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [navKey, setNavKey] = useState<MessagesNavKey>('unread');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -39,6 +52,22 @@ export function MessagesPage() {
     void load();
   }, [load]);
 
+  const counts = useMemo(() => {
+    const unread = rows.filter((r) => !r.seen_at).length;
+    const atme = rows.filter((r) => looksLikeMention(r)).length;
+    return {
+      unread,
+      atme,
+      all: rows.length,
+    } satisfies Record<MessagesNavKey, number>;
+  }, [rows]);
+
+  const displayed = useMemo(() => {
+    if (navKey === 'unread') return rows.filter((r) => !r.seen_at);
+    if (navKey === 'atme') return rows.filter((r) => looksLikeMention(r));
+    return rows;
+  }, [rows, navKey]);
+
   const markAllRead = async () => {
     const { error } = await supabase
       .from('user_alert_feed')
@@ -55,39 +84,68 @@ export function MessagesPage() {
   };
 
   return (
-    <div className="pc40-page">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1>Messages</h1>
-        <Button onClick={() => void markAllRead()}>Mark all read</Button>
-      </div>
-      <Card className="mt-4" size="small">
-        <Spin spinning={loading}>
-          <List
-            dataSource={rows}
-            locale={{ emptyText: 'No notifications.' }}
-            renderItem={(item) => (
-              <List.Item>
-                <List.Item.Meta
-                  title={
-                    <span>
-                      {item.subject}{' '}
-                      {!item.seen_at ? <Text type="warning">(unread)</Text> : null}
-                    </span>
-                  }
-                  description={
-                    <div>
-                      {item.detail ? <div>{item.detail}</div> : null}
-                      <Text type="secondary" className="text-xs">
-                        {new Date(item.issued_at).toLocaleString()}
-                      </Text>
+    <div className="news-content">
+      <MessagesLeftRail
+        open={drawerOpen}
+        onToggleOpen={() => setDrawerOpen((v) => !v)}
+        selected={navKey}
+        onSelect={setNavKey}
+        counts={counts}
+      />
+      <div className="news-right-content">
+        <div className="new-right-title">
+          <div className="news-tab-title">
+            {NAV_TITLE[navKey]}
+            <div className="news-count-top">{displayed.length}</div>
+          </div>
+          <div
+            className="news-set-read"
+            role="button"
+            tabIndex={0}
+            onClick={() => void markAllRead()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                void markAllRead();
+              }
+            }}
+          >
+            Mark all read
+          </div>
+        </div>
+        <div className="news-box">
+          {loading ? (
+            <Spin />
+          ) : (
+            <div className="h-full overflow-y-auto">
+              {displayed.length === 0 ? (
+                <div className="flex h-48 items-center justify-center text-sm text-neutral-500">No notifications.</div>
+              ) : (
+                displayed.map((item) => (
+                  <div key={item.id} className="news-box-item">
+                    <Badge dot={!item.seen_at} offset={[-15, 4]}>
+                      <div className="news-icon-box">
+                        <BellOutlined />
+                      </div>
+                    </Badge>
+                    <div className="news-log-box">
+                      <div className="news-title-box">
+                        <div className="news-title">{item.subject}</div>
+                        <div className="news-time">{new Date(item.issued_at).toLocaleString()}</div>
+                      </div>
+                      {item.detail ? (
+                        <div className="news-log">
+                          <div className="news-log-item">{item.detail}</div>
+                        </div>
+                      ) : null}
                     </div>
-                  }
-                />
-              </List.Item>
-            )}
-          />
-        </Spin>
-      </Card>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

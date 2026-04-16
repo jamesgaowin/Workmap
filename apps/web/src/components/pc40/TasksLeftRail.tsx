@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import cn from 'classnames';
-import { AppstoreOutlined, UserOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
 
-export type TasksMenuKey = 'mine' | 'workspace';
+export type TasksMenuKey = 'mine' | 'participating' | 'workspace';
 
 export type TasksLeftRailProps = {
   open: boolean;
@@ -13,6 +13,11 @@ export type TasksLeftRailProps = {
 
 const ITEMS: { key: TasksMenuKey; title: string; icon: ReactNode }[] = [
   { key: 'mine', title: 'My assignments', icon: <UserOutlined className="ant4-sidebar-menu-icon" /> },
+  {
+    key: 'participating',
+    title: 'Participating',
+    icon: <TeamOutlined className="ant4-sidebar-menu-icon" />,
+  },
   { key: 'workspace', title: 'All visible', icon: <AppstoreOutlined className="ant4-sidebar-menu-icon" /> },
 ];
 

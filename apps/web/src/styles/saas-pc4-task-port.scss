@@ -1,0 +1,114 @@
+// Ported from aim.link/saas-pc4.0/src/pages/task/index.scss
+
+.ant4-pc .pc40-app-shell-main > .ant4-task {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+
+.ant4-task {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  position: relative;
+
+  &-wrapper {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    height: 100%;
+    overflow: hidden;
+
+    .second-menu {
+      height: 45px;
+      line-height: 45px;
+    }
+
+    .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+      color: #333333;
+      font-weight: 500;
+      text-shadow: none;
+    }
+
+    .ant-tabs > .ant-tabs-nav .ant-tabs-nav-wrap,
+    .ant-tabs > div > .ant-tabs-nav .ant-tabs-nav-wrap {
+      position: relative;
+      display: inline-block;
+      display: flex;
+      flex: auto;
+      align-self: stretch;
+      overflow: hidden;
+      white-space: nowrap;
+      transform: translate(0);
+      padding: 0 16px;
+    }
+
+    .ant-tabs-content {
+      display: flex;
+      width: 100%;
+      padding: 0 16px;
+    }
+
+    .view-list {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+
+      .time-view {
+        height: 100%;
+        width: 100%;
+        display: flex;
+      }
+    }
+  }
+
+  &-filter {
+    position: relative;
+    padding-bottom: var(--padding-md);
+
+    .project-details-task-batch-edit {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 56px;
+      z-index: 99;
+      background-color: #fff;
+    }
+  }
+
+  &-list {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+
+    .view-list > .ant-tabs {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .view-list > .ant-tabs .ant-tabs-content {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .antbim-scroll-view-container {
+      margin: 0;
+    }
+
+    .antbim-scroll-view {
+      overflow: overlay !important;
+    }
+  }
+
+  &-timeview {
+    display: flex;
+    width: 100%;
+    height: 100%;
+  }
+}

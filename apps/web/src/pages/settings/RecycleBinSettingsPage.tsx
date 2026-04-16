@@ -7,12 +7,23 @@ import { supabase } from '@/lib/supabase';
 
 const { Paragraph } = Typography;
 
+type DeletedAsset = { id: string; original_filename: string; deleted_at: string };
+type DeletedLink = {
+  id: string;
+  project_id: string;
+  deleted_at: string;
+  projects: { title: string } | { title: string }[] | null;
+  uploaded_assets: { original_filename: string } | { original_filename: string }[] | null;
+};
+
 export function RecycleBinSettingsPage() {
   const { workspaceId, session } = useWorkspace();
   const [isAdmin, setIsAdmin] = useState(false);
   const [projects, setProjects] = useState<{ id: string; title: string; deleted_at: string }[]>([]);
   const [tasks, setTasks] = useState<{ id: string; headline: string; deleted_at: string }[]>([]);
   const [lists, setLists] = useState<{ id: string; title: string; deleted_at: string }[]>([]);
+  const [assets, setAssets] = useState<DeletedAsset[]>([]);
+  const [fileLinks, setFileLinks] = useState<DeletedLink[]>([]);
   const [loading, setLoading] = useState(true);
 
   const checkAdmin = useCallback(async () => {
@@ -43,9 +54,27 @@ export function RecycleBinSettingsPage() {
       .select('id, title, deleted_at')
       .eq('workspace_id', workspaceId)
       .not('deleted_at', 'is', null);
+    const { data: das } = await supabase
+      .from('uploaded_assets')
+      .select('id, original_filename, deleted_at')
+      .eq('workspace_id', workspaceId)
+      .not('deleted_at', 'is', null);
+    const { data: dlk } = await supabase
+      .from('project_asset_links')
+      .select(
+        `
+        id, project_id, deleted_at,
+        projects ( title ),
+        uploaded_assets ( original_filename )
+      `,
+      )
+      .eq('workspace_id', workspaceId)
+      .not('deleted_at', 'is', null);
     setProjects((dp ?? []) as typeof projects);
     setTasks((dt ?? []) as typeof tasks);
     setLists((dl ?? []) as typeof lists);
+    setAssets((das ?? []) as DeletedAsset[]);
+    setFileLinks((dlk ?? []) as DeletedLink[]);
     setLoading(false);
   }, [workspaceId]);
 
@@ -94,6 +123,42 @@ export function RecycleBinSettingsPage() {
     }
   };
 
+  const restoreAsset = async (id: string) => {
+    const { error } = await supabase
+      .from('uploaded_assets')
+      .update({ deleted_at: null, deleted_by_user_id: null })
+      .eq('id', id);
+    if (error) message.error(error.message);
+    else {
+      message.success('Restored.');
+      await load();
+    }
+  };
+
+  const restoreFileLink = async (id: string) => {
+    const { error } = await supabase
+      .from('project_asset_links')
+      .update({ deleted_at: null, deleted_by_user_id: null })
+      .eq('id', id);
+    if (error) message.error(error.message);
+    else {
+      message.success('Restored.');
+      await load();
+    }
+  };
+
+  const linkProjectTitle = (r: DeletedLink) => {
+    const p = r.projects;
+    const o = Array.isArray(p) ? p[0] : p;
+    return o?.title ?? r.project_id.slice(0, 8);
+  };
+
+  const linkFileName = (r: DeletedLink) => {
+    const a = r.uploaded_assets;
+    const o = Array.isArray(a) ? a[0] : a;
+    return o?.original_filename ?? '—';
+  };
+
   if (!isAdmin) {
     return (
       <div className="pc40-page">
@@ -106,7 +171,9 @@ export function RecycleBinSettingsPage() {
   return (
     <div className="pc40-page">
       <h1>Recycle bin</h1>
-      <Paragraph type="secondary">Restore soft-deleted projects, lists, and tasks.</Paragraph>
+      <Paragraph type="secondary">
+        Restore soft-deleted projects, lists, tasks, uploaded files, and project file links.
+      </Paragraph>
       <Card className="mt-4" loading={loading}>
         <Tabs>
           <TabPane tab="Projects" key="p">
@@ -159,6 +226,50 @@ export function RecycleBinSettingsPage() {
                   title: '',
                   render: (_, r) => (
                     <Button type="link" onClick={() => void restoreTask(r.id)}>
+                      Restore
+                    </Button>
+                  ),
+                },
+              ]}
+            />
+          </TabPane>
+          <TabPane tab="Files" key="f">
+            <Paragraph type="secondary">
+              Uploaded blobs removed from the workspace, and project file links removed from a project (metadata only).
+            </Paragraph>
+            <h3 className="mb-2 mt-4 text-sm font-semibold">Uploaded files</h3>
+            <Table
+              rowKey="id"
+              dataSource={assets}
+              pagination={false}
+              locale={{ emptyText: 'No deleted files.' }}
+              columns={[
+                { title: 'Filename', dataIndex: 'original_filename' },
+                { title: 'Deleted', dataIndex: 'deleted_at', render: (d: string) => new Date(d).toLocaleString() },
+                {
+                  title: '',
+                  render: (_, r) => (
+                    <Button type="link" onClick={() => void restoreAsset(r.id)}>
+                      Restore
+                    </Button>
+                  ),
+                },
+              ]}
+            />
+            <h3 className="mb-2 mt-6 text-sm font-semibold">Project file links</h3>
+            <Table
+              rowKey="id"
+              dataSource={fileLinks}
+              pagination={false}
+              locale={{ emptyText: 'No removed links.' }}
+              columns={[
+                { title: 'Project', key: 'pt', render: (_, r) => linkProjectTitle(r) },
+                { title: 'File', key: 'fn', render: (_, r) => linkFileName(r) },
+                { title: 'Removed', dataIndex: 'deleted_at', render: (d: string) => new Date(d).toLocaleString() },
+                {
+                  title: '',
+                  render: (_, r) => (
+                    <Button type="link" onClick={() => void restoreFileLink(r.id)}>
                       Restore
                     </Button>
                   ),

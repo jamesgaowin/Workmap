@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type Key } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RightOutlined } from '@ant-design/icons';
-import { Form, Input, Modal, Spin, Table, message } from 'antd';
+import { Button, Form, Input, Modal, Spin, Table, message } from 'antd';
 import {
   ProjectLeftRail,
   type ProjectMenuKey,
@@ -45,6 +45,8 @@ export function ProjectListPage() {
   const [archivedCount, setArchivedCount] = useState(0);
   const [searchText, setSearchText] = useState('');
   const [viewMode, setViewMode] = useState<ProjectViewMode>('list');
+  const [selectedRowKeys, setSelectedRowKeys] = useState<Key[]>([]);
+  const [archiving, setArchiving] = useState(false);
 
   const sectionTitle = useMemo(() => SECTION_TITLES[menuKey], [menuKey]);
 
@@ -119,8 +121,33 @@ export function ProjectListPage() {
   }, [load]);
 
   useEffect(() => {
+    setSelectedRowKeys([]);
+  }, [menuKey, viewMode]);
+
+  useEffect(() => {
     void loadArchivedCount();
   }, [loadArchivedCount]);
+
+  const archiveSelected = async () => {
+    if (selectedRowKeys.length === 0 || menuKey === 'archived') return;
+    setArchiving(true);
+    try {
+      const { error } = await supabase
+        .from('projects')
+        .update({ archived_at: new Date().toISOString() })
+        .in('id', selectedRowKeys as string[])
+        .is('deleted_at', null);
+      if (error) throw error;
+      message.success('Selected projects archived.');
+      setSelectedRowKeys([]);
+      await load();
+      await loadArchivedCount();
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : 'Archive failed.');
+    } finally {
+      setArchiving(false);
+    }
+  };
 
   const onCreate = async () => {
     try {
@@ -176,15 +203,39 @@ export function ProjectListPage() {
                   No projects match this view. Create one or adjust search.
                 </div>
               ) : viewMode === 'table' ? (
-                <Table<ProjectRow>
-                  rowKey="id"
-                  dataSource={displayRows}
-                  pagination={{ pageSize: 20 }}
-                  onRow={(r) => ({
-                    onClick: () => navigate(`/app/projects/${r.id}`),
-                    style: { cursor: 'pointer' },
-                  })}
-                  columns={[
+                <div>
+                  {menuKey !== 'archived' ? (
+                    <div className="mb-3 flex flex-wrap items-center gap-2">
+                      <Button
+                        type="default"
+                        disabled={selectedRowKeys.length === 0}
+                        loading={archiving}
+                        onClick={() => void archiveSelected()}
+                      >
+                        Archive selected
+                      </Button>
+                      <span className="text-sm text-neutral-500">
+                        Bulk archive (retained operate-bar capability, table view).
+                      </span>
+                    </div>
+                  ) : null}
+                  <Table<ProjectRow>
+                    rowKey="id"
+                    dataSource={displayRows}
+                    pagination={{ pageSize: 20 }}
+                    rowSelection={
+                      menuKey === 'archived'
+                        ? undefined
+                        : {
+                            selectedRowKeys,
+                            onChange: (keys) => setSelectedRowKeys(keys),
+                          }
+                    }
+                    onRow={(r) => ({
+                      onClick: () => navigate(`/app/projects/${r.id}`),
+                      style: { cursor: 'pointer' },
+                    })}
+                    columns={[
                     {
                       title: 'Title',
                       dataIndex: 'title',
@@ -203,8 +254,9 @@ export function ProjectListPage() {
                       width: 200,
                       render: (d: string) => new Date(d).toLocaleString(),
                     },
-                  ]}
-                />
+                    ]}
+                  />
+                </div>
               ) : viewMode === 'card' ? (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {displayRows.map((r) => (

@@ -491,3 +491,20 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/lib/auth-helpers.ts`、`supabase-error.ts`、`project-workflow.ts`、`ProjectListPage.tsx`、`App.tsx`、`Pc40NavHeader.tsx`、`WorkspacePlaceholderPage.tsx`、`pc40-app.scss`。
 
 ---
+
+### 2026-04-15（保留模块 UI 须复刻 saas-pc4.0）
+
+**用户原意 / 摘录**  
+- **明确指示**：保留的模块和功能应进行 **UI 复刻**，**不能凭想象另行设计**；应对齐原 **saas-pc4.0** 的界面结构与样式来源。
+
+**Assistant（实现后）**  
+- **溯源**：新增 `docs/UI-SOURCE-MAP.md`，列出 v2 页面与 `aim.link/saas-pc4.0` 源文件及已迁入的 SCSS 端口文件名。  
+- **样式端口**（在 `root.tsx` 全局引入）：`saas-pc4-todo-port.scss`、`saas-pc4-task-port.scss`、`saas-pc4-dynamic-port.scss`、`saas-pc4-news-port.scss`（内容来自 legacy 对应 `index.scss` / 列表 SCSS 节选）。  
+- **DOM / class 对齐**：`TodoPage` → `ant4-todo-container` / `ant4-todo` / `ant4-todo-header` / `ant4-todo-scroll` / `ant4-todo-item*`，侧栏 `TodoLeftRail`（菜单键与 `todo/data.js` 一致，英文文案）；`TasksPage` → `ant4-task` / `ant4-task-wrapper` / `ant4-task-filter` / `ant4-task-list` / `view-list`；`ActivityPage` → `ant4-dynamic-tab-main` 双 Tab（「Project tasks」/「Project map」，第二 Tab 挂载现有 `ProjectMapPage`）；`MessagesPage` → `news-content` / `news-right-content` / `news-box-item` 等 + `MessagesLeftRail`（Unread / @Mentions / All）。  
+- **验证**：`npm run typecheck`、`npm run build` 通过。  
+- **说明**：部分 legacy 能力（待办分组、任务中心 OperateBar/时间视图、消息无限滚动等）尚未 1:1 复刻，仅结构与样式层级对齐；未接线的侧栏项在 To-do 中有明确英文提示。
+
+**关联**  
+- `apps/web/src/pages/TodoPage.tsx`、`TasksPage.tsx`、`ActivityPage.tsx`、`MessagesPage.tsx`、`components/pc40/TodoLeftRail.tsx`、`MessagesLeftRail.tsx`、`styles/saas-pc4-*-port.scss`、`docs/UI-SOURCE-MAP.md`。
+
+---
