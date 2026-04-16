@@ -10,19 +10,47 @@ export async function createProjectWithBlueprint(params: {
   const title = params.title.trim();
   if (!title) throw new Error('Title is required.');
 
-  const { data: project, error } = await supabase
-    .from('projects')
-    .insert({
-      workspace_id: params.workspaceId,
-      title,
-      summary: params.summary?.trim() || null,
-      created_by_user_id: params.createdByUserId,
-    })
-    .select('id')
-    .single();
+  const summary = params.summary?.trim() || null;
 
-  if (error) throw new Error(toErrorMessage(error, 'Could not create project.'));
-  if (!project?.id) throw new Error('Project was not created.');
+  const rpc = await supabase.rpc('create_workspace_project', {
+    p_workspace_id: params.workspaceId,
+    p_title: title,
+    p_summary: summary,
+  });
+
+  const rpcMsg = rpc.error?.message ?? '';
+  const rpcMissing =
+    rpcMsg.includes('Could not find the function') ||
+    rpcMsg.includes('schema cache') ||
+    rpc.error?.code === 'PGRST202';
+
+  let projectId: string;
+
+  if (!rpc.error && rpc.data) {
+    projectId = rpc.data as string;
+  } else if (rpcMissing) {
+    const { data: project, error } = await supabase
+      .from('projects')
+      .insert({
+        workspace_id: params.workspaceId,
+        title,
+        summary,
+        created_by_user_id: params.createdByUserId,
+      })
+      .select('id')
+      .single();
+
+    if (error) throw new Error(toErrorMessage(error, 'Could not create project.'));
+    if (!project?.id) throw new Error('Project was not created.');
+    projectId = project.id;
+  } else {
+    throw new Error(
+      toErrorMessage(
+        rpc.error,
+        'Could not create project. Apply migration 20260416160000_create_workspace_project_rpc.sql (and 20260416140000_project_insert_triggers_bypass_rls.sql) on Supabase, then retry.',
+      ),
+    );
+  }
 
   const { data: bp } = await supabase
     .from('task_blueprints')
@@ -33,13 +61,13 @@ export async function createProjectWithBlueprint(params: {
 
   if (bp?.id) {
     const { error: linkErr } = await supabase.from('project_task_blueprints').insert({
-      project_id: project.id,
+      project_id: projectId,
       blueprint_id: bp.id,
     });
     if (linkErr) console.warn('[createProjectWithBlueprint] link blueprint', linkErr);
   }
 
-  return project.id;
+  return projectId;
 }
 
 export async function getDefaultListId(projectId: string): Promise<string | null> {

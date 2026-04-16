@@ -579,3 +579,52 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `20260416150000_user_profiles_preferences.sql`、`AppLayout.tsx`、`supabase-error.ts`。
 
 ---
+
+### 2026-04-15（热修：项目创建仍报 projects RLS — create_workspace_project RPC）
+
+**用户原意 / 摘录**  
+- 仍出现 **new row violates row-level security policy for table "projects"**。
+
+**Assistant（实现后）**  
+- **措施**：新增 **`create_workspace_project(uuid, text, text)`**（`SECURITY DEFINER` + 校验 `is_workspace_participant` + **`SET LOCAL row_security = off`** 后 `INSERT projects`），与 **`create_personal_workspace`** 同思路，避免客户端直插 + 触发器链在部分环境下仍触 RLS 回滚。  
+- **`createProjectWithBlueprint`**：优先 **`rpc('create_workspace_project', …)`**；若函数未部署（PGRST202 等）则回退为原 **`insert`**。  
+- **远端**：执行迁移 **`20260416160000_create_workspace_project_rpc.sql`**（建议与 **`20260416140000_project_insert_triggers_bypass_rls.sql`** 一并应用）。  
+- **验证**：`npm run typecheck`。
+
+**关联**  
+- `20260416160000_create_workspace_project_rpc.sql`、`project-workflow.ts`。
+
+---
+
+### 2026-04-16（继续复刻：设置侧结构与 KA/管理员交互）
+
+**用户原意 / 摘录**  
+- “UI和交互，复刻复刻复刻～”
+
+**Assistant（实现后）**  
+- **设置结构补齐**：新增独立页面 **Administrators** 与 **KA people**，对齐保留项「管理员」「KA 人员管理」的入口形态（从设置侧栏和头像菜单均可进入）。  
+- **管理员交互**：`AdministratorsSettingsPage` 提供专门的 admin 授权/取消授权表格，不再完全混在 Members 页里。  
+- **KA 人员交互**：`KaPeopleSettingsPage` 支持「部门-成员」绑定、列表展示、一键解绑（基于 `org_units` + `org_unit_members`）。  
+- **路由与菜单**：`App.tsx` 挂接 `/app/settings/admins`、`/app/settings/ka-people`；`SettingsLayout` 与 `Pc40NavHeader` 的 Settings 子菜单同步新增入口。  
+- **验证**：`npm run typecheck` 通过。
+
+**关联**  
+- `AdministratorsSettingsPage.tsx`、`KaPeopleSettingsPage.tsx`、`App.tsx`、`SettingsLayout.tsx`、`Pc40NavHeader.tsx`。
+
+---
+
+### 2026-04-16（继续复刻：设置区整体样式壳层对齐）
+
+**用户原意 / 摘录**  
+- 继续复刻，直到各页面样式与 pc4.0 对应页面一致；助手需自回顾对比测试。
+
+**Assistant（实现后）**  
+- 新增 `saas-pc4-settings-port.scss`，将设置区统一为 `ant4-setting` 壳层：左侧固定导航、右侧内容区、菜单项高度与边框层级，优先对齐 pc4 结构视觉。  
+- `SettingsLayout` 从通用 `Layout + pl-6` 改为 `ant4-setting` / `ant4-setting-left` / `ant4-setting-main` / `ant4-setting-page-shell`。  
+- 所有设置页根节点统一追加 `ant4-settings-page`（保留 `pc40-page`），使标题、段落间距、页面宽度策略在设置区统一生效。  
+- **自测**：`npm run typecheck` + `npm run build` 均通过；构建仅保留既有 sass legacy api deprecation 与 chunk size 警告（非本次新增）。  
+
+**关联**  
+- `saas-pc4-settings-port.scss`、`root.tsx`、`SettingsLayout.tsx`、`TeamSettingsPage.tsx`、`MembersSettingsPage.tsx`、`ProjectAccessSettingsPage.tsx`、`OrgStructureSettingsPage.tsx`、`TagsSettingsPage.tsx`、`FeaturePermissionsSettingsPage.tsx`、`RecycleBinSettingsPage.tsx`、`AdministratorsSettingsPage.tsx`、`KaPeopleSettingsPage.tsx`。
+
+---

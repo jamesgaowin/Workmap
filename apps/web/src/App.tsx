@@ -17,6 +17,8 @@ import { MembersSettingsPage } from '@/pages/settings/MembersSettingsPage';
 import { OrgStructureSettingsPage } from '@/pages/settings/OrgStructureSettingsPage';
 import { RecycleBinSettingsPage } from '@/pages/settings/RecycleBinSettingsPage';
 import { FeaturePermissionsSettingsPage } from '@/pages/settings/FeaturePermissionsSettingsPage';
+import { AdministratorsSettingsPage } from '@/pages/settings/AdministratorsSettingsPage';
+import { KaPeopleSettingsPage } from '@/pages/settings/KaPeopleSettingsPage';
 import { SettingsLayout } from '@/pages/settings/SettingsLayout';
 import { TagsSettingsPage } from '@/pages/settings/TagsSettingsPage';
 import { TeamSettingsPage } from '@/pages/settings/TeamSettingsPage';
@@ -52,8 +54,10 @@ export function App() {
             <Route index element={<Navigate to="team" replace />} />
             <Route path="team" element={<TeamSettingsPage />} />
             <Route path="members" element={<MembersSettingsPage />} />
+            <Route path="admins" element={<AdministratorsSettingsPage />} />
             <Route path="project-access" element={<ProjectAccessSettingsPage />} />
             <Route path="org" element={<OrgStructureSettingsPage />} />
+            <Route path="ka-people" element={<KaPeopleSettingsPage />} />
             <Route path="tags" element={<TagsSettingsPage />} />
             <Route path="features" element={<FeaturePermissionsSettingsPage />} />
             <Route path="recycle" element={<RecycleBinSettingsPage />} />

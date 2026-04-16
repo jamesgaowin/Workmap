@@ -196,7 +196,9 @@ export function Pc40NavHeader({
                   else if (key.startsWith('ws:')) void onSwitchWorkspace(key.slice(3));
                   else if (key === 'settings-team') navigate('/app/settings/team');
                   else if (key === 'settings-members') navigate('/app/settings/members');
+                  else if (key === 'settings-admins') navigate('/app/settings/admins');
                   else if (key === 'settings-org') navigate('/app/settings/org');
+                  else if (key === 'settings-ka-people') navigate('/app/settings/ka-people');
                   else if (key === 'settings-tags') navigate('/app/settings/tags');
                   else if (key === 'settings-recycle') navigate('/app/settings/recycle');
                   else if (key === 'settings-project-access') navigate('/app/settings/project-access');
@@ -217,8 +219,10 @@ export function Pc40NavHeader({
                 <Menu.SubMenu key="settings" icon={<SettingOutlined />} title="Settings">
                   <Menu.Item key="settings-team">Team profile</Menu.Item>
                   <Menu.Item key="settings-members">Members & access</Menu.Item>
+                  <Menu.Item key="settings-admins">Administrators</Menu.Item>
                   <Menu.Item key="settings-project-access">Project access</Menu.Item>
                   <Menu.Item key="settings-org">Org structure</Menu.Item>
+                  <Menu.Item key="settings-ka-people">KA people</Menu.Item>
                   <Menu.Item key="settings-tags">Tags</Menu.Item>
                   <Menu.Item key="settings-features">Feature permissions</Menu.Item>
                   <Menu.Item key="settings-recycle">Recycle bin</Menu.Item>

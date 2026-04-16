@@ -6,11 +6,13 @@ const { Sider, Content } = Layout;
 const items = [
   { key: '/app/settings/team', label: <Link to="/app/settings/team">Team profile</Link> },
   { key: '/app/settings/members', label: <Link to="/app/settings/members">Members & access</Link> },
+  { key: '/app/settings/admins', label: <Link to="/app/settings/admins">Administrators</Link> },
   {
     key: '/app/settings/project-access',
     label: <Link to="/app/settings/project-access">Project access</Link>,
   },
   { key: '/app/settings/org', label: <Link to="/app/settings/org">Org structure</Link> },
+  { key: '/app/settings/ka-people', label: <Link to="/app/settings/ka-people">KA people</Link> },
   { key: '/app/settings/tags', label: <Link to="/app/settings/tags">Tags</Link> },
   {
     key: '/app/settings/features',
@@ -22,12 +24,20 @@ const items = [
 export function SettingsLayout() {
   const loc = useLocation();
   return (
-    <Layout className="min-h-[480px] bg-transparent">
-      <Sider width={220} className="bg-white" theme="light">
-        <Menu mode="inline" selectedKeys={[loc.pathname]} items={items} style={{ height: '100%' }} />
+    <Layout className="ant4-setting">
+      <Sider width={240} className="ant4-setting-left" theme="light">
+        <Menu
+          mode="inline"
+          selectedKeys={[loc.pathname]}
+          items={items}
+          className="ant4-setting-menu"
+          style={{ height: '100%' }}
+        />
       </Sider>
-      <Content className="pl-6">
-        <Outlet />
+      <Content className="ant4-setting-main">
+        <div className="ant4-setting-page-shell">
+          <Outlet />
+        </div>
       </Content>
     </Layout>
   );

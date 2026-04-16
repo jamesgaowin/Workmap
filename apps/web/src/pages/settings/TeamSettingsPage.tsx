@@ -36,7 +36,7 @@ export function TeamSettingsPage() {
   };
 
   return (
-    <div className="pc40-page">
+    <div className="pc40-page ant4-settings-page">
       <h1>Team profile</h1>
       <Card loading={loading} className="mt-4 max-w-xl">
         <Form form={form} layout="vertical">
