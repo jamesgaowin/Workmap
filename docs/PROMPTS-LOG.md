@@ -547,3 +547,19 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `user-preferences.ts`、`workspace-preferences.ts`、`AppLayout.tsx`、`WorkspaceContext.tsx`、`OnboardingPage.tsx`、`FeaturePermissionsSettingsPage.tsx`、`TasksPage.tsx`、`MessagesPage.tsx`、`SearchPage.tsx`、`ProjectListPage.tsx`、`RecycleBinSettingsPage.tsx`、`Pc40NavHeader.tsx`、`20260416120000_projects_purge_delete_rls.sql`。
 
 ---
+
+### 2026-04-15（热修：项目创建 RLS + 取消强制新手引导）
+
+**用户原意 / 摘录**  
+- `new row violates row-level security policy for table "projects"`，项目创建不可用；**登录也登录不了**。
+
+**Assistant（实现后）**  
+- **根因**：`projects` 插入成功后，`after_project_insert_owner_grant` 在 **`project_access_grants`** 上为创建人写入 owner 行；`project_grants_insert` 原策略要求 workspace **owner/admin**（或已有 owner/lead grant），**普通 member** 不满足 → 触发器 INSERT 失败 → **整单回滚**，客户端多报在 `projects` 上。  
+- **库修复**：迁移 **`20260416140000_project_insert_triggers_bypass_rls.sql`** —— 与 `create_personal_workspace` 一致，在 **`after_project_insert_owner_grant`** / **`after_project_insert_default_list`** 内 **`SET LOCAL row_security = off`**；并扩展 **`project_grants_insert`**，允许「项目创建者本人 + `access_level = owner`」的引导行。  
+- **登录**：去掉 **`AppLayout` 强制跳转 `/app/onboarding`**（新手引导仍可从头像菜单 **New user tour** 进入，避免引导/偏好边缘情况阻塞进主应用）。  
+- **验证**：本地 `npm run typecheck`；远端需 **`supabase db push`** 或 SQL Editor 执行该迁移。
+
+**关联**  
+- `20260416140000_project_insert_triggers_bypass_rls.sql`、`AppLayout.tsx`。
+
+---

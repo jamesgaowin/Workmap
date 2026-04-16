@@ -10,7 +10,6 @@ import { ensureDefaultWorkspace } from '@/lib/auth-helpers';
 import { fetchUserWorkspaces, setDefaultWorkspace } from '@/lib/workspace-registry';
 import { supabase } from '@/lib/supabase';
 import { Pc40NavHeader, type AlertPreview } from '@/components/pc40/Pc40NavHeader';
-import { getOnboardingCompletedAt } from '@/lib/user-preferences';
 import { parseWorkspaceFeatureNav, type V2FeatureNav } from '@/lib/workspace-preferences';
 
 function firstAllowedAppPath(fn: V2FeatureNav): string {
@@ -234,11 +233,6 @@ export function AppLayout() {
         </button>
       </div>
     );
-  }
-
-  const onboardingDone = getOnboardingCompletedAt(userPreferences);
-  if (!onboardingDone && !location.pathname.startsWith('/app/onboarding')) {
-    return <Navigate to="/app/onboarding" replace />;
   }
 
   return (
