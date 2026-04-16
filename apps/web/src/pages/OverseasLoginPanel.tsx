@@ -24,15 +24,22 @@ const loginPanelPrefix = 'aimlink-login-panel';
 
 type View = 'login' | 'register' | 'register-done' | 'forgot' | 'forgot-sent';
 
+export type OverseasLoginPanelProps = {
+  /** Route-driven entry (retained weblogin paths). */
+  initialNav?: 'login' | 'register' | 'forgot';
+};
+
 const spinIndicator = <LoadingOutlined style={{ fontSize: 36 }} spin />;
 
 const EMAIL_RE =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 
-export function OverseasLoginPanel() {
+export function OverseasLoginPanel({ initialNav = 'login' }: OverseasLoginPanelProps) {
   const navigate = useNavigate();
   const [form] = Form.useForm();
-  const [view, setView] = useState<View>('login');
+  const [view, setView] = useState<View>(() =>
+    initialNav === 'forgot' ? 'forgot' : initialNav === 'register' ? 'register' : 'login',
+  );
   const [loading, setLoading] = useState(false);
   const [iconType, setIconType] = useState<'next' | 'wait'>('next');
   const [errText, setErrText] = useState<string | null>(null);

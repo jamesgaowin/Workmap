@@ -1,10 +1,17 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 
+export type WorkspaceSummary = {
+  id: string;
+  name: string;
+};
+
 export type WorkspaceContextValue = {
   session: Session;
   workspaceId: string;
-  refreshWorkspace: () => Promise<void>;
+  workspaces: WorkspaceSummary[];
+  switchWorkspace: (workspaceId: string) => Promise<void>;
+  refreshWorkspaces: () => Promise<void>;
 };
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);

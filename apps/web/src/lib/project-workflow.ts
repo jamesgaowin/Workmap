@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { toErrorMessage } from '@/lib/supabase-error';
 
 export async function createProjectWithBlueprint(params: {
   workspaceId: string;
@@ -20,7 +21,7 @@ export async function createProjectWithBlueprint(params: {
     .select('id')
     .single();
 
-  if (error) throw error;
+  if (error) throw new Error(toErrorMessage(error, 'Could not create project.'));
   if (!project?.id) throw new Error('Project was not created.');
 
   const { data: bp } = await supabase
@@ -39,6 +40,21 @@ export async function createProjectWithBlueprint(params: {
   }
 
   return project.id;
+}
+
+export async function getDefaultListId(projectId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('project_lists')
+    .select('id')
+    .eq('project_id', projectId)
+    .eq('is_default', true)
+    .is('deleted_at', null)
+    .maybeSingle();
+  if (error) {
+    console.warn('[getDefaultListId]', error);
+    return null;
+  }
+  return data?.id ?? null;
 }
 
 export async function getGeneralBlueprintForProject(projectId: string): Promise<{
@@ -71,9 +87,12 @@ export async function createWorkTask(params: {
   projectId: string;
   blueprintId: string;
   openStateId: string;
+  listId: string;
   headline: string;
   createdByUserId: string;
   assigneeUserId: string | null;
+  confirmerUserId?: string | null;
+  parentTaskId?: string | null;
 }): Promise<void> {
   const headline = params.headline.trim();
   if (!headline) throw new Error('Task title is required.');
@@ -83,10 +102,13 @@ export async function createWorkTask(params: {
     project_id: params.projectId,
     blueprint_id: params.blueprintId,
     workflow_state_id: params.openStateId,
+    list_id: params.listId,
+    parent_task_id: params.parentTaskId ?? null,
     headline,
     created_by_user_id: params.createdByUserId,
     reporter_user_id: params.createdByUserId,
     assignee_user_id: params.assigneeUserId,
+    confirmer_user_id: params.confirmerUserId ?? null,
   });
 
   if (error) throw error;

@@ -1,0 +1,61 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Button, Card, Checkbox, Space, Typography } from 'antd';
+
+const { Paragraph, Title } = Typography;
+const STORAGE_KEY = 'aimlink_v2_onboarding_done';
+
+export function OnboardingPage() {
+  const navigate = useNavigate();
+  const [checks, setChecks] = useState({ org: false, project: false, task: false, activity: false });
+
+  const all = checks.org && checks.project && checks.task && checks.activity;
+
+  const finish = () => {
+    localStorage.setItem(STORAGE_KEY, '1');
+    navigate('/app/todo', { replace: true });
+  };
+
+  return (
+    <div className="pc40-page mx-auto max-w-2xl">
+      <Title level={2}>Welcome to aim.link</Title>
+      <Paragraph type="secondary">
+        Quick tour of the modules you enabled for v2. All UI is in English.
+      </Paragraph>
+      <Card className="mt-4">
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Checkbox
+            checked={checks.org}
+            onChange={(e) => setChecks((c) => ({ ...c, org: e.target.checked }))}
+          >
+            Use the avatar menu to switch workspace or open “Switch organization…” for the full list.
+          </Checkbox>
+          <Checkbox
+            checked={checks.project}
+            onChange={(e) => setChecks((c) => ({ ...c, project: e.target.checked }))}
+          >
+            Projects contain lists; each list holds a hierarchy of tasks with responsible and confirmer roles.
+          </Checkbox>
+          <Checkbox
+            checked={checks.task}
+            onChange={(e) => setChecks((c) => ({ ...c, task: e.target.checked }))}
+          >
+            Open any task from Projects, Tasks, or the board to use the detail drawer, status, and discussion.
+          </Checkbox>
+          <Checkbox
+            checked={checks.activity}
+            onChange={(e) => setChecks((c) => ({ ...c, activity: e.target.checked }))}
+          >
+            Activity aggregates operations across tasks and projects into a single timeline.
+          </Checkbox>
+        </Space>
+      </Card>
+      <div className="mt-6 flex gap-3">
+        <Button type="primary" disabled={!all} onClick={finish}>
+          Finish
+        </Button>
+        <Button onClick={finish}>Skip for now</Button>
+      </div>
+    </div>
+  );
+}

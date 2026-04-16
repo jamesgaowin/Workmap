@@ -1,27 +1,80 @@
-import { Link, NavLink } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
-import { AppstoreOutlined, BarChartOutlined, LogoutOutlined, ProjectOutlined } from '@ant-design/icons';
-import { Dropdown, Menu } from 'antd';
+import {
+  AppstoreOutlined,
+  BellOutlined,
+  BookOutlined,
+  CheckSquareOutlined,
+  ClusterOutlined,
+  LogoutOutlined,
+  ProjectOutlined,
+  RadarChartOutlined,
+  SearchOutlined,
+  SettingOutlined,
+  SwapOutlined,
+} from '@ant-design/icons';
+import { Badge, Dropdown, Input, Menu } from 'antd';
+import type { WorkspaceSummary } from '@/context/WorkspaceContext';
 
-/**
- * Structural shell matching saas-pc4.0 `layouts/header/index.jsx` + child layout classes.
- * Source styles: aim.link/saas-pc4.0/src/layouts/header/index.scss
- */
+const HELP_URL = 'https://alidocs.dingtalk.com/i/p/w0oXW58Z166NQG1J';
+
 export type Pc40NavHeaderProps = {
   session: Session;
+  workspaces: WorkspaceSummary[];
+  currentWorkspaceId: string;
+  onSwitchWorkspace: (id: string) => void | Promise<void>;
   onSignOut: () => void | Promise<void>;
+  unreadAlerts: number;
+  onAlertsOpened: () => void;
 };
 
-export function Pc40NavHeader({ session, onSignOut }: Pc40NavHeaderProps) {
+/**
+ * Main chrome: primary nav for retained v2 modules (English only), workspace switcher, alerts, settings entry.
+ */
+export function Pc40NavHeader({
+  session,
+  workspaces,
+  currentWorkspaceId,
+  onSwitchWorkspace,
+  onSignOut,
+  unreadAlerts,
+  onAlertsOpened,
+}: Pc40NavHeaderProps) {
+  const navigate = useNavigate();
+  const [searchQ, setSearchQ] = useState('');
+
   return (
     <header className="ant4-app-chrome-header">
       <div className="ant4-header">
         <div className="ant4-header-left">
-          <Link to="/app/projects" className="ant4-header-left-brand">
+          <Link to="/app/todo" className="ant4-header-left-brand">
             aim.link
           </Link>
         </div>
         <nav className="ant4-header-nav" aria-label="Main">
+          <NavLink
+            to="/app/todo"
+            className={({ isActive }) =>
+              `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+            }
+          >
+            <span className="ant4-header-nav-menu-child">
+              <CheckSquareOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+              To-do
+            </span>
+          </NavLink>
+          <NavLink
+            to="/app/tasks"
+            className={({ isActive }) =>
+              `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+            }
+          >
+            <span className="ant4-header-nav-menu-child">
+              <AppstoreOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+              Tasks
+            </span>
+          </NavLink>
           <NavLink
             to="/app/projects"
             className={({ isActive }) =>
@@ -34,34 +87,99 @@ export function Pc40NavHeader({ session, onSignOut }: Pc40NavHeaderProps) {
               Projects
             </span>
           </NavLink>
-          <span
-            className="ant4-header-nav-menu ant4-header-nav-menu--disabled"
-            title="Planned parity with PC 4.0 task views"
+          <NavLink
+            to="/app/activity"
+            className={({ isActive }) =>
+              `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+            }
           >
             <span className="ant4-header-nav-menu-child">
-              <AppstoreOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-              Tasks
+              <RadarChartOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+              Activity
             </span>
-          </span>
-          <span
-            className="ant4-header-nav-menu ant4-header-nav-menu--disabled"
-            title="Planned parity with PC 4.0 statistics"
+          </NavLink>
+          <NavLink
+            to="/app/project-map"
+            className={({ isActive }) =>
+              `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+            }
           >
             <span className="ant4-header-nav-menu-child">
-              <BarChartOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-              Statistics
+              <ClusterOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+              Project map
             </span>
-          </span>
+          </NavLink>
         </nav>
-        <div className="ant4-header-right">
+        <div className="ant4-header-right" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <Input
+            allowClear
+            size="small"
+            placeholder="Search…"
+            prefix={<SearchOutlined />}
+            style={{ width: 160 }}
+            value={searchQ}
+            onChange={(e) => setSearchQ(e.target.value)}
+            onPressEnter={() => {
+              const q = searchQ.trim();
+              if (q) navigate(`/app/search?q=${encodeURIComponent(q)}`);
+            }}
+          />
+          <Dropdown
+            overlay={
+              <Menu
+                onClick={({ key }) => {
+                  if (key === 'all') navigate('/app/messages');
+                  onAlertsOpened();
+                }}
+              >
+                <Menu.Item key="all">Open message center</Menu.Item>
+              </Menu>
+            }
+            placement="bottomRight"
+          >
+            <button type="button" className="ant4-header-icon-btn" aria-label="Messages">
+              <Badge count={unreadAlerts} size="small">
+                <BellOutlined style={{ fontSize: 18 }} />
+              </Badge>
+            </button>
+          </Dropdown>
           <Dropdown
             overlay={
               <Menu
                 onClick={({ key, domEvent }) => {
                   domEvent?.preventDefault();
                   if (key === 'logout') void onSignOut();
+                  else if (key === 'org') navigate('/organization');
+                  else if (key === 'manual') window.open(HELP_URL, '_blank', 'noopener,noreferrer');
+                  else if (key.startsWith('ws:')) void onSwitchWorkspace(key.slice(3));
+                  else if (key === 'settings-team') navigate('/app/settings/team');
+                  else if (key === 'settings-members') navigate('/app/settings/members');
+                  else if (key === 'settings-org') navigate('/app/settings/org');
+                  else if (key === 'settings-tags') navigate('/app/settings/tags');
+                  else if (key === 'settings-recycle') navigate('/app/settings/recycle');
+                  else if (key === 'onboarding') navigate('/app/onboarding');
                 }}
               >
+                <Menu.ItemGroup title="Workspace">
+                  {workspaces.map((w) => (
+                    <Menu.Item key={`ws:${w.id}`} disabled={w.id === currentWorkspaceId}>
+                      <SwapOutlined /> {w.name}
+                      {w.id === currentWorkspaceId ? ' (current)' : ''}
+                    </Menu.Item>
+                  ))}
+                  <Menu.Item key="org">Switch organization…</Menu.Item>
+                </Menu.ItemGroup>
+                <Menu.Item key="onboarding">New user tour</Menu.Item>
+                <Menu.SubMenu key="settings" icon={<SettingOutlined />} title="Settings">
+                  <Menu.Item key="settings-team">Team profile</Menu.Item>
+                  <Menu.Item key="settings-members">Members & access</Menu.Item>
+                  <Menu.Item key="settings-org">Org structure</Menu.Item>
+                  <Menu.Item key="settings-tags">Tags</Menu.Item>
+                  <Menu.Item key="settings-recycle">Recycle bin</Menu.Item>
+                </Menu.SubMenu>
+                <Menu.Item key="manual" icon={<BookOutlined />}>
+                  Product manual
+                </Menu.Item>
                 <Menu.Item key="logout" icon={<LogoutOutlined />}>
                   Sign out
                 </Menu.Item>

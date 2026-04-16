@@ -1,0 +1,324 @@
+﻿project,area,route,module,tree_path,node_type,file,overlay_hints,notes
+saas-weblogin,App路由,/,login.new,login.new,route_page,src/pages/login.new/index.tsx,,默认登录
+saas-weblogin,App路由,/login,login.new,login.new,route_page,src/pages/login.new/index.tsx,,
+saas-weblogin,App路由,/sign_up,login.new,login.new,route_page,src/pages/login.new/index.tsx,,
+saas-weblogin,App路由,/forgot_password,login.new,login.new,route_page,src/pages/login.new/index.tsx,,
+saas-weblogin,App路由,/signinNew,login.new,login.new,route_page,src/pages/login.new/index.tsx,,
+saas-weblogin,App路由,/loginOld,home.new,home.new,route_page,src/pages/home.new/index.tsx,,旧首页
+saas-weblogin,App路由,/signin,home.email,home.email,route_page,src/pages/home.email/index.tsx,,邮箱登录
+saas-weblogin,App路由,/organization,organization,organization,route_page,src/pages/organization/index.tsx,,组织选择
+saas-weblogin,App路由,/bi,bi,bi,route_page,src/pages/bi/index.jsx,,BI登录
+saas-weblogin,App路由,/user,protocol,protocol/user,route_page,src/pages/protocol/user.tsx,,用户协议
+saas-weblogin,App路由,/service,protocol,protocol/service,route_page,src/pages/protocol/service.tsx,,服务协议
+saas-weblogin,App路由,/price,price,price,route_page,src/pages/price/index.jsx,,价格介绍
+saas-weblogin,App路由,/en,en,en,route_page,src/pages/en/index.tsx,,英文页
+saas-weblogin,代码存在未挂路由,(无),home,home,legacy,src/pages/home/index.tsx,,App 未作为 Route 挂载
+saas-weblogin,代码存在未挂路由,(无),login,login,legacy,src/pages/login/index.tsx,,旧登录页
+saas-weblogin,src/pages 扫描,,bi,bi,page_module,src/pages/bi/index.jsx,,pages 模块根目录
+saas-weblogin,src/pages 扫描,,en,en,page_module,src/pages/en/index.tsx,,pages 模块根目录
+saas-weblogin,src/pages 扫描,,home,home,page_module,src/pages/home/index.tsx,,pages 模块根目录
+saas-weblogin,src/pages 扫描,,home,home/components/video,sub_view,src/pages/home/components/video/index.tsx,,
+saas-weblogin,src/pages 扫描,,home,home/components/login.code,sub_view,src/pages/home/components/login.code/index.tsx,,
+saas-weblogin,src/pages 扫描,,home,home/components/account.login,sub_view,src/pages/home/components/account.login/index.js,Modal,
+saas-weblogin,src/pages 扫描,,home.email,home.email,page_module,src/pages/home.email/index.tsx,,pages 模块根目录
+saas-weblogin,src/pages 扫描,,home.email,home.email/components/login,sub_view,src/pages/home.email/components/login/index.jsx,Modal,
+saas-weblogin,src/pages 扫描,,home.new,home.new,page_module,src/pages/home.new/index.tsx,,pages 模块根目录
+saas-weblogin,src/pages 扫描,,home.new,home.new/components/login,sub_view,src/pages/home.new/components/login/index.jsx,Modal,
+saas-weblogin,src/pages 扫描,,login,login,page_module,src/pages/login/index.tsx,,pages 模块根目录
+saas-weblogin,src/pages 扫描,,login.new,login.new,page_module,src/pages/login.new/index.tsx,,pages 模块根目录
+saas-weblogin,src/pages 扫描,,login.new,login.new/components/login,sub_view,src/pages/login.new/components/login/index.jsx,,
+saas-weblogin,src/pages 扫描,,organization,organization,page_module,src/pages/organization/index.tsx,,pages 模块根目录
+saas-weblogin,src/pages 扫描,,organization,organization/components/empty,sub_view,src/pages/organization/components/empty/index.tsx,,
+saas-weblogin,src/pages 扫描,,organization,organization/components/company,sub_view,src/pages/organization/components/company/index.tsx,,
+saas-weblogin,src/pages 扫描,,price,price,page_module,src/pages/price/index.jsx,,pages 模块根目录
+saas-weblogin,src/pages 扫描,,price,price/introduction,sub_view,src/pages/price/introduction/index.jsx,,
+saas-weblogin,src/pages 扫描,,protocol,protocol,page_module,,,pages 模块根目录
+saas-pc4.0,App独立页(无Main壳),/{router}/,login,pages/login,route_page,src/pages/login,,登录
+saas-pc4.0,App独立页,/{router}/login,login,pages/login,route_page,src/pages/login,,登录
+saas-pc4.0,App独立页,/{router}/toWxLogin,login.ding,pages/login.ding/Login.jsx,route_page,src/pages/login.ding/Login.jsx,,企微登录中转
+saas-pc4.0,App独立页,/{router}/loginDing,login.ding,pages/login.ding,route_page,src/pages/login.ding,,钉钉登录
+saas-pc4.0,App独立页,/{router}/emptyPage,empty,pages/empty,route_page,src/pages/empty,,空页
+saas-pc4.0,App独立页,/{router}/selectVersion,select.version,pages/select.version,route_page,src/pages/select.version,,选择版本
+saas-pc4.0,App独立页,/{router}/renew/:type,renew,pages/renew,route_page,src/pages/renew,,续费相关
+saas-pc4.0,App独立页,/{router}/taskDetailSmall/:id,task.detail.small,pages/task.detail.small,route_page,src/pages/task.detail.small,,酷应用/小窗任务详情
+saas-pc4.0,App独立页,/{router}/projectBindSmall/:id,project.bind.small,pages/project.bind.small,route_page,src/pages/project.bind.small,,场景群绑定项目
+saas-pc4.0,App独立页,/{router}/projectBindDelete/:id,bind.project.delete,pages/bind.project.delete,route_page,src/pages/bind.project.delete,,绑定项目已删除
+saas-pc4.0,App独立页,/{router}/taskCreateSmall/:id,task.create.small,pages/task.create.small,route_page,src/pages/task.create.small,,场景群创建任务
+saas-pc4.0,App独立页,/{router}/proGroupBenefitSmall,project.group.benefit.small,pages/project.group.benefit.small,route_page,src/pages/project.group.benefit.small,,场景群运营图
+saas-pc4.0,App独立页,/{router}/externalLinkPreview,partner.link.page,pages/partner.link.page,route_page,src/pages/partner.link.page,,伙伴外链预览
+saas-pc4.0,App独立页,/{router}/externalBusinessConfig,partner.business.config,pages/partner.business.config,route_page,src/pages/partner.business.config,,伙伴业务配置
+saas-pc4.0,App独立页,/{router}/ProjectCreateSmall/:id,project.create.small,pages/project.create.small,route_page,src/pages/project.create.small,,小窗创建项目
+saas-pc4.0,App独立页,/{router}/taskLogSmall/:id/:isCoolApp,task.log.small,pages/task.log.small,route_page,src/pages/task.log.small,,酷应用任务讨论
+saas-pc4.0,App独立页,/{router}/taskMarkDone/:id/:name,task.mark.done,pages/task.mark.done,route_page,src/pages/task.mark.done,,标记完成
+saas-pc4.0,App独立页,/{router}/taskStatusSmall/:id/:name,task.status.small,pages/task.status.small,route_page,src/pages/task.status.small,,任务状态操作
+saas-pc4.0,App独立页,/{router}/coolNoValid,cool.no.valid,pages/cool.no.valid,route_page,src/pages/cool.no.valid,,酷应用校验失败
+saas-pc4.0,App独立页,/{router}/ProjectTodoSmall/:id,project.todo.small,pages/project.todo.small,route_page,src/pages/project.todo.small,,项目待办小窗
+saas-pc4.0,App独立页,/{router}/apprInfoById/:id,doing.page,pages/doing.page,route_page,src/pages/doing.page,,审批信息页
+saas-pc4.0,App独立页,/{router}/ProjectSpaceDetail,project.space,pages/project.space/project.detail.space,route_page,src/pages/project.space/project.detail.space,,项目空间-详情
+saas-pc4.0,App独立页,/{router}/ProjectSpaceCreate,project.space,pages/project.space/project.create.space,route_page,src/pages/project.space/project.create.space,,项目空间-创建
+saas-pc4.0,App独立页,/{router}/ProjectSpaceTaskDetail/:id,project.space,pages/project.space/project.taskDetail.space,route_page,src/pages/project.space/project.taskDetail.space,,项目空间-任务详情
+saas-pc4.0,App独立页,/{router}/UnSupportCoolApp,unsupport.coolapp,pages/unsupport.coolapp,route_page,src/pages/unsupport.coolapp,,不支持酷应用
+saas-pc4.0,App独立页,/{router}/novice,novice.guidance,pages/novice.guidance,route_page,src/pages/novice.guidance,,新手引导
+saas-pc4.0,App独立页,/{router}/createTaskH5,oauth,pages/oauth/task.create,route_page,src/pages/oauth/task.create,,外部鉴权创建任务
+saas-pc4.0,App独立页,/{router}/taskDetailH5,oauth,pages/oauth/task.detail,route_page,src/pages/oauth/task.detail,,外部鉴权任务详情
+saas-pc4.0,App独立页,/{router}/approveStatusSmall/:id/:type,approve.status.small,pages/approve.status.small,route_page,src/pages/approve.status.small,,审批状态小窗
+saas-pc4.0,App独立页,/{router}/renewalUpgrade,renewal.upgrade,pages/renewal.upgrade,route_page,src/pages/renewal.upgrade,,续费升级
+saas-pc4.0,App独立页,/{router}/orderDetails,renewal.upgrade,pages/renewal.upgrade/order,route_page,src/pages/renewal.upgrade/order,,订单详情
+saas-pc4.0,Main主壳(Layout+Header),/{router}/yida,yida,pages/yida,route_page,src/pages/yida,,宜搭测试
+saas-pc4.0,Main主壳,/{router}/todoTask,todo,pages/todo,route_page,src/pages/todo,,待办
+saas-pc4.0,Main主壳,/{router}/project,project,pages/project,route_page,src/pages/project,,项目列表/多视图
+saas-pc4.0,Main主壳,/{router}/task,task,pages/task,route_page,src/pages/task,,任务
+saas-pc4.0,Main主壳,/{router}/approval,approval,pages/approval,route_page,src/pages/approval,,审批
+saas-pc4.0,Main主壳,/{router}/report,report,pages/report,route_page,src/pages/report,,汇报
+saas-pc4.0,Main主壳,/{router}/statistics,statistics,pages/statistics,route_page,src/pages/statistics,,统计
+saas-pc4.0,Main主壳,/{router}/version,version.tree.content,pages/version.tree.content,route_page,src/pages/version.tree.content,,版本信息
+saas-pc4.0,Main主壳,/{router}/setting/:type,setting,pages/setting,route_page,src/pages/setting,,设置(多tab)
+saas-pc4.0,Main主壳,/{router}/news,news,pages/news,route_page,src/pages/news,,消息
+saas-pc4.0,Main主壳,/{router}/projectDetails,project.details,pages/project.details,route_page,src/pages/project.details,,项目详情(甘特/看板等)
+saas-pc4.0,Main主壳,/{router}/projectMap,project.map,pages/project.map,route_page,src/pages/project.map,,项目地图
+saas-pc4.0,Main主壳,/{router}/projectTempDetails,project.temp.details,pages/project.temp.details,route_page,src/pages/project.temp.details,,项目模板详情
+saas-pc4.0,Main主壳,/{router}/dynamic,dynamic,pages/dynamic,route_page,src/pages/dynamic,,动态
+saas-pc4.0,Main主壳,/{router}/projectmap/timeline,projectmap.timeline,pages/projectmap.timeline,route_page,src/pages/projectmap.timeline,,地图时间线
+saas-pc4.0,Main主壳,/{router}/calendar,calendar,pages/calendar,route_page,src/pages/calendar,,日历
+saas-pc4.0,Main主壳,/{router}/search,SearchResult,components/work/global.search/SearchResult,route_page,src/components/work/global.search/SearchResult,,全局搜索结果
+saas-pc4.0,Main主壳,/{router}/workTime,work.time,pages/work.time,route_page,src/pages/work.time,,工时
+saas-pc4.0,Main主壳,/{router}/teamFile,team.file,pages/team.file,route_page,src/pages/team.file,,团队文件
+saas-pc4.0,Main主壳(App有路由但main未注册),/{router}/supplier,supplier,pages/supplier,route_page,src/pages/supplier,,外部协作(可能无法从main进入)
+saas-pc4.0,全局浮层/弹窗,上下文,modules/task.detail,taskdetail+index,overlay,src/modules/task.detail/taskdetail.jsx,,任务详情大抽屉(GlobalContext.openDetail)
+saas-pc4.0,全局浮层,Layout,layouts/homeModal,homeModal,overlay,src/layouts/homeModal.jsx,,SelectScene/Activity/DemonStrate
+saas-pc4.0,全局浮层,Layout,layouts/select.scene,,overlay,src/layouts/select.scene/index.jsx,,
+saas-pc4.0,全局浮层,Layout,layouts/Activity,,overlay,src/layouts/Activity.jsx,,
+saas-pc4.0,全局浮层,Layout,layouts/version.modal,,overlay,src/layouts/version.modal/index.jsx,,
+saas-pc4.0,全局浮层,Layout,layouts/expiration.reminder,,overlay,src/layouts/expiration.reminder/index.jsx,,
+saas-pc4.0,全局浮层,Main,ai.create.overrun,,overlay,src/components/work/ai.create.overrun,,AI创建超限
+saas-pc4.0,Header内嵌浮层,Layout/header,photo,,overlay,src/layouts/header/components/photo/index.jsx,,用户菜单/反馈/版本
+saas-pc4.0,Header内嵌浮层,Layout/header,news,,overlay,src/layouts/header/components/news/index.jsx,,
+saas-pc4.0,Header内嵌浮层,Layout/header,export,,overlay,src/layouts/header/components/export/index.jsx,,
+saas-pc4.0,Header内嵌浮层,Layout/header,Fish,,overlay,src/layouts/header/components/game/Fish.jsx,,小游戏
+saas-pc4.0,src/pages 扫描,,approval,approval,page_module,src/pages/approval/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,approval,approval/right,sub_view,src/pages/approval/right/index.jsx,,
+saas-pc4.0,src/pages 扫描,,approval,approval/right/query.hook,sub_view,src/pages/approval/right/query.hook/index.jsx,,
+saas-pc4.0,src/pages 扫描,,approval,approval/right/details,sub_view,src/pages/approval/right/details/index.jsx,,
+saas-pc4.0,src/pages 扫描,,approval,approval/right/details/tab1,sub_view,src/pages/approval/right/details/tab1/index.jsx,,
+saas-pc4.0,src/pages 扫描,,approval,approval/right/details/task.info,sub_view,src/pages/approval/right/details/task.info/index.jsx,,
+saas-pc4.0,src/pages 扫描,,approval,approval/right/details/task.approval.content,sub_view,src/pages/approval/right/details/task.approval.content/index.jsx,,
+saas-pc4.0,src/pages 扫描,,approval,approval/right/details/tab2,sub_view,src/pages/approval/right/details/tab2/index.jsx,,
+saas-pc4.0,src/pages 扫描,,approval,approval/right/details/tab3,sub_view,src/pages/approval/right/details/tab3/index.jsx,,
+saas-pc4.0,src/pages 扫描,,approval,approval/right/appr.set,sub_view,src/pages/approval/right/appr.set/index.jsx,,
+saas-pc4.0,src/pages 扫描,,approval,approval/right/appr.set/set.process,sub_view,src/pages/approval/right/appr.set/set.process/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,approval,approval/left,sub_view,src/pages/approval/left/index.jsx,,
+saas-pc4.0,src/pages 扫描,,approval,approval/right/operate.modal.js,overlay_component_file,src/pages/approval/right/operate.modal.js,filename,
+saas-pc4.0,src/pages 扫描,,approve.status.small,approve.status.small,page_module,src/pages/approve.status.small/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,appStore,appStore,page_module,src/pages/appStore/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,bind.project.delete,bind.project.delete,page_module,src/pages/bind.project.delete/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,calendar,calendar,page_module,src/pages/calendar/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,calendar,calendar/context,sub_view,src/pages/calendar/context/index.js,,
+saas-pc4.0,src/pages 扫描,,cool.no.valid,cool.no.valid,page_module,src/pages/cool.no.valid/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,doing.page,doing.page,page_module,src/pages/doing.page/index.js,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,dynamic,dynamic,page_module,src/pages/dynamic/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,dynamic,dynamic/project.tab,sub_view,src/pages/dynamic/project.tab/index.jsx,,
+saas-pc4.0,src/pages 扫描,,dynamic,dynamic/project.tab/dynamic.list,sub_view,src/pages/dynamic/project.tab/dynamic.list/index.jsx,,
+saas-pc4.0,src/pages 扫描,,dynamic,dynamic/projectmap.tab,sub_view,src/pages/dynamic/projectmap.tab/index.jsx,,
+saas-pc4.0,src/pages 扫描,,dynamic,dynamic/projectmap.tab/list,sub_view,src/pages/dynamic/projectmap.tab/list/index.jsx,,
+saas-pc4.0,src/pages 扫描,,empty,empty,page_module,src/pages/empty/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,login,login,page_module,src/pages/login/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,login.ding,login.ding,page_module,src/pages/login.ding/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,mystic,mystic,page_module,src/pages/mystic/index.js,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,news,news,page_module,src/pages/news/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,novice.guidance,novice.guidance,page_module,src/pages/novice.guidance/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,oauth,oauth,page_module,,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,oauth,oauth/task.detail,sub_view,src/pages/oauth/task.detail/index.jsx,,
+saas-pc4.0,src/pages 扫描,,oauth,oauth/task.create,sub_view,src/pages/oauth/task.create/index.jsx,,
+saas-pc4.0,src/pages 扫描,,partner.business.config,partner.business.config,page_module,src/pages/partner.business.config/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,partner.link.page,partner.link.page,page_module,src/pages/partner.link.page/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,project,project,page_module,src/pages/project/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,project,project/project.view,sub_view,src/pages/project/project.view/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project,project/create.pro,sub_view,src/pages/project/create.pro/index.js,,
+saas-pc4.0,src/pages 扫描,,project,project/context,sub_view,src/pages/project/context/index.js,,
+saas-pc4.0,src/pages 扫描,,project,project/kanban.list,sub_view,src/pages/project/kanban.list/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project,project/operate.bar,sub_view,src/pages/project/operate.bar/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project,project/table.view,sub_view,src/pages/project/table.view/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project,project/table.view/context,sub_view,src/pages/project/table.view/context/index.js,,
+saas-pc4.0,src/pages 扫描,,project,project/table.view/service,sub_view,src/pages/project/table.view/service/index.js,,
+saas-pc4.0,src/pages 扫描,,project,project/custom.group,sub_view,src/pages/project/custom.group/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project,project/empty.page,sub_view,src/pages/project/empty.page/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project,project/list.view,sub_view,src/pages/project/list.view/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project,project/erp.title,sub_view,src/pages/project/erp.title/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project,project/card.view,sub_view,src/pages/project/card.view/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project,project/tour.card,sub_view,src/pages/project/tour.card/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.bind.small,project.bind.small,page_module,src/pages/project.bind.small/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,project.create.small,project.create.small,page_module,src/pages/project.create.small/index.js,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,project.create.small,project.create.small/template,sub_view,src/pages/project.create.small/template/index.js,,
+saas-pc4.0,src/pages 扫描,,project.create.small,project.create.small/create,sub_view,src/pages/project.create.small/create/index.js,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details,page_module,src/pages/project.details/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,project.details,project.details/context,sub_view,src/pages/project.details/context/index.js,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/timeScaled,sub_view,src/pages/project.details/timeScaled/index.js,Modal,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/timeScaled/warn,sub_view,src/pages/project.details/timeScaled/warn/index.js,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/timeScaled/config.column,sub_view,src/pages/project.details/timeScaled/config.column/index.js,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/timeScaled/associated.project,sub_view,src/pages/project.details/timeScaled/associated.project/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/file.list,sub_view,src/pages/project.details/file.list/index.js,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/gantt,sub_view,src/pages/project.details/gantt/index.js,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/gantt/drag.columns,sub_view,src/pages/project.details/gantt/drag.columns/index.js,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/gantt/task.relation,sub_view,src/pages/project.details/gantt/task.relation/index.js,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/gantt/header,sub_view,src/pages/project.details/gantt/header/index.js,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/kanBan,sub_view,src/pages/project.details/kanBan/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/taskAndFile,sub_view,src/pages/project.details/taskAndFile/index.js,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/taskAndFile/creat,sub_view,src/pages/project.details/taskAndFile/creat/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/taskAndFile/file.list,sub_view,src/pages/project.details/taskAndFile/file.list/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/taskAndFile/file.list/search,sub_view,src/pages/project.details/taskAndFile/file.list/search/index.js,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/taskAndFile/file.list/bread,sub_view,src/pages/project.details/taskAndFile/file.list/bread/index.js,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/mind,sub_view,src/pages/project.details/mind/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/mind/context,sub_view,src/pages/project.details/mind/context/index.js,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/updownstream,sub_view,src/pages/project.details/updownstream/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/workTime,sub_view,src/pages/project.details/workTime/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/overview,sub_view,src/pages/project.details/overview/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/overview/statistics,sub_view,src/pages/project.details/overview/statistics/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/overview/dynamic,sub_view,src/pages/project.details/overview/dynamic/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/overview/progress,sub_view,src/pages/project.details/overview/progress/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/overview/associated.task,sub_view,src/pages/project.details/overview/associated.task/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/overview/project.notice,sub_view,src/pages/project.details/overview/project.notice/index.js,Modal,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/overview/milestone,sub_view,src/pages/project.details/overview/milestone/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/overview/detail.overview,sub_view,src/pages/project.details/overview/detail.overview/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/overview/detail.overview/project.info,sub_view,src/pages/project.details/overview/detail.overview/project.info/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/overview/detail.overview/project.field,sub_view,src/pages/project.details/overview/detail.overview/project.field/index.js,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/overview/project.status,sub_view,src/pages/project.details/overview/project.status/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/overview/project.status.set,sub_view,src/pages/project.details/overview/project.status.set/index.js,Modal,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/overview/text.unfold,sub_view,src/pages/project.details/overview/text.unfold/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.details,project.details/header,sub_view,src/pages/project.details/header/index.js,,
+saas-pc4.0,src/pages 扫描,,project.group.benefit.small,project.group.benefit.small,page_module,src/pages/project.group.benefit.small/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,project.map,project.map,page_module,src/pages/project.map/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,project.map,project.map/context,sub_view,src/pages/project.map/context/index.js,,
+saas-pc4.0,src/pages 扫描,,project.map,project.map/mind,sub_view,src/pages/project.map/mind/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.map,project.map/mind/context,sub_view,src/pages/project.map/mind/context/index.js,,
+saas-pc4.0,src/pages 扫描,,project.map,project.map/file.tree,sub_view,src/pages/project.map/file.tree/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.map,project.map/file.share,sub_view,src/pages/project.map/file.share/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.map,project.map/file.share.v2,sub_view,src/pages/project.map/file.share.v2/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,project.space,project.space,page_module,,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,project.space,project.space/project.create.space,sub_view,src/pages/project.space/project.create.space/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.space,project.space/project.taskDetail.space,sub_view,src/pages/project.space/project.taskDetail.space/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.space,project.space/project.detail.space,sub_view,src/pages/project.space/project.detail.space/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.temp.details,project.temp.details,page_module,src/pages/project.temp.details/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,project.temp.details,project.temp.details/taskAndFile,sub_view,src/pages/project.temp.details/taskAndFile/index.js,,
+saas-pc4.0,src/pages 扫描,,project.temp.details,project.temp.details/taskAndFile/operate.bar,sub_view,src/pages/project.temp.details/taskAndFile/operate.bar/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.temp.details,project.temp.details/header,sub_view,src/pages/project.temp.details/header/index.jsx,,
+saas-pc4.0,src/pages 扫描,,project.todo.small,project.todo.small,page_module,src/pages/project.todo.small/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,project.todo.small,project.todo.small/task.item,sub_view,src/pages/project.todo.small/task.item/index.jsx,,
+saas-pc4.0,src/pages 扫描,,projectmap.timeline,projectmap.timeline,page_module,src/pages/projectmap.timeline/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,projectmap.timeline,projectmap.timeline/list,sub_view,src/pages/projectmap.timeline/list/index.jsx,,
+saas-pc4.0,src/pages 扫描,,renew,renew,page_module,src/pages/renew/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,renewal.upgrade,renewal.upgrade,page_module,src/pages/renewal.upgrade/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,renewal.upgrade,renewal.upgrade/remittance.modal.jsx,overlay_component_file,src/pages/renewal.upgrade/remittance.modal.jsx,filename,
+saas-pc4.0,src/pages 扫描,,renewal.upgrade,renewal.upgrade/notcomplate.order.modal.jsx,overlay_component_file,src/pages/renewal.upgrade/notcomplate.order.modal.jsx,filename,
+saas-pc4.0,src/pages 扫描,,renewal.upgrade,renewal.upgrade/protocol/privacy.drawer.jsx,overlay_component_file,src/pages/renewal.upgrade/protocol/privacy.drawer.jsx,filename,
+saas-pc4.0,src/pages 扫描,,renewal.upgrade,renewal.upgrade/protocol/usage.drawer.jsx,overlay_component_file,src/pages/renewal.upgrade/protocol/usage.drawer.jsx,filename,
+saas-pc4.0,src/pages 扫描,,report,report,page_module,src/pages/report/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,report,report/right,sub_view,src/pages/report/right/index.jsx,,
+saas-pc4.0,src/pages 扫描,,report,report/right/statistics,sub_view,src/pages/report/right/statistics/index.jsx,,
+saas-pc4.0,src/pages 扫描,,report,report/right/card,sub_view,src/pages/report/right/card/index.jsx,Drawer,
+saas-pc4.0,src/pages 扫描,,report,report/right/creat,sub_view,src/pages/report/right/creat/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,report,report/right/creat/accept,sub_view,src/pages/report/right/creat/accept/index.jsx,,
+saas-pc4.0,src/pages 扫描,,report,report/right/creat/need,sub_view,src/pages/report/right/creat/need/index.jsx,,
+saas-pc4.0,src/pages 扫描,,report,report/right/creat/cycle,sub_view,src/pages/report/right/creat/cycle/index.jsx,,
+saas-pc4.0,src/pages 扫描,,report,report/right/creat/problem,sub_view,src/pages/report/right/creat/problem/index.jsx,,
+saas-pc4.0,src/pages 扫描,,report,report/right/manage,sub_view,src/pages/report/right/manage/index.jsx,,
+saas-pc4.0,src/pages 扫描,,report,report/right/main,sub_view,src/pages/report/right/main/index.jsx,,
+saas-pc4.0,src/pages 扫描,,report,report/right/main/write.report,sub_view,src/pages/report/right/main/write.report/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,report,report/right/main/all.report,sub_view,src/pages/report/right/main/all.report/index.jsx,,
+saas-pc4.0,src/pages 扫描,,report,report/right/main/interaction,sub_view,src/pages/report/right/main/interaction/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,report,report/left,sub_view,src/pages/report/left/index.jsx,,
+saas-pc4.0,src/pages 扫描,,select.version,select.version,page_module,src/pages/select.version/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,setting,setting,page_module,src/pages/setting/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,setting,setting/authorized,sub_view,src/pages/setting/authorized/index.jsx,openSlidePanel,
+saas-pc4.0,src/pages 扫描,,setting,setting/team.function,sub_view,src/pages/setting/team.function/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,setting,setting/calendar,sub_view,src/pages/setting/calendar/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/calendar/exception.date,sub_view,src/pages/setting/calendar/exception.date/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/calendar/work.time,sub_view,src/pages/setting/calendar/work.time/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/calendar/legal.day,sub_view,src/pages/setting/calendar/legal.day/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/calendar/work.day,sub_view,src/pages/setting/calendar/work.day/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/calendar/work.length,sub_view,src/pages/setting/calendar/work.length/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/calendar/calendar.antd,sub_view,src/pages/setting/calendar/calendar.antd/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/notify.setting,sub_view,src/pages/setting/notify.setting/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/recycle,sub_view,src/pages/setting/recycle/index.js,,
+saas-pc4.0,src/pages 扫描,,setting,setting/recycle/del.project.list,sub_view,src/pages/setting/recycle/del.project.list/index.js,,
+saas-pc4.0,src/pages 扫描,,setting,setting/recycle/del.inventory.list,sub_view,src/pages/setting/recycle/del.inventory.list/index.js,,
+saas-pc4.0,src/pages 扫描,,setting,setting/recycle/del.file.list,sub_view,src/pages/setting/recycle/del.file.list/index.js,,
+saas-pc4.0,src/pages 扫描,,setting,setting/recycle/del.task.list,sub_view,src/pages/setting/recycle/del.task.list/index.js,,
+saas-pc4.0,src/pages 扫描,,setting,setting/work.handover,sub_view,src/pages/setting/work.handover/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/work.handover/unauthorized.list,sub_view,src/pages/setting/work.handover/unauthorized.list/index.js,,
+saas-pc4.0,src/pages 扫描,,setting,setting/work.handover/handoverModal,sub_view,src/pages/setting/work.handover/handoverModal/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/ka.personnel,sub_view,src/pages/setting/ka.personnel/index.js,Drawer,
+saas-pc4.0,src/pages 扫描,,setting,setting/ka.personnel/import.new.employee,sub_view,src/pages/setting/ka.personnel/import.new.employee/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,setting,setting/project.warn,sub_view,src/pages/setting/project.warn/index.js,,
+saas-pc4.0,src/pages 扫描,,setting,setting/project.warn/create.project.warn,sub_view,src/pages/setting/project.warn/create.project.warn/index.js,Modal,
+saas-pc4.0,src/pages 扫描,,setting,setting/project.warn/delete.popover,sub_view,src/pages/setting/project.warn/delete.popover/index.js,,
+saas-pc4.0,src/pages 扫描,,setting,setting/team.admin,sub_view,src/pages/setting/team.admin/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,setting,setting/system.log,sub_view,src/pages/setting/system.log/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/automation,sub_view,src/pages/setting/automation/index.js,,
+saas-pc4.0,src/pages 扫描,,setting,setting/automation/list,sub_view,src/pages/setting/automation/list/index.js,,
+saas-pc4.0,src/pages 扫描,,setting,setting/automation/list/task.loop.modify,sub_view,src/pages/setting/automation/list/task.loop.modify/index.js,,
+saas-pc4.0,src/pages 扫描,,setting,setting/ka.department,sub_view,src/pages/setting/ka.department/index.js,Modal;Drawer,
+saas-pc4.0,src/pages 扫描,,setting,setting/team.project.auth,sub_view,src/pages/setting/team.project.auth/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,setting,setting/invoice,sub_view,src/pages/setting/invoice/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/invoice/billDetail,sub_view,src/pages/setting/invoice/billDetail/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/invoice/orderTable,sub_view,src/pages/setting/invoice/orderTable/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,setting,setting/invoice/billForm,sub_view,src/pages/setting/invoice/billForm/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/invoice/invoiceTable,sub_view,src/pages/setting/invoice/invoiceTable/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/invoice/orderDetail,sub_view,src/pages/setting/invoice/orderDetail/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,setting,setting/team.info,sub_view,src/pages/setting/team.info/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,setting,setting/team.info/introduction,sub_view,src/pages/setting/team.info/introduction/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/team.info/connector,sub_view,src/pages/setting/team.info/connector/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/team.info/price.calculator,sub_view,src/pages/setting/team.info/price.calculator/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/team.info/service,sub_view,src/pages/setting/team.info/service/index.jsx,,
+saas-pc4.0,src/pages 扫描,,setting,setting/team.info/summary,sub_view,src/pages/setting/team.info/summary/index.jsx,,
+saas-pc4.0,src/pages 扫描,,statistics,statistics,page_module,src/pages/statistics/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,statistics,statistics/right,sub_view,src/pages/statistics/right/index.jsx,,
+saas-pc4.0,src/pages 扫描,,statistics,statistics/right/muuri,sub_view,src/pages/statistics/right/muuri/index.jsx,,
+saas-pc4.0,src/pages 扫描,,statistics,statistics/right/muuri/card.sort,sub_view,src/pages/statistics/right/muuri/card.sort/index.jsx,,
+saas-pc4.0,src/pages 扫描,,statistics,statistics/right/config,sub_view,src/pages/statistics/right/config/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,statistics,statistics/right/config/remarks,sub_view,src/pages/statistics/right/config/remarks/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,statistics,statistics/right/config/piovt.table,sub_view,src/pages/statistics/right/config/piovt.table/index.jsx,Drawer,
+saas-pc4.0,src/pages 扫描,,statistics,statistics/right/config/set,sub_view,src/pages/statistics/right/config/set/index.jsx,Drawer,
+saas-pc4.0,src/pages 扫描,,statistics,statistics/right/config/link.item,sub_view,src/pages/statistics/right/config/link.item/index.jsx,,
+saas-pc4.0,src/pages 扫描,,statistics,statistics/right/source,sub_view,src/pages/statistics/right/source/index.jsx,,
+saas-pc4.0,src/pages 扫描,,statistics,statistics/left,sub_view,src/pages/statistics/left/index.jsx,,
+saas-pc4.0,src/pages 扫描,,statistics,statistics/left/add.group,sub_view,src/pages/statistics/left/add.group/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,statistics,statistics/add.item,sub_view,src/pages/statistics/add.item/index.jsx,,
+saas-pc4.0,src/pages 扫描,,supplier,supplier,page_module,src/pages/supplier/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,supplier,supplier/Hb.modal1.jsx,overlay_component_file,src/pages/supplier/Hb.modal1.jsx,filename,
+saas-pc4.0,src/pages 扫描,,supplier,supplier/Hb.modal2.jsx,overlay_component_file,src/pages/supplier/Hb.modal2.jsx,filename,
+saas-pc4.0,src/pages 扫描,,task,task,page_module,src/pages/task/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,task,task/context,sub_view,src/pages/task/context/index.js,,
+saas-pc4.0,src/pages 扫描,,task,task/task.view,sub_view,src/pages/task/task.view/index.jsx,,
+saas-pc4.0,src/pages 扫描,,task,task/custom.group,sub_view,src/pages/task/custom.group/index.jsx,,
+saas-pc4.0,src/pages 扫描,,task,task/kanBan,sub_view,src/pages/task/kanBan/index.jsx,,
+saas-pc4.0,src/pages 扫描,,task,task/time.view,sub_view,src/pages/task/time.view/index.js,,
+saas-pc4.0,src/pages 扫描,,task,task/time.view/drag.columns,sub_view,src/pages/task/time.view/drag.columns/index.js,,
+saas-pc4.0,src/pages 扫描,,task,task/time.view/task.relation,sub_view,src/pages/task/time.view/task.relation/index.js,,
+saas-pc4.0,src/pages 扫描,,task,task/erp.task.title,sub_view,src/pages/task/erp.task.title/index.jsx,,
+saas-pc4.0,src/pages 扫描,,task.create.small,task.create.small,page_module,src/pages/task.create.small/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,task.create.small,task.create.small/coop.app.creat,sub_view,src/pages/task.create.small/coop.app.creat/index.jsx,Modal,
+saas-pc4.0,src/pages 扫描,,task.create.small,task.create.small/coop.app.creat/field.list,sub_view,src/pages/task.create.small/coop.app.creat/field.list/index.jsx,,
+saas-pc4.0,src/pages 扫描,,task.create.small,task.create.small/coop.app.creat/context,sub_view,src/pages/task.create.small/coop.app.creat/context/index.js,,
+saas-pc4.0,src/pages 扫描,,task.create.small,task.create.small/coop.app.creat/title,sub_view,src/pages/task.create.small/coop.app.creat/title/index.jsx,,
+saas-pc4.0,src/pages 扫描,,task.create.small,task.create.small/coop.app.creat/quick.create,sub_view,src/pages/task.create.small/coop.app.creat/quick.create/index.jsx,,
+saas-pc4.0,src/pages 扫描,,task.detail.small,task.detail.small,page_module,src/pages/task.detail.small/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,task.log.small,task.log.small,page_module,src/pages/task.log.small/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,task.mark.done,task.mark.done,page_module,src/pages/task.mark.done/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,task.status.small,task.status.small,page_module,src/pages/task.status.small/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,team.file,team.file,page_module,src/pages/team.file/index.js,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,todo,todo,page_module,src/pages/todo/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,todo,todo/todo.list,sub_view,src/pages/todo/todo.list/index.jsx,,
+saas-pc4.0,src/pages 扫描,,todo,todo/todo.list/todo.item,sub_view,src/pages/todo/todo.list/todo.item/index.jsx,,
+saas-pc4.0,src/pages 扫描,,todo,todo/context,sub_view,src/pages/todo/context/index.js,,
+saas-pc4.0,src/pages 扫描,,unsupport.coolapp,unsupport.coolapp,page_module,src/pages/unsupport.coolapp/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,version.tree.content,version.tree.content,page_module,src/pages/version.tree.content/index.js,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,version.tree.content,version.tree.content/version.tree,sub_view,src/pages/version.tree.content/version.tree/index.js,,
+saas-pc4.0,src/pages 扫描,,version.tree.content,version.tree.content/version.tree/title,sub_view,src/pages/version.tree.content/version.tree/title/index.js,,
+saas-pc4.0,src/pages 扫描,,version.tree.content,version.tree.content/version.tree/content,sub_view,src/pages/version.tree.content/version.tree/content/index.js,,
+saas-pc4.0,src/pages 扫描,,version.tree.content,version.tree.content/version.tree/content/dot,sub_view,src/pages/version.tree.content/version.tree/content/dot/index.js,,
+saas-pc4.0,src/pages 扫描,,version.tree.content,version.tree.content/version.tree/content/txt,sub_view,src/pages/version.tree.content/version.tree/content/txt/index.js,,
+saas-pc4.0,src/pages 扫描,,version.tree.content,version.tree.content/version.tree/content/title,sub_view,src/pages/version.tree.content/version.tree/content/title/index.js,,
+saas-pc4.0,src/pages 扫描,,version.tree.content,version.tree.content/version.tree/time,sub_view,src/pages/version.tree.content/version.tree/time/index.js,,
+saas-pc4.0,src/pages 扫描,,work.time,work.time,page_module,src/pages/work.time/index.jsx,,pages 模块根目录
+saas-pc4.0,src/pages 扫描,,work.time,work.time/list,sub_view,src/pages/work.time/list/index.jsx,,
+saas-pc4.0,src/pages 扫描,,yida,yida,page_module,src/pages/yida/index.jsx,,pages 模块根目录

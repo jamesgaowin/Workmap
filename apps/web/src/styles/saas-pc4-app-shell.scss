@@ -136,6 +136,22 @@
   flex-shrink: 0;
 }
 
+.ant4-pc .ant4-header-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: inherit;
+  border-radius: 4px;
+}
+
+.ant4-pc .ant4-header-icon-btn:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
 .ant4-pc .ant4-header-user {
   display: inline-flex;
   align-items: center;

@@ -475,3 +475,19 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/components/pc40/*`、`saas-pc4-app-shell.scss`、`AppLayout.tsx`、`ProjectListPage.tsx`、`pc40-app.scss`、`root.tsx`。
 
 ---
+
+### 2026-04-08（仅 projects？其它入口；新建项目失败）
+
+**用户原意 / 摘录**  
+- 是否只做了一个 **projects** 页面？**其它页面**都还**进不了**。（截图：新建项目报错 **Could not create project.**）
+
+**Assistant（实现后）**  
+- **路由现状说明**：`/app` 下除 **`/app/projects`**、**`/app/projects/:projectId`（项目详情）** 外，顶栏 **Tasks / Statistics** 原为禁用占位，视觉上像「进不了」。  
+- **代码改动**：① **`ensureDefaultWorkspace`**：若 **`default_workspace_id`** 存在但 **`workspaces` 行对当前用户不可见**（非成员或数据不一致），则**清空默认 workspace** 并走后续创建/会员绑定逻辑，避免 **RLS 下 `projects` insert** 失败。② **`toErrorMessage` + `createProjectWithBlueprint`**：把 PostgREST 错误转成 **`Error`**，前端提示显示**真实 `message`**（如 row-level security），而非笼统一句。③ 新增 **`/app/tasks`**、**`/app/statistics`** 与 **`WorkspacePlaceholderPage`**（英文说明 + 返回 Projects），顶栏改为 **NavLink** 可进入。  
+- **验证**：**`npm run typecheck`** 通过。  
+- **若仍失败**：请对照 **`supabase/README.md`** 确认远端已应用 **`create_personal_workspace`** 与 **RLS migration**，浏览器**强刷**或重新登录后再试新建。
+
+**关联**  
+- `apps/web/src/lib/auth-helpers.ts`、`supabase-error.ts`、`project-workflow.ts`、`ProjectListPage.tsx`、`App.tsx`、`Pc40NavHeader.tsx`、`WorkspacePlaceholderPage.tsx`、`pc40-app.scss`。
+
+---

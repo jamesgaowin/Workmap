@@ -3,8 +3,11 @@ import { Navigate, Outlet, useNavigate } from 'react-router-dom';
 import { ConfigProvider, Spin } from 'antd';
 import enUS from 'antd/es/locale/en_US';
 import type { Session } from '@supabase/supabase-js';
-import { WorkspaceProvider } from '@/context/WorkspaceContext';
+import { WorkspaceProvider, type WorkspaceSummary } from '@/context/WorkspaceContext';
+import { TaskDrawerProvider } from '@/context/TaskDrawerContext';
+import { TaskDetailDrawer } from '@/components/TaskDetailDrawer';
 import { ensureDefaultWorkspace } from '@/lib/auth-helpers';
+import { fetchUserWorkspaces, setDefaultWorkspace } from '@/lib/workspace-registry';
 import { supabase } from '@/lib/supabase';
 import { Pc40NavHeader } from '@/components/pc40/Pc40NavHeader';
 
@@ -12,39 +15,65 @@ export function AppLayout() {
   const navigate = useNavigate();
   const [session, setSession] = useState<Session | null>(null);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
+  const [unreadAlerts, setUnreadAlerts] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const refreshWorkspace = useCallback(async (s: Session) => {
-    await ensureDefaultWorkspace(s.user.id);
-    const { data: prof, error } = await supabase
-      .from('user_profiles')
-      .select('default_workspace_id')
-      .eq('id', s.user.id)
-      .maybeSingle();
-
-    if (error) throw error;
-    const wid = prof?.default_workspace_id;
-    if (!wid) throw new Error('No default workspace. Try signing out and back in.');
-    setWorkspaceId(wid);
+  const refreshAlertCount = useCallback(async (uid: string, wid: string) => {
+    const { count, error } = await supabase
+      .from('user_alert_feed')
+      .select('id', { count: 'exact', head: true })
+      .eq('recipient_user_id', uid)
+      .or(`workspace_id.eq.${wid},workspace_id.is.null`)
+      .is('seen_at', null);
+    if (!error && count != null) setUnreadAlerts(count);
   }, []);
+
+  const loadWorkspacesForUser = useCallback(async (userId: string) => {
+    const list = await fetchUserWorkspaces(userId);
+    setWorkspaces(list);
+    return list;
+  }, []);
+
+  const bootSession = useCallback(
+    async (s: Session) => {
+      await ensureDefaultWorkspace(s.user.id);
+      const { data: prof, error } = await supabase
+        .from('user_profiles')
+        .select('default_workspace_id')
+        .eq('id', s.user.id)
+        .maybeSingle();
+
+      if (error) throw error;
+      const wid = prof?.default_workspace_id;
+      if (!wid) throw new Error('No default workspace. Try signing out and back in.');
+      setWorkspaceId(wid);
+      await loadWorkspacesForUser(s.user.id);
+      await refreshAlertCount(s.user.id, wid);
+    },
+    [loadWorkspacesForUser, refreshAlertCount],
+  );
 
   useEffect(() => {
     let cancelled = false;
 
     const boot = async () => {
       setLoadError(null);
-      const { data: { session: s } } = await supabase.auth.getSession();
+      const {
+        data: { session: s },
+      } = await supabase.auth.getSession();
       if (cancelled) return;
       if (!s) {
         setSession(null);
         setWorkspaceId(null);
+        setWorkspaces([]);
         setLoading(false);
         return;
       }
       setSession(s);
       try {
-        await refreshWorkspace(s);
+        await bootSession(s);
       } catch (e) {
         if (!cancelled) {
           setLoadError(e instanceof Error ? e.message : 'Failed to load workspace.');
@@ -61,12 +90,13 @@ export function AppLayout() {
       if (!s) {
         setSession(null);
         setWorkspaceId(null);
+        setWorkspaces([]);
         navigate('/signin', { replace: true });
         return;
       }
       setSession(s);
       setLoading(true);
-      void refreshWorkspace(s)
+      void bootSession(s)
         .catch((e) => {
           setLoadError(e instanceof Error ? e.message : 'Failed to load workspace.');
           setWorkspaceId(null);
@@ -78,12 +108,30 @@ export function AppLayout() {
       cancelled = true;
       sub.subscription.unsubscribe();
     };
-  }, [navigate, refreshWorkspace]);
+  }, [navigate, bootSession]);
 
   const signOut = async () => {
     await supabase.auth.signOut();
     navigate('/signin', { replace: true });
   };
+
+  const switchWorkspace = useCallback(
+    async (nextId: string) => {
+      if (!session?.user?.id) return;
+      await setDefaultWorkspace(session.user.id, nextId);
+      setWorkspaceId(nextId);
+      await loadWorkspacesForUser(session.user.id);
+      await refreshAlertCount(session.user.id, nextId);
+      navigate('/app/projects', { replace: true });
+    },
+    [session?.user?.id, loadWorkspacesForUser, navigate, refreshAlertCount],
+  );
+
+  const refreshWorkspaces = useCallback(async () => {
+    if (!session?.user?.id || !workspaceId) return;
+    await loadWorkspacesForUser(session.user.id);
+    await refreshAlertCount(session.user.id, workspaceId);
+  }, [session?.user?.id, workspaceId, loadWorkspacesForUser, refreshAlertCount]);
 
   if (loading) {
     return (
@@ -114,15 +162,34 @@ export function AppLayout() {
 
   return (
     <ConfigProvider locale={enUS}>
-      <WorkspaceProvider value={{ session, workspaceId, refreshWorkspace: () => refreshWorkspace(session) }}>
-        <div className="ant4-pc pc40-app-chrome">
-          <Pc40NavHeader session={session} onSignOut={signOut} />
-          <main className="pc40-content">
-            <div className="pc40-app-shell-main">
-              <Outlet />
-            </div>
-          </main>
-        </div>
+      <WorkspaceProvider
+        value={{
+          session,
+          workspaceId,
+          workspaces,
+          switchWorkspace,
+          refreshWorkspaces,
+        }}
+      >
+        <TaskDrawerProvider>
+          <div className="ant4-pc pc40-app-chrome">
+            <Pc40NavHeader
+              session={session}
+              workspaces={workspaces}
+              currentWorkspaceId={workspaceId}
+              onSwitchWorkspace={switchWorkspace}
+              onSignOut={signOut}
+              unreadAlerts={unreadAlerts}
+              onAlertsOpened={() => void refreshAlertCount(session.user.id, workspaceId)}
+            />
+            <main className="pc40-content">
+              <div className="pc40-app-shell-main">
+                <Outlet />
+              </div>
+            </main>
+          </div>
+          <TaskDetailDrawer />
+        </TaskDrawerProvider>
       </WorkspaceProvider>
     </ConfigProvider>
   );

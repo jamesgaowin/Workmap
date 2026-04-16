@@ -70,7 +70,22 @@ export async function ensureDefaultWorkspace(userId: string): Promise<void> {
       .maybeSingle();
 
     if (profileError) throw new Error(profileError.message);
-    if (profile?.default_workspace_id) return;
+    if (profile?.default_workspace_id) {
+      const wid = profile.default_workspace_id;
+      const { data: ws, error: wsErr } = await supabase
+        .from('workspaces')
+        .select('id')
+        .eq('id', wid)
+        .maybeSingle();
+      if (wsErr) throw new Error(wsErr.message);
+      if (ws?.id) return;
+
+      const { error: clearErr } = await supabase
+        .from('user_profiles')
+        .update({ default_workspace_id: null })
+        .eq('id', userId);
+      if (clearErr) throw new Error(clearErr.message);
+    }
 
     const { data: membership, error: memErr } = await supabase
       .from('workspace_memberships')
