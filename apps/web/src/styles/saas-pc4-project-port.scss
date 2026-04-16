@@ -219,3 +219,49 @@ $prefix: ant4-project-list;
   font-size: var(--font-size-sm);
   color: var(--text-secondary-color);
 }
+
+// --- Ant Design table/card modes inside project list page ---
+.ant4-project-list {
+  .ant-table {
+    font-size: var(--font-size-sm);
+    color: var(--text-color);
+
+    .ant-table-thead > tr > th {
+      padding: 8px 12px;
+      background: var(--color-G10);
+      font-weight: var(--font-weight-medium);
+      color: var(--text-secondary-color);
+      border-bottom: 1px solid var(--color-G30);
+    }
+
+    .ant-table-tbody > tr > td {
+      padding: 8px 12px;
+      line-height: var(--line-height-sm);
+      border-bottom: 1px solid var(--color-G20);
+    }
+
+    .ant-table-tbody > tr.ant-table-row:hover > td {
+      background: var(--color-G10);
+    }
+
+    .ant-table-row-selected > td {
+      background: var(--color-B10);
+    }
+
+    .ant-table-pagination {
+      margin: var(--margin-md) 16px;
+    }
+  }
+
+  // Card grid hover & typography tweaks.
+  .ant4-project-list-wrapper {
+    .ant4-project-list-item {
+      transition: background-color 0.15s ease;
+    }
+  }
+
+  .ant4-project-list-empty {
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary-color);
+  }
+}

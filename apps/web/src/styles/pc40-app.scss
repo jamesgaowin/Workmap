@@ -125,3 +125,28 @@ $pc40-bg-hover: #fafafa;
 .pc40-placeholder-page__link:hover {
   text-decoration: underline;
 }
+
+// --- Search page tweaks (pc4.0 density & spacing) ---
+.pc40-search-page {
+  padding: 24px 24px 40px;
+
+  h1 {
+    margin: 0 0 16px;
+  }
+
+  .ant-input-search {
+    max-width: 480px;
+  }
+
+  .ant-card {
+    font-size: 13px;
+
+    .ant-card-head-title {
+      font-weight: 500;
+    }
+
+    .ant-list-item {
+      padding: 8px 16px;
+    }
+  }
+}

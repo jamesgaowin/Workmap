@@ -129,7 +129,7 @@ export function SearchPage() {
   }, [workspaceId, q0]);
 
   return (
-    <div className="pc40-page">
+    <div className="pc40-page pc40-search-page">
       <h1>Search</h1>
       <Input.Search
         size="large"
