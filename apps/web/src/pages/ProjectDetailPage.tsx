@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEventHandler } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { CaretRightOutlined } from '@ant-design/icons';
 import {
-  CaretRightOutlined,
   Button,
   Card,
   Col,
