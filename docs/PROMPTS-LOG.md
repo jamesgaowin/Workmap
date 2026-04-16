@@ -563,3 +563,19 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `20260416140000_project_insert_triggers_bypass_rls.sql`、`AppLayout.tsx`。
 
 ---
+
+### 2026-04-15（热修：Failed to load workspace — user_profiles.preferences 缺列）
+
+**用户原意 / 摘录**  
+- 提示 **Failed to load workspace.**
+
+**Assistant（实现后）**  
+- **根因**：前端 `bootSession` / `refreshUserPreferences` 查询 **`user_profiles.preferences`**，但历史迁移里 **`user_profiles` 表从未 ADD 该列**，PostgREST 报错后 `bootSession` 失败；`catch` 对非 `Error` 对象只显示泛化文案。  
+- **库**：新增 **`20260416150000_user_profiles_preferences.sql`**（`preferences jsonb NOT NULL DEFAULT '{}'`）。  
+- **端**：`AppLayout` 对缺列错误 **降级为只查 `default_workspace_id`** 并视 `preferences` 为 `{}`；错误展示统一 **`toErrorMessage`**。  
+- **验证**：`npm run typecheck`；远端需执行该迁移以便 onboarding 等 **UPDATE preferences** 持久化。
+
+**关联**  
+- `20260416150000_user_profiles_preferences.sql`、`AppLayout.tsx`、`supabase-error.ts`。
+
+---

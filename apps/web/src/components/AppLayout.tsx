@@ -9,8 +9,17 @@ import { TaskDetailDrawer } from '@/components/TaskDetailDrawer';
 import { ensureDefaultWorkspace } from '@/lib/auth-helpers';
 import { fetchUserWorkspaces, setDefaultWorkspace } from '@/lib/workspace-registry';
 import { supabase } from '@/lib/supabase';
+import { toErrorMessage } from '@/lib/supabase-error';
 import { Pc40NavHeader, type AlertPreview } from '@/components/pc40/Pc40NavHeader';
 import { parseWorkspaceFeatureNav, type V2FeatureNav } from '@/lib/workspace-preferences';
+
+function profileSelectMissingPreferencesColumn(err: { message?: string } | null): boolean {
+  const m = (err?.message ?? '').toLowerCase();
+  return (
+    m.includes('preferences') &&
+    (m.includes('does not exist') || m.includes('schema cache') || m.includes('could not find'))
+  );
+}
 
 function firstAllowedAppPath(fn: V2FeatureNav): string {
   if (fn.todo) return '/app/todo';
@@ -82,26 +91,42 @@ export function AppLayout() {
   }, []);
 
   const refreshUserPreferences = useCallback(async (uid: string) => {
-    const { data: prof, error } = await supabase
-      .from('user_profiles')
-      .select('preferences')
-      .eq('id', uid)
-      .maybeSingle();
-    if (error) throw error;
-    const p = prof?.preferences;
+    let row = await supabase.from('user_profiles').select('preferences').eq('id', uid).maybeSingle();
+    if (row.error && profileSelectMissingPreferencesColumn(row.error)) {
+      setUserPreferences({});
+      return;
+    }
+    if (row.error) throw row.error;
+    const p = row.data?.preferences;
     setUserPreferences(p && typeof p === 'object' && !Array.isArray(p) ? (p as Record<string, unknown>) : {});
   }, []);
 
   const bootSession = useCallback(
     async (s: Session) => {
       await ensureDefaultWorkspace(s.user.id);
-      const { data: prof, error } = await supabase
-        .from('user_profiles')
-        .select('default_workspace_id, preferences')
-        .eq('id', s.user.id)
-        .maybeSingle();
-
-      if (error) throw error;
+      let prof:
+        | { default_workspace_id: string | null; preferences?: unknown }
+        | null
+        | undefined;
+      {
+        const r1 = await supabase
+          .from('user_profiles')
+          .select('default_workspace_id, preferences')
+          .eq('id', s.user.id)
+          .maybeSingle();
+        if (r1.error && profileSelectMissingPreferencesColumn(r1.error)) {
+          const r2 = await supabase
+            .from('user_profiles')
+            .select('default_workspace_id')
+            .eq('id', s.user.id)
+            .maybeSingle();
+          if (r2.error) throw r2.error;
+          prof = r2.data ? { ...r2.data, preferences: {} } : null;
+        } else {
+          if (r1.error) throw r1.error;
+          prof = r1.data;
+        }
+      }
       const wid = prof?.default_workspace_id;
       if (!wid) throw new Error('No default workspace. Try signing out and back in.');
       const p = prof?.preferences;
@@ -135,7 +160,7 @@ export function AppLayout() {
         await bootSession(s);
       } catch (e) {
         if (!cancelled) {
-          setLoadError(e instanceof Error ? e.message : 'Failed to load workspace.');
+          setLoadError(toErrorMessage(e, 'Failed to load workspace.'));
           setWorkspaceId(null);
         }
       } finally {
@@ -157,7 +182,7 @@ export function AppLayout() {
       setLoading(true);
       void bootSession(s)
         .catch((e) => {
-          setLoadError(e instanceof Error ? e.message : 'Failed to load workspace.');
+          setLoadError(toErrorMessage(e, 'Failed to load workspace.'));
           setWorkspaceId(null);
         })
         .finally(() => setLoading(false));
