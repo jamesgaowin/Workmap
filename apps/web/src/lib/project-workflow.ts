@@ -93,6 +93,10 @@ export async function createWorkTask(params: {
   assigneeUserId: string | null;
   confirmerUserId?: string | null;
   parentTaskId?: string | null;
+  /** `YYYY-MM-DD` for `due_on` column */
+  dueOn?: string | null;
+  /** `YYYY-MM-DD` for `planned_start_on` column */
+  plannedStartOn?: string | null;
 }): Promise<void> {
   const headline = params.headline.trim();
   if (!headline) throw new Error('Task title is required.');
@@ -109,6 +113,8 @@ export async function createWorkTask(params: {
     reporter_user_id: params.createdByUserId,
     assignee_user_id: params.assigneeUserId,
     confirmer_user_id: params.confirmerUserId ?? null,
+    due_on: params.dueOn?.trim() || null,
+    planned_start_on: params.plannedStartOn?.trim() || null,
   });
 
   if (error) throw error;

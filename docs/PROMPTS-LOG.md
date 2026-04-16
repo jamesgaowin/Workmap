@@ -508,3 +508,22 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/pages/TodoPage.tsx`、`TasksPage.tsx`、`ActivityPage.tsx`、`MessagesPage.tsx`、`components/pc40/TodoLeftRail.tsx`、`MessagesLeftRail.tsx`、`styles/saas-pc4-*-port.scss`、`docs/UI-SOURCE-MAP.md`。
 
 ---
+
+### 2026-04-15（保留项：自排优先级 — 交互补全与落库）
+
+**用户原意 / 摘录**  
+- 助手**自己排优先级逐项完成**；用户标注**保留**的功能/页面须与原项目一致的 **UI + 交互**，**功能完整可用**，**数据正常落库**。
+
+**Assistant（实现后）**  
+- **P1 任务中心**：新增 `TaskOperateBlock`（`ant4-operator` 壳，对齐 operate.bar）、`TaskCreateCenterModal`（选项目创建任务并写入 `work_tasks`）、**List / Board / Time** 三视图；Time 视图按 `due_on` 分桶（与 legacy 时间维度一致思路）；表头增加 Due；搜索为客户端过滤。  
+- **P2 待办**：加载 `reminds_at`；按提醒时间分组的 **可折叠** `ant4-todo-group-title`（类 legacy 分组）；行内展示提醒时间。  
+- **P3 消息**：点击单条未读 **写入 `seen_at`** 并刷新未读计数（沿用 `refreshWorkspaces`）。  
+- **P4 任务日期落库**：`TaskDetailDrawer`、项目内新建任务支持 **`due_on` / `planned_start_on`**；`createWorkTask` 支持 `dueOn`；**迁移** `20260415193000_sync_inbox_reminds_from_task_due.sql`：任务 `due_on` 变更时同步关联 `personal_inbox_items.reminds_at`，保证待办分组与任务截止一致。  
+- **公共**：`lib/date-buckets.ts` 统一日期分桶；`saas-pc4-task-port.scss` 补充 time lane 与 `view-list` 滚动。  
+- **验证**：`npm run typecheck`、`npm run build` 通过；需对远端执行 **`db push` / migration** 以启用 inbox 同步触发器。  
+- **仍非 1:1 / 未覆盖的保留 CSV 项**（下一批）：登录子路径全量、设置里 **功能权限/管理员/KA** 等复杂模块、任务中心 **批量编辑/导出/工时**、项目列表 **自定义视图**、消息 **分页/复杂 @ 规则** 等。
+
+**关联**  
+- `TaskOperateBlock.tsx`、`TaskCreateCenterModal.tsx`、`TasksPage.tsx`、`TodoPage.tsx`、`MessagesPage.tsx`、`TaskDetailDrawer.tsx`、`ProjectDetailPage.tsx`、`project-workflow.ts`、`date-buckets.ts`、`20260415193000_sync_inbox_reminds_from_task_due.sql`、`UI-SOURCE-MAP.md`。
+
+---

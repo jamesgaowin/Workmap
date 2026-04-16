@@ -17,6 +17,8 @@ type TaskRow = {
   assignee_user_id: string | null;
   confirmer_user_id: string | null;
   workflow_state_id: string | null;
+  due_on: string | null;
+  planned_start_on: string | null;
 };
 
 type MsgRow = { id: string; author_user_id: string; content: string; posted_at: string };
@@ -50,7 +52,7 @@ export function TaskDetailDrawer() {
       const { data: t, error: te } = await supabase
         .from('work_tasks')
         .select(
-          'id, project_id, headline, body, assignee_user_id, confirmer_user_id, workflow_state_id, blueprint_id',
+          'id, project_id, headline, body, assignee_user_id, confirmer_user_id, workflow_state_id, blueprint_id, due_on, planned_start_on',
         )
         .eq('id', openTaskId)
         .maybeSingle();
@@ -171,6 +173,34 @@ export function TaskDetailDrawer() {
                 value={task.workflow_state_id ?? undefined}
                 options={states.map((s) => ({ value: s.id, label: s.display_label }))}
                 onChange={(v) => void saveField({ workflow_state_id: v })}
+              />
+            </div>
+          </div>
+          <div>
+            <Text type="secondary">Planned start</Text>
+            <div className="mt-1">
+              <Input
+                type="date"
+                key={`ps-${task.id}-${task.planned_start_on ?? ''}`}
+                defaultValue={task.planned_start_on ?? ''}
+                onBlur={(e) => {
+                  const v = e.target.value.trim() || null;
+                  if (v !== (task.planned_start_on ?? null)) void saveField({ planned_start_on: v });
+                }}
+              />
+            </div>
+          </div>
+          <div>
+            <Text type="secondary">Due date</Text>
+            <div className="mt-1">
+              <Input
+                type="date"
+                key={`due-${task.id}-${task.due_on ?? ''}`}
+                defaultValue={task.due_on ?? ''}
+                onBlur={(e) => {
+                  const v = e.target.value.trim() || null;
+                  if (v !== (task.due_on ?? null)) void saveField({ due_on: v });
+                }}
               />
             </div>
           </div>

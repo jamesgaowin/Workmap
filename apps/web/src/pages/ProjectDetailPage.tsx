@@ -44,6 +44,7 @@ type TaskRow = {
   assignee_user_id: string | null;
   confirmer_user_id: string | null;
   workflow_state_id: string | null;
+  due_on: string | null;
 };
 
 const ACCESS_LABELS: Record<string, string> = {
@@ -93,6 +94,7 @@ export function ProjectDetailPage() {
     assigneeUserId?: string;
     confirmerUserId?: string;
     parentTaskId?: string;
+    dueOn?: string;
   }>();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -193,7 +195,7 @@ export function ProjectDetailPage() {
       const { data: taskRows, error: tErr } = await supabase
         .from('work_tasks')
         .select(
-          'id, headline, list_id, parent_task_id, assignee_user_id, confirmer_user_id, workflow_state_id',
+          'id, headline, list_id, parent_task_id, assignee_user_id, confirmer_user_id, workflow_state_id, due_on',
         )
         .eq('project_id', projectId)
         .is('deleted_at', null)
@@ -331,6 +333,7 @@ export function ProjectDetailPage() {
         assigneeUserId: v.assigneeUserId ?? null,
         confirmerUserId: v.confirmerUserId ?? null,
         parentTaskId: v.parentTaskId ?? null,
+        dueOn: v.dueOn?.trim() || null,
       });
       message.success('Task created.');
       setTaskOpen(false);
@@ -449,6 +452,7 @@ export function ProjectDetailPage() {
       assigneeUserId: undefined,
       confirmerUserId: undefined,
       parentTaskId: undefined,
+      dueOn: undefined,
     });
     setTaskOpen(true);
   };
@@ -481,6 +485,12 @@ export function ProjectDetailPage() {
       width: 120,
       render: (sid: string | null) =>
         sid ? (stateLabels.get(sid) ?? sid.slice(0, 8)) : '—',
+    },
+    {
+      title: 'Due',
+      dataIndex: 'due_on',
+      width: 120,
+      render: (d: string | null) => d ?? '—',
     },
   ];
 
@@ -572,6 +582,7 @@ export function ProjectDetailPage() {
                     </Button>
                     <Text type="secondary" className="text-xs">
                       {t.workflow_state_id ? stateLabels.get(t.workflow_state_id) : ''}
+                      {t.due_on ? ` · Due ${t.due_on}` : ''}
                     </Text>
                   </li>
                 ))}
@@ -784,6 +795,9 @@ export function ProjectDetailPage() {
           </Form.Item>
           <Form.Item name="confirmerUserId" label="Confirmer">
             <Select allowClear placeholder="Optional" options={participantOptions} showSearch optionFilterProp="label" />
+          </Form.Item>
+          <Form.Item name="dueOn" label="Due date (optional)">
+            <Input type="date" />
           </Form.Item>
         </Form>
       </Modal>

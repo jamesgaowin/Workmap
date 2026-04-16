@@ -286,3 +286,11 @@ $prefix: 'ant4-todo';
 .ant4-pc .ant4-todo-item-content .ant4-todo-item-right.ant4-todo-item-right--always {
   display: flex;
 }
+
+.ant4-todo-group-block {
+  margin-bottom: var(--margin-lg);
+}
+
+.ant4-todo-group-body {
+  padding-bottom: var(--margin-sm);
+}

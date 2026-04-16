@@ -68,6 +68,19 @@ export function MessagesPage() {
     return rows;
   }, [rows, navKey]);
 
+  const markOneRead = async (id: string) => {
+    const { error } = await supabase
+      .from('user_alert_feed')
+      .update({ seen_at: new Date().toISOString() })
+      .eq('id', id)
+      .eq('recipient_user_id', session.user.id);
+    if (error) message.error(error.message);
+    else {
+      await load();
+      await refreshWorkspaces();
+    }
+  };
+
   const markAllRead = async () => {
     const { error } = await supabase
       .from('user_alert_feed')
@@ -122,7 +135,21 @@ export function MessagesPage() {
                 <div className="flex h-48 items-center justify-center text-sm text-neutral-500">No notifications.</div>
               ) : (
                 displayed.map((item) => (
-                  <div key={item.id} className="news-box-item">
+                  <div
+                    key={item.id}
+                    className="news-box-item"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      if (!item.seen_at) void markOneRead(item.id);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (!item.seen_at) void markOneRead(item.id);
+                      }
+                    }}
+                  >
                     <Badge dot={!item.seen_at} offset={[-15, 4]}>
                       <div className="news-icon-box">
                         <BellOutlined />

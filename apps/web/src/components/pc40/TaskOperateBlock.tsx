@@ -1,0 +1,125 @@
+import {
+  DownOutlined,
+  FilterOutlined,
+  PlusOutlined,
+  SearchOutlined,
+  SortAscendingOutlined,
+  TableOutlined,
+} from '@ant-design/icons';
+import { Dropdown, Input, Menu } from 'antd';
+import cn from 'classnames';
+
+export type TaskCenterViewMode = 'list' | 'board' | 'time';
+
+export type TaskOperateBlockProps = {
+  scopeDescription: string;
+  viewMode: TaskCenterViewMode;
+  onViewModeChange: (mode: TaskCenterViewMode) => void;
+  searchText: string;
+  onSearchTextChange: (value: string) => void;
+  onNewTask: () => void;
+  onRefresh: () => void;
+};
+
+/**
+ * Task center toolbar — mirrors saas-pc4.0 `pages/task/index.jsx` + `components/work/operate.bar` layout (`ant4-operator`).
+ */
+export function TaskOperateBlock({
+  scopeDescription,
+  viewMode,
+  onViewModeChange,
+  searchText,
+  onSearchTextChange,
+  onNewTask,
+  onRefresh,
+}: TaskOperateBlockProps) {
+  const viewLabel =
+    viewMode === 'board' ? 'Board view' : viewMode === 'time' ? 'Time view' : 'List view';
+
+  const viewMenu = (
+    <Menu
+      selectedKeys={[viewMode]}
+      onClick={({ key }) => onViewModeChange(key as TaskCenterViewMode)}
+    >
+      <Menu.Item key="list">List view</Menu.Item>
+      <Menu.Item key="board">Board view</Menu.Item>
+      <Menu.Item key="time">Time view</Menu.Item>
+    </Menu>
+  );
+
+  return (
+    <div className="ant4-operator">
+      <div className="ant4-operator-header">
+        <div className="ant4-operator-title">Tasks</div>
+        <div className="ant4-operator-create">
+          <button type="button" className="ant4-operator-create-left" onClick={onNewTask}>
+            <PlusOutlined />
+            <span>New task</span>
+          </button>
+        </div>
+      </div>
+      <div className="ant4-operator-bar">
+        <div className="ant4-operator-bar-left">
+          <div className="ant4-operator-bar-item" title="Scope">
+            <SortAscendingOutlined />
+            <span className="max-w-[420px] truncate">{scopeDescription}</span>
+          </div>
+
+          <Dropdown overlay={viewMenu} trigger={['click']}>
+            <div
+              className={cn('ant4-operator-bar-item', 'cursor-pointer')}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(ev) => {
+                if (ev.key === 'Enter' || ev.key === ' ') {
+                  ev.preventDefault();
+                  (ev.target as HTMLElement).click();
+                }
+              }}
+            >
+              <TableOutlined />
+              <span>{viewLabel}</span>
+            </div>
+          </Dropdown>
+
+          <div
+            className="ant4-operator-bar-item cursor-pointer"
+            role="button"
+            tabIndex={0}
+            onClick={onRefresh}
+            onKeyDown={(ev) => {
+              if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                onRefresh();
+              }
+            }}
+          >
+            <span>Refresh</span>
+          </div>
+        </div>
+        <div className="ant4-operator-bar-right">
+          <div className="ant4-operator-bar-item" style={{ minWidth: 200 }}>
+            <SearchOutlined />
+            <Input
+              allowClear
+              placeholder="Search"
+              value={searchText}
+              onChange={(e) => onSearchTextChange(e.target.value)}
+              bordered={false}
+              className="flex-1"
+              style={{ flex: 1 }}
+            />
+          </div>
+          <div className="ant4-operator-bar-item ant4-disabled" title="Advanced filters (not in v2 scope)">
+            <FilterOutlined />
+            <span>Filter</span>
+          </div>
+          <div className="ant4-operator-bar-item ant4-disabled" title="More actions (not in v2 scope)">
+            <span>More</span>
+            <DownOutlined />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

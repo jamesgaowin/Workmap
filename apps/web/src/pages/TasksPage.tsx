@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Col, Row, Spin, Table, Tabs, Typography, message } from 'antd';
-
-const { TabPane } = Tabs;
+import { Button, Card, Col, Row, Spin, Table, Typography, message } from 'antd';
+import { TaskCreateCenterModal } from '@/components/pc40/TaskCreateCenterModal';
+import { TaskOperateBlock, type TaskCenterViewMode } from '@/components/pc40/TaskOperateBlock';
 import { TasksLeftRail, type TasksMenuKey } from '@/components/pc40/TasksLeftRail';
 import { useTaskDrawer } from '@/context/TaskDrawerContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import { DATE_BUCKET_LABEL, DATE_BUCKET_ORDER, bucketForDueOn } from '@/lib/date-buckets';
 import { fetchProfilesMap } from '@/lib/project-workflow';
 import { supabase } from '@/lib/supabase';
 
@@ -18,6 +19,7 @@ type Row = {
   assignee_user_id: string | null;
   confirmer_user_id: string | null;
   workflow_state_id: string | null;
+  due_on: string | null;
   projects: { title: string } | null;
 };
 
@@ -31,7 +33,9 @@ export function TasksPage() {
   const [stateOrder, setStateOrder] = useState<string[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [menuKey, setMenuKey] = useState<TasksMenuKey>('mine');
-  const [mainTab, setMainTab] = useState('list');
+  const [viewMode, setViewMode] = useState<TaskCenterViewMode>('list');
+  const [searchText, setSearchText] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -39,7 +43,7 @@ export function TasksPage() {
     let q = supabase
       .from('work_tasks')
       .select(
-        'id, headline, project_id, assignee_user_id, confirmer_user_id, workflow_state_id, projects(title)',
+        'id, headline, project_id, assignee_user_id, confirmer_user_id, workflow_state_id, due_on, projects(title)',
       )
       .eq('workspace_id', workspaceId)
       .is('deleted_at', null);
@@ -84,6 +88,7 @@ export function TasksPage() {
         assignee_user_id: (r.assignee_user_id as string | null) ?? null,
         confirmer_user_id: (r.confirmer_user_id as string | null) ?? null,
         workflow_state_id: (r.workflow_state_id as string | null) ?? null,
+        due_on: (r.due_on as string | null) ?? null,
         projects: proj ? { title: proj.title } : null,
       };
     });
@@ -120,6 +125,22 @@ export function TasksPage() {
     return profileMap.get(id)?.full_name?.trim() || `${id.slice(0, 8)}…`;
   };
 
+  const scopeDescription =
+    menuKey === 'mine'
+      ? 'My assignments (responsible, confirmer, or creator)'
+      : menuKey === 'participating'
+        ? 'Participating projects'
+        : 'All tasks in workspace';
+
+  const displayRows = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter(
+      (r) =>
+        r.headline.toLowerCase().includes(q) || (r.projects?.title ?? '').toLowerCase().includes(q),
+    );
+  }, [rows, searchText]);
+
   const boardOrder = useMemo(() => {
     const inRows = [...new Set(rows.map((r) => r.workflow_state_id).filter((x): x is string => !!x))];
     const ordered = stateOrder.filter((s) => inRows.includes(s));
@@ -136,6 +157,12 @@ export function TasksPage() {
           {t}
         </Button>
       ),
+    },
+    {
+      title: 'Due',
+      key: 'due',
+      width: 120,
+      render: (_: unknown, r: Row) => r.due_on ?? '—',
     },
     {
       title: 'Project',
@@ -168,62 +195,92 @@ export function TasksPage() {
       />
       <div className="ant4-task-wrapper">
         <div className="ant4-task-filter">
-          <div className="second-menu flex flex-row items-center justify-between px-4">
-            <div className="text-sm font-medium text-neutral-800">
-              Tasks
-              <Text type="secondary" className="ml-3 font-normal">
-                {menuKey === 'mine'
-                  ? 'Items you own, are assigned to, or must confirm.'
-                  : menuKey === 'participating'
-                    ? 'Tasks in projects where you are a participant.'
-                    : 'All tasks in projects you can access.'}
-              </Text>
-            </div>
-            <Button size="small" onClick={() => void load()}>
-              Refresh
-            </Button>
-          </div>
+          <TaskOperateBlock
+            scopeDescription={scopeDescription}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            searchText={searchText}
+            onSearchTextChange={setSearchText}
+            onNewTask={() => setCreateOpen(true)}
+            onRefresh={() => void load()}
+          />
         </div>
         <div className="ant4-task-list">
           <div className="view-list">
             <Spin spinning={loading}>
-              <Tabs activeKey={mainTab} onChange={setMainTab} destroyInactiveTabPane>
-                <TabPane tab="List" key="list">
-                  <Table<Row>
-                    rowKey="id"
-                    pagination={{ pageSize: 30 }}
-                    dataSource={rows}
-                    columns={tableColumns}
-                  />
-                </TabPane>
-                <TabPane tab="Board" key="board">
-                  {boardOrder.length === 0 ? (
-                    <Text type="secondary">No workflow states in the current result set.</Text>
-                  ) : (
-                    <Row gutter={[16, 16]}>
-                      {boardOrder.map((sid) => (
-                        <Col key={sid} xs={24} sm={12} md={8} lg={6}>
-                          <Card title={stateLabels.get(sid) ?? 'State'} size="small">
-                            <div className="flex flex-col gap-2">
-                              {rows
-                                .filter((t) => t.workflow_state_id === sid)
-                                .map((t) => (
-                                  <Button key={t.id} block type="default" onClick={() => openTask(t.id)}>
-                                    {t.headline}
-                                  </Button>
-                                ))}
+              {viewMode === 'list' ? (
+                <Table<Row>
+                  rowKey="id"
+                  pagination={{ pageSize: 30 }}
+                  dataSource={displayRows}
+                  columns={tableColumns}
+                />
+              ) : null}
+              {viewMode === 'board' ? (
+                boardOrder.length === 0 ? (
+                  <Text type="secondary">No workflow states in the current result set.</Text>
+                ) : (
+                  <Row gutter={[16, 16]}>
+                    {boardOrder.map((sid) => (
+                      <Col key={sid} xs={24} sm={12} md={8} lg={6}>
+                        <Card title={stateLabels.get(sid) ?? 'State'} size="small">
+                          <div className="flex flex-col gap-2">
+                            {displayRows
+                              .filter((t) => t.workflow_state_id === sid)
+                              .map((t) => (
+                                <Button key={t.id} block type="default" onClick={() => openTask(t.id)}>
+                                  {t.headline}
+                                </Button>
+                              ))}
+                          </div>
+                        </Card>
+                      </Col>
+                    ))}
+                  </Row>
+                )
+              ) : null}
+              {viewMode === 'time' ? (
+                <div className="ant4-task-timeview">
+                  {DATE_BUCKET_ORDER.map((bk) => {
+                    const items = displayRows.filter((r) => bucketForDueOn(r.due_on) === bk);
+                    if (items.length === 0) return null;
+                    return (
+                      <div key={bk} className="ant4-task-timeview-lane">
+                        <div className="ant4-task-timeview-lane-title">
+                          {DATE_BUCKET_LABEL[bk]} <span className="text-neutral-500">({items.length})</span>
+                        </div>
+                        <div className="ant4-task-timeview-lane-body">
+                          {items.map((t) => (
+                            <div key={t.id} className="ant4-task-timeview-row">
+                              <Button type="link" className="px-0" onClick={() => openTask(t.id)}>
+                                {t.headline}
+                              </Button>
+                              <div className="ant4-task-timeview-row-meta">
+                                {t.projects?.title ? (
+                                  <Link to={`/app/projects/${t.project_id}`}>{t.projects.title}</Link>
+                                ) : null}
+                                {t.due_on ? <span className="text-neutral-500">Due {t.due_on}</span> : null}
+                              </div>
                             </div>
-                          </Card>
-                        </Col>
-                      ))}
-                    </Row>
-                  )}
-                </TabPane>
-              </Tabs>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {displayRows.length === 0 ? (
+                    <Text type="secondary">No tasks for this filter.</Text>
+                  ) : null}
+                </div>
+              ) : null}
             </Spin>
           </div>
         </div>
       </div>
+      <TaskCreateCenterModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={() => void load()}
+      />
     </div>
   );
 }
