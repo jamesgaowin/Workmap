@@ -2,8 +2,9 @@ import type { ReactNode } from 'react';
 import cn from 'classnames';
 import {
   AppstoreOutlined,
+  StarOutlined,
   FolderOpenOutlined,
-  PlusSquareOutlined,
+  FolderOutlined,
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons';
@@ -13,7 +14,7 @@ import {
  * Collapse control: `left.drawer/index.scss` (`.ant4-drawer-collapse`).
  * Sidebar rows: `components/common/side.menu/index.scss`.
  */
-export type ProjectMenuKey = 'participating' | 'owned' | 'created' | 'all' | 'archived';
+export type ProjectMenuKey = 'participating' | 'owned' | 'managed' | 'starred' | 'all' | 'archived';
 
 export type ProjectLeftRailProps = {
   open: boolean;
@@ -26,8 +27,9 @@ export type ProjectLeftRailProps = {
 const ITEMS: { key: Exclude<ProjectMenuKey, 'archived'>; title: string; icon: ReactNode }[] = [
   { key: 'participating', title: 'Participating', icon: <TeamOutlined className="ant4-sidebar-menu-icon" /> },
   { key: 'owned', title: 'Owned', icon: <UserOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'created', title: 'Created', icon: <PlusSquareOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'all', title: 'All', icon: <AppstoreOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'managed', title: 'Managed', icon: <FolderOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'starred', title: 'Starred', icon: <StarOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'all', title: 'All Projects', icon: <AppstoreOutlined className="ant4-sidebar-menu-icon" /> },
 ];
 
 export function ProjectLeftRail({
@@ -97,7 +99,7 @@ export function ProjectLeftRail({
                   }}
                 >
                   <FolderOpenOutlined className="ant4-sidebar-menu-icon" />
-                  <div className="ant4-sidebar-menu-title ant4-ellipsis">Archived</div>
+                  <div className="ant4-sidebar-menu-title ant4-ellipsis">Archived Projects</div>
                   <div className="ant4-sidebar-menu-txt">{archivedCount}</div>
                 </div>
               </div>

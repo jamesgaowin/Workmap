@@ -21,6 +21,8 @@ type Row = {
   confirmer_user_id: string | null;
   workflow_state_id: string | null;
   due_on: string | null;
+  created_at: string | null;
+  updated_at: string | null;
   projects: { title: string } | null;
 };
 
@@ -47,32 +49,13 @@ export function TasksPage() {
     let q = supabase
       .from('work_tasks')
       .select(
-        'id, headline, project_id, blueprint_id, assignee_user_id, confirmer_user_id, workflow_state_id, due_on, projects(title)',
+        'id, headline, project_id, blueprint_id, assignee_user_id, confirmer_user_id, workflow_state_id, due_on, created_at, updated_at, projects(title)',
       )
       .eq('workspace_id', workspaceId)
       .is('deleted_at', null);
 
     if (menuKey === 'mine') {
       q = q.or(`assignee_user_id.eq.${uid},confirmer_user_id.eq.${uid},created_by_user_id.eq.${uid}`);
-    } else if (menuKey === 'participating') {
-      const { data: gs, error: ge } = await supabase
-        .from('project_access_grants')
-        .select('project_id')
-        .eq('granted_user_id', uid);
-      if (ge) {
-        message.error(ge.message);
-        setLoading(false);
-        return;
-      }
-      const pids = [...new Set((gs ?? []).map((g) => g.project_id as string))];
-      if (pids.length === 0) {
-        setRows([]);
-        setLoading(false);
-        setStateLabels(new Map());
-        setStateOrder([]);
-        return;
-      }
-      q = q.in('project_id', pids);
     }
 
     const { data, error } = await q.order('updated_at', { ascending: false }).limit(400);
@@ -94,6 +77,8 @@ export function TasksPage() {
         confirmer_user_id: (r.confirmer_user_id as string | null) ?? null,
         workflow_state_id: (r.workflow_state_id as string | null) ?? null,
         due_on: (r.due_on as string | null) ?? null,
+        created_at: (r.created_at as string | null) ?? null,
+        updated_at: (r.updated_at as string | null) ?? null,
         projects: proj ? { title: proj.title } : null,
       };
     });
@@ -132,19 +117,54 @@ export function TasksPage() {
 
   const scopeDescription =
     menuKey === 'mine'
-      ? 'My assignments (responsible, confirmer, or creator)'
-      : menuKey === 'participating'
-        ? 'Participating projects'
-        : 'All tasks in workspace';
+      ? 'My tasks'
+      : menuKey === 'all'
+        ? 'All tasks in workspace'
+        : menuKey === 'createdToday'
+          ? 'Tasks created today'
+          : menuKey === 'completedToday'
+            ? 'Tasks completed today'
+            : menuKey === 'overdue'
+              ? 'Overdue tasks'
+              : 'Assignment record';
 
   const displayRows = useMemo(() => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    const now = new Date();
+    let filtered = rows;
+    if (menuKey === 'createdToday') {
+      filtered = filtered.filter((r) => {
+        if (!r.created_at) return false;
+        const created = new Date(r.created_at);
+        return created >= start && created < end;
+      });
+    } else if (menuKey === 'overdue') {
+      filtered = filtered.filter((r) => {
+        if (!r.due_on) return false;
+        const due = new Date(`${r.due_on}T23:59:59`);
+        return due < now;
+      });
+    } else if (menuKey === 'completedToday') {
+      filtered = filtered.filter((r) => {
+        const label = r.workflow_state_id ? (stateLabels.get(r.workflow_state_id) ?? '').toLowerCase() : '';
+        if (!label.includes('done') && !label.includes('complete') && !label.includes('completed')) return false;
+        if (!r.updated_at) return false;
+        const updated = new Date(r.updated_at);
+        return updated >= start && updated < end;
+      });
+    } else if (menuKey === 'assignmentRecord') {
+      filtered = filtered.filter((r) => !!r.confirmer_user_id);
+    }
     const q = searchText.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
+    if (!q) return filtered;
+    return filtered.filter(
       (r) =>
         r.headline.toLowerCase().includes(q) || (r.projects?.title ?? '').toLowerCase().includes(q),
     );
-  }, [rows, searchText]);
+  }, [rows, searchText, menuKey, stateLabels]);
 
   useEffect(() => {
     setSelectedRowKeys([]);

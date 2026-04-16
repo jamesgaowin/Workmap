@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import cn from 'classnames';
-import { AppstoreOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, CheckSquareOutlined, ClockCircleOutlined, UserOutlined } from '@ant-design/icons';
 
-export type TasksMenuKey = 'mine' | 'participating' | 'workspace';
+export type TasksMenuKey = 'mine' | 'all' | 'createdToday' | 'completedToday' | 'overdue' | 'assignmentRecord';
 
 export type TasksLeftRailProps = {
   open: boolean;
@@ -12,13 +12,28 @@ export type TasksLeftRailProps = {
 };
 
 const ITEMS: { key: TasksMenuKey; title: string; icon: ReactNode }[] = [
-  { key: 'mine', title: 'My tasks', icon: <UserOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'mine', title: 'My Tasks', icon: <UserOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'all', title: 'All Tasks', icon: <AppstoreOutlined className="ant4-sidebar-menu-icon" /> },
   {
-    key: 'participating',
-    title: 'Participating',
-    icon: <TeamOutlined className="ant4-sidebar-menu-icon" />,
+    key: 'createdToday',
+    title: 'Created Today',
+    icon: <ClockCircleOutlined className="ant4-sidebar-menu-icon" />,
   },
-  { key: 'workspace', title: 'All tasks', icon: <AppstoreOutlined className="ant4-sidebar-menu-icon" /> },
+  {
+    key: 'completedToday',
+    title: 'Completed Today',
+    icon: <CheckSquareOutlined className="ant4-sidebar-menu-icon" />,
+  },
+  {
+    key: 'overdue',
+    title: 'Overdue Tasks',
+    icon: <ClockCircleOutlined className="ant4-sidebar-menu-icon" />,
+  },
+  {
+    key: 'assignmentRecord',
+    title: 'Assignment Record',
+    icon: <CheckSquareOutlined className="ant4-sidebar-menu-icon" />,
+  },
 ];
 
 export function TasksLeftRail({ open, onToggleOpen, selected, onSelect }: TasksLeftRailProps) {

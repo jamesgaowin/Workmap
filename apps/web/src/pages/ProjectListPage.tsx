@@ -26,9 +26,10 @@ type ProjectRow = {
 const SECTION_TITLES: Record<ProjectMenuKey, string> = {
   participating: 'Participating',
   owned: 'Owned',
-  created: 'Created',
-  all: 'All projects',
-  archived: 'Archived',
+  managed: 'Managed',
+  starred: 'Starred',
+  all: 'All Projects',
+  archived: 'Archived Projects',
 };
 
 /** DOM/classes mirror saas-pc4.0 project page + operate.bar + list.view. */
@@ -90,7 +91,9 @@ export function ProjectListPage() {
     }
 
     const uid = session.user.id;
-    if (menuKey === 'owned' || menuKey === 'created') {
+    if (menuKey === 'owned' || menuKey === 'managed') {
+      q = q.eq('created_by_user_id', uid);
+    } else if (menuKey === 'starred') {
       q = q.eq('created_by_user_id', uid);
     } else if (menuKey === 'participating') {
       const { data: gs, error: ge } = await supabase

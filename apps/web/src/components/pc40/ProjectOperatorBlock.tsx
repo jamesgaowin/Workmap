@@ -34,17 +34,16 @@ export function ProjectOperatorBlock({
   viewMode = 'list',
   onViewModeChange,
 }: ProjectOperatorBlockProps) {
-  const viewLabel =
-    viewMode === 'table' ? 'Table view' : viewMode === 'card' ? 'Card view' : 'List view';
+  const viewLabel = viewMode === 'table' ? 'Table' : viewMode === 'card' ? 'Card' : 'List';
 
   const viewMenu = (
     <Menu
       selectedKeys={[viewMode]}
       onClick={({ key }) => onViewModeChange?.(key as ProjectViewMode)}
     >
-      <Menu.Item key="list">List view</Menu.Item>
-      <Menu.Item key="table">Table view</Menu.Item>
-      <Menu.Item key="card">Card view</Menu.Item>
+      <Menu.Item key="list">List</Menu.Item>
+      <Menu.Item key="table">Table</Menu.Item>
+      <Menu.Item key="card">Card</Menu.Item>
     </Menu>
   );
 
@@ -73,15 +72,15 @@ export function ProjectOperatorBlock({
         <div className="ant4-operator-bar-left">
           <div
             className={cn('ant4-operator-bar-item', !onViewModeChange && 'ant4-disabled')}
-            title={onViewModeChange ? 'Sort: recently created' : 'Sort (coming soon)'}
+            title={onViewModeChange ? 'Sort: last update' : 'Sort (coming soon)'}
           >
             <SortAscendingOutlined />
-            <span>Recently created</span>
+            <span>Last Update</span>
           </div>
 
           <div className="ant4-operator-bar-item ant4-disabled" title="Grouping (coming soon)">
             <GroupOutlined />
-            <span>No grouping</span>
+            <span>No Grouping</span>
           </div>
 
           {onViewModeChange ? (
@@ -104,7 +103,7 @@ export function ProjectOperatorBlock({
           ) : (
             <div className="ant4-operator-bar-item ant4-disabled" title="View mode (coming soon)">
               <TableOutlined />
-              <span>List view</span>
+              <span>List</span>
             </div>
           )}
         </div>

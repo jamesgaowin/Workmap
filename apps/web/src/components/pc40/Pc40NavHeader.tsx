@@ -7,6 +7,7 @@ import {
   BookOutlined,
   CheckSquareOutlined,
   ClusterOutlined,
+  DownOutlined,
   LogoutOutlined,
   MessageOutlined,
   ProjectOutlined,
@@ -58,6 +59,25 @@ export function Pc40NavHeader({
 }: Pc40NavHeaderProps) {
   const navigate = useNavigate();
   const [searchQ, setSearchQ] = useState('');
+  const moreMenu = (
+    <Menu onClick={({ key }) => navigate(String(key))}>
+      <Menu.Item key="/app/activity" icon={<RadarChartOutlined />}>
+        Activity
+      </Menu.Item>
+      <Menu.Item key="/app/project-map" icon={<ClusterOutlined />}>
+        Project map
+      </Menu.Item>
+      <Menu.Item key="/app/messages" icon={<MessageOutlined />}>
+        Messages
+      </Menu.Item>
+      <Menu.Item key="/app/search" icon={<SearchOutlined />}>
+        Search
+      </Menu.Item>
+      <Menu.Item key="/app/settings/team" icon={<SettingOutlined />}>
+        Settings
+      </Menu.Item>
+    </Menu>
+  );
 
   return (
     <header className="ant4-app-chrome-header">
@@ -68,19 +88,6 @@ export function Pc40NavHeader({
           </Link>
         </div>
         <nav className="ant4-header-nav" aria-label="Main">
-          {featureNav.tasks ? (
-            <NavLink
-              to="/app/tasks"
-              className={({ isActive }) =>
-                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
-              }
-            >
-              <span className="ant4-header-nav-menu-child">
-                <CheckSquareOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-                Tasks
-              </span>
-            </NavLink>
-          ) : null}
           {featureNav.todo ? (
             <NavLink
               to="/app/todo"
@@ -89,8 +96,21 @@ export function Pc40NavHeader({
               }
             >
               <span className="ant4-header-nav-menu-child">
+                <CheckSquareOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+                Todo
+              </span>
+            </NavLink>
+          ) : null}
+          {featureNav.tasks ? (
+            <NavLink
+              to="/app/tasks"
+              className={({ isActive }) =>
+                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+              }
+            >
+              <span className="ant4-header-nav-menu-child">
                 <AppstoreOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-                To-do
+                Task
               </span>
             </NavLink>
           ) : null}
@@ -104,47 +124,18 @@ export function Pc40NavHeader({
             >
               <span className="ant4-header-nav-menu-child">
                 <ProjectOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-                Projects
+                Project
               </span>
             </NavLink>
           ) : null}
-          {featureNav.activity ? (
-            <NavLink
-              to="/app/activity"
-              className={({ isActive }) =>
-                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
-              }
-            >
+          <Dropdown overlay={moreMenu} trigger={['click']} placement="bottomLeft">
+            <button type="button" className="ant4-header-nav-menu">
               <span className="ant4-header-nav-menu-child">
-                <RadarChartOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-                Activity
+                <span>More</span>
+                <DownOutlined style={{ marginLeft: 6, fontSize: 11 }} />
               </span>
-            </NavLink>
-          ) : null}
-          {featureNav.projectMap ? (
-            <NavLink
-              to="/app/project-map"
-              className={({ isActive }) =>
-                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
-              }
-            >
-              <span className="ant4-header-nav-menu-child">
-                <ClusterOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-                Project map
-              </span>
-            </NavLink>
-          ) : null}
-          <NavLink
-            to="/app/messages"
-            className={({ isActive }) =>
-              `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
-            }
-          >
-            <span className="ant4-header-nav-menu-child">
-              <MessageOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-              Messages
-            </span>
-          </NavLink>
+            </button>
+          </Dropdown>
         </nav>
         <div className="ant4-header-right" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Input

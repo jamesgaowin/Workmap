@@ -33,17 +33,16 @@ export function TaskOperateBlock({
   onNewTask,
   onRefresh,
 }: TaskOperateBlockProps) {
-  const viewLabel =
-    viewMode === 'board' ? 'Board view' : viewMode === 'time' ? 'Time view' : 'List view';
+  const viewLabel = viewMode === 'board' ? 'Board' : viewMode === 'time' ? 'Time' : 'List';
 
   const viewMenu = (
     <Menu
       selectedKeys={[viewMode]}
       onClick={({ key }) => onViewModeChange(key as TaskCenterViewMode)}
     >
-      <Menu.Item key="list">List view</Menu.Item>
-      <Menu.Item key="board">Board view</Menu.Item>
-      <Menu.Item key="time">Time view</Menu.Item>
+      <Menu.Item key="list">List</Menu.Item>
+      <Menu.Item key="board">Board</Menu.Item>
+      <Menu.Item key="time">Time</Menu.Item>
     </Menu>
   );
 
@@ -62,7 +61,7 @@ export function TaskOperateBlock({
         <div className="ant4-operator-bar-left">
           <div className="ant4-operator-bar-item" title="Scope">
             <SortAscendingOutlined />
-            <span className="max-w-[420px] truncate">{scopeDescription}</span>
+            <span className="max-w-[320px] truncate">{scopeDescription}</span>
           </div>
 
           <Dropdown overlay={viewMenu} trigger={['click']}>

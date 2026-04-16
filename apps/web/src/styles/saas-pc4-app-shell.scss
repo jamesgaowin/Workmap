@@ -29,8 +29,8 @@
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 56px;
-  padding: var(--padding-lg) 0;
+  min-height: 40px;
+  padding: 4px 0;
   color: var(--nav-text-color);
 }
 
@@ -39,7 +39,7 @@
   display: flex;
   align-items: center;
   padding-left: var(--padding-xl);
-  width: 135px;
+  width: 130px;
   flex-shrink: 0;
 
   &::after {
@@ -58,7 +58,7 @@
   display: inline-flex;
   align-items: center;
   margin-left: var(--margin-md);
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   color: var(--color-G20);
   white-space: nowrap;
@@ -83,8 +83,8 @@
   display: flex;
   align-items: center;
   padding: 0 var(--padding-md);
-  height: 32px;
-  font-size: var(--font-size-md);
+  height: 26px;
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   border-radius: var(--border-radius-sm);
   color: var(--color-G30);
@@ -119,12 +119,12 @@
 .ant4-pc .ant4-header-nav-menu-child {
   display: flex;
   align-items: center;
-  height: 32px;
+  height: 26px;
 }
 
 .ant4-pc .ant4-header-nav-menu-icon {
   margin-right: var(--margin-xxs);
-  font-size: var(--font-size-xl);
+  font-size: 13px;
 }
 
 .ant4-pc .ant4-header-right {
@@ -208,10 +208,10 @@
 /* --- Static left rail (legacy LeftDrawer + drawer body) --- */
 
 .ant4-pc .ant4-drawer-static {
-  --menu-width: 240px;
+  --menu-width: 188px;
   position: relative;
   flex-shrink: 0;
-  width: 240px;
+  width: 188px;
   transition:
     width 0.3s cubic-bezier(0.7, 0.3, 0.1, 1),
     border-color 0.2s ease;
@@ -229,13 +229,13 @@
 }
 
 .ant4-pc .ant4-drawer-static-panel {
-  width: 240px;
+  width: 188px;
   height: 100%;
   min-height: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: var(--padding-xl) 0;
+  padding: var(--padding-md) 0;
   box-sizing: border-box;
   background: var(--color-G10);
   box-shadow: 1px 0 1px 0 rgba(0, 0, 0, 0.12);
@@ -314,21 +314,21 @@
 }
 
 .ant4-pc .ant4-sidebar-menu {
-  font-size: var(--font-size-sm);
+  font-size: 12px;
   color: var(--text-color);
   font-weight: var(--font-weight-medium);
 }
 
 .ant4-pc .ant4-sidebar-menu + .ant4-sidebar-menu {
-  margin-top: var(--margin-md);
+  margin-top: 2px;
 }
 
 .ant4-pc .ant4-sidebar-menu-wrapper {
-  padding: 0 var(--padding-xxl);
+  padding: 0 var(--padding-lg);
   display: flex;
   align-items: center;
   width: var(--menu-width);
-  height: 40px;
+  height: 32px;
   cursor: pointer;
   border: none;
   background: transparent;
@@ -339,8 +339,8 @@
 
 .ant4-pc .ant4-sidebar-menu-wrapper .ant4-sidebar-menu-icon,
 .ant4-pc .ant4-sidebar-menu-wrapper .anticon.ant4-sidebar-menu-icon {
-  margin-right: var(--margin-lg);
-  font-size: var(--font-size-xl);
+  margin-right: var(--margin-md);
+  font-size: 12px;
 }
 
 .ant4-pc .ant4-sidebar-menu-title {
@@ -352,7 +352,7 @@
 }
 
 .ant4-pc .ant4-sidebar-menu-txt {
-  margin-left: var(--margin-lg);
+  margin-left: var(--margin-md);
   font-size: var(--font-size-xs);
   text-align: right;
 }
@@ -370,6 +370,17 @@
 
 .ant4-pc .ant4-operator {
   margin-bottom: 0;
+
+  &-header {
+    margin: 10px var(--margin-xxl) 0;
+    padding-bottom: 6px;
+  }
+
+  &-title {
+    font-size: 28px;
+    line-height: 1.2;
+    font-weight: 500;
+  }
 }
 
 .ant4-pc .ant4-operator-bar {
@@ -378,7 +389,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--margin-sm);
-  padding: 0 var(--margin-xxl) var(--padding-md);
+  padding: 0 var(--margin-xxl) 6px;
 }
 
 .ant4-pc .ant4-operator-bar-left,
@@ -394,8 +405,8 @@
   align-items: center;
   gap: var(--padding-xxs);
   padding: 0 var(--padding-md);
-  min-height: 30px;
-  font-size: var(--font-size-sm);
+  min-height: 24px;
+  font-size: 12px;
   color: var(--text-color);
   border-radius: var(--border-radius-sm);
   cursor: default;
@@ -403,7 +414,7 @@
 }
 
 .ant4-pc .ant4-operator-bar-item .anticon {
-  font-size: var(--font-size-md);
+  font-size: 12px;
   color: var(--text-secondary-color);
 }
 
