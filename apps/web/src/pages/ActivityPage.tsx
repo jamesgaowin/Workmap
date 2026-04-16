@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, List, Select, Space, Spin, Tabs, Typography, message } from 'antd';
+import { Button, Select, Spin, Tabs, Typography, message } from 'antd';
 import { useTaskDrawer } from '@/context/TaskDrawerContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { fetchProfilesMap } from '@/lib/project-workflow';
@@ -88,71 +88,60 @@ export function ActivityPage() {
   return (
     <div className="ant4-dynamic-tab-main">
       <Tabs activeKey={mainTab} onChange={setMainTab} destroyInactiveTabPane>
-        <TabPane tab="Project tasks" key="1">
-          <div className="px-4 pb-4">
-            <Text type="secondary">Timeline of task, project, and discussion updates in this workspace.</Text>
-            <div className="mt-4">
-              <Space wrap className="mb-4">
-                <Text type="secondary">Project:</Text>
-                <Select
-                  style={{ minWidth: 240 }}
-                  value={projectFilter}
-                  onChange={(v) => setProjectFilter(v)}
-                  options={[
-                    { value: 'all', label: 'All projects' },
-                    ...projects.map((p) => ({ value: p.id, label: p.title })),
-                  ]}
-                />
-              </Space>
-              <Spin spinning={loading}>
-                <List
-                  dataSource={rows}
-                  locale={{ emptyText: 'No activity for this filter.' }}
-                  renderItem={(item) => (
-                    <List.Item>
-                      <List.Item.Meta
-                        title={
-                          <span>
-                            <Text strong>{item.action_code}</Text>
-                            {item.actor_user_id ? (
-                              <Text type="secondary" className="ml-2">
-                                {names.get(item.actor_user_id) ?? '—'}
-                              </Text>
-                            ) : null}
-                          </span>
-                        }
-                        description={
-                          <div>
-                            <div>{item.summary}</div>
-                            <div className="mt-1 text-xs text-neutral-500">
-                              {new Date(item.created_at).toLocaleString()}
-                              {item.project_id ? (
-                                <>
-                                  {' · '}
-                                  <Link to={`/app/projects/${item.project_id}`}>Project</Link>
-                                </>
-                              ) : null}
-                              {item.task_id ? (
-                                <>
-                                  {' · '}
-                                  <Button
-                                    type="link"
-                                    className="px-0 align-baseline"
-                                    onClick={() => openTask(item.task_id!)}
-                                  >
-                                    Open task
-                                  </Button>
-                                </>
-                              ) : null}
-                            </div>
-                          </div>
-                        }
-                      />
-                    </List.Item>
-                  )}
-                />
-              </Spin>
+        <TabPane tab="Timeline" key="1">
+          <div className="ant4-activity-workspace">
+            <div className="ant4-activity-workspace__toolbar">
+              <Text type="secondary" className="ant4-activity-workspace__hint">
+                Task, project, and discussion updates in this workspace.
+              </Text>
+              <Select
+                className="ant4-activity-workspace__select"
+                value={projectFilter}
+                onChange={(v) => setProjectFilter(v)}
+                options={[
+                  { value: 'all', label: 'All projects' },
+                  ...projects.map((p) => ({ value: p.id, label: p.title })),
+                ]}
+              />
             </div>
+            <Spin spinning={loading}>
+              {rows.length === 0 ? (
+                <div className="ant4-activity-workspace__empty">No activity for this filter.</div>
+              ) : (
+                <ul className="ant4-activity-feed">
+                  {rows.map((item) => (
+                    <li key={item.id} className="ant4-activity-feed__row">
+                      <div className="ant4-activity-feed__main">
+                        <div className="ant4-activity-feed__title">
+                          <span className="ant4-activity-feed__code">{item.action_code}</span>
+                          {item.actor_user_id ? (
+                            <span className="ant4-activity-feed__actor">{names.get(item.actor_user_id) ?? '—'}</span>
+                          ) : null}
+                        </div>
+                        <div className="ant4-activity-feed__summary">{item.summary}</div>
+                        <div className="ant4-activity-feed__meta">
+                          <span>{new Date(item.created_at).toLocaleString()}</span>
+                          {item.project_id ? (
+                            <>
+                              {' · '}
+                              <Link to={`/app/projects/${item.project_id}`}>Project</Link>
+                            </>
+                          ) : null}
+                          {item.task_id ? (
+                            <>
+                              {' · '}
+                              <Button type="link" className="px-0 align-baseline" onClick={() => openTask(item.task_id!)}>
+                                Open task
+                              </Button>
+                            </>
+                          ) : null}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Spin>
           </div>
         </TabPane>
         <TabPane tab="Project map" key="2">

@@ -59,9 +59,13 @@ export function TaskOperateBlock({
       </div>
       <div className="ant4-operator-bar">
         <div className="ant4-operator-bar-left">
-          <div className="ant4-operator-bar-item" title="Scope">
+          <div className="ant4-operator-bar-item" title="Sort mode">
             <SortAscendingOutlined />
-            <span className="max-w-[320px] truncate">{scopeDescription}</span>
+            <span className="max-w-[180px] truncate">Earliest End time</span>
+          </div>
+
+          <div className="ant4-operator-bar-item ant4-disabled" title="Grouping">
+            <span>No Grouping</span>
           </div>
 
           <Dropdown overlay={viewMenu} trigger={['click']}>
@@ -81,19 +85,8 @@ export function TaskOperateBlock({
             </div>
           </Dropdown>
 
-          <div
-            className="ant4-operator-bar-item cursor-pointer"
-            role="button"
-            tabIndex={0}
-            onClick={onRefresh}
-            onKeyDown={(ev) => {
-              if (ev.key === 'Enter' || ev.key === ' ') {
-                ev.preventDefault();
-                onRefresh();
-              }
-            }}
-          >
-            <span>Refresh</span>
+          <div className="ant4-operator-bar-item ant4-disabled" title="Save current view">
+            <span>Save View</span>
           </div>
         </div>
         <div className="ant4-operator-bar-right">
@@ -112,6 +105,20 @@ export function TaskOperateBlock({
           <div className="ant4-operator-bar-item ant4-disabled" title="Advanced filters (not in v2 scope)">
             <FilterOutlined />
             <span>Filter</span>
+          </div>
+          <div
+            className="ant4-operator-bar-item cursor-pointer"
+            role="button"
+            tabIndex={0}
+            onClick={onRefresh}
+            onKeyDown={(ev) => {
+              if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                onRefresh();
+              }
+            }}
+          >
+            <span>Refresh</span>
           </div>
           <div className="ant4-operator-bar-item ant4-disabled" title="More actions (not in v2 scope)">
             <span>More</span>

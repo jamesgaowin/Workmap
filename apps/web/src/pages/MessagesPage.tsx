@@ -126,7 +126,7 @@ export function MessagesPage() {
   };
 
   return (
-    <div className="news-content">
+    <div className="news-content news-content--pc40-tight">
       <MessagesLeftRail
         open={drawerOpen}
         onToggleOpen={() => setDrawerOpen((v) => !v)}
@@ -166,7 +166,7 @@ export function MessagesPage() {
                 displayed.map((item) => (
                   <div
                     key={item.id}
-                    className="news-box-item"
+                    className={`news-box-item${!item.seen_at ? ' news-box-item--unread' : ''}`}
                     role="button"
                     tabIndex={0}
                     onClick={() => {
@@ -179,7 +179,7 @@ export function MessagesPage() {
                       }
                     }}
                   >
-                    <Badge dot={!item.seen_at} offset={[-15, 4]}>
+                    <Badge dot={!item.seen_at} offset={[-10, 2]}>
                       <div className="news-icon-box">
                         <BellOutlined />
                       </div>

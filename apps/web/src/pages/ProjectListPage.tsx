@@ -280,6 +280,8 @@ export function ProjectListPage() {
     }
   };
 
+  const projectInitial = (title: string) => title.trim().charAt(0).toUpperCase() || 'P';
+
   return (
     <div className="ant4-project">
       <ProjectLeftRail
@@ -379,26 +381,21 @@ export function ProjectListPage() {
                   />
                 </div>
               ) : viewMode === 'card' ? (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="ant4-project-card-grid">
                   {displayRows.map((r) => (
-                    <div
-                      key={r.id}
-                      className="flex rounded-lg border border-neutral-200 bg-white shadow-sm transition hover:border-blue-300 hover:shadow"
-                    >
+                    <div key={r.id} className="ant4-project-card-item">
                       <button
                         type="button"
-                        className="min-w-0 flex-1 p-4 text-left"
+                        className="ant4-project-card-item__main"
                         onClick={() => navigate(`/app/projects/${r.id}`)}
                       >
-                        <div className="ant4-ellipsis text-base font-semibold text-neutral-900">{r.title}</div>
-                        <div className="mt-2 line-clamp-3 text-sm text-neutral-600">
+                        <div className="ant4-project-card-item__title ant4-ellipsis">{r.title}</div>
+                        <div className="ant4-project-card-item__summary ant4-ellipsis">
                           {r.summary?.trim() ? r.summary : '—'}
                         </div>
-                        <div className="mt-3 text-xs text-neutral-400">
-                          {new Date(r.created_at).toLocaleString()}
-                        </div>
+                        <div className="ant4-project-card-item__time">{new Date(r.created_at).toLocaleString()}</div>
                       </button>
-                      <div className="flex shrink-0 items-start p-2">
+                      <div className="ant4-project-card-item__tools">
                         <Button
                           type="text"
                           size="small"
@@ -411,8 +408,14 @@ export function ProjectListPage() {
                   ))}
                 </div>
               ) : (
-                displayRows.map((r) => (
-                  <div key={r.id} className="ant4-project-list-item">
+                <>
+                  <div className="ant4-project-list-head">
+                    <span>Project</span>
+                    <span>Status</span>
+                    <span>Progress</span>
+                  </div>
+                  {displayRows.map((r) => (
+                    <div key={r.id} className="ant4-project-list-item">
                     <div className="flex w-full items-stretch">
                       <div
                         className="ant4-project-list-item__wrapper min-w-0 flex-1"
@@ -426,6 +429,9 @@ export function ProjectListPage() {
                           }
                         }}
                       >
+                        <div className="ant4-project-list-item__avatar" aria-hidden>
+                          {projectInitial(r.title)}
+                        </div>
                         <div className="ant4-project-list-item__info">
                           <div className="ant4-project-list-item__name ant4-ellipsis">{r.title}</div>
                           <div className="ant4-project-list-item__extra">
@@ -472,8 +478,9 @@ export function ProjectListPage() {
                         <RightOutlined className="ant4-project-list-item__trail-icon" aria-hidden />
                       </div>
                     </div>
-                  </div>
-                ))
+                    </div>
+                  ))}
+                </>
               )}
             </div>
           </Spin>

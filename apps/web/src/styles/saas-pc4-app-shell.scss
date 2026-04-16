@@ -86,7 +86,7 @@
   height: 26px;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
-  border-radius: var(--border-radius-sm);
+  border-radius: 2px;
   color: var(--color-G30);
   white-space: nowrap;
   user-select: none;
@@ -131,21 +131,35 @@
   display: flex;
   align-items: center;
   user-select: none;
-  column-gap: var(--gap-lg);
+  column-gap: 6px;
   padding-right: var(--padding-xl);
   flex-shrink: 0;
+
+  .ant-input-affix-wrapper {
+    height: 24px;
+    min-height: 24px;
+    padding: 0 8px;
+    font-size: 12px;
+    border-radius: 2px;
+  }
+
+  .ant-input-affix-wrapper .ant-input {
+    font-size: 12px;
+  }
 }
 
 .ant4-pc .ant4-header-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 4px 8px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: none;
   background: transparent;
   cursor: pointer;
   color: inherit;
-  border-radius: 4px;
+  border-radius: 2px;
 }
 
 .ant4-pc .ant4-header-icon-btn:hover {
@@ -408,7 +422,7 @@
   min-height: 24px;
   font-size: 12px;
   color: var(--text-color);
-  border-radius: var(--border-radius-sm);
+  border-radius: 2px;
   cursor: default;
   user-select: none;
 }

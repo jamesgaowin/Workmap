@@ -86,11 +86,13 @@ export function ProjectMapPage() {
   };
 
   return (
-    <div className="pc40-page">
-      <h1>Project map</h1>
-      <Text type="secondary">All projects, their lists, and task hierarchies in this workspace.</Text>
-      <Spin spinning={loading} className="mt-4 block">
-        <Collapse>
+    <div className="pc40-page ant4-project-map-page">
+      <div className="ant4-project-map-page__head">
+        <h1>Project map</h1>
+        <Text type="secondary">All projects, lists, and task hierarchies in this workspace.</Text>
+      </div>
+      <Spin spinning={loading} className="ant4-project-map-page__spin">
+        <Collapse className="ant4-project-map-collapse">
           {projects.map((p) => (
             <Collapse.Panel
               header={
@@ -106,7 +108,7 @@ export function ProjectMapPage() {
               {lists
                 .filter((l) => l.project_id === p.id)
                 .map((l) => (
-                  <Card key={l.id} size="small" title={l.title} className="mb-3">
+                  <Card key={l.id} size="small" title={l.title} className="ant4-project-map-list-card">
                     {treeForList(l.id).length === 0 ? (
                       <Text type="secondary">No tasks in this list.</Text>
                     ) : (

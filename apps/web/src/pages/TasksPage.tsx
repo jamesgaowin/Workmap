@@ -246,9 +246,17 @@ export function TasksPage() {
       title: 'Title',
       dataIndex: 'headline',
       render: (t: string, r: Row) => (
-        <Button type="link" className="px-0" onClick={() => openTask(r.id)}>
-          {t}
-        </Button>
+        <div className="ant4-task-list-title-cell">
+          <Button type="link" className="px-0" onClick={() => openTask(r.id)}>
+            {t}
+          </Button>
+          <div className="ant4-task-list-title-meta">
+            {r.workflow_state_id ? (
+              <span className="ant4-task-list-chip">{stateLabels.get(r.workflow_state_id) ?? 'State'}</span>
+            ) : null}
+            {r.due_on ? <span className="ant4-task-list-chip ant4-task-list-chip--due">Due {r.due_on}</span> : null}
+          </div>
+        </div>
       ),
     },
     {
@@ -270,7 +278,7 @@ export function TasksPage() {
     {
       title: 'State',
       key: 'st',
-      width: 140,
+      width: 120,
       render: (_: unknown, r: Row) =>
         r.workflow_state_id ? stateLabels.get(r.workflow_state_id) ?? '—' : '—',
     },

@@ -8,10 +8,11 @@ import {
   CheckSquareOutlined,
   ClusterOutlined,
   DownOutlined,
+  QuestionCircleOutlined,
+  LineChartOutlined,
   LogoutOutlined,
   MessageOutlined,
   ProjectOutlined,
-  RadarChartOutlined,
   SearchOutlined,
   SettingOutlined,
   SwapOutlined,
@@ -61,9 +62,6 @@ export function Pc40NavHeader({
   const [searchQ, setSearchQ] = useState('');
   const moreMenu = (
     <Menu onClick={({ key }) => navigate(String(key))}>
-      <Menu.Item key="/app/activity" icon={<RadarChartOutlined />}>
-        Activity
-      </Menu.Item>
       <Menu.Item key="/app/project-map" icon={<ClusterOutlined />}>
         Project map
       </Menu.Item>
@@ -128,6 +126,19 @@ export function Pc40NavHeader({
               </span>
             </NavLink>
           ) : null}
+          {featureNav.activity ? (
+            <NavLink
+              to="/app/activity"
+              className={({ isActive }) =>
+                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+              }
+            >
+              <span className="ant4-header-nav-menu-child">
+                <LineChartOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+                Timeline
+              </span>
+            </NavLink>
+          ) : null}
           <Dropdown overlay={moreMenu} trigger={['click']} placement="bottomLeft">
             <button type="button" className="ant4-header-nav-menu">
               <span className="ant4-header-nav-menu-child">
@@ -137,7 +148,7 @@ export function Pc40NavHeader({
             </button>
           </Dropdown>
         </nav>
-        <div className="ant4-header-right" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div className="ant4-header-right">
           <Input
             allowClear
             size="small"
@@ -151,6 +162,22 @@ export function Pc40NavHeader({
               if (q) navigate(`/app/search?q=${encodeURIComponent(q)}`);
             }}
           />
+          <button
+            type="button"
+            className="ant4-header-icon-btn"
+            aria-label="Help"
+            onClick={() => window.open(HELP_URL, '_blank', 'noopener,noreferrer')}
+          >
+            <QuestionCircleOutlined style={{ fontSize: 16 }} />
+          </button>
+          <button
+            type="button"
+            className="ant4-header-icon-btn"
+            aria-label="Settings"
+            onClick={() => navigate('/app/settings/team')}
+          >
+            <SettingOutlined style={{ fontSize: 16 }} />
+          </button>
           <Dropdown
             onVisibleChange={(open) => {
               if (open) void onRefreshRecentAlerts();

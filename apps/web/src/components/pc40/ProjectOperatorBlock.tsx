@@ -106,6 +106,9 @@ export function ProjectOperatorBlock({
               <span>List</span>
             </div>
           )}
+          <div className="ant4-operator-bar-item ant4-disabled" title="Save current view (coming soon)">
+            <span>Save View</span>
+          </div>
         </div>
         <div className="ant4-operator-bar-right">
           {onSearchTextChange ? (

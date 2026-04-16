@@ -46,9 +46,9 @@ $prefix: 'ant4-todo';
     }
 
     .#{$prefix}-header {
-      height: 56px;
+      height: 44px;
       margin: 0 auto;
-      padding: 0 30px;
+      padding: 0 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -87,7 +87,7 @@ $prefix: 'ant4-todo';
 
         .#{$prefix}-header-left-title {
           color: var(--color-G70);
-          font-size: var(--font-size-md);
+          font-size: 20px;
           font-weight: var(--font-weight-medium);
         }
 
@@ -114,8 +114,8 @@ $prefix: 'ant4-todo';
             align-items: center;
             cursor: pointer;
             flex: 0 0 auto;
-            height: 32px;
-            padding: var(--padding-sm) var(--padding-lg);
+            height: 24px;
+            padding: 0 8px;
             border-radius: var(--border-radius-sm);
             background-color: var(--color-G20);
             color: var(--text-color);
@@ -123,7 +123,7 @@ $prefix: 'ant4-todo';
 
             .anticon {
               margin-right: var(--margin-xxs);
-              font-size: var(--font-size-md);
+              font-size: 12px;
             }
 
             &:hover {
@@ -133,10 +133,10 @@ $prefix: 'ant4-todo';
         }
 
         .#{$prefix}-header-right-sort {
-          height: 32px;
+          height: 24px;
           display: flex;
           align-items: center;
-          padding: var(--padding-sm) var(--padding-lg);
+          padding: 0 8px;
           cursor: pointer;
           border-radius: var(--border-radius-sm);
           background-color: var(--color-G20);
@@ -218,10 +218,10 @@ $prefix: 'ant4-todo';
 }
 
 .ant4-todo-item-content {
-  height: 76px;
+  height: 58px;
   border-bottom: var(--border-width) solid var(--color-G40);
   display: flex;
-  margin: 0 26px;
+  margin: 0 16px;
   position: relative;
   align-items: center;
 
@@ -235,13 +235,14 @@ $prefix: 'ant4-todo';
     flex: 1;
     overflow: hidden;
     position: relative;
-    padding-top: 30px;
+    padding-top: 22px;
 
     .ant4-todo-left-name {
       color: var(--color-G70);
       display: flex;
       align-items: center;
       height: 30px;
+      height: 22px;
       width: 90%;
       position: absolute;
       top: 0;
@@ -249,8 +250,8 @@ $prefix: 'ant4-todo';
       font-weight: 500;
 
       .ant4-todo-item-left-name {
-        line-height: 30px;
-        height: 30px;
+        line-height: 22px;
+        height: 22px;
         width: fit-content;
         white-space: nowrap;
         overflow: hidden;
@@ -258,15 +259,16 @@ $prefix: 'ant4-todo';
         text-overflow: ellipsis;
         flex-shrink: 0;
         font-weight: 500;
+        font-size: 13px;
       }
     }
 
     .ant4-todo-left-info {
-      height: 30px;
+      height: 20px;
       display: flex;
       align-items: center;
       color: var(--color-G60);
-      font-size: var(--font-size-xs);
+      font-size: 11px;
 
       > span {
         margin-right: var(--margin-lmd);

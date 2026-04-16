@@ -26,11 +26,11 @@ export type TodoLeftRailProps = {
 };
 
 const ITEMS: { key: TodoNavKey; title: string; icon: ReactNode }[] = [
-  { key: 'myTodo', title: 'My to-do', icon: <CalendarOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'allTask', title: 'Waiting for my completion', icon: <CarryOutOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'todayAdd', title: 'Waiting for my confirmation', icon: <CheckCircleOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'todayFinish', title: 'Waiting for my assignment', icon: <UserSwitchOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'approvalItems', title: 'Approval items', icon: <AuditOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'myTodo', title: 'My To-Do', icon: <CalendarOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'allTask', title: 'Pending execute', icon: <CarryOutOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'todayAdd', title: 'Pending review', icon: <CheckCircleOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'todayFinish', title: 'Pending assign', icon: <UserSwitchOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'approvalItems', title: 'Pending approve', icon: <AuditOutlined className="ant4-sidebar-menu-icon" /> },
   { key: 'workReport', title: 'Work report', icon: <FileTextOutlined className="ant4-sidebar-menu-icon" /> },
 ];
 

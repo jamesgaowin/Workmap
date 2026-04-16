@@ -149,10 +149,22 @@ $prefix: ant4-project-list;
   padding-bottom: var(--padding-md);
 }
 
+.ant4-project-list-head {
+  display: grid;
+  grid-template-columns: 1fr 190px 110px;
+  gap: 8px;
+  padding: 6px var(--padding-xxl);
+  font-size: 11px;
+  color: var(--text-tertiary-color);
+  border-bottom: 1px solid var(--color-G20);
+  background: var(--color-G10);
+}
+
 .#{$prefix}-item {
   min-width: 100%;
   padding: 0 var(--padding-xxl);
   background: var(--color-G0);
+  transition: background-color 0.12s ease;
 
   &:hover {
     background: var(--color-G10);
@@ -160,13 +172,29 @@ $prefix: ant4-project-list;
 }
 
 .#{$prefix}-item__wrapper {
-  height: 76px;
+  height: 68px;
   display: flex;
   align-items: center;
   position: relative;
   min-width: 100%;
   width: fit-content;
   border-bottom: solid 1px var(--color-G40);
+}
+
+.#{$prefix}-item__avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 2px;
+  margin-left: 2px;
+  margin-right: var(--margin-md);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-G0);
+  background: linear-gradient(135deg, #46b8ff, #2f8bff);
 }
 
 .#{$prefix}-item__info {
@@ -215,11 +243,11 @@ $prefix: ant4-project-list;
 
 .#{$prefix}-item__metrics {
   flex-shrink: 0;
-  width: 220px;
+  width: 190px;
   padding-right: var(--padding-lg);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 .#{$prefix}-item__metric {
@@ -227,19 +255,19 @@ $prefix: ant4-project-list;
   flex-direction: column;
   align-items: flex-end;
   gap: 1px;
-  min-width: 54px;
+  min-width: 48px;
   font-size: 10px;
   color: var(--text-tertiary-color);
 
   strong {
-    font-size: 12px;
+    font-size: 11px;
     color: var(--text-secondary-color);
     font-weight: 500;
   }
 }
 
 .#{$prefix}-item__progress {
-  width: 80px;
+  width: 70px;
   height: 5px;
   border-radius: 999px;
   background: var(--color-G20);
@@ -305,6 +333,66 @@ $prefix: ant4-project-list;
   }
 }
 
+.ant4-project-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 290px));
+  gap: 8px;
+  padding: 2px 10px 0;
+  align-items: start;
+}
+
+.ant4-project-card-item {
+  position: relative;
+  display: flex;
+  border: 1px solid var(--color-G30);
+  border-radius: 2px;
+  background: var(--color-G0);
+  min-height: 78px;
+  max-width: 290px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    border-color: var(--color-B40);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+}
+
+.ant4-project-card-item__main {
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 8px 34px 8px 10px;
+}
+
+.ant4-project-card-item__title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--color-G70);
+  margin-bottom: 2px;
+}
+
+.ant4-project-card-item__summary {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--color-G60);
+}
+
+.ant4-project-card-item__time {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--color-G50);
+}
+
+.ant4-project-card-item__tools {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+
 // --- Project detail page (tasklist style parity with legacy screenshot) ---
 .ant4-project-detail {
   padding: 12px 24px 24px;
@@ -321,7 +409,8 @@ $prefix: ant4-project-list;
   }
 
   .ant-tabs-nav {
-    margin-bottom: 6px;
+    margin-bottom: 4px;
+    display: none;
   }
 
   .ant-tabs-tab {
@@ -336,6 +425,35 @@ $prefix: ant4-project-list;
   .ant-tabs-tabpane {
     padding-top: 0;
   }
+}
+
+.ant4-project-detail-subnav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--color-G20);
+}
+
+.ant4-project-detail-subnav__item {
+  border: 0;
+  background: transparent;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--text-secondary-color);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.ant4-project-detail-subnav__item.is-active {
+  color: var(--color-B80);
+  border-bottom-color: var(--color-B80);
+}
+
+.ant4-project-detail-subnav__item.ant4-disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .ant4-project-detail-toolbar {
@@ -369,6 +487,17 @@ $prefix: ant4-project-list;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.ant4-project-tasklist-head {
+  display: grid;
+  grid-template-columns: 1fr 130px 130px 100px;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 11px;
+  color: var(--text-tertiary-color);
+  border-bottom: 1px solid var(--color-G20);
+  background: var(--color-G10);
 }
 
 .ant4-project-tasklist-row {
@@ -419,6 +548,17 @@ $prefix: ant4-project-list;
   color: var(--text-secondary-color);
 }
 
+.ant4-project-tasklist-row-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+
+  .anticon {
+    font-size: 10px;
+    color: var(--text-tertiary-color);
+  }
+}
+
 .ant4-project-tasklist-tag {
   display: inline-flex;
   align-items: center;
@@ -439,6 +579,117 @@ $prefix: ant4-project-list;
 }
 
 .ant4-project-tasklist-row-trail {
-  margin-right: 4px;
+  margin-right: 0;
   color: var(--color-B80);
+  width: 22px;
+  height: 22px;
+}
+
+.ant4-project-tasklist-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 4px;
+}
+
+.ant4-project-detail-table {
+  .ant-table-thead > tr > th {
+    padding: 6px 10px;
+    font-size: 11px;
+    color: var(--text-tertiary-color);
+    background: var(--color-G10);
+  }
+
+  .ant-table-tbody > tr > td {
+    padding: 6px 10px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+}
+
+.ant4-project-detail-kanban-card {
+  .ant-card-head {
+    min-height: 34px;
+    padding: 0 10px;
+  }
+
+  .ant-card-head-title {
+    padding: 8px 0;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .ant-card-body {
+    padding: 10px;
+  }
+}
+
+.ant4-project-detail-kanban-item {
+  height: 28px;
+  text-align: left;
+  font-size: 12px;
+  line-height: 16px;
+  justify-content: flex-start;
+}
+
+.ant4-project-detail-files-card {
+  .ant-card-body {
+    padding: 12px;
+  }
+}
+
+.ant4-project-detail-files-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ant4-project-detail-files-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-G20);
+  padding: 8px 0;
+  font-size: 12px;
+}
+
+.ant4-project-detail-files-row-actions .ant-btn {
+  height: 24px;
+  font-size: 11px;
+  padding: 0 8px;
+}
+
+.ant4-project-detail-mind-card .ant-card-body {
+  padding: 10px 12px;
+}
+
+.ant4-project-detail-mind-tree {
+  font-size: 12px;
+
+  .ant-tree-treenode {
+    padding: 2px 0;
+  }
+}
+
+.ant4-project-detail-overview {
+  border-color: var(--color-G20);
+
+  h2 {
+    font-size: 14px;
+    margin-bottom: 6px;
+  }
+
+  .ant-table-thead > tr > th {
+    font-size: 11px;
+    color: var(--text-tertiary-color);
+    padding: 6px 10px;
+    background: var(--color-G10);
+  }
+
+  .ant-table-tbody > tr > td {
+    font-size: 12px;
+    padding: 6px 10px;
+  }
 }

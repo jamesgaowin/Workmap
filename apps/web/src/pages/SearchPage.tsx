@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Card, Input, List, Typography, message } from 'antd';
+import { Input, Typography, message } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { supabase } from '@/lib/supabase';
@@ -129,57 +129,68 @@ export function SearchPage() {
   }, [workspaceId, q0]);
 
   return (
-    <div className="pc40-page pc40-search-page">
-      <h1>Search</h1>
-      <Input.Search
-        size="large"
-        enterButton={<SearchOutlined />}
-        placeholder="Search projects and tasks"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onSearch={(v) => void run(v)}
-        loading={busy}
-        className="max-w-xl"
-      />
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
-        <Card title="Projects" size="small">
-          <List
-            size="small"
-            dataSource={projects}
-            locale={{ emptyText: 'No project matches.' }}
-            renderItem={(p) => (
-              <List.Item>
-                <Link to={`/app/projects/${p.id}`}>{p.title}</Link>
-              </List.Item>
+    <div className="ant4-search-workspace">
+      <div className="ant4-search-workspace__head">
+        <h1 className="ant4-search-workspace__title">Search</h1>
+        <Input.Search
+          size="middle"
+          enterButton={<SearchOutlined />}
+          placeholder="Search projects and tasks"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onSearch={(v) => void run(v)}
+          loading={busy}
+          className="ant4-search-workspace__input"
+          allowClear
+        />
+      </div>
+      <div className="ant4-search-workspace__columns">
+        <section className="ant4-search-panel">
+          <div className="ant4-search-panel__head">Projects</div>
+          <div className="ant4-search-panel__body">
+            {projects.length === 0 ? (
+              <div className="ant4-search-panel__empty">{q.trim() ? 'No project matches.' : 'Enter a keyword to search.'}</div>
+            ) : (
+              <ul className="ant4-search-result-list">
+                {projects.map((p) => (
+                  <li key={p.id} className="ant4-search-result-row">
+                    <Link to={`/app/projects/${p.id}`} className="ant4-search-result-row__title">
+                      {p.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             )}
-          />
-        </Card>
-        <Card title="Tasks" size="small">
-          <List
-            size="small"
-            dataSource={tasks}
-            locale={{ emptyText: 'No task matches.' }}
-            renderItem={(t) => (
-              <List.Item>
-                <div>
-                  <Link to={`/app/projects/${t.project_id}`} onClick={(e) => e.stopPropagation()}>
-                    {t.headline}
-                  </Link>
-                  <div>
-                    <Text type="secondary" className="text-xs">
-                      Project:{' '}
-                      {t.projects?.title ? (
-                        <Link to={`/app/projects/${t.project_id}`}>{t.projects.title}</Link>
-                      ) : (
-                        <Link to={`/app/projects/${t.project_id}`}>{t.project_id.slice(0, 8)}…</Link>
-                      )}
-                    </Text>
-                  </div>
-                </div>
-              </List.Item>
+          </div>
+        </section>
+        <section className="ant4-search-panel">
+          <div className="ant4-search-panel__head">Tasks</div>
+          <div className="ant4-search-panel__body">
+            {tasks.length === 0 ? (
+              <div className="ant4-search-panel__empty">{q.trim() ? 'No task matches.' : 'Enter a keyword to search.'}</div>
+            ) : (
+              <ul className="ant4-search-result-list">
+                {tasks.map((t) => (
+                  <li key={t.id} className="ant4-search-result-row">
+                    <Link to={`/app/projects/${t.project_id}`} className="ant4-search-result-row__title">
+                      {t.headline}
+                    </Link>
+                    <div className="ant4-search-result-row__meta">
+                      <Text type="secondary">
+                        Project:{' '}
+                        {t.projects?.title ? (
+                          <Link to={`/app/projects/${t.project_id}`}>{t.projects.title}</Link>
+                        ) : (
+                          <Link to={`/app/projects/${t.project_id}`}>{t.project_id.slice(0, 8)}…</Link>
+                        )}
+                      </Text>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
-          />
-        </Card>
+          </div>
+        </section>
       </div>
     </div>
   );

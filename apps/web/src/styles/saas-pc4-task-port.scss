@@ -177,9 +177,10 @@
     }
 
     .ant-table-tbody > tr > td {
-      padding: 8px 12px;
-      line-height: var(--line-height-sm);
+      padding: 6px 10px;
+      line-height: 18px;
       border-bottom: 1px solid var(--color-G20);
+      font-size: 12px;
     }
 
     .ant-table-tbody > tr.ant-table-row:hover > td {
@@ -193,6 +194,42 @@
     .ant-table-pagination {
       margin: var(--margin-md) 16px;
     }
+  }
+
+  .ant-btn-link {
+    padding: 0;
+    height: auto;
+    line-height: 18px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .ant4-task-list-title-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .ant4-task-list-title-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .ant4-task-list-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 5px;
+    border-radius: 2px;
+    font-size: 10px;
+    line-height: 15px;
+    color: #fff;
+    background: #39ae4e;
+  }
+
+  .ant4-task-list-chip--due {
+    background: var(--color-R20);
+    color: var(--color-R70);
   }
 
   .ant4-task-timeview-row {

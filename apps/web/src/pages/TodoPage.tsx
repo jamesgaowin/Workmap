@@ -24,17 +24,17 @@ type InboxRow = {
 };
 
 const NAV_TITLE: Record<TodoNavKey, string> = {
-  myTodo: 'My to-do',
-  allTask: 'Waiting for my completion',
-  todayAdd: 'Waiting for my confirmation',
-  todayFinish: 'Waiting for my assignment',
-  approvalItems: 'Approval items',
+  myTodo: 'My To-Do',
+  allTask: 'Pending execute',
+  todayAdd: 'Pending review',
+  todayFinish: 'Pending assign',
+  approvalItems: 'Pending approve',
   workReport: 'Work report',
 };
 
 const TODO_GROUP_LABEL: Record<DateBucketKey, string> = {
   overdue: 'Overdue',
-  today: "Today's to-do",
+  today: "Today's To-Do",
   week: 'Within 7 days',
   later: 'Later',
   none: 'Unscheduled',
@@ -44,9 +44,9 @@ const TODO_GROUP_LABEL: Record<DateBucketKey, string> = {
 type SortKey = '1' | '2' | '3';
 
 const SORT_LABEL: Record<SortKey, string> = {
-  '1': 'Earliest created',
-  '3': 'Recently updated',
-  '2': 'Manual (list order)',
+  '1': 'Earliest End time',
+  '3': 'Last Update',
+  '2': 'No Grouping',
 };
 
 function navShowsInbox(nav: TodoNavKey) {
@@ -282,8 +282,8 @@ export function TodoPage() {
               <Spin spinning={loading}>
                 {!navShowsInbox(navKey) ? (
                   <div className="px-8 py-6 text-sm text-neutral-500">
-                    This category is not wired in v2 yet. Use &quot;My to-do&quot;, &quot;Waiting for my completion&quot;, or
-                    &quot;Waiting for my confirmation&quot; for your inbox.
+                    This category is not wired in v2 yet. Use &quot;My To-Do&quot;, &quot;Pending execute&quot;, or
+                    &quot;Pending review&quot; for your inbox.
                   </div>
                 ) : visibleRows.length === 0 ? (
                   <div className="px-8 py-6 text-sm text-neutral-500">

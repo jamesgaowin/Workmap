@@ -126,27 +126,162 @@ $pc40-bg-hover: #fafafa;
   text-decoration: underline;
 }
 
-// --- Search page tweaks (pc4.0 density & spacing) ---
-.pc40-search-page {
-  padding: 24px 24px 40px;
+// --- Search workspace (full-width, pc4.0-style two columns) ---
+.ant4-pc .ant4-search-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 24px 24px;
+  overflow: auto;
+}
+
+.ant4-search-workspace__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid $pc40-border;
+}
+
+.ant4-search-workspace__title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 500;
+  color: $pc40-text;
+}
+
+.ant4-search-workspace__input {
+  flex: 1;
+  min-width: 220px;
+  max-width: 520px;
+}
+
+.ant4-search-workspace__columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .ant4-search-workspace__columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ant4-search-panel {
+  border: 1px solid $pc40-border;
+  border-radius: 2px;
+  background: $pc40-bg-panel;
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+}
+
+.ant4-search-panel__head {
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: $pc40-text;
+  border-bottom: 1px solid $pc40-border;
+  background: $pc40-bg-hover;
+}
+
+.ant4-search-panel__body {
+  flex: 1;
+  min-height: 0;
+}
+
+.ant4-search-panel__empty {
+  padding: 24px 12px;
+  font-size: 12px;
+  color: $pc40-text-secondary;
+  text-align: center;
+}
+
+.ant4-search-result-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ant4-search-result-row {
+  border-bottom: 1px solid $pc40-border;
+  padding: 8px 12px;
+  transition: background-color 0.12s ease;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:hover {
+    background: $pc40-bg-hover;
+  }
+}
+
+.ant4-search-result-row__title {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: $pc40-brand;
+  text-decoration: none;
+  line-height: 18px;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.ant4-search-result-row__meta {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+// --- Project map compact workspace ---
+.ant4-project-map-page {
+  max-width: none;
+  padding: 12px 24px 24px;
+}
+
+.ant4-project-map-page__head {
+  margin-bottom: 10px;
 
   h1 {
-    margin: 0 0 16px;
+    margin: 0;
+    font-size: 24px;
+    font-weight: 500;
+    color: $pc40-text;
+  }
+}
+
+.ant4-project-map-page__spin {
+  display: block;
+}
+
+.ant4-project-map-collapse .ant-collapse-item > .ant-collapse-header {
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ant4-project-map-list-card.ant-card {
+  margin-bottom: 8px;
+
+  .ant-card-head {
+    min-height: 34px;
+    padding: 0 12px;
   }
 
-  .ant-input-search {
-    max-width: 480px;
+  .ant-card-head-title {
+    padding: 8px 0;
+    font-size: 12px;
   }
 
-  .ant-card {
-    font-size: 13px;
-
-    .ant-card-head-title {
-      font-weight: 500;
-    }
-
-    .ant-list-item {
-      padding: 8px 16px;
-    }
+  .ant-card-body {
+    padding: 10px 12px;
   }
 }

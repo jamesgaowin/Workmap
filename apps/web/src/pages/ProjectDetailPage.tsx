@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEventHandler } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CaretRightOutlined } from '@ant-design/icons';
+import { CalendarOutlined, CaretRightOutlined, EyeOutlined, MoreOutlined, UserOutlined } from '@ant-design/icons';
 import {
   Button,
   Card,
@@ -120,6 +120,7 @@ export function ProjectDetailPage() {
   >([]);
   const [uploadingFile, setUploadingFile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [detailTab, setDetailTab] = useState<'list' | 'table' | 'board' | 'files' | 'mind'>('list');
 
   const load = useCallback(async () => {
     if (!projectId) return;
@@ -581,53 +582,128 @@ export function ProjectDetailPage() {
         </div>
       </div>
 
-      <Tabs defaultActiveKey="list">
+      <div className="ant4-project-detail-subnav">
+        <button type="button" className="ant4-project-detail-subnav__item ant4-disabled">
+          WBS map
+        </button>
+        <button type="button" className="ant4-project-detail-subnav__item ant4-disabled">
+          Gantt
+        </button>
+        <button type="button" className="ant4-project-detail-subnav__item ant4-disabled">
+          Process map
+        </button>
+        <button
+          type="button"
+          className={`ant4-project-detail-subnav__item${detailTab === 'table' ? ' is-active' : ''}`}
+          onClick={() => setDetailTab('table')}
+        >
+          Table
+        </button>
+        <button
+          type="button"
+          className={`ant4-project-detail-subnav__item${detailTab === 'board' ? ' is-active' : ''}`}
+          onClick={() => setDetailTab('board')}
+        >
+          Kanban
+        </button>
+        <button
+          type="button"
+          className={`ant4-project-detail-subnav__item${detailTab === 'list' ? ' is-active' : ''}`}
+          onClick={() => setDetailTab('list')}
+        >
+          TaskList
+        </button>
+        <button
+          type="button"
+          className={`ant4-project-detail-subnav__item${detailTab === 'mind' ? ' is-active' : ''}`}
+          onClick={() => setDetailTab('mind')}
+        >
+          Overview
+        </button>
+        <button
+          type="button"
+          className={`ant4-project-detail-subnav__item${detailTab === 'files' ? ' is-active' : ''}`}
+          onClick={() => setDetailTab('files')}
+        >
+          Files
+        </button>
+      </div>
+
+      <Tabs activeKey={detailTab} onChange={(k) => setDetailTab(k as 'list' | 'table' | 'board' | 'files' | 'mind')}>
         <TabPane tab="List view" key="list">
           <Card size="small" className="ant4-project-tasklist-card">
             {!blueprintReady ? (
               <Text type="warning">No task blueprint linked.</Text>
             ) : (
-              <ul className="ant4-project-tasklist">
-                {listViewRows.map(({ task: t, depth }, idx) => (
-                  <li
-                    key={t.id}
-                    style={{ paddingLeft: depth * 14 }}
-                    className="ant4-project-tasklist-row"
-                  >
-                    <div className="ant4-project-tasklist-row-index">{idx + 1}</div>
-                    <div className="ant4-project-tasklist-row-main">
-                      <Button type="link" className="ant4-project-tasklist-row-title" onClick={() => openTask(t.id)}>
-                        {t.headline}
-                      </Button>
-                      <div className="ant4-project-tasklist-row-meta">
-                        {t.workflow_state_id ? (
-                          <span className="ant4-project-tasklist-tag ant4-project-tasklist-tag--state">
-                            {stateLabels.get(t.workflow_state_id) ?? 'State'}
-                          </span>
-                        ) : null}
-                        {formatOverdue(t.due_on) ? (
-                          <span className="ant4-project-tasklist-tag ant4-project-tasklist-tag--overdue">
-                            {formatOverdue(t.due_on)}
-                          </span>
-                        ) : null}
-                        {t.assignee_user_id ? <span>{displayName(profileMap, t.assignee_user_id)}</span> : null}
-                        <span>0</span>
+              <>
+                <div className="ant4-project-tasklist-head">
+                  <span>Task title</span>
+                  <span>Executor</span>
+                  <span>Reviewer</span>
+                  <span>Deadline</span>
+                </div>
+                <ul className="ant4-project-tasklist">
+                  {listViewRows.map(({ task: t, depth }, idx) => (
+                    <li
+                      key={t.id}
+                      style={{ paddingLeft: depth * 14 }}
+                      className="ant4-project-tasklist-row"
+                    >
+                      <div className="ant4-project-tasklist-row-index">{idx + 1}</div>
+                      <div className="ant4-project-tasklist-row-main">
+                        <Button type="link" className="ant4-project-tasklist-row-title" onClick={() => openTask(t.id)}>
+                          {t.headline}
+                        </Button>
+                        <div className="ant4-project-tasklist-row-meta">
+                          {t.workflow_state_id ? (
+                            <span className="ant4-project-tasklist-tag ant4-project-tasklist-tag--state">
+                              {stateLabels.get(t.workflow_state_id) ?? 'State'}
+                            </span>
+                          ) : null}
+                          {formatOverdue(t.due_on) ? (
+                            <span className="ant4-project-tasklist-tag ant4-project-tasklist-tag--overdue">
+                              {formatOverdue(t.due_on)}
+                            </span>
+                          ) : null}
+                          {t.assignee_user_id ? (
+                            <span className="ant4-project-tasklist-row-meta-item">
+                              <UserOutlined />
+                              {displayName(profileMap, t.assignee_user_id)}
+                            </span>
+                          ) : null}
+                          {t.confirmer_user_id ? (
+                            <span className="ant4-project-tasklist-row-meta-item">
+                              <EyeOutlined />
+                              {displayName(profileMap, t.confirmer_user_id)}
+                            </span>
+                          ) : null}
+                          {t.due_on ? (
+                            <span className="ant4-project-tasklist-row-meta-item">
+                              <CalendarOutlined />
+                              {t.due_on}
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
-                    </div>
-                    <Button
-                      type="text"
-                      className="ant4-project-tasklist-row-trail"
-                      icon={<CaretRightOutlined />}
-                      onClick={() => openTask(t.id)}
-                    />
-                  </li>
-                ))}
-              </ul>
+                      <div className="ant4-project-tasklist-row-actions">
+                        <Button type="text" className="ant4-project-tasklist-row-trail" icon={<MoreOutlined />} />
+                        <Button
+                          type="text"
+                          className="ant4-project-tasklist-row-trail"
+                          icon={<CaretRightOutlined />}
+                          onClick={() => openTask(t.id)}
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </Card>
         </TabPane>
         <TabPane tab="Table view" key="table">
           <Table<TaskRow>
+            className="ant4-project-detail-table"
             rowKey="id"
             dataSource={filteredTasks}
             pagination={false}
@@ -635,15 +711,15 @@ export function ProjectDetailPage() {
           />
         </TabPane>
         <TabPane tab="Board view" key="board">
-          <Row gutter={[16, 16]}>
+          <Row gutter={[12, 12]} className="ant4-project-detail-kanban">
             {stateOrder.map((sid) => (
               <Col key={sid} xs={24} sm={12} md={8} lg={6}>
-                <Card title={stateLabels.get(sid) ?? sid} size="small">
+                <Card title={stateLabels.get(sid) ?? sid} size="small" className="ant4-project-detail-kanban-card">
                   <div className="flex flex-col gap-2">
                     {filteredTasks
                       .filter((t) => t.workflow_state_id === sid)
                       .map((t) => (
-                        <Button key={t.id} block type="default" onClick={() => openTask(t.id)}>
+                        <Button key={t.id} block type="default" className="ant4-project-detail-kanban-item" onClick={() => openTask(t.id)}>
                           {t.headline}
                         </Button>
                       ))}
@@ -654,7 +730,7 @@ export function ProjectDetailPage() {
           </Row>
         </TabPane>
         <TabPane tab="Files" key="files">
-          <Card size="small">
+          <Card size="small" className="ant4-project-detail-files-card">
             <input
               ref={fileInputRef}
               type="file"
@@ -673,12 +749,9 @@ export function ProjectDetailPage() {
             {files.length === 0 ? (
               <Text type="secondary">No project files yet.</Text>
             ) : (
-              <ul className="list-none space-y-2 p-0">
+              <ul className="ant4-project-detail-files-list">
                 {files.map((f) => (
-                  <li
-                    key={f.id}
-                    className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 py-2"
-                  >
+                  <li key={f.id} className="ant4-project-detail-files-row">
                     <span>
                       <Text strong>{f.filename}</Text>
                       {f.caption ? (
@@ -687,7 +760,7 @@ export function ProjectDetailPage() {
                         </Text>
                       ) : null}
                     </span>
-                    <Space>
+                    <Space className="ant4-project-detail-files-row-actions">
                       <Button
                         size="small"
                         disabled={!f.objectPath}
@@ -706,17 +779,22 @@ export function ProjectDetailPage() {
           </Card>
         </TabPane>
         <TabPane tab="Mind map & outline" key="mind">
-          <Card size="small">
+          <Card size="small" className="ant4-project-detail-mind-card">
             {mindTreeData.length === 0 ? (
               <Text type="secondary">No root tasks in this filter.</Text>
             ) : (
-              <Tree defaultExpandAll treeData={mindTreeData} onSelect={(keys) => keys[0] && openTask(String(keys[0]))} />
+              <Tree
+                className="ant4-project-detail-mind-tree"
+                defaultExpandAll
+                treeData={mindTreeData}
+                onSelect={(keys) => keys[0] && openTask(String(keys[0]))}
+              />
             )}
           </Card>
         </TabPane>
       </Tabs>
 
-      <section className="pc40-card-section mt-8">
+      <section className="pc40-card-section ant4-project-detail-overview mt-8">
         <h2>Project lead</h2>
         <Space wrap>
           <Select
@@ -731,7 +809,7 @@ export function ProjectDetailPage() {
         </Space>
       </section>
 
-      <section className="pc40-card-section">
+      <section className="pc40-card-section ant4-project-detail-overview">
         <div className="pc40-card-section__toolbar">
           <div>
             <h2>Participants</h2>
