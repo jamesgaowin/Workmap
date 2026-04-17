@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEventHandler } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEventHandler,
+  type MouseEvent,
+} from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   CaretRightOutlined,
   FileOutlined,
@@ -11,8 +19,10 @@ import {
 import {
   Button,
   Card,
+  Dropdown,
   Form,
   Input,
+  Menu,
   Modal,
   Popover,
   Select,
@@ -20,12 +30,14 @@ import {
   Spin,
   Table,
   Tabs,
+  Tooltip,
   Tree,
   Typography,
   message,
 } from 'antd';
 
 const { TabPane } = Tabs;
+import type { InputRef } from 'antd/es/input';
 import type { DataNode } from 'antd/es/tree';
 import { useTaskDrawer } from '@/context/TaskDrawerContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
@@ -37,6 +49,7 @@ import {
 } from '@/lib/project-workflow';
 import { getAssetSignedUrl, uploadProjectFile } from '@/lib/project-files';
 import { supabase } from '@/lib/supabase';
+import { toErrorMessage } from '@/lib/supabase-error';
 import cn from 'classnames';
 
 const { Text } = Typography;
@@ -89,12 +102,32 @@ function formatDueCell(dueOn: string | null): string {
 /** Legacy list quick row hint (saas-pc4.0 task list — concise EN). */
 const PROJECT_TASK_QUICK_PLACEHOLDER = 'Task title — press Enter to add to the current list.';
 
+/** Mount overlays inside project detail so z-index stacks under global Modal (PD-236). */
+function getProjectDetailPopupContainer(triggerNode: HTMLElement): HTMLElement {
+  return triggerNode.closest('.ant4-project-detail') ?? document.body;
+}
+
+/** Max height (px) of antd Select dropdown list body — many lists scroll inside (PD-239). */
+const PROJECT_DETAIL_SELECT_LIST_HEIGHT = 240;
+
 type ProjectDetailTab = 'list' | 'table' | 'board' | 'files' | 'mind' | 'overview';
+
+function isProjectDetailView(v: string | null): v is ProjectDetailTab {
+  return (
+    v === 'list' ||
+    v === 'table' ||
+    v === 'board' ||
+    v === 'files' ||
+    v === 'mind' ||
+    v === 'overview'
+  );
+}
 
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { session, workspaceId } = useWorkspace();
-  const { openTask } = useTaskDrawer();
+  const { openTask, openTaskId } = useTaskDrawer();
 
   const [projectTitle, setProjectTitle] = useState('');
   const [projectSummary, setProjectSummary] = useState<string | null>(null);
@@ -134,21 +167,89 @@ export function ProjectDetailPage() {
 
   const [pageLoading, setPageLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  /** When `notFound` is true, distinguishes deleted/missing project vs wrong workspace (PD-012). */
+  const [notFoundKind, setNotFoundKind] = useState<'missing' | 'wrong_workspace'>('missing');
 
   const [files, setFiles] = useState<
     { id: string; asset_id: string; caption: string | null; filename: string; objectPath: string }[]
   >([]);
   const [uploadingFile, setUploadingFile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [detailTab, setDetailTab] = useState<ProjectDetailTab>('list');
+  const quickTaskInputRef = useRef<InputRef | null>(null);
+  const detailTab = useMemo((): ProjectDetailTab => {
+    const raw = searchParams.get('view');
+    return isProjectDetailView(raw) ? raw : 'list';
+  }, [searchParams]);
+
+  const setDetailTabSynced = useCallback(
+    (tab: ProjectDetailTab) => {
+      setSearchParams(
+        (prev) => {
+          const n = new URLSearchParams(prev);
+          if (tab === 'list') {
+            n.delete('view');
+          } else {
+            n.set('view', tab);
+          }
+          return n;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+
+  const taskRightContentRef = useRef<HTMLDivElement | null>(null);
+  const standaloneTabsRef = useRef<HTMLDivElement | null>(null);
+
   const [quickHeadline, setQuickHeadline] = useState('');
   const [quickSubmitting, setQuickSubmitting] = useState(false);
   const [taskSearchPopoverOpen, setTaskSearchPopoverOpen] = useState(false);
+
+  const setTaskQuerySynced = useCallback(
+    (taskId: string | null) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (!taskId) next.delete('task');
+          else next.set('task', taskId);
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+
+  const openTaskFromProject = useCallback(
+    (taskId: string | null) => {
+      openTask(taskId);
+      setTaskQuerySynced(taskId);
+    },
+    [openTask, setTaskQuerySynced],
+  );
+
+  const blurQuickTaskInput = useCallback(() => {
+    quickTaskInputRef.current?.blur?.();
+  }, []);
+
+  /** PD-238: blur quick-add before opening a task; ignore 2nd click of a double-click so quick-add never “inherits” stray Enter. */
+  const openTaskFromTitleClick = useCallback(
+    (e: MouseEvent, taskId: string) => {
+      if (e.detail >= 2) {
+        e.preventDefault();
+        return;
+      }
+      openTaskFromProject(taskId);
+    },
+    [openTaskFromProject],
+  );
 
   const load = useCallback(async () => {
     if (!projectId) return;
     setPageLoading(true);
     setNotFound(false);
+    setNotFoundKind('missing');
 
     const { data: proj, error: pErr } = await supabase
       .from('projects')
@@ -170,6 +271,7 @@ export function ProjectDetailPage() {
 
     if (proj.workspace_id !== workspaceId) {
       message.error('This project belongs to another workspace.');
+      setNotFoundKind('wrong_workspace');
       setNotFound(true);
       setPageLoading(false);
       return;
@@ -181,7 +283,7 @@ export function ProjectDetailPage() {
       .eq('project_id', projectId);
 
     if (gErr) {
-      message.error(gErr.message);
+      message.error(toErrorMessage(gErr, 'Could not load project access.'));
       setPageLoading(false);
       return;
     }
@@ -195,7 +297,7 @@ export function ProjectDetailPage() {
       .eq('workspace_id', proj.workspace_id);
 
     if (mErr) {
-      message.error(mErr.message);
+      message.error(toErrorMessage(mErr, 'Could not load workspace members.'));
       setPageLoading(false);
       return;
     }
@@ -237,7 +339,7 @@ export function ProjectDetailPage() {
         .is('deleted_at', null)
         .order('list_position', { ascending: true });
 
-      if (tErr) message.error(tErr.message);
+      if (tErr) message.error(toErrorMessage(tErr, 'Could not load tasks.'));
       else setTasks((taskRows ?? []) as TaskRow[]);
 
       const assignees = (taskRows ?? [])
@@ -288,6 +390,35 @@ export function ProjectDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    taskRightContentRef.current?.scrollTo(0, 0);
+    standaloneTabsRef.current?.scrollTo(0, 0);
+  }, [detailTab, projectId]);
+
+  useEffect(() => {
+    if (!projectId || pageLoading || notFound) return;
+    const taskInQuery = searchParams.get('task');
+    if (taskInQuery && taskInQuery !== openTaskId) {
+      openTask(taskInQuery);
+      return;
+    }
+    if (!taskInQuery && openTaskId) {
+      openTask(null);
+    }
+  }, [projectId, pageLoading, notFound, searchParams, openTaskId, openTask]);
+
+  useEffect(() => {
+    if (!projectId || pageLoading || notFound) return;
+    const taskInQuery = searchParams.get('task');
+    if (openTaskId && taskInQuery !== openTaskId) {
+      setTaskQuerySynced(openTaskId);
+      return;
+    }
+    if (!openTaskId && taskInQuery) {
+      setTaskQuerySynced(null);
+    }
+  }, [projectId, pageLoading, notFound, searchParams, openTaskId, setTaskQuerySynced]);
 
   const grantedSet = new Set(grants.map((g) => g.granted_user_id));
   const addCandidates = memberships.filter((m) => !grantedSet.has(m.member_user_id));
@@ -346,7 +477,7 @@ export function ProjectDetailPage() {
       .update({ primary_responsible_user_id: userId })
       .eq('id', projectId);
     if (error) {
-      message.error(error.message);
+      message.error(toErrorMessage(error, 'Could not update project lead.'));
       await load();
       return;
     }
@@ -372,7 +503,7 @@ export function ProjectDetailPage() {
       await load();
     } catch (e) {
       if (e && typeof e === 'object' && 'errorFields' in e) return;
-      message.error(e instanceof Error ? e.message : 'Could not add participant.');
+      message.error(toErrorMessage(e, 'Could not add participant.'));
     } finally {
       setAdding(false);
     }
@@ -415,7 +546,7 @@ export function ProjectDetailPage() {
       message.success('Task created.');
       await load();
     } catch (e) {
-      message.error(e instanceof Error ? e.message : 'Could not create task.');
+      message.error(toErrorMessage(e, 'Could not create task.'));
     } finally {
       setQuickSubmitting(false);
     }
@@ -467,7 +598,7 @@ export function ProjectDetailPage() {
       await load();
     } catch (e) {
       if (e && typeof e === 'object' && 'errorFields' in e) return;
-      message.error(e instanceof Error ? e.message : 'Could not create task.');
+      message.error(toErrorMessage(e, 'Could not create task.'));
     } finally {
       setTaskCreating(false);
     }
@@ -489,7 +620,7 @@ export function ProjectDetailPage() {
       await load();
     } catch (e) {
       if (e && typeof e === 'object' && 'errorFields' in e) return;
-      message.error(e instanceof Error ? e.message : 'Could not save.');
+      message.error(toErrorMessage(e, 'Could not save project settings.'));
     }
   };
 
@@ -539,7 +670,7 @@ export function ProjectDetailPage() {
       message.success('File uploaded.');
       await load();
     } catch (e) {
-      message.error(e instanceof Error ? e.message : 'Upload failed.');
+      message.error(toErrorMessage(e, 'Could not upload file.'));
     } finally {
       setUploadingFile(false);
     }
@@ -550,7 +681,7 @@ export function ProjectDetailPage() {
       const url = await getAssetSignedUrl(objectPath, 3600);
       window.open(url, '_blank', 'noopener,noreferrer');
     } catch (e) {
-      message.error(e instanceof Error ? e.message : 'Download failed.');
+      message.error(toErrorMessage(e, 'Could not open download.'));
     }
   };
 
@@ -562,11 +693,22 @@ export function ProjectDetailPage() {
         deleted_by_user_id: session.user.id,
       })
       .eq('id', linkId);
-    if (error) message.error(error.message);
+    if (error) message.error(toErrorMessage(error, 'Could not remove file from project.'));
     else {
       message.success('File removed from project.');
       await load();
     }
+  };
+
+  const confirmRemoveFile = (linkId: string, filename: string) => {
+    Modal.confirm({
+      title: 'Remove file from project?',
+      content: `This will unlink "${filename}" from the project. The stored asset may remain in storage until cleaned up separately.`,
+      okText: 'Remove',
+      okType: 'danger',
+      cancelText: 'Cancel',
+      onOk: () => void removeFileLink(linkId),
+    });
   };
 
   const openNewTaskModal = async () => {
@@ -583,54 +725,93 @@ export function ProjectDetailPage() {
     setTaskOpen(true);
   };
 
-  const taskColumns = [
-    {
-      title: 'Task title',
-      dataIndex: 'headline',
-      render: (h: string, row: TaskRow) => (
-        <Button type="link" className="px-0" onClick={() => openTask(row.id)}>
-          {h}
-        </Button>
-      ),
-    },
-    {
-      title: 'Executor',
-      dataIndex: 'assignee_user_id',
-      render: (uid: string | null) =>
-        uid ? displayName(profileMap, uid) : <span className="text-neutral-400">—</span>,
-    },
-    {
-      title: 'Reviewer',
-      dataIndex: 'confirmer_user_id',
-      render: (uid: string | null) =>
-        uid ? displayName(profileMap, uid) : <span className="text-neutral-400">—</span>,
-    },
-    {
-      title: 'State',
-      dataIndex: 'workflow_state_id',
-      width: 120,
-      render: (sid: string | null) =>
-        sid ? (stateLabels.get(sid) ?? sid.slice(0, 8)) : '—',
-    },
-    {
-      title: 'Deadline',
-      dataIndex: 'due_on',
-      width: 120,
-      render: (d: string | null) => formatDueCell(d),
-    },
-  ];
+  const taskColumns = useMemo(
+    () => [
+      {
+        title: 'Task title',
+        dataIndex: 'headline',
+        render: (h: string, row: TaskRow) => (
+          <Tooltip title={h}>
+            <Button
+              type="link"
+              className="px-0 ant4-project-detail-table-title-link"
+              onMouseDown={(e) => {
+                if (e.button !== 0) return;
+                blurQuickTaskInput();
+              }}
+              onClick={(e) => openTaskFromTitleClick(e, row.id)}
+            >
+              {h}
+            </Button>
+          </Tooltip>
+        ),
+      },
+      {
+        title: 'Executor',
+        dataIndex: 'assignee_user_id',
+        render: (uid: string | null) =>
+          uid ? displayName(profileMap, uid) : <span className="text-neutral-400">—</span>,
+      },
+      {
+        title: 'Reviewer',
+        dataIndex: 'confirmer_user_id',
+        render: (uid: string | null) =>
+          uid ? displayName(profileMap, uid) : <span className="text-neutral-400">—</span>,
+      },
+      {
+        title: 'State',
+        dataIndex: 'workflow_state_id',
+        width: 120,
+        render: (sid: string | null) =>
+          sid ? (stateLabels.get(sid) ?? sid.slice(0, 8)) : '—',
+      },
+      {
+        title: 'Deadline',
+        dataIndex: 'due_on',
+        width: 120,
+        render: (d: string | null) => formatDueCell(d),
+      },
+    ],
+    [blurQuickTaskInput, openTaskFromTitleClick, profileMap, stateLabels],
+  );
 
   const listViewRows = useMemo(() => {
-    const roots = filteredTasksForView.filter((t) => !t.parent_task_id);
-    const childrenOf = (id: string) => filteredTasksForView.filter((t) => t.parent_task_id === id);
+    const roots: TaskRow[] = [];
+    const childrenMap = new Map<string, TaskRow[]>();
+    for (const task of filteredTasksForView) {
+      if (!task.parent_task_id) {
+        roots.push(task);
+        continue;
+      }
+      const siblings = childrenMap.get(task.parent_task_id);
+      if (siblings) siblings.push(task);
+      else childrenMap.set(task.parent_task_id, [task]);
+    }
     const rows: { task: TaskRow; depth: number }[] = [];
     const walk = (t: TaskRow, depth: number) => {
       rows.push({ task: t, depth });
-      for (const c of childrenOf(t.id)) walk(c, depth + 1);
+      for (const c of childrenMap.get(t.id) ?? []) walk(c, depth + 1);
     };
     for (const r of roots) walk(r, 0);
     return rows;
   }, [filteredTasksForView]);
+
+  const taskRowMoreMenu = useMemo(
+    () => (
+      <Menu>
+        <Menu.Item key="sub" disabled>
+          Add subtask
+        </Menu.Item>
+        <Menu.Item key="move" disabled>
+          Move to list
+        </Menu.Item>
+        <Menu.Item key="del" disabled>
+          Delete task
+        </Menu.Item>
+      </Menu>
+    ),
+    [],
+  );
 
   if (!projectId) {
     return <Text type="danger">Invalid project.</Text>;
@@ -638,19 +819,27 @@ export function ProjectDetailPage() {
 
   if (pageLoading) {
     return (
-      <div className="pc40-page flex min-h-[240px] items-center justify-center">
-        <Spin size="large" />
+      <div
+        className="pc40-page ant4-project-detail ant4-project-detail--loading"
+        aria-busy="true"
+        aria-live="polite"
+      >
+        <Spin size="large" tip="Loading project…" />
       </div>
     );
   }
 
   if (notFound) {
     return (
-      <div className="pc40-page">
-        <Text type="danger">Project not found or access denied.</Text>
+      <div className="pc40-page ant4-project-detail ant4-project-detail--denied">
+        <Text type="danger">
+          {notFoundKind === 'wrong_workspace'
+            ? 'This project belongs to another workspace. Switch workspace in the header, then open the project again.'
+            : 'Project not found, or you do not have access.'}
+        </Text>
         <div className="mt-4">
-          <Link to="/app/projects" className="pc40-page-head__back">
-            Back to projects
+          <Link to="/app/projects" className="pc40-page-head__back ant4-project-detail-back-link">
+            ← Back to projects
           </Link>
         </div>
       </div>
@@ -710,7 +899,7 @@ export function ProjectDetailPage() {
               : 'Files';
 
   const projectTaskControlBar = showTaskShell ? (
-    <div className="ant4-project-detail-control">
+    <div className="ant4-project-detail-control" role="toolbar" aria-label="Task list actions">
       <span className="ant4-project-detail-control__list-label">List:</span>
       <Select
         size="small"
@@ -722,6 +911,8 @@ export function ProjectDetailPage() {
         showSearch
         optionFilterProp="label"
         aria-label="Which task list to show"
+        getPopupContainer={getProjectDetailPopupContainer}
+        listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
       />
       <Button
         type="primary"
@@ -737,6 +928,7 @@ export function ProjectDetailPage() {
         visible={taskSearchPopoverOpen}
         onVisibleChange={setTaskSearchPopoverOpen}
         placement="bottomLeft"
+        getPopupContainer={getProjectDetailPopupContainer}
         content={
           <Input
             allowClear
@@ -752,12 +944,41 @@ export function ProjectDetailPage() {
           Search
         </Button>
       </Popover>
-      <Button size="small" type="default" disabled title="Coming soon — filter tasks in the current list">
-        Filter
-      </Button>
-      <Button size="small" type="default" disabled title="Coming soon — bulk actions and export">
-        More
-      </Button>
+      <Tooltip title="Coming soon — filter tasks in the current list">
+        <span className="ant4-project-detail-control__tooltip-wrap">
+          <Button
+            size="small"
+            type="default"
+            className="ant4-project-detail-control__filter-soon"
+            aria-disabled
+            aria-label="Filter tasks (coming soon)"
+            onClick={() => message.info('Filter is coming soon.')}
+          >
+            Filter
+          </Button>
+        </span>
+      </Tooltip>
+      <Dropdown
+        overlay={
+          <Menu>
+            <Menu.Item key="batch" disabled>
+              Batch edit selected tasks
+            </Menu.Item>
+            <Menu.Item key="import" disabled>
+              Import tasks
+            </Menu.Item>
+            <Menu.Item key="export" disabled>
+              Export tasks
+            </Menu.Item>
+          </Menu>
+        }
+        trigger={['click']}
+        getPopupContainer={getProjectDetailPopupContainer}
+      >
+        <Button size="small" type="default" aria-label="More task actions">
+          More
+        </Button>
+      </Dropdown>
     </div>
   ) : null;
 
@@ -819,6 +1040,8 @@ export function ProjectDetailPage() {
             options={participantOptions}
             onChange={(v) => void savePrimaryResponsible((v as string | undefined) ?? null)}
             disabled={participantOptions.length === 0}
+            getPopupContainer={getProjectDetailPopupContainer}
+            listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
           />
         </Space>
       </section>
@@ -865,7 +1088,7 @@ export function ProjectDetailPage() {
   );
 
   const detailTabs = (
-    <Tabs activeKey={detailTab} onChange={(k) => setDetailTab(k as ProjectDetailTab)}>
+    <Tabs activeKey={detailTab} onChange={(k) => setDetailTabSynced(k as ProjectDetailTab)}>
         <TabPane tab="Overview" key="overview">
           <div className="ant4-project-detail-overview-tab">
             {projectSummary ? (
@@ -886,6 +1109,7 @@ export function ProjectDetailPage() {
             ) : (
               <>
                 <Input
+                  ref={quickTaskInputRef}
                   className="ant4-project-tasklist-quick"
                   placeholder={PROJECT_TASK_QUICK_PLACEHOLDER}
                   value={quickHeadline}
@@ -920,13 +1144,19 @@ export function ProjectDetailPage() {
                       >
                         <div className="ant4-project-tasklist-row-index">{idx + 1}</div>
                         <div className="ant4-project-tasklist-row-main">
-                          <Button
-                            type="link"
-                            className="ant4-project-tasklist-row-title"
-                            onClick={() => openTask(t.id)}
-                          >
-                            {t.headline}
-                          </Button>
+                          <Tooltip title={t.headline}>
+                            <Button
+                              type="link"
+                              className="ant4-project-tasklist-row-title"
+                              onMouseDown={(e) => {
+                                if (e.button !== 0) return;
+                                blurQuickTaskInput();
+                              }}
+                              onClick={(e) => openTaskFromTitleClick(e, t.id)}
+                            >
+                              {t.headline}
+                            </Button>
+                          </Tooltip>
                           <div className="ant4-project-tasklist-row-meta">
                             {t.workflow_state_id ? (
                               <span className="ant4-project-tasklist-tag ant4-project-tasklist-tag--state">
@@ -950,19 +1180,30 @@ export function ProjectDetailPage() {
                           {formatDueCell(t.due_on)}
                         </div>
                         <div className="ant4-project-tasklist-row-actions">
-                          <Button
-                            type="text"
-                            className="ant4-project-tasklist-row-trail"
-                            icon={<MoreOutlined />}
-                            disabled
-                            aria-hidden
-                          />
+                          <Dropdown
+                            overlay={taskRowMoreMenu}
+                            trigger={['click']}
+                            placement="bottomRight"
+                            getPopupContainer={getProjectDetailPopupContainer}
+                          >
+                            <Button
+                              type="text"
+                              className="ant4-project-tasklist-row-trail"
+                              icon={<MoreOutlined />}
+                              aria-label="More actions for this task"
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          </Dropdown>
                           <Button
                             type="text"
                             className="ant4-project-tasklist-row-trail"
                             icon={<CaretRightOutlined />}
                             aria-label="Open task"
-                            onClick={() => openTask(t.id)}
+                            onMouseDown={(e) => {
+                              if (e.button !== 0) return;
+                              blurQuickTaskInput();
+                            }}
+                            onClick={(e) => openTaskFromTitleClick(e, t.id)}
                           />
                         </div>
                       </li>
@@ -1009,7 +1250,11 @@ export function ProjectDetailPage() {
                               block
                               type="default"
                               className="ant4-project-detail-kanban-item"
-                              onClick={() => openTask(t.id)}
+                              onMouseDown={(e) => {
+                                if (e.button !== 0) return;
+                                blurQuickTaskInput();
+                              }}
+                              onClick={(e) => openTaskFromTitleClick(e, t.id)}
                             >
                               {t.headline}
                             </Button>
@@ -1063,7 +1308,11 @@ export function ProjectDetailPage() {
                       >
                         Download
                       </Button>
-                      <Button size="small" danger onClick={() => void removeFileLink(f.id)}>
+                      <Button
+                        size="small"
+                        danger
+                        onClick={() => confirmRemoveFile(f.id, f.filename)}
+                      >
                         Remove
                       </Button>
                     </Space>
@@ -1080,9 +1329,14 @@ export function ProjectDetailPage() {
             ) : (
               <Tree
                 className="ant4-project-detail-mind-tree"
+                showLine
                 defaultExpandAll
                 treeData={mindTreeData}
-                onSelect={(keys) => keys[0] && openTask(String(keys[0]))}
+                onSelect={(keys) => {
+                  if (!keys[0]) return;
+                  blurQuickTaskInput();
+                  openTaskFromProject(String(keys[0]));
+                }}
               />
             )}
           </Card>
@@ -1102,6 +1356,7 @@ export function ProjectDetailPage() {
             {projectSummary ? <p className="pc40-page-head__summary">{projectSummary}</p> : null}
           </div>
           <Button
+            type="default"
             size="small"
             className="ant4-project-detail-settings-btn"
             aria-label="Project settings"
@@ -1117,55 +1372,88 @@ export function ProjectDetailPage() {
 
       {projectTaskControlBar}
 
-      <div className="ant4-project-detail-subnav">
-        <button type="button" className="ant4-project-detail-subnav__item ant4-disabled">
+      <div className="ant4-project-detail-subnav ant4-project-detail-subnav--scroll" role="tablist" aria-label="Project views">
+        <button
+          type="button"
+          className="ant4-project-detail-subnav__item ant4-disabled"
+          disabled
+          title="Coming soon — WBS map"
+        >
           WBS map
         </button>
-        <button type="button" className="ant4-project-detail-subnav__item ant4-disabled">
+        <button
+          type="button"
+          className="ant4-project-detail-subnav__item ant4-disabled"
+          disabled
+          title="Coming soon — Gantt"
+        >
           Gantt
         </button>
-        <button type="button" className="ant4-project-detail-subnav__item ant4-disabled">
+        <button
+          type="button"
+          className="ant4-project-detail-subnav__item ant4-disabled"
+          disabled
+          title="Coming soon — Process map"
+        >
           Process map
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={detailTab === 'table'}
+          aria-current={detailTab === 'table' ? 'page' : undefined}
           className={`ant4-project-detail-subnav__item${detailTab === 'table' ? ' is-active' : ''}`}
-          onClick={() => setDetailTab('table')}
+          onClick={() => setDetailTabSynced('table')}
         >
           Table
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={detailTab === 'board'}
+          aria-current={detailTab === 'board' ? 'page' : undefined}
           className={`ant4-project-detail-subnav__item${detailTab === 'board' ? ' is-active' : ''}`}
-          onClick={() => setDetailTab('board')}
+          onClick={() => setDetailTabSynced('board')}
         >
           Kanban
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={detailTab === 'list'}
+          aria-current={detailTab === 'list' ? 'page' : undefined}
           className={`ant4-project-detail-subnav__item${detailTab === 'list' ? ' is-active' : ''}`}
-          onClick={() => setDetailTab('list')}
+          onClick={() => setDetailTabSynced('list')}
         >
           Task list
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={detailTab === 'overview'}
+          aria-current={detailTab === 'overview' ? 'page' : undefined}
           className={`ant4-project-detail-subnav__item${detailTab === 'overview' ? ' is-active' : ''}`}
-          onClick={() => setDetailTab('overview')}
+          onClick={() => setDetailTabSynced('overview')}
         >
           Overview
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={detailTab === 'mind'}
+          aria-current={detailTab === 'mind' ? 'page' : undefined}
           className={`ant4-project-detail-subnav__item${detailTab === 'mind' ? ' is-active' : ''}`}
-          onClick={() => setDetailTab('mind')}
+          onClick={() => setDetailTabSynced('mind')}
         >
           Mind map
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={detailTab === 'files'}
+          aria-current={detailTab === 'files' ? 'page' : undefined}
           className={`ant4-project-detail-subnav__item${detailTab === 'files' ? ' is-active' : ''}`}
-          onClick={() => setDetailTab('files')}
+          onClick={() => setDetailTabSynced('files')}
         >
           Files
         </button>
@@ -1176,11 +1464,15 @@ export function ProjectDetailPage() {
           {taskSidebar}
           <div className="ant4-project-details-task-right">
             {taskToolbar}
-            <div className="ant4-project-details-task-right-content">{detailTabs}</div>
+            <div ref={taskRightContentRef} className="ant4-project-details-task-right-content">
+              {detailTabs}
+            </div>
           </div>
         </div>
       ) : (
-        <div className="ant4-project-details-standalone-tabs">{detailTabs}</div>
+        <div ref={standaloneTabsRef} className="ant4-project-details-standalone-tabs">
+          {detailTabs}
+        </div>
       )}
 
       {detailTab !== 'overview' ? overviewSections : null}
@@ -1191,6 +1483,8 @@ export function ProjectDetailPage() {
         onOk={() => void saveProjectSettings()}
         onCancel={() => setSettingsOpen(false)}
         destroyOnClose
+        keyboard
+        maskClosable
       >
         <Form form={settingsForm} layout="vertical" className="mt-2">
           <Form.Item name="title" label="Title" rules={[{ required: true, message: 'Required' }]}>
@@ -1212,10 +1506,18 @@ export function ProjectDetailPage() {
         onOk={onAddParticipant}
         confirmLoading={adding}
         destroyOnClose
+        keyboard
+        maskClosable
       >
         <Form form={addForm} layout="vertical" className="mt-2">
           <Form.Item name="userId" label="Workspace member" rules={[{ required: true, message: 'Required' }]}>
-            <Select placeholder="Select user" options={addOptions} showSearch optionFilterProp="label" />
+            <Select
+              placeholder="Select user"
+              options={addOptions}
+              showSearch
+              optionFilterProp="label"
+              listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
+            />
           </Form.Item>
         </Form>
       </Modal>
@@ -1231,13 +1533,15 @@ export function ProjectDetailPage() {
         confirmLoading={taskCreating}
         destroyOnClose
         width={560}
+        keyboard
+        maskClosable
       >
         <Form form={taskForm} layout="vertical" className="mt-2">
           <Form.Item name="headline" label="Title" rules={[{ required: true, message: 'Required' }]}>
             <Input placeholder="Task title" maxLength={500} />
           </Form.Item>
           <Form.Item name="listId" label="List" rules={[{ required: true, message: 'Required' }]}>
-            <Select options={listOptions} />
+            <Select options={listOptions} listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT} />
           </Form.Item>
           <Form.Item name="parentTaskId" label="Parent task (optional)">
             <Select
@@ -1245,6 +1549,7 @@ export function ProjectDetailPage() {
               showSearch
               optionFilterProp="label"
               placeholder="Top level"
+              listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
               options={filteredTasks.map((t) => ({
                 value: t.id,
                 label: t.headline,
@@ -1252,10 +1557,24 @@ export function ProjectDetailPage() {
             />
           </Form.Item>
           <Form.Item name="assigneeUserId" label="Executor (assignee)">
-            <Select allowClear placeholder="Optional" options={participantOptions} showSearch optionFilterProp="label" />
+            <Select
+              allowClear
+              placeholder="Optional"
+              options={participantOptions}
+              showSearch
+              optionFilterProp="label"
+              listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
+            />
           </Form.Item>
           <Form.Item name="confirmerUserId" label="Reviewer (confirmer)">
-            <Select allowClear placeholder="Optional" options={participantOptions} showSearch optionFilterProp="label" />
+            <Select
+              allowClear
+              placeholder="Optional"
+              options={participantOptions}
+              showSearch
+              optionFilterProp="label"
+              listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
+            />
           </Form.Item>
           <Form.Item name="dueOn" label="Due date (optional)">
             <Input type="date" />

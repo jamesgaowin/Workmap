@@ -726,3 +726,197 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/pages/ProjectDetailPage.tsx`；`saas-pc4-project-port.scss`、`saas-pc4-project-detail-task-shell.scss`；`docs/PRD.md` 变更记录。
 
 ---
+
+### 2026-04-16（A 方案进度感受：是否必须逐页截图）
+
+**用户原意 / 摘录**  
+- 「现在 A 方案你做得太慢太不到位。是需要细致到一个页面一个页面具体截图要求么？」
+
+**Assistant（实现后 / 结论）**  
+- **不必**每页一张图，但 A 方案要有 **可验收参照**（全屏/局部截图、或 legacy 路径 + 3～10 条硬指标、或 v2 与期望差异圈图），否则只能「猜对齐」易显慢、不到位。  
+- 建议 **按页锁定交付**：每页列出本轮必对齐项，做完自检再扩下一页；优先攻坚页（如项目详情 Task list）可一轮收敛。  
+- **无代码变更**；本条目为流程约定说明。
+
+---
+
+### 2026-04-16（项目详情页：按模块拆分的上百条复刻清单）
+
+**用户原意 / 摘录**  
+- 「让你列上百个 todo 的时候要有条理，按每个页面具体复刻来拆；就项目详情页内 UI/交互排 todo，上百项；不要东一下西一下，每页半吊子。」
+
+**Assistant（实现后）**  
+- 新增 **`docs/PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md`**：**152** 条可勾选 **`PD-xxx`** 项，按 **PD-0 参照验收 → PD-7 壳与导航 → PD-8 List 单列收齐 → PD-9～PD-13 各 Tab → PD-14～PD-20 数据/模态/a11y → PD-21～PD-25 回归与交接** 排序；要求 **每 PR 聚焦一节**、避免半吊子跨跳。  
+- **无业务代码变更**。
+
+---
+
+### 2026-04-16（按清单自动推进：URL view、滚动、a11y、More 菜单）
+
+**用户原意 / 摘录**  
+- 「可不可以不用我说一声，你自己就按清单顺序改代码？gogogo」
+
+**Assistant（实现前）**  
+- 从 **PD-0～PD-7、PD-8 局部、Mind、PD-22～PD-25** 中选取可独立落地的项：**`?view=`** 与 Tab 同步、切换 Tab 滚动复位、次级导航横向滚动与 **role="tab"** / **aria-current**、WBS/Gantt/Process **disabled + title**、**Filter** 禁用 + **Tooltip**、**More** **Dropdown** 占位菜单、列表标题 **Tooltip** + **ellipsis**、Mind **Tree showLine**、**PD-002/003** 写入 **`PROJECT-DETAIL-PC4-SCOPE.md`**、**README** 链到清单与 scope。
+
+**Assistant（实现后）**  
+- **`ProjectDetailPage`**：`useSearchParams`；**`detailTab`** 由 **`view`** 推导；**`setDetailTabSynced`** 更新 URL（默认 **Task list** 时 **删除** `view`）；**`taskRightContentRef` / `standaloneTabsRef`** 在 **`detailTab`/`projectId`** 变化时 **scrollTop=0**；顶行 **More** 为 **antd Dropdown+Menu**（条目 disabled）；**Filter** 外包 **Tooltip**；次级导航 **`--scroll`**、**`role="tablist"`**；**Mind** **`showLine`**。  
+- **样式**：**`saas-pc4-project-port.scss`**（subnav 横向滚动条、control tooltip 包裹、**back-link focus-visible**、**summary** 在 **`.ant4-project-detail`** 内 **max-width/line-height**、task title **ellipsis**）。  
+- **文档**：**`docs/PROJECT-DETAIL-PC4-SCOPE.md`**；**`apps/web/README.md`** 链到清单与 scope；清单中已勾 **PD-002/003/020/022/025/035/036/042～045/086/121/245/246/260**。  
+- **验证**：`npm run typecheck`、`npm run build -w @aimlink/web` 通过。
+
+**关联**  
+- `ProjectDetailPage.tsx`、`saas-pc4-project-port.scss`、`README.md`、`PROJECT-DETAIL-PC4-SCOPE.md`、`PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md`。
+
+---
+
+### 2026-04-16（按清单继续：PD-1～PD-23 大批收口）
+
+**用户原意 / 摘录**  
+- 「按清单继续」
+
+**Assistant（实现前）**  
+- 在 **不新增用户逐步口令** 的前提下，按 **`PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md`** 顺序补齐：访问失败分流、加载壳、页面宽度与标题字重、顶行响应式、表格标题 **Tooltip**、列表行 **More** 下拉占位、**Files Remove** 确认、**SCOPE** 中 **PD-001** 截图占位说明；并对照代码将 **PD-1～PD-20、PD-22～PD-23** 中已满足项在清单中勾为完成。
+
+**Assistant（实现后）**  
+- **`ProjectDetailPage`**：`notFoundKind`（**missing** vs **wrong_workspace**）+ 英文说明与 **`← Back to projects`**；加载态 **`ant4-project-detail--loading`** + **`Spin` tip** + **`aria-busy`**；**`taskRowMoreMenu`** + 列表行 **Dropdown**；**`confirmRemoveFile`**（**`Modal.confirm`**）；表格 **Task title** 列 **Tooltip** + **`ant4-project-detail-table-title-link`** 省略。  
+- **`saas-pc4-project-port.scss`**：详情 **`max-width: 1440px`** 居中；**h1** **font-weight 600**；**Project settings** 描边按钮；**control** 间距与 **≤640px** 纵向堆叠；**`--loading` / `--denied`**；表格标题链接省略。  
+- **`PROJECT-DETAIL-PC4-SCOPE.md`**：**Golden screenshots** 目录约定（**PD-001**）。  
+- **`PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md`**：大量 **`[x]`** 更新；**Summary** 增加 **Open** 示例列表（含 **PD-038** 等仍开放项）。  
+- **验证**：`npm run typecheck`、`npm run build -w @aimlink/web` 通过。
+
+**关联**  
+- `ProjectDetailPage.tsx`、`saas-pc4-project-port.scss`、`PROJECT-DETAIL-PC4-SCOPE.md`、`PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md`、`PROMPTS-LOG.md`、`PRD.md`。
+
+---
+
+### 2026-04-16（按清单继续：a11y / 错误文案 / 弹层与文档）
+
+**用户原意 / 摘录**  
+- 「按清单继续」
+
+**Assistant（实现前）**  
+- 对照 **`PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md`** 仍为 **`[ ]`** 的非 Future 项：优先 **PD-038、PD-171、PD-180～192、PD-200～202、PD-220～221、PD-230～231、PD-236**；在 **`ProjectDetailPage` / `TaskDrawerContext` / `TaskDetailDrawer` / SCSS / SCOPE** 落地，并更新清单勾选与 **PRD 变更记录**。
+
+**Assistant（实现后）**  
+- **`TaskDrawerContext`**：打开抽屉时记录 **`document.activeElement`**，**`openTask(null)`** 关闭后用 **`queueMicrotask` 恢复焦点**（**PD-171**）。  
+- **`ProjectDetailPage`**：**`toErrorMessage`** 统一 Supabase **`message.error`** 句式（**PD-180**）；顶行 **`role="toolbar"`**；**Filter** 改为可聚焦的 **coming soon** 按钮（**PD-038** Tab 链含 Filter）；**Select / Popover / Dropdown** 使用 **`getPopupContainer` → `.ant4-project-detail`**（**PD-236**）；三个 **Modal** 显式 **`keyboard` + `maskClosable`**（**PD-192**）。  
+- **`TaskDetailDrawer`**：错误 toast 走 **`toErrorMessage`**。  
+- **样式**：**`saas-pc4-project-port.scss`** — 详情根 **`isolation`**、弹层 **z-index 150**、Tabs **`min-width:0`**、Kanban **`max-width:100%`**、子导航与列表/表格标题 **`:focus-visible`**、任务列表标题链 **主色 + hover 下划线**、状态 tag **`--color-T20`**（**PD-190 / 191 / 202 / 230 / 231**）；**`saas-pc4-project-detail-task-shell.scss`** — **≤1023px** 任务壳 **纵向堆叠**（**PD-201**）。  
+- **`PROJECT-DETAIL-PC4-SCOPE.md`**：新增 **PD-200 / PD-181 / PD-201～202 / PD-220～221** 说明段落。  
+- **`PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md`**：上述项标为 **`[x]`**，更新 **Summary Open** 列表。  
+- **验证**：`npm run typecheck`、`npm run build -w @aimlink/web` 通过。
+
+**关联**  
+- `TaskDrawerContext.tsx`、`TaskDetailDrawer.tsx`、`ProjectDetailPage.tsx`、`saas-pc4-project-port.scss`、`saas-pc4-project-detail-task-shell.scss`、`PROJECT-DETAIL-PC4-SCOPE.md`、`PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md`、`PRD.md`。
+
+---
+
+### 2026-04-16（按清单继续：PD-238/239 与 RLS 手测文档）
+
+**用户原意 / 摘录**  
+- 「按清单继续」
+
+**Assistant（实现前）**  
+- 清单剩余非 **Future** 项：**PD-238、PD-239、PD-250～252、PD-261**；以 **`ProjectDetailPage`** 交互修正 + **`docs`** 交付为主，不扩大功能范围（参与者移除仍无 UI）。
+
+**Assistant（实现后）**  
+- **PD-238**：**`quickTaskInputRef`**；从列表标题 / 表格标题 / Kanban / **Caret** / **Mind Tree** 打开任务前 **`blur`** 快捷录入；标题类 **`onClick`** 对 **`e.detail >= 2`** 忽略第二次点击，避免双击与快捷行焦点叠加的误触。  
+- **PD-239**：常量 **`PROJECT_DETAIL_SELECT_LIST_HEIGHT = 240`**，顶行 **List**、**Project lead**、各 **Modal** 内 **Select** 均设 **`listHeight`**。  
+- **PD-250～252、PD-261**：新增 **`docs/PROJECT-DETAIL-RLS-MANUAL-TEST.md`**（双账号矩阵；**PD-252** 注明参与者移除 **N/A**）；**`PROJECT-DETAIL-PC4-SCOPE.md`** 补充 **PD-251** 签名 URL 说明、**PD-261** legacy↔v2 对照表并链到 RLS 文档；**`apps/web/README.md`** 链到 RLS 文档；清单勾选 **PD-238、239、250～252、261**，更新 **Summary**。  
+- **验证**：`npm run typecheck`、`npm run build -w @aimlink/web` 通过。
+
+**关联**  
+- `ProjectDetailPage.tsx`、`PROJECT-DETAIL-RLS-MANUAL-TEST.md`、`PROJECT-DETAIL-PC4-SCOPE.md`、`PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md`、`apps/web/README.md`、`PROMPTS-LOG.md`、`PRD.md`。
+
+---
+
+### 2026-04-16（按清单继续：`?task=` 深链与大列表性能）
+
+**用户原意 / 摘录**  
+- 「按你这个计划继续，一轮完成继续下一轮，一小时后再通知我」
+
+**Assistant（实现前）**  
+- 本轮先实现清单剩余项中的 **PD-172**（`?task=` 深链同步）与 **PD-183**（大列表可用性改进）；在 `ProjectDetailPage` 增加 URL↔Drawer 双向同步，并把任务树平铺算法从重复扫描改为单次建图 + DFS；同步更新 checklist/scope/PRD 记录。
+
+**Assistant（实现后）**  
+- **PD-172**：`ProjectDetailPage` 读取 `?task=`，页面可用时自动打开抽屉；抽屉关闭会清理 `task` 参数；页面内打开任务时同步写入 `task`。  
+- **PD-183**：`listViewRows` 由 `filter` 多次扫描改为 `childrenMap` 单次聚合后 DFS，降低大任务量时的构建成本。  
+- **文档**：`PROJECT-DETAIL-PC4-SCOPE.md` 增加 `?task=` 约定与大列表策略；`PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md` 勾选 **PD-172/PD-183** 并收紧 Open 示例。  
+- **验证**：`npm run typecheck`、`npm run build -w @aimlink/web` 通过。
+
+**关联**  
+- `ProjectDetailPage.tsx`、`PROJECT-DETAIL-PC4-SCOPE.md`、`PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md`、`PROMPTS-LOG.md`、`PRD.md`。
+
+---
+
+### 2026-04-16（按清单继续：Future 项标记为 N/A v2）
+
+**用户原意 / 摘录**  
+- 「按你这个计划继续，一轮完成继续下一轮」
+
+**Assistant（实现前）**  
+- 在已完成可实现项后，继续做一轮清单治理：将当前阶段明确不做的 Future 行统一标注为 **N/A v2 current phase**，并与 `PROJECT-DETAIL-PC4-SCOPE.md` 的 out-of-scope 规则对齐，避免误判为“遗漏实现”。
+
+**Assistant（实现后）**  
+- `PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md`：将 **PD-056/057/058、094/095/096、107、117、124、136、146、163** 的描述统一改为 **`(Future, N/A v2 current phase)`**。  
+- `PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md`：Summary Open 示例改为 **N/A v2 current phase rows**。  
+- `PROJECT-DETAIL-PC4-SCOPE.md`：补充说明“带该标记的行不阻塞本阶段发布”。  
+
+**关联**  
+- `PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md`、`PROJECT-DETAIL-PC4-SCOPE.md`、`PROMPTS-LOG.md`、`PRD.md`。
+
+---
+
+### 2026-04-16（按清单继续：PD-001 资产目录落地）
+
+**用户原意 / 摘录**  
+- 「在继续么？才几分钟你又停了～」
+
+**Assistant（实现前）**  
+- 继续按节奏推进，不停在说明层；本轮先把 **PD-001** 从“口头约定”变成可执行资产：创建截图目录、命名约束、拍摄规范与记录模板，并回链到 scope。
+
+**Assistant（实现后）**  
+- 新增 `docs/assets/project-detail/README.md`：基线文件名、1280×800 采集规则、更新约束。  
+- 新增 `docs/assets/project-detail/capture-notes.md`：每次刷新基线的结构化记录模板。  
+- 更新 `PROJECT-DETAIL-PC4-SCOPE.md`：将 PD-001 段落改为“目录已跟踪”，并链接 runbook 与 notes。  
+
+**关联**  
+- `docs/assets/project-detail/README.md`、`docs/assets/project-detail/capture-notes.md`、`PROJECT-DETAIL-PC4-SCOPE.md`、`PROMPTS-LOG.md`、`PRD.md`。
+
+---
+
+### 2026-04-16（gogogo：PD-001 占位截图入库）
+
+**用户原意 / 摘录**  
+- 「gogogo」
+
+**Assistant（实现前）**  
+- 按上一轮承诺：在 **`docs/assets/project-detail/`** 落地 **6 个规范文件名**的 **1280×800** 占位 PNG，便于 PR/评审直接替换为真实基线，不阻塞流程。
+
+**Assistant（实现后）**  
+- 使用 **Pillow** 生成 **`task-list.png` / `table.png` / `kanban.png` / `mind.png` / `files.png` / `overview.png`**（英文标签 + 替换说明）。  
+- 更新 **`docs/assets/project-detail/README.md`**、**`capture-notes.md`** 首条占位记录；**`PROJECT-DETAIL-PC4-SCOPE.md`** 标明当前为占位图、可替换。  
+- **验证**：占位文件已写入目录（二进制）；文档可读。
+
+**关联**  
+- `docs/assets/project-detail/*.png`、`docs/assets/project-detail/README.md`、`docs/assets/project-detail/capture-notes.md`、`PROJECT-DETAIL-PC4-SCOPE.md`、`PROMPTS-LOG.md`、`PRD.md`。
+
+---
+
+### 2026-04-16（gogogo：真实截图替换清单）
+
+**用户原意 / 摘录**  
+- 「gogogo」
+
+**Assistant（实现前）**  
+- 继续把 PD-001 的交付从“有占位图”推进到“可稳定替换”：补一份逐 tab、逐参数的替换操作清单，减少团队执行偏差。
+
+**Assistant（实现后）**  
+- 新增 `docs/assets/project-detail/replacement-checklist.md`：包含浏览器参数、数据前置、6 张图逐项采集步骤、notes 更新与提交前复核。  
+- `docs/assets/project-detail/README.md` 增加到该清单的链接。  
+- `PROJECT-DETAIL-PC4-SCOPE.md` 的 PD-001 runbook 增加该清单引用。  
+
+**关联**  
+- `docs/assets/project-detail/replacement-checklist.md`、`docs/assets/project-detail/README.md`、`PROJECT-DETAIL-PC4-SCOPE.md`、`PROMPTS-LOG.md`、`PRD.md`。
+
+---

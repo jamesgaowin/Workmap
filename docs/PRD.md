@@ -92,6 +92,16 @@
 | 2026-04-16 | **REQ-WEB-UI-001** 延续：**项目详情**任务区对照 **`project.details/taskAndFile`** — 左栏 **Task lists**（All tasks + 各 list **完成/总数**）、右栏 **搜索 + New task + Filter/More 占位**；**Task list** 行 **~76px**、表头与 **Responsible/Confirmer/Due** 列网格对齐；次级导航顺序与文案 **Task list / Mind map**；**`saas-pc4-project-detail-task-shell.scss`** | `PROMPTS-LOG.md` 2026-04-16（项目详情任务列表） |
 | 2026-04-16 | **REQ-WEB-UI-001** 延续：**项目详情** — **Task list** 顶行 **快捷录入**（legacy 风格英文占位、Enter 创建）；工具条 **第二行** Sort / No grouping / 当前视图标签 / Save view（占位）；**Kanban** **272px** 列横向滚动 + 列内 **No tasks** | `PROMPTS-LOG.md` 2026-04-16（项目详情任务区：快捷行 + 操作条 + Kanban） |
 | 2026-04-16 | **REQ-WEB-UI-001** 延续：**项目详情** — **List:** 顶行（下拉 **All lists**、**New task**、**Search** Popover、Filter/More 占位）在 **次级导航之上**；导航顺序 **WBS / Gantt / Process map / Table / Kanban / Task list / Overview / Mind map / Files**；**Overview** Tab（摘要 + lead + participants）；列表/表格列名 **Task title / Executor / Reviewer / Deadline** | `PROMPTS-LOG.md` 2026-04-16（项目详情页与截图对齐） |
+| 2026-04-16 | **REQ-WEB-UI-001** 执行方式：**项目详情** PC4 对照拆分为 **`docs/PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md`**（**152** 条 `PD-xxx`，按模块顺序实施，避免跨页半吊子） | `PROMPTS-LOG.md` 2026-04-16（项目详情复刻清单） |
+| 2026-04-16 | **REQ-WEB-UI-001** 延续：**项目详情** **`?view=`** 与 Tab 同步；切换 Tab 主内容区滚动复位；次级导航横向滚动 + **tab** 语义；**More** 下拉占位；**`docs/PROJECT-DETAIL-PC4-SCOPE.md`** | `PROMPTS-LOG.md` 2026-04-16（按清单自动推进） |
+| 2026-04-16 | **REQ-WEB-UI-001** 延续：**项目详情** 清单项批量收口 — **notFound** 分 **missing / wrong_workspace**、加载壳、**max-width** 与标题字重、顶行窄屏、列表 **More** 与表格标题 **Tooltip**、**Remove file** 确认、**`PARITY-CHECKLIST`/`SCOPE`** 更新 | `PROMPTS-LOG.md` 2026-04-16（按清单继续） |
+| 2026-04-16 | **REQ-WEB-UI-001** 延续：**项目详情**实现 **`?task=` 深链同步**（URL 与任务抽屉双向更新，关闭清理参数）与大任务量列表基线优化（单次 parent→children 建图 + DFS）；`SCOPE` 补充 URL 与性能说明，清单勾选 **PD-172/PD-183** | `PROMPTS-LOG.md` 2026-04-16（`?task=` 深链与大列表性能） |
+| 2026-04-16 | **REQ-WEB-UI-001** 阶段治理：将当前不在发布范围的 Future 条目统一标注 **`N/A v2 current phase`**（PD-056/057/058、094/095/096、107、117、124、136、146、163），并在 `SCOPE` 明确不阻塞本阶段发布 | `PROMPTS-LOG.md` 2026-04-16（Future 项标记 N/A） |
+| 2026-04-16 | **REQ-WEB-UI-001** 基线资产化：落地 `docs/assets/project-detail/`（截图命名规范、采集规则、capture notes 模板），并在 `SCOPE` 的 PD-001 段落回链运行说明 | `PROMPTS-LOG.md` 2026-04-16（PD-001 资产目录落地） |
+| 2026-04-16 | **REQ-WEB-UI-001** 基线占位图：在 `docs/assets/project-detail/` 入库 **6×1280×800** 英文占位 PNG（可覆盖为真实截图），并更新 README/notes/SCOPE 说明 | `PROMPTS-LOG.md` 2026-04-16（gogogo：PD-001 占位截图） |
+| 2026-04-16 | **REQ-WEB-UI-001** 基线替换执行：新增 `docs/assets/project-detail/replacement-checklist.md`（浏览器参数、数据前置、6 视图采集步骤、提交前复核），并回链到 README 与 SCOPE | `PROMPTS-LOG.md` 2026-04-16（gogogo：真实截图替换清单） |
+| 2026-04-16 | **REQ-WEB-UI-001** 延续：**项目详情** — 抽屉关闭**焦点归还**（**`TaskDrawerContext`**）、**Supabase 错误 toast** 统一 **`toErrorMessage`**、顶行 **Tab 顺序**（Filter 可聚焦占位）、**Popover/Dropdown** 挂载详情根 + **z-index** 分层、**Modal** **`keyboard`**、**`:focus-visible`** / 列表标题主色链接、**窄屏任务壳堆叠**、**SCOPE** 补充滚动/重试/截图基线 | `PROMPTS-LOG.md` 2026-04-16（按清单继续：a11y 与文档） |
+| 2026-04-16 | **REQ-WEB-UI-001** 延续：**项目详情** — **PD-238**（快捷录入 **ref**、打开任务前 **blur**、标题双击忽略第二次 **`openTask`**）、**PD-239**（**`listHeight`** 统一）；**`PROJECT-DETAIL-RLS-MANUAL-TEST.md`** + **SCOPE**（**PD-251/261**）+ **README** 链；清单 **PD-250～252** 以手测矩阵与当前 **Remove file** 行为交付 | `PROMPTS-LOG.md` 2026-04-16（PD-238/239 与 RLS 文档） |
 
 ---
 

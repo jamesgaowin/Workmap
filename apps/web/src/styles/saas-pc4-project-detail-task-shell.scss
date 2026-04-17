@@ -203,3 +203,17 @@
 .ant4-pc .ant4-project-details-standalone-tabs .ant-tabs-content {
   padding-top: 0;
 }
+
+/* PD-201: narrow viewports — stack list rail above content (padding matches pc40-page @1023px). */
+@media (max-width: 1023px) {
+  .ant4-pc .ant4-project-details-task-container {
+    flex-direction: column;
+  }
+
+  .ant4-pc .ant4-project-details-task-left {
+    width: 100%;
+    flex: 0 0 auto;
+    max-height: min(240px, 40vh);
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.08);
+  }
+}

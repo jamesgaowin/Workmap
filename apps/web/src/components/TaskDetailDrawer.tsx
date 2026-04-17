@@ -57,7 +57,7 @@ export function TaskDetailDrawer() {
         .eq('id', openTaskId)
         .maybeSingle();
       if (te || !t) {
-        message.error(te?.message ?? 'Task not found.');
+        message.error(toErrorMessage(te, 'Task not found.'));
         openTask(null);
         return;
       }
@@ -109,7 +109,7 @@ export function TaskDetailDrawer() {
     if (!openTaskId || !task) return;
     const { error } = await supabase.from('work_tasks').update(patch).eq('id', openTaskId);
     if (error) {
-      message.error(error.message);
+      message.error(toErrorMessage(error, 'Could not save task.'));
       return;
     }
     message.success('Saved.');
