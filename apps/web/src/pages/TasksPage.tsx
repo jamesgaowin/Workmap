@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type Key } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Select, Spin, Table, Typography, message } from 'antd';
-import { TaskCreateCenterModal } from '@/components/pc40/TaskCreateCenterModal';
-import { TaskOperateBlock, type TaskCenterViewMode } from '@/components/pc40/TaskOperateBlock';
-import { TasksLeftRail, type TasksMenuKey } from '@/components/pc40/TasksLeftRail';
+import { TaskCreateCenterModal } from '@/components/app-chrome/TaskCreateCenterModal';
+import { TaskOperateBlock, type TaskCenterViewMode } from '@/components/app-chrome/TaskOperateBlock';
+import { TasksLeftRail, type TasksMenuKey } from '@/components/app-chrome/TasksLeftRail';
 import { useTaskDrawer } from '@/context/TaskDrawerContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { DATE_BUCKET_LABEL, DATE_BUCKET_ORDER, bucketForDueOn } from '@/lib/date-buckets';

@@ -11,7 +11,7 @@ import {
 } from '@ant-design/icons';
 
 /**
- * Static left rail matching saas-pc4.0 `pages/project/index.jsx` (LeftDrawer + SideMenu + Archived row).
+ * Static left rail matching the archived Aim.link desktop app `pages/project/index.jsx` (LeftDrawer + SideMenu + Archived row).
  * Collapse control: `left.drawer/index.scss` (`.ant4-drawer-collapse`).
  * Sidebar rows: `components/common/side.menu/index.scss`.
  */

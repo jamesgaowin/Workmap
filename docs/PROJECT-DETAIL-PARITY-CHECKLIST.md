@@ -1,7 +1,7 @@
-# Project detail page — PC4.0 UI / interaction parity checklist
+# Project detail page — desktop web shell UI / interaction parity checklist
 
-> **Scope**: Single page — `apps/web` **Project detail** (`ProjectDetailPage.tsx` + related styles), aligned to **`saas-pc4.0/src/pages/project.details`** and **`taskAndFile`** (plus tab siblings: overview, mind, files).  
-> **How to use**: Work **in section order** (PD-1 → PD-2 → …). Do not skip to “random polish” across sections. Check off `[x]` when **visually and behaviorally** matches the agreed legacy reference (screenshot or local pc4 build).  
+> **Scope**: Single page — `apps/web` **Project detail** (`ProjectDetailPage.tsx` + related styles), aligned to the legacy Aim.link desktop **`project.details`** / **`taskAndFile`** tree (plus tab siblings: overview, mind, files).  
+> **How to use**: Work **in section order** (PD-1 → PD-2 → …). Do not skip to “random polish” across sections. Check off `[x]` when **visually and behaviorally** matches the agreed legacy reference (screenshot or local desktop web build).  
 > **IDs**: `PD-xxx` = Project Detail item; stable for PR / commits.
 
 ---
@@ -9,7 +9,7 @@
 ## PD-0 — Reference & acceptance (once per release)
 
 - [x] **PD-001** Locked reference: legacy URL or branch + **one golden screenshot** per major sub-view (Task list / Table / Kanban / Mind / Files / Overview).
-- [x] **PD-002** Token source documented: `saas-pc4-theme-scope.scss` + which `ant4-project-details-*` / `ant4-project-detail-*` classes are authoritative.
+- [x] **PD-002** Token source documented: `aimlink-web-theme-scope.scss` + which `ant4-project-details-*` / `ant4-project-detail-*` classes are authoritative.
 - [x] **PD-003** “Out of scope for this phase” list agreed (e.g. Gantt live, WBS editor, DingTalk, real-time websocket).
 - [x] **PD-004** English copy: all user-visible strings English; match legacy **en-US** where cited.
 
@@ -17,8 +17,8 @@
 
 ## PD-1 — Route, shell, and page frame
 
-- [x] **PD-010** Route `/app/projects/:projectId` loads detail without layout break inside `ant4-pc` / `pc40-page`.
-- [x] **PD-011** Page root class `ant4-project-detail` applied; padding / max-width matches pc4 content rhythm.
+- [x] **PD-010** Route `/app/projects/:projectId` loads detail without layout break inside `ant4-pc` / `aimlink-web-page`.
+- [x] **PD-011** Page root class `ant4-project-detail` applied; padding / max-width matches desktop web content rhythm.
 - [x] **PD-012** Wrong workspace / denied project: message + **not found** path matches product pattern (no blank screen).
 - [x] **PD-013** Initial load: centered **Spinner**; no flash of empty task UI before data.
 
@@ -26,8 +26,8 @@
 
 ## PD-2 — Page header (back, title, summary, settings)
 
-- [x] **PD-020** **← Projects** link: style `pc40-page-head__back` / `ant4-project-detail-back-link` parity (color, hover, focus).
-- [x] **PD-021** Project **title** typography: size, weight, line-height vs pc4 header.
+- [x] **PD-020** **← Projects** link: style `aimlink-web-page-head__back` / `ant4-project-detail-back-link` parity (color, hover, focus).
+- [x] **PD-021** Project **title** typography: size, weight, line-height vs desktop web header.
 - [x] **PD-022** **Summary** under title: spacing, secondary color, truncation/wrap rules.
 - [x] **PD-023** **Project settings** button: size, outline vs legacy **Setting** entry; opens modal with title + summary fields.
 - [x] **PD-024** Settings modal: validation, success/error toast, refresh title/summary on save.
@@ -44,7 +44,7 @@
 - [x] **PD-034** **Search**: trigger is **button** opening popover/dropdown; input clears; filters **current list scope** + current tab data.
 - [x] **PD-035** **Filter** button: visual default/outlined; disabled + tooltip “coming soon” OR real filter panel when implemented.
 - [x] **PD-036** **More** button: disabled + tooltip OR dropdown (import/export/batch) when implemented.
-- [x] **PD-037** Row **border-bottom**, vertical padding, gap between controls vs pc4 `right-top`.
+- [x] **PD-037** Row **border-bottom**, vertical padding, gap between controls vs desktop web `right-top`.
 - [x] **PD-038** Keyboard: Tab order through List → New task → Search → Filter → More.
 - [x] **PD-039** Responsive wrap: controls wrap without overlapping (narrow width).
 
@@ -223,7 +223,7 @@
 ## PD-19 — Responsive & scroll
 
 - [x] **PD-200** Main content area scroll; header/control row sticky optional (document).
-- [x] **PD-201** `<1024px` page padding per `pc40-app` rules; task shell stacks or scrolls horizontally.
+- [x] **PD-201** `<1024px` page padding per `desktop web shell-app` rules; task shell stacks or scrolls horizontally.
 - [x] **PD-202** Kanban horizontal scroll doesn’t collapse page width.
 
 ---

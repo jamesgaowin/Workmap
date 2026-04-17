@@ -1,0 +1,175 @@
+// Ported from legacy Aim.link desktop `theme.scss` — design tokens (scoped under `.ant4-pc`).
+// Baseline typography matches legacy `theme.scss`. On large viewports, `--aimlink-ui-scale` (default 1, max 1.25) approximates ~125% browser zoom at 100% zoom — see `login-new-shell.scss` (sign-in) for the same scale.
+
+/* 默认主题 - 基础 */
+.ant4-pc {
+  // 灰色系 - 文字等
+  --color-G0: #ffffff;
+  --color-G10: #f7f7f7;
+  --color-G20: #f0f0f0;
+  --color-G30: #e5e5e5;
+  --color-G40: #cccccc;
+  --color-G50: #999999;
+  --color-G60: #666666;
+  --color-G70: #333333;
+
+  // 蓝色系 - 背景、主题色
+  --color-B20: #e3edfd;
+  --color-B30: #c8d9ff;
+  --color-B40: #92b5ff;
+  --color-B45: #5D74D8;
+  --color-B50: #4983ff;
+  --color-B60: #3976f8;
+  --color-B70: #2B66F6;
+  --color-B80: #2253C5;
+  --color-B90: #0089ff;
+
+  // 功能色（失败、危险）
+  --color-R20: #feeaeb;
+  --color-R30: #fcc1c4;
+  --color-R40: #fa8389;
+  --color-R50: #f6313b;
+  --color-R60: #e1252f;
+  --color-R70: #c71c25;
+  --color-R80: #a2131a;
+
+  // 功能色（警告）
+  --color-O10: #ff943e;
+  --color-O20: #fef3e7;
+  --color-O30: #fddcb8;
+  --color-O40: #fcba73;
+  --color-O50: #fa8c15;
+  --color-O60: #ea800e;
+  --color-O70: #cd710d;
+  --color-O80: #b6650d;
+
+  // 其他颜色
+  --color-T10: #8ed540;
+  --color-T20: #16ad31;
+  --color-T30: #66b6f5;
+}
+
+.ant4-pc {
+  /* ~125% browser-zoom feel at 100% zoom on 1920×1080-class desktops (product tuning). */
+  --aimlink-ui-scale: 1;
+  @media (min-width: 1920px) and (min-height: 700px) {
+    --aimlink-ui-scale: 1.25;
+  }
+
+  --warn-color: var(--color-O50);
+  /* 字体大小 — legacy theme baseline × --aimlink-ui-scale */
+  --font-size-xs: calc(12px * var(--aimlink-ui-scale));
+  --font-size-sm: calc(14px * var(--aimlink-ui-scale));
+  --font-size-md: calc(16px * var(--aimlink-ui-scale));
+  --font-size-lg: calc(18px * var(--aimlink-ui-scale));
+  --font-size-xl: calc(20px * var(--aimlink-ui-scale));
+  --font-size-xxl: calc(24px * var(--aimlink-ui-scale));
+
+  /* 不同尺寸字体对应的行高 */
+  --line-height-s: calc(18px * var(--aimlink-ui-scale));
+  --line-height-xs: calc(20px * var(--aimlink-ui-scale));
+  --line-height-sm: calc(22px * var(--aimlink-ui-scale));
+  --line-height-md: calc(24px * var(--aimlink-ui-scale));
+  --line-height-lg: calc(26px * var(--aimlink-ui-scale));
+  --line-height-xl: calc(28px * var(--aimlink-ui-scale));
+  --line-height-xxl: calc(32px * var(--aimlink-ui-scale));
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+
+  /* 文本颜色 */
+  --text-color: var(--color-G70);
+  --text-secondary-color: var(--color-G60);
+  --text-tertiary-color: var(--color-G50);
+  --placeholder-color: var(--color-G50);
+  --disabled-color: var(--color-G40);
+
+  /* 主题颜色 */
+  --primary-color: var(--color-B80);
+  --primary-color-hover: #4574d1;
+  --logo-color: var(--color-O10);
+
+  /* 按钮相关 */
+  --button-color: var(--color-B80);
+  --button-color-hover: var(--color-B70);
+
+  /* 线条相关 */
+  --border-color: var(--color-G30);
+  --border-color-dark: var(--color-G40);
+  --border-width: 1px;
+  --border-width-medium: 2px;
+  --border-width-semi-bold: 3px;
+  --border-width-bold: 4px;
+  --border-radius-sm: calc(2px * var(--aimlink-ui-scale));
+  --border-radius-md: calc(4px * var(--aimlink-ui-scale));
+  --border-radius-lg: calc(6px * var(--aimlink-ui-scale));
+  --border-radius-xl: calc(8px * var(--aimlink-ui-scale));
+
+  /* 内边距相关 */
+  --padding-xs: calc(2px * var(--aimlink-ui-scale));
+  --padding-xxs: calc(4px * var(--aimlink-ui-scale));
+  --padding-sm: calc(6px * var(--aimlink-ui-scale));
+  --padding-md: calc(8px * var(--aimlink-ui-scale));
+  --padding-lmd: calc(10px * var(--aimlink-ui-scale));
+  --padding-lg: calc(12px * var(--aimlink-ui-scale));
+  --padding-lgm: calc(14px * var(--aimlink-ui-scale));
+  --padding-xl: calc(16px * var(--aimlink-ui-scale));
+  --padding-xll: calc(20px * var(--aimlink-ui-scale));
+  --padding-xxl: calc(24px * var(--aimlink-ui-scale));
+
+  /* 外边距相关 */
+  --margin-xs: calc(2px * var(--aimlink-ui-scale));
+  --margin-xxs: calc(4px * var(--aimlink-ui-scale));
+  --margin-sm: calc(6px * var(--aimlink-ui-scale));
+  --margin-md: calc(8px * var(--aimlink-ui-scale));
+  --margin-lmd: calc(10px * var(--aimlink-ui-scale));
+  --margin-lg: calc(12px * var(--aimlink-ui-scale));
+  --margin-lgm: calc(14px * var(--aimlink-ui-scale));
+  --margin-xl: calc(16px * var(--aimlink-ui-scale));
+  --margin-xll: calc(20px * var(--aimlink-ui-scale));
+  --margin-xxl: calc(24px * var(--aimlink-ui-scale));
+
+  --gap-xs: calc(2px * var(--aimlink-ui-scale));
+  --gap-xxs: calc(4px * var(--aimlink-ui-scale));
+  --gap-sm: calc(6px * var(--aimlink-ui-scale));
+  --gap-md: calc(8px * var(--aimlink-ui-scale));
+  --gap-lmd: calc(10px * var(--aimlink-ui-scale));
+  --gap-lg: calc(12px * var(--aimlink-ui-scale));
+  --gap-lgm: calc(14px * var(--aimlink-ui-scale));
+  --gap-xl: calc(16px * var(--aimlink-ui-scale));
+  --gap-xll: calc(20px * var(--aimlink-ui-scale));
+  --gap-xxl: calc(24px * var(--aimlink-ui-scale));
+
+  --nav-bg: #1E2543;
+  --nav-shadow: 0px 1px 4px 0px rgba(0, 0, 0, 0.08), 0px 1px 2px 0px rgba(0, 0, 0, 0.15);
+
+  --float-shadow: 0px 1px 2px -2px rgba(0, 0, 0, 0.16), 0px 3px 6px -4px rgba(0, 0, 0, 0.12),
+    0px 6px 16px -8px rgba(0, 0, 0, 0.08);
+}
+
+.ant4-pc {
+  --color-qbrw: #2253C5;
+  --color-qbrw-opa: rgba(34, 83, 197, 0.15);
+  --color-wks: #88ad8e;
+  --color-wks-opa: rgba(136, 173, 142, 0.15);
+  --color-yzz: #cccccc;
+  --color-yzz-opa: rgba(12, 9, 9, 0.15);
+  --color-jxz: #39ae4e;
+  --color-jxz-opa: rgba(57, 174, 78, 0.15);
+  --color-dzp: #3a91e2;
+  --color-dzp-opa: rgba(58, 145, 226, 0.15);
+  --color-dqr: #5d74d8;
+  --color-dqr-opa: rgba(93, 116, 216, 0.15);
+  --color-ywc: #b5c5cd;
+  --color-ywc-opa: rgba(181, 197, 205, 0.15);
+  --color-jrjz: #fa8c15;
+  --color-jrjz-opa: rgba(250, 140, 21, 0.15);
+  --color-yyq: #df1f28;
+  --color-yyq-opa: rgba(246, 49, 59, 0.15);
+}
+
+.ant4-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

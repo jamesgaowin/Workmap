@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, List, Spin, Typography } from 'antd';
 import { supabase } from '@/lib/supabase';
+import { LEGACY_APP_DOCUMENT_TITLE } from '@/lib/document-meta';
 import { fetchUserWorkspaces, setDefaultWorkspace } from '@/lib/workspace-registry';
 
 const { Text } = Typography;
@@ -42,6 +43,12 @@ export function OrganizationPage() {
       cancelled = true;
     };
   }, [navigate]);
+
+  useEffect(() => {
+    if (!loading && userId) {
+      document.title = LEGACY_APP_DOCUMENT_TITLE;
+    }
+  }, [loading, userId]);
 
   const pick = async (id: string) => {
     if (!userId) return;

@@ -43,7 +43,7 @@ export function OnboardingPage() {
   };
 
   return (
-    <div className="pc40-page mx-auto max-w-2xl">
+    <div className="aimlink-web-page mx-auto max-w-2xl">
       <Title level={2}>Welcome to aim.link</Title>
       <Paragraph type="secondary">
         Quick tour of the modules you enabled for v2. All UI is in English.

@@ -1,15 +1,15 @@
-// Fill app shell column (flex parent: `.pc40-app-shell-main`).
+// Fill app shell column (flex parent: `.aimlink-web-app-shell-main`).
 .ant4-pc .ant4-project {
   flex: 1;
   min-height: 0;
 }
 
-// Ported from aim.link/saas-pc4.0 (structural parity for Web v2):
+// Ported from legacy Aim.link desktop Web tree (structural parity for Web v2):
 // - src/pages/project/index.scss  → .ant4-project
 // - src/pages/project/list.view/index.scss → .ant4-project-list (list + row; simplified)
 // - src/pages/project/operate.bar/index.jsx structure → .ant4-operator (header row only)
 //
-// Requires parent `.ant4-pc` for CSS variables (saas-pc4-theme-scope.scss).
+// Requires parent `.ant4-pc` for CSS variables (aimlink-web-theme-scope.scss).
 
 $color-G20: #f0f0f0;
 $prefix: ant4-project-list;
@@ -116,7 +116,7 @@ $prefix: ant4-project-list;
     line-height: 1;
 
     .anticon {
-      font-size: 14px;
+      font-size: var(--font-size-sm);
       color: var(--color-G0);
     }
 
@@ -154,7 +154,7 @@ $prefix: ant4-project-list;
   grid-template-columns: 1fr 190px 110px;
   gap: 8px;
   padding: 6px var(--padding-xxl);
-  font-size: 11px;
+  font-size: calc(var(--font-size-xs) - 1px);
   color: var(--text-tertiary-color);
   border-bottom: 1px solid var(--color-G20);
   background: var(--color-G10);
@@ -191,7 +191,7 @@ $prefix: ant4-project-list;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: calc(var(--font-size-xs) - 1px);
   font-weight: 600;
   color: var(--color-G0);
   background: linear-gradient(135deg, #46b8ff, #2f8bff);
@@ -237,7 +237,7 @@ $prefix: ant4-project-list;
   margin-left: var(--margin-md);
   margin-right: var(--margin-sm);
   color: var(--text-tertiary-color);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   flex-shrink: 0;
 }
 
@@ -256,11 +256,11 @@ $prefix: ant4-project-list;
   align-items: flex-end;
   gap: 1px;
   min-width: 48px;
-  font-size: 10px;
+  font-size: calc(var(--font-size-xs) - 2px);
   color: var(--text-tertiary-color);
 
   strong {
-    font-size: 11px;
+    font-size: calc(var(--font-size-xs) - 1px);
     color: var(--text-secondary-color);
     font-weight: 500;
   }
@@ -367,7 +367,7 @@ $prefix: ant4-project-list;
 }
 
 .ant4-project-card-item__title {
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   line-height: 20px;
   font-weight: 500;
   color: var(--color-G70);
@@ -375,14 +375,14 @@ $prefix: ant4-project-list;
 }
 
 .ant4-project-card-item__summary {
-  font-size: 11px;
+  font-size: calc(var(--font-size-xs) - 1px);
   line-height: 16px;
   color: var(--color-G60);
 }
 
 .ant4-project-card-item__time {
   margin-top: 4px;
-  font-size: 11px;
+  font-size: calc(var(--font-size-xs) - 1px);
   line-height: 14px;
   color: var(--color-G50);
 }
@@ -413,13 +413,13 @@ $prefix: ant4-project-list;
   padding: 12px 24px 24px;
   isolation: isolate;
 
-  .pc40-page-head {
+  .aimlink-web-page-head {
     margin-bottom: 10px;
   }
 
-  .pc40-page-head h1 {
+  .aimlink-web-page-head h1 {
     margin-top: 4px;
-    font-size: 30px;
+    font-size: calc(var(--font-size-xxl) + 6px);
     line-height: 1.25;
     font-weight: 600;
     letter-spacing: -0.01em;
@@ -429,7 +429,7 @@ $prefix: ant4-project-list;
   .ant4-project-detail-settings-btn.ant-btn {
     height: 28px;
     padding: 0 12px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     border: 1px solid var(--color-G30);
     background: var(--color-G0);
     color: var(--text-color);
@@ -441,7 +441,7 @@ $prefix: ant4-project-list;
     border-color: var(--primary-color);
   }
 
-  .pc40-page-head__summary {
+  .aimlink-web-page-head__summary {
     max-width: 72ch;
     margin-top: 6px;
     color: var(--text-secondary-color);
@@ -455,7 +455,7 @@ $prefix: ant4-project-list;
 
   .ant-tabs-tab {
     padding: 8px 2px 6px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 
   .ant-tabs-tab + .ant-tabs-tab {
@@ -521,7 +521,7 @@ $prefix: ant4-project-list;
   border: 0;
   background: transparent;
   padding: 8px 10px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-secondary-color);
   cursor: pointer;
   border-bottom: 2px solid transparent;
@@ -550,7 +550,7 @@ $prefix: ant4-project-list;
   .ant-select-selector,
   .ant-btn {
     height: 26px !important;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 
   .ant-btn-primary {
@@ -587,7 +587,7 @@ $prefix: ant4-project-list;
 
 .ant4-project-detail-control__list-label {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-secondary-color);
 }
 
@@ -598,12 +598,12 @@ $prefix: ant4-project-list;
 
 .ant4-project-detail-control__select.ant-select .ant-select-selector {
   height: 26px !important;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .ant4-project-detail-control .ant-btn {
   height: 26px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .ant4-project-detail-control .ant-btn-primary {
@@ -612,7 +612,7 @@ $prefix: ant4-project-list;
 
 .ant4-project-detail-control__search-popover-input {
   width: 260px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .ant4-project-detail-control__tooltip-wrap {
@@ -655,14 +655,14 @@ $prefix: ant4-project-list;
 .ant4-project-detail-overview-summary-label {
   display: block;
   margin-bottom: 6px;
-  font-size: 11px;
+  font-size: calc(var(--font-size-xs) - 1px);
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
 
 .ant4-project-detail-overview-summary-body {
   margin: 0;
-  font-size: 13px;
+  font-size: calc(var(--font-size-xs) + 1px);
   line-height: 1.5;
   color: var(--text-color);
 }
@@ -690,7 +690,7 @@ $prefix: ant4-project-list;
   height: 36px;
   margin: 0;
   padding: 6px 11px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 20px;
   border: none;
   border-radius: 0;
@@ -710,7 +710,7 @@ $prefix: ant4-project-list;
   gap: 8px;
   align-items: center;
   padding: 8px 10px;
-  font-size: 11px;
+  font-size: calc(var(--font-size-xs) - 1px);
   color: var(--text-tertiary-color);
   border-bottom: 1px solid var(--color-G30);
   background: var(--color-G10);
@@ -751,7 +751,7 @@ $prefix: ant4-project-list;
 .ant4-project-tasklist-row-index {
   text-align: right;
   padding-right: 4px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-tertiary-color);
 }
 
@@ -764,7 +764,7 @@ $prefix: ant4-project-list;
 }
 
 .ant4-project-tasklist-row-cell {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 18px;
   color: var(--text-secondary-color);
   align-self: center;
@@ -780,7 +780,7 @@ $prefix: ant4-project-list;
   padding: 0;
   height: auto;
   line-height: 18px;
-  font-size: 13px;
+  font-size: calc(var(--font-size-xs) + 1px);
   color: var(--primary-color);
   text-align: left;
   min-width: 0;
@@ -807,7 +807,7 @@ $prefix: ant4-project-list;
   align-items: center;
   gap: 8px;
   min-height: 16px;
-  font-size: 11px;
+  font-size: calc(var(--font-size-xs) - 1px);
   color: var(--text-secondary-color);
 }
 
@@ -817,7 +817,7 @@ $prefix: ant4-project-list;
   gap: 3px;
 
   .anticon {
-    font-size: 10px;
+    font-size: calc(var(--font-size-xs) - 2px);
     color: var(--text-tertiary-color);
   }
 }
@@ -828,7 +828,7 @@ $prefix: ant4-project-list;
   border-radius: 2px;
   padding: 0 6px;
   line-height: 16px;
-  font-size: 10px;
+  font-size: calc(var(--font-size-xs) - 2px);
 }
 
 .ant4-project-tasklist-tag--state {
@@ -858,14 +858,14 @@ $prefix: ant4-project-list;
 .ant4-project-detail-table {
   .ant-table-thead > tr > th {
     padding: 6px 10px;
-    font-size: 11px;
+    font-size: calc(var(--font-size-xs) - 1px);
     color: var(--text-tertiary-color);
     background: var(--color-G10);
   }
 
   .ant-table-tbody > tr > td {
     padding: 6px 10px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     line-height: 18px;
   }
 
@@ -902,7 +902,7 @@ $prefix: ant4-project-list;
 
   .ant-card-head-title {
     padding: 8px 0;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     font-weight: 500;
   }
 
@@ -914,7 +914,7 @@ $prefix: ant4-project-list;
 .ant4-project-detail-kanban-item {
   height: 28px;
   text-align: left;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 16px;
   justify-content: flex-start;
 }
@@ -947,7 +947,7 @@ $prefix: ant4-project-list;
 
 .ant4-project-detail-kanban-empty {
   padding: 12px 8px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 18px;
   color: var(--text-secondary-color);
   text-align: center;
@@ -980,12 +980,12 @@ $prefix: ant4-project-list;
   gap: 8px;
   border-bottom: 1px solid var(--color-G20);
   padding: 8px 0;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .ant4-project-detail-files-row-actions .ant-btn {
   height: 24px;
-  font-size: 11px;
+  font-size: calc(var(--font-size-xs) - 1px);
   padding: 0 8px;
 }
 
@@ -994,7 +994,7 @@ $prefix: ant4-project-list;
 }
 
 .ant4-project-detail-mind-tree {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 
   .ant-tree-treenode {
     padding: 2px 0;
@@ -1005,23 +1005,23 @@ $prefix: ant4-project-list;
   border-color: var(--color-G20);
 
   h2 {
-    font-size: 14px;
+    font-size: var(--font-size-sm);
     margin-bottom: 6px;
   }
 
   .ant-table-thead > tr > th {
-    font-size: 11px;
+    font-size: calc(var(--font-size-xs) - 1px);
     color: var(--text-tertiary-color);
     padding: 6px 10px;
     background: var(--color-G10);
   }
 
   .ant-table-tbody > tr > td {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     padding: 6px 10px;
   }
 }
 
-.ant4-pc .ant4-project-detail .pc40-card-section.ant4-project-detail-overview {
+.ant4-pc .ant4-project-detail .aimlink-web-card-section.ant4-project-detail-overview {
   margin-bottom: 20px;
 }

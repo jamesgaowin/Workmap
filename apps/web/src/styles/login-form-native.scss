@@ -1,4 +1,4 @@
-/* Native inputs where overseas UI used Ant Design Form controls. */
+/* Native-styled inputs for `aimlink-login-panel` Ant Design Form controls. */
 .aimlink-login-panel-user-form {
   position: relative;
 }
@@ -8,7 +8,7 @@
 .aimlink-login-panel-user-form input[type='text'] {
   width: 100%;
   height: 42px;
-  font-size: 16px;
+  font-size: var(--font-size-md);
   font-weight: 500;
   color: #333333;
   border: 1px solid #d9d9d9;
@@ -21,7 +21,7 @@
 
 .aimlink-login-panel-user-form input::placeholder {
   color: #999999;
-  font-size: 16px;
+  font-size: var(--font-size-md);
   font-weight: normal;
 }
 
@@ -31,12 +31,32 @@
   box-shadow: 0 0 0 2px rgba(34, 83, 197, 0.12);
 }
 
+/* Ant `Input` / `Input.Password`: bordered wrapper is `.ant-input-affix-wrapper`; strip inner input frame so it does not stack with the wrapper (double box). */
+.aimlink-login-panel-user-form .ant-input-affix-wrapper {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+}
+
+.aimlink-login-panel-user-form .ant-input-affix-wrapper .ant-input,
+.aimlink-login-panel-user-form .ant-input-affix-wrapper input.ant-input {
+  border: none;
+  box-shadow: none;
+  margin-bottom: 0;
+}
+
+.aimlink-login-panel-user-form .ant-input-affix-wrapper .ant-input:focus,
+.aimlink-login-panel-user-form .ant-input-affix-wrapper input.ant-input:focus {
+  border-color: transparent;
+  box-shadow: none;
+}
+
 button.aimlink-login-panel-header-tips-resend {
   background: transparent;
   border: none;
   color: #2253c5;
   cursor: pointer;
-  font-size: 16px;
+  font-size: var(--font-size-md);
   padding: 0;
   height: 21px;
   float: left;
@@ -51,7 +71,7 @@ button.aimlink-login-panel-bottom-resend {
   border: none;
   color: #2253c5;
   cursor: pointer;
-  font-size: 16px;
+  font-size: var(--font-size-md);
   padding: 0;
   text-decoration: underline;
 }
@@ -59,7 +79,7 @@ button.aimlink-login-panel-bottom-resend {
 button.aimlink-login-panel-user-form-submit {
   width: 100%;
   height: 42px;
-  font-size: 18px;
+  font-size: var(--font-size-lg);
   border-radius: 4px;
   background-color: #1890ff;
   border: 1px solid #1890ff;
@@ -82,7 +102,7 @@ button.aimlink-login-panel-user-form-submit:disabled {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   margin-bottom: 16px;
 }
 
@@ -92,18 +112,18 @@ button.aimlink-login-panel-user-form-submit:disabled {
 
 .aimlink-login-panel-banner-error {
   color: #ff4d4f;
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   margin-bottom: 8px;
 }
 
 .aimlink-login-panel-banner-ok {
   color: #52c41a;
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   margin-bottom: 8px;
 }
 
 .aimlink-login-panel-bottom-resend {
-  font-size: 16px;
+  font-size: var(--font-size-md);
   border: none;
   padding: 0;
   height: 21px;

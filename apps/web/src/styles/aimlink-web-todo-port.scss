@@ -1,9 +1,9 @@
-// Ported from aim.link/saas-pc4.0 — To-do module (pages/todo/index.scss, todo.list/index.scss, todo.item partial).
-// Scoped under .ant4-pc via theme tokens in saas-pc4-theme-scope.scss.
+// Ported from legacy Aim.link desktop Web tree — To-do module (pages/todo/index.scss, todo.list/index.scss, todo.item partial).
+// Scoped under .ant4-pc via theme tokens in aimlink-web-theme-scope.scss.
 
 $prefix: 'ant4-todo';
 
-.ant4-pc .pc40-app-shell-main > .#{$prefix}-container {
+.ant4-pc .aimlink-web-app-shell-main > .#{$prefix}-container {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
@@ -138,7 +138,7 @@ $prefix: 'ant4-todo';
 
         .#{$prefix}-header-left-title {
           color: var(--color-G70);
-          font-size: 20px;
+          font-size: var(--font-size-xl);
           font-weight: var(--font-weight-medium);
         }
 
@@ -174,7 +174,7 @@ $prefix: 'ant4-todo';
 
             .anticon {
               margin-right: var(--margin-xxs);
-              font-size: 12px;
+              font-size: var(--font-size-xs);
             }
 
             &:hover {
@@ -335,7 +335,7 @@ $prefix: 'ant4-todo';
         text-overflow: ellipsis;
         flex-shrink: 0;
         font-weight: 500;
-        font-size: 13px;
+        font-size: calc(var(--font-size-xs) + 1px);
       }
     }
 
@@ -344,7 +344,7 @@ $prefix: 'ant4-todo';
       display: flex;
       align-items: center;
       color: var(--color-G60);
-      font-size: 11px;
+      font-size: calc(var(--font-size-xs) - 1px);
 
       > span {
         margin-right: var(--margin-lmd);

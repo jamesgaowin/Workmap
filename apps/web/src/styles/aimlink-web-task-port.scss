@@ -1,6 +1,6 @@
-// Ported from aim.link/saas-pc4.0/src/pages/task/index.scss
+// Ported from legacy Aim.link desktop Web tree/src/pages/task/index.scss
 
-.ant4-pc .pc40-app-shell-main > .ant4-task {
+.ant4-pc .aimlink-web-app-shell-main > .ant4-task {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
@@ -102,14 +102,6 @@
       min-height: 0;
       overflow: auto;
     }
-
-    .antbim-scroll-view-container {
-      margin: 0;
-    }
-
-    .antbim-scroll-view {
-      overflow: overlay !important;
-    }
   }
 
   &-timeview {
@@ -200,7 +192,7 @@
   height: auto;
   min-height: 36px;
   padding: 6px 10px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 18px;
   white-space: normal;
   text-align: left;
@@ -263,7 +255,7 @@
   color: var(--color-G60);
 }
 
-// --- List view table: align with pc4.0 table density & typography ---
+// --- List view table: align with desktop web shell table density & typography ---
 .ant4-task-list {
   .ant-table {
     font-size: var(--font-size-sm);
@@ -281,7 +273,7 @@
       padding: 6px 10px;
       line-height: 18px;
       border-bottom: 1px solid var(--color-G20);
-      font-size: 12px;
+      font-size: var(--font-size-xs);
     }
 
     .ant-table-tbody > tr.ant-table-row:hover > td {
@@ -301,7 +293,7 @@
     padding: 0;
     height: auto;
     line-height: 18px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     font-weight: 500;
   }
 
@@ -322,7 +314,7 @@
     align-items: center;
     padding: 0 5px;
     border-radius: 2px;
-    font-size: 10px;
+    font-size: calc(var(--font-size-xs) - 2px);
     line-height: 15px;
     color: #fff;
     background: #39ae4e;

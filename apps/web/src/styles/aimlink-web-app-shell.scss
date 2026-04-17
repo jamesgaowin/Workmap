@@ -1,16 +1,17 @@
-// PC 4.0 app chrome: top navigation, project left rail, operator second row.
-// Sources (aim.link/saas-pc4.0):
+// desktop web shell app chrome: top navigation, project left rail, operator second row.
+// Sources (legacy Aim.link desktop Web tree):
 // - src/layouts/header/index.scss — .ant4-header, .ant4-header-nav, .ant4-header-right
 // - src/layouts/header/components/photo/index.scss — .ant4-header-user-avatar
 // - src/components/common/left.drawer/index.scss — .ant4-drawer, .ant4-drawer-collapse
 // - src/components/common/side.menu/index.scss — .ant4-sidebar-*
 // - src/pages/project/operate.bar/index.jsx — .ant4-operator-bar DOM (styles inferred + components/work/operate.bar/header usage)
 
-.ant4-pc.pc40-app-chrome {
+.ant4-pc.aimlink-web-app-chrome {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   background: var(--color-G0);
+  font-size: var(--font-size-sm);
 }
 
 .ant4-app-chrome-header {
@@ -29,8 +30,8 @@
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 40px;
-  padding: 4px 0;
+  min-height: calc(40px * var(--aimlink-ui-scale, 1));
+  padding: calc(4px * var(--aimlink-ui-scale, 1)) 0;
   color: var(--nav-text-color);
 }
 
@@ -38,8 +39,11 @@
   position: relative;
   display: flex;
   align-items: center;
+  /* Legacy `index.scss` uses 135px for img-only; v2 wraps logo in a padded `Link`, so slightly wider + right inset keeps the divider off the artwork. */
+  box-sizing: border-box;
   padding-left: var(--padding-xl);
-  width: 130px;
+  padding-right: var(--padding-sm);
+  width: calc(152px * var(--aimlink-ui-scale, 1));
   flex-shrink: 0;
 
   &::after {
@@ -51,16 +55,21 @@
     width: 1px;
     background: var(--color-G0);
     opacity: 0.5;
+    z-index: 0;
   }
 }
 
 .ant4-pc .ant4-header-left-brand {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
-  margin-left: var(--margin-sm);
-  padding: 4px 8px;
-  margin-right: calc(-1 * var(--margin-xs));
-  min-height: 28px;
+  max-width: 100%;
+  min-width: 0;
+  margin-left: 0;
+  padding: calc(4px * var(--aimlink-ui-scale, 1));
+  margin-right: 0;
+  min-height: calc(28px * var(--aimlink-ui-scale, 1));
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   color: var(--color-G20);
@@ -69,8 +78,21 @@
   border-radius: var(--border-radius-sm);
 }
 
+.ant4-pc .ant4-header-left-brand-logo {
+  display: block;
+  height: calc(24px * var(--aimlink-ui-scale, 1));
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
 .ant4-pc .ant4-header-left-brand:hover {
   color: var(--color-G0);
+}
+
+.ant4-pc .ant4-header-left-brand:hover .ant4-header-left-brand-logo {
+  opacity: 0.92;
 }
 
 .ant4-pc .ant4-header-nav {
@@ -87,7 +109,7 @@
   display: flex;
   align-items: center;
   padding: 0 var(--padding-md);
-  height: 26px;
+  height: calc(26px * var(--aimlink-ui-scale, 1));
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   border-radius: 2px;
@@ -128,7 +150,7 @@
 
 .ant4-pc .ant4-header-nav-menu-icon {
   margin-right: var(--margin-xxs);
-  font-size: 13px;
+  font-size: var(--font-size-xs);
 }
 
 .ant4-pc .ant4-header-right {
@@ -140,16 +162,16 @@
   flex-shrink: 0;
 
   .ant4-header-search.ant-input-affix-wrapper {
-    height: 24px;
-    min-height: 24px;
+    height: 26px;
+    min-height: 26px;
     padding: 0 8px;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     border-radius: 2px;
     transition: box-shadow 0.15s ease, border-color 0.15s ease;
   }
 
   .ant4-header-search.ant-input-affix-wrapper .ant-input {
-    font-size: 12px;
+    font-size: var(--font-size-xs);
   }
 
   .ant4-header-search.ant-input-affix-wrapper:hover {
@@ -315,7 +337,7 @@
 }
 
 .ant4-pc .ant4-drawer-collapse-icon {
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   line-height: 1;
   font-weight: 600;
 }
@@ -356,7 +378,7 @@
 }
 
 .ant4-pc .ant4-sidebar-menu {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
   font-weight: var(--font-weight-medium);
 }
@@ -375,7 +397,7 @@
   padding: 0 5px;
   height: 18px;
   line-height: 18px;
-  font-size: 10px;
+  font-size: calc(var(--font-size-xs) - 2px);
   font-weight: 500;
   text-align: center;
   color: var(--text-secondary-color);
@@ -400,7 +422,7 @@
 .ant4-pc .ant4-sidebar-menu-wrapper .ant4-sidebar-menu-icon,
 .ant4-pc .ant4-sidebar-menu-wrapper .anticon.ant4-sidebar-menu-icon {
   margin-right: var(--margin-md);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .ant4-pc .ant4-sidebar-menu-title {
@@ -437,7 +459,7 @@
   }
 
   &-title {
-    font-size: 28px;
+    font-size: calc(var(--font-size-xxl) + 4px);
     line-height: 1.2;
     font-weight: 500;
   }
@@ -466,7 +488,7 @@
   gap: var(--padding-xxs);
   padding: 0 var(--padding-md);
   min-height: 24px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-color);
   border-radius: 2px;
   cursor: default;
@@ -474,7 +496,7 @@
 }
 
 .ant4-pc .ant4-operator-bar-item .anticon {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-secondary-color);
 }
 
@@ -503,7 +525,7 @@
 
 /* Main column under chrome header */
 
-.ant4-pc.pc40-app-chrome .pc40-content {
+.ant4-pc.aimlink-web-app-chrome .aimlink-web-content {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -512,7 +534,7 @@
   overflow: hidden;
 }
 
-.ant4-pc.pc40-app-chrome .pc40-app-shell-main {
+.ant4-pc.aimlink-web-app-chrome .aimlink-web-app-shell-main {
   flex: 1;
   min-height: 0;
   display: flex;

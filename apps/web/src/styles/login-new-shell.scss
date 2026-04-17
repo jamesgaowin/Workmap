@@ -1,8 +1,19 @@
-/* Legacy `saas-weblogin` / `login.new` page shell (overseas): white full viewport, min width. */
+/* Legacy `saas-weblogin` / `login.new` page shell: white full viewport, min width. */
 .aimlink-auth-shell {
   width: 100%;
   height: 100vh;
   background-color: #ffffff;
   overflow: auto;
   min-width: 978px;
+  /* Must mirror `--aimlink-ui-scale` + font rules in `aimlink-web-theme-scope.scss` (`.ant4-pc`) — sign-in is outside `.ant4-pc`. */
+  --aimlink-ui-scale: 1;
+  @media (min-width: 1920px) and (min-height: 700px) {
+    --aimlink-ui-scale: 1.25;
+  }
+  --font-size-xs: calc(12px * var(--aimlink-ui-scale));
+  --font-size-sm: calc(14px * var(--aimlink-ui-scale));
+  --font-size-md: calc(16px * var(--aimlink-ui-scale));
+  --font-size-lg: calc(18px * var(--aimlink-ui-scale));
+  --font-size-xl: calc(20px * var(--aimlink-ui-scale));
+  --font-size-xxl: calc(24px * var(--aimlink-ui-scale));
 }

@@ -7,7 +7,7 @@ import {
   SearchOutlined,
   SortAscendingOutlined,
 } from '@ant-design/icons';
-import { TodoLeftRail, type TodoNavKey } from '@/components/pc40/TodoLeftRail';
+import { TodoLeftRail, type TodoNavKey } from '@/components/app-chrome/TodoLeftRail';
 import {
   DATE_BUCKET_ORDER,
   type DateBucketKey,
@@ -45,7 +45,7 @@ const TODO_GROUP_LABEL: Record<DateBucketKey, string> = {
   none: 'Unscheduled',
 };
 
-/** Legacy `sortList` keys from saas-pc4.0 `pages/todo/data.js`: 1 / 3 / 2. */
+/** Legacy `sortList` keys from the archived Aim.link desktop app `pages/todo/data.js`: 1 / 3 / 2. */
 type SortKey = '1' | '2' | '3';
 
 const SORT_LABEL: Record<SortKey, string> = {
@@ -54,7 +54,7 @@ const SORT_LABEL: Record<SortKey, string> = {
   '2': 'No Grouping',
 };
 
-/** Legacy `locales.commonComponent.task.info35` (en-US, saas-pc4.0). */
+/** Legacy `locales.commonComponent.task.info35` (en-US, the archived Aim.link desktop app). */
 const QUICK_INBOX_PLACEHOLDER =
   'Task title, @Executor, @Reviewer1, @Reviewer2… #Deadline, ENTER to create';
 
@@ -82,7 +82,7 @@ export function TodoPage() {
   const [searchDraft, setSearchDraft] = useState('');
   const [searchValue, setSearchValue] = useState('');
   const [isSearch, setIsSearch] = useState(false);
-  /** Match pc4.0 default: focus near-term groups; expand the rest as needed. */
+  /** Match desktop web shell default: focus near-term groups; expand the rest as needed. */
   const [openGroups, setOpenGroups] = useState<Record<DateBucketKey, boolean>>(() => ({
     overdue: true,
     today: true,

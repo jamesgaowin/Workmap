@@ -61,23 +61,23 @@ $prefix: aimlink-login-panel;
   }
 
   .ant-input-suffix {
-    font-size: 16px;
+    font-size: var(--font-size-md);
     color: #666666;
   }
 
   .ant-select-arrow {
-    font-size: 16px;
+    font-size: var(--font-size-md);
     color: #666666;
   }
 
   .ant-select-selection-item {
-    font-size: 16px;
+    font-size: var(--font-size-md);
     font-weight: 500;
     color: #333333;
 
     &::placeholder {
       color: #999999;
-      font-size: 16px;
+      font-size: var(--font-size-md);
       font-weight: normal;
     }
   }
@@ -88,7 +88,7 @@ $prefix: aimlink-login-panel;
 
   .ant-input {
     //border: #CCCCCC solid 1px;
-    font-size: 16px;
+    font-size: var(--font-size-md);
     font-weight: 500;
     color: #333333;
     padding-bottom: 6px;
@@ -96,7 +96,7 @@ $prefix: aimlink-login-panel;
 
     &::placeholder {
       color: #999999;
-      font-size: 16px;
+      font-size: var(--font-size-md);
       font-weight: normal;
     }
 
@@ -108,12 +108,20 @@ $prefix: aimlink-login-panel;
 
   &-brand-mark {
     width: 100%;
-    min-width: 730px;
+    min-width: calc(730px * var(--aimlink-ui-scale, 1));
     background: #F7F7F7;
     height: 65px;
     display: flex;
     align-items: center;
-    padding-left: 20px;
+    padding-left: calc(20px * var(--aimlink-ui-scale, 1));
+  }
+
+  /* Same asset as legacy `login.new` grey bar: no fixed img height in legacy SCSS — scale to bar (`antLogeStyle` 50/65px). */
+  &-brand-logo {
+    display: block;
+    max-height: 100%;
+    width: auto;
+    object-fit: contain;
   }
 
   &-btn-back-bottom {
@@ -127,7 +135,7 @@ $prefix: aimlink-login-panel;
       width: 102px;
       height: 40px;
       font-weight: 500;
-      font-size: 18px;
+      font-size: var(--font-size-lg);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -178,7 +186,7 @@ $prefix: aimlink-login-panel;
     color: #FFFFFF;
     text-align: center;
     line-height: 40px;
-    font-size: 16px;
+    font-size: var(--font-size-md);
     position: fixed;
     z-index: 1000;
   }
@@ -192,7 +200,7 @@ $prefix: aimlink-login-panel;
     top: 0;
 
     img {
-      height: 400px;
+      height: calc(400px * var(--aimlink-ui-scale, 1));
       position: absolute;
       top: 50%;
       left: 50%;
@@ -213,7 +221,7 @@ $prefix: aimlink-login-panel;
     position: absolute;
     left: 250px;
     top: 1097px;
-    font-size: 16px;
+    font-size: var(--font-size-md);
     width: 400px;
     z-index: 100;
     text-align: center;
@@ -223,12 +231,12 @@ $prefix: aimlink-login-panel;
     }
 
     .resend {
-      font-size: 16px;
+      font-size: var(--font-size-md);
       border: none;
     }
 
     .ant-btn {
-      font-size: 16px;
+      font-size: var(--font-size-md);
       border: none;
       padding: 0;
       height: 21px;
@@ -241,7 +249,7 @@ $prefix: aimlink-login-panel;
 
   &-register {
     text-align: center;
-    font-size: 16px;
+    font-size: var(--font-size-md);
     padding-bottom: 40px;
     width: 450px;
   }
@@ -249,24 +257,24 @@ $prefix: aimlink-login-panel;
   &-code {
     text-align: center;
     width: 550px;
-    font-size: 16px;
+    font-size: var(--font-size-md);
     padding-bottom: 40px;
   }
 
   &-codeInput {
-    width: 80px;
-    height: 114px;
-    margin-right: 10px;
+    width: calc(80px * var(--aimlink-ui-scale, 1));
+    height: calc(114px * var(--aimlink-ui-scale, 1));
+    margin-right: calc(10px * var(--aimlink-ui-scale, 1));
     background-color: #F7F7F7;
-    font-size: 40px;
-    line-height: 114px;
+    font-size: calc(40px * var(--aimlink-ui-scale, 1));
+    line-height: calc(114px * var(--aimlink-ui-scale, 1));
     text-align: center;
     border: none;
     border-bottom: 2px solid #333333;
 
     .ant-input-number-input {
       text-align: center;
-      font-size: 26px;
+      font-size: calc(26px * var(--aimlink-ui-scale, 1));
     }
   }
 
@@ -379,25 +387,20 @@ $prefix: aimlink-login-panel;
     }
 
     &-title {
-      font-weight: 500;
-      font-size: 40px;
+      font-weight: 700;
+      font-size: calc(40px * var(--aimlink-ui-scale, 1));
       color: #333333;
       line-height: 34px;
       display: flex;
       align-items: center;
       padding-bottom: 36px;
       white-space: nowrap;
-
-      &-span {
-        margin-left: 10px;
-        font-weight: normal;
-      }
     }
 
     &-subtitle {
       // width: 520px;
       font-weight: 500;
-      font-size: 16px;
+      font-size: var(--font-size-md);
       color: #333333;
       line-height: 34px;
       display: flex;
@@ -408,7 +411,7 @@ $prefix: aimlink-login-panel;
     &-step-subtitle {
       width: 520px;
       font-weight: 500;
-      font-size: 16px;
+      font-size: var(--font-size-md);
       color: #333333;
       line-height: 34px;
       display: flex;
@@ -434,7 +437,7 @@ $prefix: aimlink-login-panel;
       }
 
       &-icon {
-        font-size: 19px;
+        font-size: var(--font-size-lg);
         transform: rotateY(180deg);
       }
 
@@ -471,7 +474,7 @@ $prefix: aimlink-login-panel;
     }
 
     &-toggle {
-      font-size: 16px;
+      font-size: var(--font-size-md);
       color: #2253C5;
       cursor: pointer;
       justify-self: flex-end;
@@ -563,23 +566,23 @@ $prefix: aimlink-login-panel;
     }
 
     .ant-input-suffix {
-      font-size: 16px;
+      font-size: var(--font-size-md);
       color: #666666;
     }
 
     .ant-select-arrow {
-      font-size: 16px;
+      font-size: var(--font-size-md);
       color: #666666;
     }
 
     .ant-select-selection-item {
-      font-size: 16px;
+      font-size: var(--font-size-md);
       font-weight: 500;
       color: #333333;
 
       &::placeholder {
         color: #999999;
-        font-size: 16px;
+        font-size: var(--font-size-md);
         font-weight: normal;
       }
     }
@@ -590,7 +593,7 @@ $prefix: aimlink-login-panel;
 
     .ant-input {
       //border: #CCCCCC solid 1px;
-      font-size: 16px;
+      font-size: var(--font-size-md);
       font-weight: 500;
       color: #333333;
       padding-bottom: 6px;
@@ -598,7 +601,7 @@ $prefix: aimlink-login-panel;
 
       &::placeholder {
         color: #999999;
-        font-size: 16px;
+        font-size: var(--font-size-md);
         font-weight: normal;
       }
 
@@ -608,14 +611,32 @@ $prefix: aimlink-login-panel;
       }
     }
 
-    &-label {
-      position: absolute;
-      left: -55px;
-      top: 10px;
-      font-size: 16px;
+    &-field {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+
+      &:first-of-type {
+        margin-top: 10px;
+      }
+
+      .ant-form-item {
+        flex: 1 1 0;
+        min-width: 0;
+        margin-bottom: 0 !important;
+      }
     }
 
-
+    &-label {
+      flex: 0 0 72px;
+      width: 72px;
+      text-align: right;
+      font-size: var(--font-size-md);
+      font-weight: 500;
+      color: #666666;
+      line-height: 1.25;
+    }
 
     &-form {
       margin-top: 5px;
@@ -663,7 +684,7 @@ $prefix: aimlink-login-panel;
       &-phone {
         &-prefix {
           color: #333333;
-          font-size: 14px;
+          font-size: var(--font-size-sm);
           padding: 0 23px 0 4px;
           position: relative;
           margin-right: 12px;
@@ -706,7 +727,7 @@ $prefix: aimlink-login-panel;
       &-submit {
         width: 100%;
         height: 42px;
-        font-size: 18px;
+        font-size: var(--font-size-lg);
       }
 
       &-operate {
@@ -723,7 +744,7 @@ $prefix: aimlink-login-panel;
           text-align: center;
 
           &-title {
-            font-size: 26px;
+            font-size: calc(26px * var(--aimlink-ui-scale, 1));
             font-weight: 500;
             color: #333333;
             line-height: 25px;
@@ -732,7 +753,7 @@ $prefix: aimlink-login-panel;
           }
 
           &-info {
-            font-size: 14px;
+            font-size: var(--font-size-sm);
             font-weight: 500;
             color: #999999;
             line-height: 25px;
@@ -756,7 +777,7 @@ $prefix: aimlink-login-panel;
           width: 120px;
           height: 40px;
           font-weight: 500;
-          font-size: 14px;
+          font-size: var(--font-size-sm);
           position: fixed;
           bottom: 72px;
           left: 710px;
@@ -781,7 +802,7 @@ $prefix: aimlink-login-panel;
           width: 80px;
           height: 40px;
           font-weight: 500;
-          font-size: 14px;
+          font-size: var(--font-size-sm);
           position: fixed;
           bottom: 72px;
           left: 130px;
@@ -845,7 +866,7 @@ $prefix: aimlink-login-panel;
       width: 120px;
       height: 40px;
       font-weight: 500;
-      font-size: 18px;
+      font-size: var(--font-size-lg);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -867,7 +888,7 @@ $prefix: aimlink-login-panel;
       width: 102px;
       height: 40px;
       font-weight: 500;
-      font-size: 18px;
+      font-size: var(--font-size-lg);
       left: 0px;
       display: flex;
       align-items: center;
@@ -945,7 +966,7 @@ $prefix: aimlink-login-panel;
       }
 
       &-right {
-        font-size: 16px;
+        font-size: var(--font-size-md);
         color: var(--color-G60);
       }
 
@@ -954,7 +975,7 @@ $prefix: aimlink-login-panel;
         white-space: nowrap;
         // overflow: hidden;
         // text-overflow: ellipsis;
-        font-size: 18px;
+        font-size: var(--font-size-lg);
         color: #333333;
         font-weight: 400;
       }
@@ -963,7 +984,7 @@ $prefix: aimlink-login-panel;
     &-create {
       padding: 42px 32px 32px;
       color: #999999;
-      font-size: 16px;
+      font-size: var(--font-size-md);
       font-weight: 500;
       line-height: 22px;
       display: flex;
@@ -973,7 +994,7 @@ $prefix: aimlink-login-panel;
       &-icon {
         //width: 14px;
         //height: 14px;
-        font-size: 14px;
+        font-size: var(--font-size-sm);
         margin-right: 8px;
       }
 
@@ -1010,7 +1031,7 @@ $prefix: aimlink-login-panel;
     &-title {
       background-color: #FFFFFF;
       padding: 0 20px;
-      font-size: 16px;
+      font-size: var(--font-size-md);
       color: #666666;
       line-height: 18px;
       z-index: 1;
@@ -1040,7 +1061,7 @@ $prefix: aimlink-login-panel;
     &-title {
       background-color: #FFFFFF;
       padding: 0 20px;
-      font-size: 16px;
+      font-size: var(--font-size-md);
       color: #666666;
 
       line-height: 18px;
@@ -1058,7 +1079,7 @@ $prefix: aimlink-login-panel;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 14px;
+      font-size: var(--font-size-sm);
       border-radius: 5px;
       border: #E5E5E5 1px solid;
       cursor: pointer;
@@ -1103,7 +1124,7 @@ $prefix: aimlink-login-panel;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 14px;
+      font-size: var(--font-size-sm);
       border-radius: 5px;
       border: #E5E5E5 1px solid;
       cursor: pointer;
@@ -1138,19 +1159,19 @@ $prefix: aimlink-login-panel;
 
   &-tips {
     text-align: center;
-    font-size: 16px;
+    font-size: var(--font-size-md);
 
     span {
       color: #2253C5;
     }
 
     .resend {
-      font-size: 16px;
+      font-size: var(--font-size-md);
       border: none;
     }
 
     .ant-btn {
-      font-size: 16px;
+      font-size: var(--font-size-md);
       border: none;
       padding: 0;
       height: 21px;
@@ -1234,7 +1255,7 @@ $prefix: aimlink-login-panel;
     // display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 20px;
+    font-size: var(--font-size-xl);
   }
 
   .ant-form-item-control-input {
@@ -1259,5 +1280,5 @@ $prefix: aimlink-login-panel;
 
 .anticon.ant-input-clear-icon,
 .ant-input-clear-icon {
-  font-size: 16px;
+  font-size: var(--font-size-md);
 }

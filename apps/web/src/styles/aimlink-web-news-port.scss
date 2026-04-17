@@ -1,4 +1,4 @@
-// Ported from aim.link/saas-pc4.0/src/pages/news/index.scss (palette vars for standalone compile)
+// Ported from legacy Aim.link desktop Web tree/src/pages/news/index.scss (palette vars for standalone compile)
 
 $color-G20: #f0f0f0;
 $color-G30: #e5e5e5;
@@ -6,7 +6,7 @@ $color-G50: #999999;
 $color-G60: #666666;
 $color-G70: #333333;
 
-.ant4-pc .pc40-app-shell-main > .news-content {
+.ant4-pc .aimlink-web-app-shell-main > .news-content {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
@@ -33,7 +33,7 @@ $color-G70: #333333;
       border-bottom: 1px solid $color-G20;
 
       .news-tab-title {
-        font-size: 16px;
+        font-size: var(--font-size-md);
         color: $color-G70;
         font-weight: 500;
         display: flex;
@@ -41,7 +41,7 @@ $color-G70: #333333;
 
         .news-count-top {
           margin-left: 10px;
-          font-size: 12px;
+          font-size: var(--font-size-xs);
           font-weight: normal;
           background-color: $color-G30;
           padding: 0 10px;
@@ -124,7 +124,7 @@ $color-G70: #333333;
           }
 
           .news-time {
-            font-size: 12px;
+            font-size: var(--font-size-xs);
             color: $color-G50;
             flex-shrink: 0;
             white-space: nowrap;
@@ -132,7 +132,7 @@ $color-G70: #333333;
         }
 
         .news-log-item {
-          font-size: 12px;
+          font-size: var(--font-size-xs);
           color: $color-G60;
           margin-bottom: 4px;
         }
@@ -141,8 +141,8 @@ $color-G70: #333333;
   }
 }
 
-// Tighter density for v2 web (align with pc4.0 list pages)
-.news-content.news-content--pc40-tight {
+// Tighter density for v2 web (align with desktop web shell list pages)
+.news-content.news-content--aimlink-web-tight {
   .news-right-content {
     .new-right-title {
       height: 44px;
@@ -150,18 +150,18 @@ $color-G70: #333333;
       border-bottom-color: $color-G30;
 
       .news-tab-title {
-        font-size: 14px;
+        font-size: var(--font-size-sm);
 
         .news-count-top {
           margin-left: 8px;
           padding: 0 8px;
-          font-size: 11px;
+          font-size: calc(var(--font-size-xs) - 1px);
           border-radius: 8px;
         }
       }
 
       .news-set-read {
-        font-size: 12px;
+        font-size: var(--font-size-xs);
 
         &:hover {
           text-decoration: underline;
@@ -193,7 +193,7 @@ $color-G70: #333333;
           width: 22px;
           height: 22px;
           margin-right: 10px;
-          font-size: 11px;
+          font-size: calc(var(--font-size-xs) - 1px);
         }
 
         .news-title-box {
@@ -201,18 +201,18 @@ $color-G70: #333333;
 
           .news-title {
             margin-bottom: 4px;
-            font-size: 13px;
+            font-size: calc(var(--font-size-xs) + 1px);
             line-height: 18px;
           }
 
           .news-time {
-            font-size: 11px;
+            font-size: calc(var(--font-size-xs) - 1px);
             line-height: 18px;
           }
         }
 
         .news-log-item {
-          font-size: 11px;
+          font-size: calc(var(--font-size-xs) - 1px);
           line-height: 16px;
           margin-bottom: 0;
         }

@@ -102,7 +102,7 @@ export function ProjectMapPage() {
   };
 
   return (
-    <div className="pc40-page ant4-project-map-page">
+    <div className="aimlink-web-page ant4-project-map-page">
       <div className="ant4-project-map-page__head">
         <h1>Project map</h1>
         <Text type="secondary">All projects, lists, and task hierarchies in this workspace.</Text>

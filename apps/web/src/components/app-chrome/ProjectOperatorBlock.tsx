@@ -13,7 +13,7 @@ import cn from 'classnames';
 export type ProjectViewMode = 'list' | 'table' | 'card';
 
 /**
- * Matches saas-pc4.0 `pages/project/operate.bar/index.jsx` (ant4-operator header + ant4-operator-bar).
+ * Matches the archived Aim.link desktop app `pages/project/operate.bar/index.jsx` (ant4-operator header + ant4-operator-bar).
  */
 export type ProjectOperatorBlockProps = {
   title: string;

@@ -5,13 +5,13 @@ type Props = {
   description: string;
 };
 
-/** English-only UI; used until Tasks / Statistics reach feature parity with PC 4.0. */
+/** English-only UI; used until Tasks / Statistics reach feature parity with desktop web shell. */
 export function WorkspacePlaceholderPage({ title, description }: Props) {
   return (
-    <div className="pc40-placeholder-page">
-      <h1 className="pc40-placeholder-page__title">{title}</h1>
-      <p className="pc40-placeholder-page__desc">{description}</p>
-      <Link to="/app/projects" className="pc40-placeholder-page__link">
+    <div className="aimlink-web-placeholder-page">
+      <h1 className="aimlink-web-placeholder-page__title">{title}</h1>
+      <p className="aimlink-web-placeholder-page__desc">{description}</p>
+      <Link to="/app/projects" className="aimlink-web-placeholder-page__link">
         Back to Projects
       </Link>
     </div>

@@ -1,4 +1,4 @@
-// Project detail task area — structural parity with saas-pc4.0
+// Project detail task area — structural parity with the archived Aim.link desktop task shell
 // `pages/project.details/taskAndFile/index.scss` (.ant4-project-details-task-*)
 
 .ant4-pc .ant4-project-details-task-container {
@@ -73,7 +73,7 @@
 .ant4-pc .ant4-project-details-task-invrow-title {
   flex: 1;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -81,7 +81,7 @@
 
 .ant4-pc .ant4-project-details-task-invrow-count {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: calc(var(--font-size-xs) - 1px);
   color: var(--text-secondary-color);
   font-variant-numeric: tabular-nums;
 }
@@ -143,24 +143,24 @@
 .ant4-pc .ant4-project-details-task-operate-btn.ant-btn {
   height: 26px;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-secondary-color);
 }
 
 .ant4-pc .ant4-project-details-task-operate-btn.ant-btn .anticon {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .ant4-pc .ant4-project-details-task-operate-view {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-secondary-color);
 }
 
 .ant4-pc .ant4-project-details-task-operate-view-icon {
-  font-size: 13px;
+  font-size: calc(var(--font-size-xs) + 1px);
   color: var(--text-tertiary-color);
 }
 
@@ -170,7 +170,7 @@
   min-width: 160px;
   max-width: 320px;
   height: 28px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .ant4-pc .ant4-project-details-task-toolbar-right {
@@ -204,7 +204,7 @@
   padding-top: 0;
 }
 
-/* PD-201: narrow viewports — stack list rail above content (padding matches pc40-page @1023px). */
+/* PD-201: narrow viewports — stack list rail above content (padding matches aimlink-web-page @1023px). */
 @media (max-width: 1023px) {
   .ant4-pc .ant4-project-details-task-container {
     flex-direction: column;

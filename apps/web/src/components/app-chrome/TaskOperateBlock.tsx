@@ -22,7 +22,7 @@ export type TaskOperateBlockProps = {
 };
 
 /**
- * Task center toolbar — mirrors saas-pc4.0 `pages/task/index.jsx` + `components/work/operate.bar` layout (`ant4-operator`).
+ * Task center toolbar — mirrors the archived Aim.link desktop app `pages/task/index.jsx` + `components/work/operate.bar` layout (`ant4-operator`).
  */
 export function TaskOperateBlock({
   scopeDescription,

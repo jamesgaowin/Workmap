@@ -1,16 +1,22 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { NavigateFunction, NavigateOptions, To } from 'react-router-dom';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ConfigProvider, Spin } from 'antd';
 import enUS from 'antd/es/locale/en_US';
 import type { Session } from '@supabase/supabase-js';
-import { WorkspaceProvider, type WorkspaceSummary } from '@/context/WorkspaceContext';
+import {
+  WorkspaceProvider,
+  type WorkspaceContextValue,
+  type WorkspaceSummary,
+} from '@/context/WorkspaceContext';
 import { TaskDrawerProvider } from '@/context/TaskDrawerContext';
 import { TaskDetailDrawer } from '@/components/TaskDetailDrawer';
 import { ensureDefaultWorkspace } from '@/lib/auth-helpers';
 import { fetchUserWorkspaces, setDefaultWorkspace } from '@/lib/workspace-registry';
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
-import { Pc40NavHeader, type AlertPreview } from '@/components/pc40/Pc40NavHeader';
+import { AppNavHeader, type AlertPreview } from '@/components/app-chrome/AppNavHeader';
+import { LEGACY_APP_DOCUMENT_TITLE } from '@/lib/document-meta';
 import { parseWorkspaceFeatureNav, type V2FeatureNav } from '@/lib/workspace-preferences';
 
 function profileSelectMissingPreferencesColumn(err: { message?: string } | null): boolean {
@@ -41,6 +47,13 @@ function pathViolatesFeatureNav(pathname: string, fn: V2FeatureNav): boolean {
 
 export function AppLayout() {
   const navigate = useNavigate();
+  /** Under BrowserRouter, `useNavigate()` returns a new function when `pathname` changes, which would break `useCallback` deps and `AppNavHeader` memo. */
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  const stableNavigate = useCallback((to: To | number, options?: NavigateOptions) => {
+    if (typeof to === 'number') navigateRef.current(to);
+    else navigateRef.current(to, options);
+  }, []) as NavigateFunction;
   const location = useLocation();
   const [session, setSession] = useState<Session | null>(null);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
@@ -175,7 +188,7 @@ export function AppLayout() {
         setSession(null);
         setWorkspaceId(null);
         setWorkspaces([]);
-        navigate('/signin', { replace: true });
+        navigateRef.current('/signin', { replace: true });
         return;
       }
       setSession(s);
@@ -192,12 +205,12 @@ export function AppLayout() {
       cancelled = true;
       sub.subscription.unsubscribe();
     };
-  }, [navigate, bootSession]);
+  }, [bootSession]);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     await supabase.auth.signOut();
-    navigate('/signin', { replace: true });
-  };
+    navigateRef.current('/signin', { replace: true });
+  }, []);
 
   const switchWorkspace = useCallback(
     async (nextId: string) => {
@@ -207,9 +220,9 @@ export function AppLayout() {
       await refreshWorkspaceFlags(nextId);
       await loadWorkspacesForUser(session.user.id);
       await refreshAlertCount(session.user.id, nextId);
-      navigate('/app/projects', { replace: true });
+      navigateRef.current('/app/projects', { replace: true });
     },
-    [session?.user?.id, loadWorkspacesForUser, navigate, refreshAlertCount, refreshWorkspaceFlags],
+    [session?.user?.id, loadWorkspacesForUser, refreshAlertCount, refreshWorkspaceFlags],
   );
 
   const refreshWorkspaces = useCallback(async () => {
@@ -217,6 +230,55 @@ export function AppLayout() {
     await loadWorkspacesForUser(session.user.id);
     await refreshAlertCount(session.user.id, workspaceId);
   }, [session?.user?.id, workspaceId, loadWorkspacesForUser, refreshAlertCount]);
+
+  const refreshWorkspaceFlagsForContext = useCallback(async () => {
+    if (workspaceId) await refreshWorkspaceFlags(workspaceId);
+  }, [workspaceId, refreshWorkspaceFlags]);
+
+  const refreshUserPreferencesForContext = useCallback(async () => {
+    if (session?.user?.id) await refreshUserPreferences(session.user.id);
+  }, [session?.user?.id, refreshUserPreferences]);
+
+  const onHeaderAlertsOpened = useCallback(() => {
+    if (!session?.user?.id || !workspaceId) return;
+    void refreshAlertCount(session.user.id, workspaceId);
+  }, [session?.user?.id, workspaceId, refreshAlertCount]);
+
+  const onHeaderRefreshRecentAlerts = useCallback(() => {
+    if (!session?.user?.id || !workspaceId) return;
+    void refreshRecentAlerts(session.user.id, workspaceId);
+  }, [session?.user?.id, workspaceId, refreshRecentAlerts]);
+
+  useEffect(() => {
+    if (session) {
+      document.title = LEGACY_APP_DOCUMENT_TITLE;
+    }
+  }, [session]);
+
+  const workspaceContextValue = useMemo((): WorkspaceContextValue | undefined => {
+    if (!session || !workspaceId) return undefined;
+    return {
+      session,
+      workspaceId,
+      workspaces,
+      featureNav,
+      userPreferences,
+      switchWorkspace,
+      refreshWorkspaces,
+      refreshWorkspaceFlags: refreshWorkspaceFlagsForContext,
+      refreshUserPreferences: refreshUserPreferencesForContext,
+    };
+  }, [
+    session,
+    workspaceId,
+    workspaces,
+    featureNav,
+    userPreferences,
+    switchWorkspace,
+    refreshWorkspaces,
+    refreshWorkspaceFlagsForContext,
+    refreshUserPreferencesForContext,
+  ]);
 
   useEffect(() => {
     if (loading || !session?.user || !workspaceId || loadError) return;
@@ -229,19 +291,18 @@ export function AppLayout() {
       return;
     }
     if (pathViolatesFeatureNav(location.pathname, featureNav)) {
-      navigate(firstAllowedAppPath(featureNav), { replace: true });
+      navigateRef.current(firstAllowedAppPath(featureNav), { replace: true });
     }
-  }, [loading, session, workspaceId, loadError, location.pathname, featureNav, navigate]);
+  }, [loading, session, workspaceId, loadError, location.pathname, featureNav]);
 
   useLayoutEffect(() => {
     const el = document.getElementById('main-content');
     if (el) el.scrollTop = 0;
-    window.scrollTo(0, 0);
   }, [location.pathname]);
 
   if (loading) {
     return (
-      <div className="pc40-app-spin">
+      <div className="aimlink-web-app-spin">
         <Spin size="large" />
       </div>
     );
@@ -270,25 +331,14 @@ export function AppLayout() {
 
   return (
     <ConfigProvider locale={enUS}>
-      <WorkspaceProvider
-        value={{
-          session,
-          workspaceId,
-          workspaces,
-          featureNav,
-          userPreferences,
-          switchWorkspace,
-          refreshWorkspaces,
-          refreshWorkspaceFlags: () => refreshWorkspaceFlags(workspaceId),
-          refreshUserPreferences: () => refreshUserPreferences(session.user.id),
-        }}
-      >
+      <WorkspaceProvider value={workspaceContextValue!}>
         <TaskDrawerProvider>
-          <div className="ant4-pc pc40-app-chrome">
-            <a href="#main-content" className="pc40-skip-to-content">
+          <div className="ant4-pc aimlink-web-app-chrome">
+            <a href="#main-content" className="aimlink-web-skip-to-content">
               Skip to content
             </a>
-            <Pc40NavHeader
+            <AppNavHeader
+              appNavigate={stableNavigate}
               session={session}
               workspaces={workspaces}
               currentWorkspaceId={workspaceId}
@@ -296,12 +346,12 @@ export function AppLayout() {
               onSwitchWorkspace={switchWorkspace}
               onSignOut={signOut}
               unreadAlerts={unreadAlerts}
-              onAlertsOpened={() => void refreshAlertCount(session.user.id, workspaceId)}
+              onAlertsOpened={onHeaderAlertsOpened}
               recentAlerts={recentAlerts}
-              onRefreshRecentAlerts={() => void refreshRecentAlerts(session.user.id, workspaceId)}
+              onRefreshRecentAlerts={onHeaderRefreshRecentAlerts}
             />
-            <main id="main-content" className="pc40-content" tabIndex={-1}>
-              <div className="pc40-app-shell-main">
+            <main id="main-content" className="aimlink-web-content" tabIndex={-1}>
+              <div className="aimlink-web-app-shell-main">
                 <Outlet />
               </div>
             </main>

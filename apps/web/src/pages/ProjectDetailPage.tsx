@@ -99,7 +99,7 @@ function formatDueCell(dueOn: string | null): string {
   return d.toLocaleDateString(undefined, { dateStyle: 'medium' });
 }
 
-/** Legacy list quick row hint (saas-pc4.0 task list — concise EN). */
+/** Legacy list quick row hint (the archived Aim.link desktop app task list — concise EN). */
 const PROJECT_TASK_QUICK_PLACEHOLDER = 'Task title — press Enter to add to the current list.';
 
 /** Mount overlays inside project detail so z-index stacks under global Modal (PD-236). */
@@ -820,7 +820,7 @@ export function ProjectDetailPage() {
   if (pageLoading) {
     return (
       <div
-        className="pc40-page ant4-project-detail ant4-project-detail--loading"
+        className="aimlink-web-page ant4-project-detail ant4-project-detail--loading"
         aria-busy="true"
         aria-live="polite"
       >
@@ -831,14 +831,14 @@ export function ProjectDetailPage() {
 
   if (notFound) {
     return (
-      <div className="pc40-page ant4-project-detail ant4-project-detail--denied">
+      <div className="aimlink-web-page ant4-project-detail ant4-project-detail--denied">
         <Text type="danger">
           {notFoundKind === 'wrong_workspace'
             ? 'This project belongs to another workspace. Switch workspace in the header, then open the project again.'
             : 'Project not found, or you do not have access.'}
         </Text>
         <div className="mt-4">
-          <Link to="/app/projects" className="pc40-page-head__back ant4-project-detail-back-link">
+          <Link to="/app/projects" className="aimlink-web-page-head__back ant4-project-detail-back-link">
             ← Back to projects
           </Link>
         </div>
@@ -1028,7 +1028,7 @@ export function ProjectDetailPage() {
 
   const overviewSections = (
     <>
-      <section className="pc40-card-section ant4-project-detail-overview ant4-project-detail-overview--lead">
+      <section className="aimlink-web-card-section ant4-project-detail-overview ant4-project-detail-overview--lead">
         <h2 className="ant4-section-title">Project lead</h2>
         <Space wrap>
           <Select
@@ -1046,8 +1046,8 @@ export function ProjectDetailPage() {
         </Space>
       </section>
 
-      <section className="pc40-card-section ant4-project-detail-overview ant4-project-detail-overview--participants">
-        <div className="pc40-card-section__toolbar">
+      <section className="aimlink-web-card-section ant4-project-detail-overview ant4-project-detail-overview--participants">
+        <div className="aimlink-web-card-section__toolbar">
           <div>
             <h2 className="ant4-section-title">Participants</h2>
           </div>
@@ -1345,15 +1345,15 @@ export function ProjectDetailPage() {
   );
 
   return (
-    <div className="pc40-page ant4-project-detail">
-      <div className="pc40-page-head">
-        <Link to="/app/projects" className="pc40-page-head__back ant4-project-detail-back-link">
+    <div className="aimlink-web-page ant4-project-detail">
+      <div className="aimlink-web-page-head">
+        <Link to="/app/projects" className="aimlink-web-page-head__back ant4-project-detail-back-link">
           ← Projects
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1>{projectTitle}</h1>
-            {projectSummary ? <p className="pc40-page-head__summary">{projectSummary}</p> : null}
+            {projectSummary ? <p className="aimlink-web-page-head__summary">{projectSummary}</p> : null}
           </div>
           <Button
             type="default"

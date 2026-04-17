@@ -1,7 +1,7 @@
 # aim.link (v2) — React Native 组件库（NativeWind）
 
 > **目标**：从 legacy **aim.link** 抽取稳定 UI 与交互模式，在 v2 中以**一套组件库**交付，减少重复实现。  
-> **参照代码路径**（用户本机，供对照）：`aim.link/saas-mobile-app`、`aim.link/saas-pc4.0`。
+> **参照代码路径**（用户本机，供对照）：`aim.link/saas-mobile-app`、`legacy Aim.link desktop Web tree`。
 
 ---
 
@@ -19,7 +19,7 @@
 | 类型 | 移动端参考 | PC 参考（抽象为移动） |
 |------|------------|------------------------|
 | 导航与壳 | `saas-mobile-app` Navigation / Tab | 主站信息架构、`saas-weblogin` 流程 |
-| 列表与卡片 | Home / Projects / Tasks 列表行 | `saas-pc4.0` 表格与卡片密度 |
+| 列表与卡片 | Home / Projects / Tasks 列表行 | `旧版 Aim.link 桌面端` 表格与卡片密度 |
 | 表单与筛选 | 任务/项目相关屏 | Ant Design 表单逻辑 → 移动 bottom sheet / 全屏表单 |
 | 空态与加载 | 各 list 占位 | 一致文案与操作引导 |
 | 主色与强调 | Tab active `#1890ff` 等 | 统一进 Tailwind `theme.extend.colors` |
@@ -47,7 +47,7 @@ apps/mobile/          # 仅组合与数据
 
 | 组件 / 模式 | 状态 | Legacy 参照（填路径） |
 |-------------|------|------------------------|
-| Web auth（海外 login.new） | **`apps/web`** `OverseasLoginPanel` + `login-overseas-panel.scss`（BEM 根 **`aimlink-login-panel`**，壳 **`aimlink-auth-shell`**） | `saas-weblogin` `login.new`（`origin/master-oversea`）；legacy 前缀已替换 |
+| Web `/signin` auth | **`apps/web`** **`AuthLoginPanel`** + **`login-panel.scss`** / **`login-form-native.scss`**（BEM 根 **`aimlink-login-panel`**，壳 **`aimlink-auth-shell`**） | `saas-weblogin` `login.new`（Git `origin/master-oversea`）；legacy 前缀已替换 |
 | Tab shell | planned | `saas-mobile-app/App.js` |
 | Primary button / link style | planned | theme primary |
 | List row (task/project) | planned | `saas-mobile-app/src/screens/*` |

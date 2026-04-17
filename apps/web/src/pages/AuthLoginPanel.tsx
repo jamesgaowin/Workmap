@@ -13,28 +13,30 @@ import cn from 'classnames';
 import { authCallbackUrl, resendSignupConfirmation, resetPasswordUrl } from '@/lib/auth-helpers';
 import { supabase } from '@/lib/supabase';
 import { LegalModal } from '@/components/LegalModal';
-import brandMarkSvg from '@/assets/home/brand-mark.svg';
+import signinTopMarkUrl from '@/assets/home/login-new-top-mark.svg';
 import googleImg from '@/assets/img/google.png';
 import registerUserImg from '@/assets/en/register_user.svg';
 import arrow from '@/assets/home/arrow.svg';
 import blueLeft from '@/assets/home/blueLeft.svg';
 
-/** BEM prefix for overseas auth panel styles (`login-overseas-panel.scss`). */
+/** BEM prefix for auth panel styles (`login-panel.scss`). */
 const loginPanelPrefix = 'aimlink-login-panel';
 
 type View = 'login' | 'register' | 'register-done' | 'forgot' | 'forgot-sent';
 
-export type OverseasLoginPanelProps = {
+export type AuthLoginPanelProps = {
   /** Route-driven entry (retained weblogin paths). */
   initialNav?: 'login' | 'register' | 'forgot';
 };
 
-const spinIndicator = <LoadingOutlined style={{ fontSize: 36 }} spin />;
+const spinIndicator = (
+  <LoadingOutlined style={{ fontSize: 'calc(36px * var(--aimlink-ui-scale, 1))' }} spin />
+);
 
 const EMAIL_RE =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 
-export function OverseasLoginPanel({ initialNav = 'login' }: OverseasLoginPanelProps) {
+export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
   const navigate = useNavigate();
   const [form] = Form.useForm();
   const [view, setView] = useState<View>(() =>
@@ -82,7 +84,7 @@ export function OverseasLoginPanel({ initialNav = 'login' }: OverseasLoginPanelP
       position: isReg ? 'absolute' : 'relative',
       transform: isReg ? 'none' : 'translate(-50%)',
       left: isReg ? '250px' : iw < 730 ? '200px' : '50%',
-      width: isReg ? '400px' : '360px',
+      width: isReg ? 'calc(400px * var(--aimlink-ui-scale, 1))' : 'calc(360px * var(--aimlink-ui-scale, 1))',
       marginBottom: isReg ? '200px' : '0px',
     };
   }, [view, win.h, win.w]);
@@ -90,21 +92,24 @@ export function OverseasLoginPanel({ initialNav = 'login' }: OverseasLoginPanelP
   const headerTitleStyle = useMemo((): CSSProperties => {
     const ih = win.h;
     if (view === 'register-done') {
-      return { paddingBottom: '16px', fontSize: '24px' };
+      return {
+        paddingBottom: 'calc(16px * var(--aimlink-ui-scale, 1))',
+        fontSize: 'calc(24px * var(--aimlink-ui-scale, 1))',
+      };
     }
     const compactTitle = view === 'register' || view === 'forgot' || view === 'forgot-sent';
     return {
       paddingBottom: compactTitle ? '10px' : ih > 750 ? '20px' : ih > 585 ? `${20 - (750 - ih) / 10}px` : '3.5px',
-      fontSize: '40px',
+      fontSize: 'calc(40px * var(--aimlink-ui-scale, 1))',
     };
   }, [view, win.h]);
 
   const headerStyle = useMemo(() => ({ alignItems: 'center' as const }), []);
 
-  const brandMarkStyle = useMemo(
-    () => ({ height: win.h < 500 ? '50px' : '65px' }),
-    [win.h],
-  );
+  const brandMarkStyle = useMemo((): CSSProperties => {
+    const base = win.h < 500 ? 50 : 65;
+    return { height: `calc(${base}px * var(--aimlink-ui-scale, 1))` };
+  }, [win.h]);
 
   const formStyle = useMemo(
     () => ({ padding: '0px', overflow: 'visible' as const }),
@@ -113,7 +118,6 @@ export function OverseasLoginPanel({ initialNav = 'login' }: OverseasLoginPanelP
 
   const rightStyle = useMemo(
     (): CSSProperties => ({
-      background: 'linear-gradient(180deg, #D7E7FF 0%, #9BC2FF 100%)',
       display: view === 'register' && win.w < 1280 ? 'none' : 'block',
     }),
     [view, win.w],
@@ -320,7 +324,7 @@ export function OverseasLoginPanel({ initialNav = 'login' }: OverseasLoginPanelP
         <div style={{ height: '100vh', maxHeight: '100vh' }}>
           {showTopLogo && (
             <div className={`${loginPanelPrefix}-brand-mark`} style={brandMarkStyle}>
-              <img src={brandMarkSvg} alt="aim.link" />
+              <img src={signinTopMarkUrl} alt="aim.link" className={`${loginPanelPrefix}-brand-logo`} />
             </div>
           )}
           {errText && <div className={`${loginPanelPrefix}-error`}>{errText}</div>}
@@ -334,7 +338,7 @@ export function OverseasLoginPanel({ initialNav = 'login' }: OverseasLoginPanelP
             <div className={`${loginPanelPrefix}-header`} style={headerStyle}>
               {view === 'login' && (
                 <div className={`${loginPanelPrefix}-header-title`} style={headerTitleStyle}>
-                  Log <span className={`${loginPanelPrefix}-header-title-span`}>In</span>
+                  Sign in
                 </div>
               )}
 
@@ -388,16 +392,18 @@ export function OverseasLoginPanel({ initialNav = 'login' }: OverseasLoginPanelP
                   <Form form={form} layout="vertical">
                     {view === 'login' && (
                       <>
-                        <div className={`${loginPanelPrefix}-user-label`}>Email</div>
-                        <Form.Item name="email" style={{ marginBottom: '20px', marginTop: '10px' }} rules={emailRules} validateTrigger={['onBlur']}>
-                          <Input placeholder="Example@company.com" autoComplete="username" />
-                        </Form.Item>
-                        <div className={`${loginPanelPrefix}-user-label`} style={{ left: '-80px', top: '67px' }}>
-                          Password
+                        <div className={`${loginPanelPrefix}-user-field`}>
+                          <div className={`${loginPanelPrefix}-user-label`}>Email</div>
+                          <Form.Item name="email" rules={emailRules} validateTrigger={['onBlur']}>
+                            <Input placeholder="Example@company.com" autoComplete="username" />
+                          </Form.Item>
                         </div>
-                        <Form.Item name="pwd" style={{ marginBottom: '20px' }} rules={pwdRules} validateTrigger={['onBlur']}>
-                          <Input.Password minLength={8} maxLength={16} autoComplete="current-password" />
-                        </Form.Item>
+                        <div className={`${loginPanelPrefix}-user-field`}>
+                          <div className={`${loginPanelPrefix}-user-label`}>Password</div>
+                          <Form.Item name="pwd" rules={pwdRules} validateTrigger={['onBlur']}>
+                            <Input.Password minLength={8} maxLength={16} autoComplete="current-password" />
+                          </Form.Item>
+                        </div>
                         <Form.Item style={{ marginBottom: '20px', height: '20px', lineHeight: '20px', marginTop: '-10px' }}>
                           <div className={`${loginPanelPrefix}-tips`}>
                             <Button
@@ -455,7 +461,7 @@ export function OverseasLoginPanel({ initialNav = 'login' }: OverseasLoginPanelP
                         </Form.Item>
                         <div className={`${loginPanelPrefix}-tips`}>
                           <Button ghost className={`${loginPanelPrefix}-header-tips-resend`} onClick={goLogin}>
-                            Back to log in
+                            Back to Sign in
                           </Button>
                         </div>
                       </>
@@ -538,8 +544,15 @@ export function OverseasLoginPanel({ initialNav = 'login' }: OverseasLoginPanelP
 
                 {view === 'register-done' && (
                   <>
-                    <p style={{ fontSize: 16, color: '#666', lineHeight: 1.6, marginBottom: 24 }}>
-                      We sent a confirmation link to <strong>{form.getFieldValue('email') ?? ''}</strong>. After confirming, you can log in
+                    <p
+                      style={{
+                        fontSize: 'calc(16px * var(--aimlink-ui-scale, 1))',
+                        color: '#666',
+                        lineHeight: 1.6,
+                        marginBottom: 24,
+                      }}
+                    >
+                      We sent a confirmation link to <strong>{form.getFieldValue('email') ?? ''}</strong>. After confirming, you can sign in
                       here.
                     </p>
                     <Button
@@ -552,18 +565,25 @@ export function OverseasLoginPanel({ initialNav = 'login' }: OverseasLoginPanelP
                       Resend confirmation email
                     </Button>
                     <Button type="primary" className={`${loginPanelPrefix}-user-form-submit`} onClick={goLogin}>
-                      Back to log in
+                      Back to Sign in
                     </Button>
                   </>
                 )}
 
                 {view === 'forgot-sent' && (
                   <>
-                    <p style={{ fontSize: 16, color: '#666', lineHeight: 1.6, marginBottom: 24 }}>
+                    <p
+                      style={{
+                        fontSize: 'calc(16px * var(--aimlink-ui-scale, 1))',
+                        color: '#666',
+                        lineHeight: 1.6,
+                        marginBottom: 24,
+                      }}
+                    >
                       {sentHint}
                     </p>
                     <Button type="primary" className={`${loginPanelPrefix}-user-form-submit`} onClick={goLogin}>
-                      Back to log in
+                      Back to Sign in
                     </Button>
                   </>
                 )}
@@ -638,7 +658,7 @@ export function OverseasLoginPanel({ initialNav = 'login' }: OverseasLoginPanelP
               <div className={`${loginPanelPrefix}-bottom`} style={bottomStyle}>
                 Already have an account?
                 <Button ghost className={`${loginPanelPrefix}-bottom-resend`} style={logInStyle} onClick={goLogin}>
-                  Log in
+                  Sign in
                 </Button>
               </div>
             </>

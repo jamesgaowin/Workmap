@@ -1,4 +1,4 @@
-# Visual regression plan (Web vs saas-pc4.0)
+# Visual regression plan (Web vs archived Aim.link desktop app)
 
 ## Goal
 
@@ -6,7 +6,7 @@ Catch unintended UI drift after refactors by comparing **v2** screens to **legac
 
 ## Surfaces (phase 1)
 
-1. Login (`OverseasLoginPanel`) vs `login.new`
+1. Login (`AuthLoginPanel`) vs `login.new`
 2. Project list + left rail + operator bar
 3. Project detail (task list tab, overview sections)
 4. Task center (list / board / time)
@@ -24,4 +24,4 @@ Catch unintended UI drift after refactors by comparing **v2** screens to **legac
 
 ## Cadence
 
-Run phase 1 after any change to `saas-pc4-*.scss`, `pc40-app.scss`, or `Pc40NavHeader` / rails / operator blocks.
+Run phase 1 after any change to `saas-desktop web-*.scss`, `aimlink-web-shell-layout.scss`, or `AppNavHeader` / rails / operator blocks.

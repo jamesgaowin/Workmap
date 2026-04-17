@@ -5,11 +5,11 @@ import { Button, Form, Input, Modal, Spin, Table, message } from 'antd';
 import {
   ProjectLeftRail,
   type ProjectMenuKey,
-} from '@/components/pc40/ProjectLeftRail';
+} from '@/components/app-chrome/ProjectLeftRail';
 import {
   ProjectOperatorBlock,
   type ProjectViewMode,
-} from '@/components/pc40/ProjectOperatorBlock';
+} from '@/components/app-chrome/ProjectOperatorBlock';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { createProjectWithBlueprint } from '@/lib/project-workflow';
 import { supabase } from '@/lib/supabase';
@@ -38,7 +38,7 @@ const SECTION_TITLES: Record<ProjectMenuKey, string> = {
   archived: 'Archived',
 };
 
-/** DOM/classes mirror saas-pc4.0 project page + operate.bar + list.view. */
+/** DOM/classes mirror the archived Aim.link desktop app project page + operate.bar + list.view. */
 export function ProjectListPage() {
   const navigate = useNavigate();
   const { session, workspaceId } = useWorkspace();

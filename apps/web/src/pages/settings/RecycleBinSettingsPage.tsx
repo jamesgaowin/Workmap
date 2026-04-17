@@ -246,7 +246,7 @@ export function RecycleBinSettingsPage() {
 
   if (!isAdmin) {
     return (
-      <div className="pc40-page ant4-settings-page">
+      <div className="aimlink-web-page ant4-settings-page">
         <h1>Recycle bin</h1>
         <Paragraph type="secondary">Only workspace owners and admins can view deleted records.</Paragraph>
       </div>
@@ -254,7 +254,7 @@ export function RecycleBinSettingsPage() {
   }
 
   return (
-    <div className="pc40-page ant4-settings-page">
+    <div className="aimlink-web-page ant4-settings-page">
       <h1>Recycle bin</h1>
       <Paragraph type="secondary">
         Restore soft-deleted projects, lists, tasks, uploaded files, and project file links.

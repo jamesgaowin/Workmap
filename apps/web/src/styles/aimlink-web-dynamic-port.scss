@@ -1,6 +1,6 @@
-// Ported from aim.link/saas-pc4.0/src/pages/dynamic/index.scss
+// Ported from legacy Aim.link desktop Web tree/src/pages/dynamic/index.scss
 
-.ant4-pc .pc40-app-shell-main > .ant4-dynamic-tab-main {
+.ant4-pc .aimlink-web-app-shell-main > .ant4-dynamic-tab-main {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
@@ -43,7 +43,7 @@
 }
 
 .ant4-activity-workspace__hint {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 18px;
   flex: 1;
   min-width: 160px;
@@ -56,20 +56,20 @@
 
 .ant4-activity-workspace__select .ant-select-selector {
   height: 26px !important;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .ant4-activity-workspace__empty {
   padding: 32px 8px;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-secondary-color, rgba(0, 0, 0, 0.45));
 }
 
 .ant4-activity-select-empty {
   display: block;
   padding: 8px 12px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-secondary-color, rgba(0, 0, 0, 0.45));
 }
 
@@ -98,25 +98,25 @@
 }
 
 .ant4-activity-feed__code {
-  font-size: 13px;
+  font-size: calc(var(--font-size-xs) + 1px);
   font-weight: 500;
   color: var(--text-color, #333);
 }
 
 .ant4-activity-feed__actor {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--text-secondary-color, #666);
 }
 
 .ant4-activity-feed__summary {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   line-height: 18px;
   color: var(--text-color, #333);
 }
 
 .ant4-activity-feed__meta {
   margin-top: 4px;
-  font-size: 11px;
+  font-size: calc(var(--font-size-xs) - 1px);
   line-height: 16px;
   color: var(--text-tertiary-color, #999);
 }
@@ -125,7 +125,7 @@
   height: auto;
   padding: 0 2px;
   margin: 0;
-  font-size: 11px;
+  font-size: calc(var(--font-size-xs) - 1px);
   line-height: 16px;
   vertical-align: baseline;
 }

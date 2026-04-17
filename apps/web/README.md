@@ -1,6 +1,6 @@
 # aim.link web (v2)
 
-Auth UI matches **overseas** deployment: **`saas-weblogin`** branch `origin/master-oversea` / page **`login.new`** — white **`aimlink-auth-shell`** layout, **`aimlink-login-panel`** BEM prefix in SCSS (ported from legacy `login.new/components/login/index.scss`), assets under `src/assets/home` and `src/assets/en` (e.g. `register_user.svg`, `brand-mark.svg`). This is **not** the domestic long-scroll `home.email` `/signin` layout.
+Web **`/signin`** UI follows legacy **`saas-weblogin`** page **`login.new`** (Git branch **`origin/master-oversea`** for reference): white **`aimlink-auth-shell`** layout, **`aimlink-login-panel`** BEM prefix in SCSS (ported from `login.new/components/login/index.scss`), assets under `src/assets/home` and `src/assets/en` (e.g. `register_user.svg`, `login-new-top-mark.svg` — byte copy of legacy `saas-weblogin` `home/antLoge.svg` on `origin/master-oversea`). This is **not** the long-scroll `home.email` marketing `/signin` layout.
 
 **Auth implementation** uses **Supabase Auth** (not the legacy `standalone/user/*` APIs):
 
@@ -30,9 +30,11 @@ Google Cloud **Authorized redirect URIs** still list only **`https://<project-re
 
 ## Signed-in app (`/app`)
 
-**PC 4.0 UI parity (traceable reuse)** — logged-in routes render inside **`.ant4-pc`** (see `AppLayout`). Theme CSS variables are copied from **`saas-pc4.0/src/assets/styles/theme.scss`** (`saas-pc4-theme-scope.scss`). The project list uses the same **class names** as legacy **`saas-pc4.0/src/pages/project/`** (`ant4-project`, `ant4-project-list`, `ant4-project-list-item`, …) with styles in **`saas-pc4-project-port.scss`** (ported from `project/index.scss` + `list.view/index.scss`). This is intentional so diffs against the old repo are meaningful; full feature parity (filters, grouping, board/table views, etc.) is not in scope for the first web iteration.
+**Browser tab (legacy parity):** Tab icons come from **`src/assets/app/`** (byte copies of the archived Aim.link desktop **`public/`** favicon set). **`main.tsx`** calls **`installAppFavicon()`** so Vite emits correct URLs (and may inline the `.ico` as a data URL); logged-in **`document.title`** follows **`src/lib/document-meta.ts`** (`AppLayout` / `/organization`). **`/signin`** keeps **`Sign in — aim.link`**.
 
-**Project detail page** — structured parity work is tracked in **`docs/PROJECT-DETAIL-PC4-PARITY-CHECKLIST.md`** (checkboxes `PD-xxx`). Reference tokens, legacy paths, out-of-scope items, and **`?view=`** URL convention: **`docs/PROJECT-DETAIL-PC4-SCOPE.md`**. Manual RLS / signed-URL / remove-file matrix: **`docs/PROJECT-DETAIL-RLS-MANUAL-TEST.md`**.
+**Desktop shell UI parity (traceable reuse)** — logged-in routes render inside **`.ant4-pc`** (see `AppLayout`). Theme CSS variables are ported into **`aimlink-web-theme-scope.scss`** from the archived desktop **`theme.scss`**. The project list keeps the same **`ant4-*`** surface as the archived **`project/`** module, with styles in **`aimlink-web-project-port.scss`** (ported from `project/index.scss` + `list.view/index.scss`). This keeps visual diffs against the old tree meaningful; full feature parity (filters, grouping, board/table views, etc.) is not in scope for the first web iteration.
+
+**Project detail page** — structured parity work is tracked in **`docs/PROJECT-DETAIL-PARITY-CHECKLIST.md`** (checkboxes `PD-xxx`). Reference tokens, legacy paths, out-of-scope items, and **`?view=`** URL convention: **`docs/PROJECT-DETAIL-PARITY-SCOPE.md`**. Manual RLS / signed-URL / remove-file matrix: **`docs/PROJECT-DETAIL-RLS-MANUAL-TEST.md`**.
 
 After login, **`/app`** redirects to **`/app/projects`**. Flow (aligned with legacy **create project → roster → assign**):
 

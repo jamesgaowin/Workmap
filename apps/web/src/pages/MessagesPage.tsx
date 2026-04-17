@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BellOutlined } from '@ant-design/icons';
 import { Badge, Button, Spin, message } from 'antd';
-import { MessagesLeftRail, type MessagesNavKey } from '@/components/pc40/MessagesLeftRail';
+import { MessagesLeftRail, type MessagesNavKey } from '@/components/app-chrome/MessagesLeftRail';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { supabase } from '@/lib/supabase';
 
@@ -164,7 +164,7 @@ export function MessagesPage() {
   };
 
   return (
-    <div className="news-content news-content--pc40-tight">
+    <div className="news-content news-content--aimlink-web-tight">
       <MessagesLeftRail
         open={drawerOpen}
         onToggleOpen={() => setDrawerOpen((v) => !v)}

@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { memo, useMemo, useState } from 'react';
+import type { NavigateFunction } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import {
   AppstoreOutlined,
@@ -20,6 +21,7 @@ import {
 import { Badge, Dropdown, Input, Menu } from 'antd';
 import type { WorkspaceSummary } from '@/context/WorkspaceContext';
 import type { V2FeatureNav } from '@/lib/workspace-preferences';
+import headerLogoSvg from '@/assets/web-shell/logo-header.svg';
 
 const HELP_URL = 'https://alidocs.dingtalk.com/i/p/w0oXW58Z166NQG1J';
 
@@ -30,7 +32,9 @@ export type AlertPreview = {
   seen_at: string | null;
 };
 
-export type Pc40NavHeaderProps = {
+export type AppNavHeaderProps = {
+  /** Stable imperative navigation from {@link AppLayout} so this header does not subscribe to `useNavigate()` (which re-runs every pathname change under `BrowserRouter`). */
+  appNavigate: NavigateFunction;
   session: Session;
   workspaces: WorkspaceSummary[];
   currentWorkspaceId: string;
@@ -45,8 +49,11 @@ export type Pc40NavHeaderProps = {
 
 /**
  * Main chrome: primary nav for retained v2 modules (English only), workspace switcher, alerts, settings entry.
+ * Memoized so route changes under {@link Outlet} do not re-render the global header when props are unchanged.
+ * Imperative navigation is passed as {@link AppNavHeaderProps.appNavigate} so this module does not call `useNavigate()` (which would subscribe to pathname and force a full header render on every tab switch).
  */
-export function Pc40NavHeader({
+export const AppNavHeader = memo(function AppNavHeader({
+  appNavigate: navigate,
   session,
   workspaces,
   currentWorkspaceId,
@@ -57,24 +64,26 @@ export function Pc40NavHeader({
   onAlertsOpened,
   recentAlerts,
   onRefreshRecentAlerts,
-}: Pc40NavHeaderProps) {
-  const navigate = useNavigate();
+}: AppNavHeaderProps) {
   const [searchQ, setSearchQ] = useState('');
-  const moreMenu = (
-    <Menu onClick={({ key }) => navigate(String(key))}>
-      <Menu.Item key="/app/messages" icon={<MessageOutlined />}>
-        Messages
-      </Menu.Item>
-      <Menu.Item key="/app/search" icon={<SearchOutlined />}>
-        Search
-      </Menu.Item>
-      <Menu.Item key="/app/settings/team" icon={<SettingOutlined />}>
-        Settings
-      </Menu.Item>
-      <Menu.Item key="/app/project-map" icon={<ClusterOutlined />}>
-        Project map
-      </Menu.Item>
-    </Menu>
+  const moreMenu = useMemo(
+    () => (
+      <Menu onClick={({ key }) => navigate(String(key))}>
+        <Menu.Item key="/app/messages" icon={<MessageOutlined />}>
+          Messages
+        </Menu.Item>
+        <Menu.Item key="/app/search" icon={<SearchOutlined />}>
+          Search
+        </Menu.Item>
+        <Menu.Item key="/app/settings/team" icon={<SettingOutlined />}>
+          Settings
+        </Menu.Item>
+        <Menu.Item key="/app/project-map" icon={<ClusterOutlined />}>
+          Project map
+        </Menu.Item>
+      </Menu>
+    ),
+    [navigate],
   );
 
   return (
@@ -82,7 +91,7 @@ export function Pc40NavHeader({
       <div className="ant4-header">
         <div className="ant4-header-left">
           <Link to="/app/todo" className="ant4-header-left-brand" aria-label="aim.link home">
-            aim.link
+            <img src={headerLogoSvg} alt="" className="ant4-header-left-brand-logo" />
           </Link>
         </div>
         <nav className="ant4-header-nav" aria-label="Main">
@@ -284,4 +293,4 @@ export function Pc40NavHeader({
       </div>
     </header>
   );
-}
+});

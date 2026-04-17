@@ -73,7 +73,7 @@ export function OrgStructureSettingsPage() {
   };
 
   return (
-    <div className="pc40-page ant4-settings-page">
+    <div className="aimlink-web-page ant4-settings-page">
       <h1>Org structure</h1>
       <Paragraph type="secondary">Multi-level departments or customer teams. Assign people in the database or a future picker.</Paragraph>
       <Card loading={loading} className="mt-4">

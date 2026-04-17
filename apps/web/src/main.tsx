@@ -1,3 +1,7 @@
+import { installAppFavicon } from '@/lib/document-meta';
+
+installAppFavicon();
+
 const rootEl = document.getElementById('root');
 if (!rootEl) {
   throw new Error('Missing #root element');

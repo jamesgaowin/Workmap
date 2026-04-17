@@ -86,7 +86,7 @@ export function MembersSettingsPage() {
   };
 
   return (
-    <div className="pc40-page ant4-settings-page">
+    <div className="aimlink-web-page ant4-settings-page">
       <h1>Members & access</h1>
       <Paragraph type="secondary">
         <strong>Admins:</strong> use <em>Make admin</em> / <em>Make member</em> to assign workspace administrators.

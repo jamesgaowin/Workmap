@@ -1,17 +1,17 @@
-# Project detail — PC4 parity reference & scope (PD-002 / PD-003)
+# Project detail — visual parity reference & scope (PD-002 / PD-003)
 
 ## Token & class sources (PD-002)
 
 | Layer | v2 path |
 |--------|---------|
-| Theme variables | `apps/web/src/styles/saas-pc4-theme-scope.scss` (from legacy `theme.scss`) |
-| Project list / port styles | `apps/web/src/styles/saas-pc4-project-port.scss` |
-| Task shell (taskAndFile) | `apps/web/src/styles/saas-pc4-project-detail-task-shell.scss` |
-| App chrome | `apps/web/src/styles/saas-pc4-app-shell.scss`, `pc40-app.scss` |
+| Theme variables | `apps/web/src/styles/aimlink-web-theme-scope.scss` (from legacy `theme.scss`) |
+| Project list / port styles | `apps/web/src/styles/aimlink-web-project-port.scss` |
+| Task shell (taskAndFile) | `apps/web/src/styles/aimlink-web-project-detail-task-shell.scss` |
+| App chrome | `apps/web/src/styles/aimlink-web-app-shell.scss`, `aimlink-web-shell-layout.scss` |
 
 Authoritative **BEM / ant4-*** names for project detail: `ant4-project-detail-*`, `ant4-project-details-task-*`, `ant4-project-tasklist-*`.
 
-Legacy reference tree: `saas-pc4.0/src/pages/project.details/` (especially `taskAndFile/`, `header/`, `overview/`).
+Legacy reference tree: the archived Aim.link desktop **`project.details/`** tree (especially `taskAndFile/`, `header/`, `overview/`).
 
 ## Out of scope for current phase (PD-003) — examples
 
@@ -37,7 +37,7 @@ Add PNG/SVG under **`docs/assets/project-detail/`** (folder is now tracked), one
 
 **Current repo state**: the six `*.png` files exist as **English-labeled placeholders** at **1280×800**; swap them for real captures when you lock the baseline.
 
-Reference legacy build: **`saas-pc4.0`** branch used for parity (record exact branch/commit in PR when updating screenshots).  
+Reference legacy build: **`archived Aim.link desktop app`** branch used for parity (record exact branch/commit in PR when updating screenshots).  
 Runbook: **`docs/assets/project-detail/README.md`**, step checklist **`docs/assets/project-detail/replacement-checklist.md`**, and capture log **`docs/assets/project-detail/capture-notes.md`**.
 
 ## Scroll & sticky header (PD-200)
@@ -51,8 +51,8 @@ Runbook: **`docs/assets/project-detail/README.md`**, step checklist **`docs/asse
 
 ## Narrow viewport & Kanban width (PD-201 / PD-202)
 
-- **`< 1024px`**: page horizontal padding follows **`pc40-app.scss`** (same as other `pc40-page` routes). The task shell **stacks** the left **Task lists** rail above the right column (**`saas-pc4-project-detail-task-shell.scss`** media query).
-- **Kanban**: the column track uses **horizontal scroll** inside a **`min-width: 0`** tab content holder so the **page width does not grow** with many columns (`saas-pc4-project-port.scss`).
+- **`< 1024px`**: page horizontal padding follows **`aimlink-web-shell-layout.scss`** (same as other `aimlink-web-page` routes). The task shell **stacks** the left **Task lists** rail above the right column (**`aimlink-web-project-detail-task-shell.scss`** media query).
+- **Kanban**: the column track uses **horizontal scroll** inside a **`min-width: 0`** tab content holder so the **page width does not grow** with many columns (`aimlink-web-project-port.scss`).
 
 ## Visual baseline & diff tolerance (PD-220 / PD-221)
 
@@ -65,11 +65,11 @@ Runbook: **`docs/assets/project-detail/README.md`**, step checklist **`docs/asse
 
 ## Legacy ↔ v2 traceability (PD-261)
 
-| Legacy area (`saas-pc4.0`) | v2 implementation |
+| Legacy area (`archived Aim.link desktop app`) | v2 implementation |
 |----------------------------|---------------------|
-| `src/pages/project.details/` (page shell, header) | `ProjectDetailPage.tsx` + `saas-pc4-project-port.scss` (`.ant4-project-detail*`) |
-| `project.details/taskAndFile/` (split layout, list rail, operate strip) | Same page + `saas-pc4-project-detail-task-shell.scss` (`ant4-project-details-task-*`) |
-| Task list / table / board listing | `ProjectDetailPage.tsx` (Tabs + list/grid/kanban) + `saas-pc4-project-port.scss` (`ant4-project-tasklist-*`, table, kanban) |
+| `src/pages/project.details/` (page shell, header) | `ProjectDetailPage.tsx` + `aimlink-web-project-port.scss` (`.ant4-project-detail*`) |
+| `project.details/taskAndFile/` (split layout, list rail, operate strip) | Same page + `aimlink-web-project-detail-task-shell.scss` (`ant4-project-details-task-*`) |
+| Task list / table / board listing | `ProjectDetailPage.tsx` (Tabs + list/grid/kanban) + `aimlink-web-project-port.scss` (`ant4-project-tasklist-*`, table, kanban) |
 | Overview / participants / lead | `ProjectDetailPage.tsx` (`overviewSections`) |
 | Files list | `ProjectDetailPage.tsx` (Files tab) + `uploadProjectFile` / `getAssetSignedUrl` in `lib/project-files.ts` |
 | Mind / tree | `ProjectDetailPage.tsx` (Mind tab) + `Tree` |

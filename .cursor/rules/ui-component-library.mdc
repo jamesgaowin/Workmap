@@ -7,7 +7,7 @@ alwaysApply: true
 
 ## 原则
 
-1. **同源参照**：实现或改版移动端 UI 前，优先对照 legacy **`aim.link/saas-mobile-app`** 的页面结构与交互；PC 端 **`aim.link/saas-pc4.0`** 可作为信息密度、流程与文案逻辑的参考（不照搬 Web 组件，抽取为移动范式）。
+1. **同源参照**：实现或改版移动端 UI 前，优先对照 legacy **`aim.link/saas-mobile-app`** 的页面结构与交互；PC 端 **legacy Aim.link 桌面 Web 端**可作为信息密度、流程与文案逻辑的参考（不照搬 Web 组件，抽取为移动范式）。
 2. **全面组件化**：列表、卡片、表单行、底部动作、空态、顶栏、筛选条、任务/项目单元等** recurring 模式**必须落在共享包内（见 `docs/COMPONENT-LIBRARY.md` 的目录规划），业务屏只做组合与数据，**禁止**在多处复制同一套布局样式。
 3. **样式栈**：RN 使用 **NativeWind**（Tailwind 语义）；设计 token（颜色、圆角、字号、间距）集中在主题/Tailwind 配置，避免魔法数散落。
 4. **产品文案**：面向用户的字符串使用 **English**（与 legacy 出海配置一致），除非 PRD 明确多语言阶段。
