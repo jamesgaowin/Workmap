@@ -48,6 +48,7 @@ export function OrganizationPage() {
       } = await supabase.auth.getSession();
       if (cancelled) return;
       if (!session?.user) {
+        if (!cancelled) setLoading(false);
         navigate('/signin', { replace: true });
         return;
       }

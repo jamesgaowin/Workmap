@@ -37,10 +37,6 @@ export type AuthLoginPanelProps = {
   initialNav?: 'login' | 'register' | 'forgot';
 };
 
-const spinIndicator = (
-  <LoadingOutlined style={{ fontSize: 'calc(36px * var(--aimlink-ui-scale, 1))' }} spin />
-);
-
 const EMAIL_RE =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 
@@ -434,8 +430,12 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
 
   return (
     <>
-      <Spin spinning={loading} style={{ height: '100vh', maxHeight: '100vh' }} indicator={spinIndicator} size="large">
-        <div style={{ height: '100vh', maxHeight: '100vh' }}>
+      {/*
+        No full-viewport Ant Design Spin here: `spinning` + children adds a blocking mask. If `loading` ever
+        desynchronizes during navigate/BFCache, production users saw a permanent gray overlay (including after Back).
+        Submit actions use `Button` `loading` + `iconType` instead.
+      */}
+      <div style={{ height: '100vh', maxHeight: '100vh' }}>
           {showTopLogo && (
             <div className={`${loginPanelPrefix}-brand-mark`} style={brandMarkStyle}>
               <img src={AIMLINK_LOGO_DARK_ON_LIGHT} alt="aim.link" className={`${loginPanelPrefix}-brand-logo`} />
@@ -837,7 +837,6 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
             </>
           )}
         </div>
-      </Spin>
 
       <LegalModal open={showTerms} title="Terms of Service" onClose={() => setShowTerms(false)}>
         <div className={`${loginPanelPrefix}-agree-content`}>

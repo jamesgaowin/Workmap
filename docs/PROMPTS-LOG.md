@@ -1776,3 +1776,23 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/lib/auth-helpers.ts`、`apps/web/src/pages/AuthLoginPanel.tsx`、`apps/web/README.md`、`docs/PRD.md`。
 
 ---
+
+### 2026-04-18（登录后全屏遮罩 / BFCache）
+
+**用户原意 / 摘录**  
+- **生产环境**，登录后进入**遮罩**无法操作；**浏览器回退**后仍一直遮罩。
+
+**Assistant（实现前）**  
+- 疑 **`AppLayout`**：`boot` / **`onAuthStateChange`** 在 **`bootSession` 重定向 `/organization`** 时未 **`setLoading(false)`**；**BFCache** 恢复页面会冻结 **`loading === true`**。疑 **`AuthLoginPanel`** 外层 **`Spin spinning={loading}`** 对子节点加**全屏遮罩**，与登录异步竞态时易残留。
+
+**Assistant（实现后）**  
+- **`AppLayout.tsx`**：初始 **`boot`** 与 **`onAuthStateChange`** 均在 **`finally`** 中 **`setLoading(false)`**（在 **`!cancelled`** 时）；登出分支补 **`setLoading(false)`**；**`pageshow`** **`persisted`** 且路径 **`/app`** 时重跑 **`boot`**。  
+- **`AuthLoginPanel.tsx`**：去掉包住整页的外层 **`Spin`**，仅保留按钮 **`loading`** / **`iconType`**。  
+- **`OrganizationPage.tsx`**：无 session 跳转登录前 **`setLoading(false)`**。  
+- **`npm run typecheck`** 通过。
+
+**关联**  
+- `apps/web/src/components/AppLayout.tsx`、`apps/web/src/pages/AuthLoginPanel.tsx`、`apps/web/src/pages/OrganizationPage.tsx`。
+
+---
+

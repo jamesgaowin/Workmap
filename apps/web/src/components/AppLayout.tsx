@@ -177,45 +177,56 @@ export function AppLayout() {
         return;
       }
       setSession(s);
-      let redirectedToOrganization = false;
       try {
-        redirectedToOrganization = await bootSession(s);
+        await bootSession(s);
       } catch (e) {
         if (!cancelled) {
           setLoadError(toErrorMessage(e, 'Failed to load workspace.'));
           setWorkspaceId(null);
         }
       } finally {
-        if (!cancelled && !redirectedToOrganization) setLoading(false);
+        // Always clear: `bootSession` may `navigate` to `/organization` (unmount) or hang; skipping this
+        // left `loading` true and trapped users under Ant Design Spin after BFCache/back navigation.
+        if (!cancelled) setLoading(false);
       }
     };
 
     void boot();
+
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      if (!window.location.pathname.startsWith('/app')) return;
+      void boot();
+    };
+    window.addEventListener('pageshow', onPageShow);
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       if (!s) {
         setSession(null);
         setWorkspaceId(null);
         setWorkspaces([]);
+        setLoading(false);
         navigateRef.current('/signin', { replace: true });
         return;
       }
       setSession(s);
       setLoading(true);
-      void bootSession(s)
-        .then((redirected) => {
-          if (!redirected) setLoading(false);
-        })
-        .catch((e) => {
+      void (async () => {
+        try {
+          await bootSession(s);
+        } catch (e) {
           setLoadError(toErrorMessage(e, 'Failed to load workspace.'));
           setWorkspaceId(null);
-          setLoading(false);
-        });
+        } finally {
+          if (!cancelled) setLoading(false);
+        }
+      })();
     });
 
     return () => {
       cancelled = true;
       sub.subscription.unsubscribe();
+      window.removeEventListener('pageshow', onPageShow);
     };
   }, [bootSession]);
 
