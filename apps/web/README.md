@@ -2,12 +2,14 @@
 
 Web **`/signin`** UI follows legacy **`saas-weblogin`** page **`login.new`** (Git branch **`origin/master-oversea`** for reference): white **`aimlink-auth-shell`** layout, **`aimlink-login-panel`** BEM prefix in SCSS (ported from `login.new/components/login/index.scss`), assets under `src/assets/home` and `src/assets/en` (e.g. `register_user.svg`, `login-new-top-mark.svg` — byte copy of legacy `saas-weblogin` `home/antLoge.svg` on `origin/master-oversea`). This is **not** the long-scroll `home.email` marketing `/signin` layout.
 
+**Wordmarks:** use **`src/lib/brand-logos.ts`** — **`AIMLINK_LOGO_DARK_ON_LIGHT`** (`login-new-top-mark.svg`) on **light** surfaces (`/signin`, `/organization` main column); **`AIMLINK_LOGO_LIGHT_ON_DARK`** (`logo-header.svg`) on the **dark** app header (`--nav-bg`).
+
 **Auth implementation** uses **Supabase Auth** (not the legacy `standalone/user/*` APIs):
 
-- **Email + password** sign-up with **email confirmation** (enable “Confirm email” in Supabase → Authentication → Providers → Email). The UI can **resend** the confirmation message (`auth.resend`); redirect uses **`/auth/callback`**, which calls **`exchangeCodeForSession`** when `?code=` is present (PKCE), then provisions a **default workspace** if the user has none.
+- **Email + password** sign-up with **email confirmation** (enable “Confirm email” in Supabase → Authentication → Providers → Email). If you use **email OTP** (magic link / code) instead of link-only confirmation, set the **Confirm signup** template to include **`{{ .Token }}`** (Supabase may deliver **6** or **8** digits depending on project settings). This app expects **`SIGNUP_EMAIL_OTP_LENGTH`** in **`src/lib/auth-helpers.ts`** (default **8**) — **change that constant** if your dashboard uses a different OTP length. The **`/signin`** UI (**`register-done`**) collects that code and calls **`verifyOtp({ email, token, type: 'email' })`** (`verifySignupEmailOtp`); it can also **resend** the signup message (`auth.resend` with `type: 'signup'`). The **email not confirmed** login branch offers the same **Verify code** path. Redirect still uses **`/auth/callback`** for link-based flows, which relies on **`detectSessionInUrl`** / **`auth.initialize()`** for PKCE (do **not** call **`exchangeCodeForSession`** twice). After a session exists, **`navigateToPostAuthLanding`** (`src/lib/workspace-gate.ts`) sends the user to **`/organization`** when they have **no workspace memberships** or **no valid `user_profiles.default_workspace_id`**, otherwise to **`/app`**. On **`/organization`**, pick an existing tenant or **Create organization** (inserts **`workspaces`**; trigger adds **`workspace_memberships`**; then updates **`user_profiles.default_workspace_id`**).
 - **Google** via **Sign in with Google**: create OAuth credentials in Google Cloud, then paste **Web client ID + secret** into Supabase → Authentication → Google. In Google Cloud → **Authorized redirect URIs**, add Supabase’s callback exactly as shown in the Supabase Google provider settings (`https://<project-ref>.supabase.co/auth/v1/callback`), **not** your app’s `/auth/callback` URL.
 - **PKCE verifier:** The web client uses **`@supabase/ssr` → `createBrowserClient`**, which keeps the PKCE **code verifier in cookies** (not `localStorage`). **`/auth/callback`** must **not** call **`exchangeCodeForSession`** manually: **`detectSessionInUrl`** runs the exchange once inside **`auth.initialize()`**; a second exchange clears the verifier and triggers “code verifier not found”. You must still finish the flow on the **same origin** (avoid mixing hosts or opening the link in another browser/device).
-- **Signed-in users** who open **`/signin`** are redirected to **`/app`**.
+- **Signed-in users** who open **`/signin`** are redirected to **`/organization`** or **`/app`** via the same workspace gate as OAuth callback.
 
 ## Redirect URLs (Authentication → URL configuration)
 
@@ -28,9 +30,37 @@ Add **both** (adjust host for production):
 
 Google Cloud **Authorized redirect URIs** still list only **`https://<project-ref>.supabase.co/auth/v1/callback`** (Supabase → Google provider), not `appv2.aim.link`.
 
+### “Error sending confirmation email” (signup / resend)
+
+That string comes from **Supabase Auth (GoTrue)** when it cannot deliver the message — the web app only surfaces `auth.signUp` / `auth.resend` errors. Fix it in the **Supabase project**, not in Vite:
+
+1. **Dashboard → Project Settings → Auth** (or **Authentication → Emails**): configure **Custom SMTP** (Resend, SendGrid, Postmark, SES, etc.). The built-in provider has **low quotas**; heavy testing or production almost always needs custom SMTP.
+2. Check **SMTP host / port / user / password**, **Sender email** (must be allowed by the provider), and TLS mode. A rejected sender or bad credentials often surfaces as this generic error.
+3. **Logs → Auth** (or **Edge Functions / Postgres** logs if you route mail elsewhere): open the failed request for the real upstream reason.
+4. **Authentication → URL configuration**: ensure **Site URL** and **Redirect URLs** include your app’s **`/auth/callback`** (see above). A bad `emailRedirectTo` alone usually yields a different error, but keep the allowlist correct.
+5. **Rate limits**: wait and retry, or use custom SMTP with your own limits.
+
+#### `unexpected_failure` (shown as `Error sending confirmation email (unexpected_failure)`)
+
+That **`unexpected_failure`** value is GoTrue’s **generic** `error_code` when sending mail failed — it does **not** name the root cause. You must read **Dashboard → Logs → Auth** for the same timestamp as the failed **`/signup`** or **`/otp`** / resend request: the log line usually includes a JSON field such as **`"error":"unencrypted connection"`**, **`535`**, **`timeout`**, or an SMTP provider message.
+
+Typical fixes (match your provider’s docs):
+
+| Symptom in Auth logs | What to try |
+|----------------------|-------------|
+| **`unencrypted connection`** | Wrong TLS mode: use **port 587 + STARTTLS**, or **465 + SSL/TLS** as required by the host; do not mix implicit TLS on 587 unless the provider says so. |
+| **Authentication failed / 535** | User/password or API key wrong; for API-key SMTP products, confirm you use the **SMTP password** they assign, not the public API key format if they differ. |
+| **`534 5.7.9 Application-specific password required`** (**Gmail** / `gsmtp`) | The Google account has **2-Step Verification**. You cannot use the normal Gmail password in Supabase SMTP. Either: (1) create an **App Password** — Google Account → **Security** → **2-Step Verification** → **App passwords** — then use that 16-character value as the SMTP password in Supabase (user stays your full `@gmail.com` address), or (2) switch SMTP to **Resend / SendGrid / Postmark / SES** (recommended for production volume and deliverability). See [Google: Sign in with App Passwords](https://support.google.com/accounts/answer/185833). |
+| **Sender / domain not verified** | Verify the **From** domain (SPF/DKIM) in Resend, SES, etc.; use an address the provider allows. |
+| **Timeout / connection refused** | Firewall, wrong host/port, or **provider outage** — check the provider’s status page. |
+
+If logs show no extra detail, copy the **`error_id`** from the browser **Network** tab response body and open a ticket with **Supabase support** (instance-specific issues have been reported in the past).
+
+After SMTP is valid, retry **Sign up** or **Resend verification code**. The UI also shows **`(code)`** or **`(HTTP status)`** after the message when the API returns them (`describeAuthError` in `src/lib/auth-helpers.ts`).
+
 ## Signed-in app (`/app`)
 
-**Browser tab (legacy parity):** Tab icons come from **`src/assets/app/`** (byte copies of the archived Aim.link desktop **`public/`** favicon set). **`main.tsx`** calls **`installAppFavicon()`** so Vite emits correct URLs (and may inline the `.ico` as a data URL); logged-in **`document.title`** follows **`src/lib/document-meta.ts`** (`AppLayout` / `/organization`). **`/signin`** keeps **`Sign in — aim.link`**.
+**Browser tab (legacy parity):** Tab icons come from **`src/assets/app/`** (byte copies of the archived Aim.link desktop **`public/`** favicon set). **`main.tsx`** calls **`installAppFavicon()`** so Vite emits correct URLs (and may inline the `.ico` as a data URL); logged-in **`document.title`** follows **`src/lib/document-meta.ts`** (`AppLayout` / `/organization`). **`/signin`** keeps **`Log In — aim.link`**.
 
 **Desktop shell UI parity (traceable reuse)** — logged-in routes render inside **`.ant4-pc`** (see `AppLayout`). Theme CSS variables are ported into **`aimlink-web-theme-scope.scss`** from the archived desktop **`theme.scss`**. The project list keeps the same **`ant4-*`** surface as the archived **`project/`** module, with styles in **`aimlink-web-project-port.scss`** (ported from `project/index.scss` + `list.view/index.scss`). This keeps visual diffs against the old tree meaningful; full feature parity (filters, grouping, board/table views, etc.) is not in scope for the first web iteration.
 

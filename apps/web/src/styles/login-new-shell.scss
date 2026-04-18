@@ -5,11 +5,12 @@
   background-color: #ffffff;
   overflow: auto;
   min-width: 978px;
-  /* Must mirror `--aimlink-ui-scale` + font rules in `aimlink-web-theme-scope.scss` (`.ant4-pc`) — sign-in is outside `.ant4-pc`. */
+  /*
+   * Sign-in lives outside `.ant4-pc`, so we redefine the same `--font-size-*` / `--line-height-*` tokens as
+   * `aimlink-web-theme-scope.scss`, but keep `--aimlink-ui-scale` at 1 always. Logged-in `.ant4-pc` may use 1.25
+   * on large viewports; `/signin` stays at the pre-1.25 visual size.
+   */
   --aimlink-ui-scale: 1;
-  @media (min-width: 1920px) and (min-height: 700px) {
-    --aimlink-ui-scale: 1.25;
-  }
   --font-size-xs: calc(12px * var(--aimlink-ui-scale));
   --font-size-sm: calc(14px * var(--aimlink-ui-scale));
   --font-size-md: calc(16px * var(--aimlink-ui-scale));

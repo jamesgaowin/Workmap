@@ -1,4 +1,6 @@
-/* Native-styled inputs for `aimlink-login-panel` Ant Design Form controls. */
+/* Native-styled inputs for `aimlink-login-panel` Ant Design Form controls (register/forgot/etc.). */
+/* Sign In email/password: `signin-field-canonical.scss` (imported last on `SignInPage`). */
+
 .aimlink-login-panel-user-form {
   position: relative;
 }
@@ -8,21 +10,26 @@
 .aimlink-login-panel-user-form input[type='text'] {
   width: 100%;
   height: 42px;
-  font-size: var(--font-size-md);
-  font-weight: 500;
+  font-size: var(--font-size-md) !important;
+  /* Match legacy: text vertically centered in the 42px box (avoids “riding high” vs placeholder). */
+  line-height: 42px;
+  font-weight: 400;
   color: #333333;
   border: 1px solid #d9d9d9;
   border-radius: 4px;
-  padding: 4px 11px;
+  padding: 0 11px;
   box-sizing: border-box;
   margin-bottom: 20px;
   background: #fff;
+  /* Ant Design uses `transition: all 0.3s` on inputs — that interpolates layout/font changes and makes placeholder copy “breathe” on focus/blur and first paint. */
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .aimlink-login-panel-user-form input::placeholder {
   color: #999999;
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-md) !important;
   font-weight: normal;
+  transition: none;
 }
 
 .aimlink-login-panel-user-form input:focus {
@@ -36,6 +43,12 @@
   display: flex;
   align-items: center;
   min-height: 42px;
+  /* Match inner control — Ant default is 14px on the wrapper while we set 16px on `.ant-input`, which makes placeholder metrics disagree across focus states. */
+  font-size: var(--font-size-md) !important;
+  /* Same box height as inner input so password glyphs center in the affix row (1.5715 skews flex cross-axis). */
+  line-height: 42px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition-property: border-color, box-shadow;
 }
 
 .aimlink-login-panel-user-form .ant-input-affix-wrapper .ant-input,
@@ -43,6 +56,29 @@
   border: none;
   box-shadow: none;
   margin-bottom: 0;
+  height: 42px !important;
+  line-height: 42px !important;
+  font-size: var(--font-size-md) !important;
+  font-weight: 400 !important;
+  -webkit-text-fill-color: #333333 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition-property: border-color, box-shadow;
+}
+
+.aimlink-login-panel-user-form .ant-input:-webkit-autofill,
+.aimlink-login-panel-user-form .ant-input:-webkit-autofill:hover,
+.aimlink-login-panel-user-form .ant-input:-webkit-autofill:focus,
+.aimlink-login-panel-user-form .ant-input:-webkit-autofill:active,
+.aimlink-login-panel-user-form .ant-input-affix-wrapper input.ant-input:-webkit-autofill,
+.aimlink-login-panel-user-form .ant-input-affix-wrapper input.ant-input:-webkit-autofill:hover,
+.aimlink-login-panel-user-form .ant-input-affix-wrapper input.ant-input:-webkit-autofill:focus,
+.aimlink-login-panel-user-form .ant-input-affix-wrapper input.ant-input:-webkit-autofill:active {
+  font-size: var(--font-size-md) !important;
+  font-weight: 400 !important;
+  line-height: 42px !important;
+  -webkit-text-fill-color: #333333 !important;
 }
 
 .aimlink-login-panel-user-form .ant-input-affix-wrapper .ant-input:focus,

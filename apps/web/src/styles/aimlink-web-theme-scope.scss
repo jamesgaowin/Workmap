@@ -1,5 +1,5 @@
 // Ported from legacy Aim.link desktop `theme.scss` — design tokens (scoped under `.ant4-pc`).
-// Baseline typography matches legacy `theme.scss`. On large viewports, `--aimlink-ui-scale` (default 1, max 1.25) approximates ~125% browser zoom at 100% zoom — see `login-new-shell.scss` (sign-in) for the same scale.
+// Baseline typography matches legacy `theme.scss`. On large viewports, `.ant4-pc` uses `--aimlink-ui-scale` 1 → 1.25 (~125% browser-zoom feel). `/signin` (`aimlink-auth-shell` in `login-new-shell.scss`) keeps scale fixed at 1.
 
 /* 默认主题 - 基础 */
 .ant4-pc {

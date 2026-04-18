@@ -55,11 +55,6 @@ $prefix: aimlink-login-panel;
     width: 100% !important;
   }
 
-  .ant-form-item-explain {
-    height: 0px !important;
-    min-height: 0px !important;
-  }
-
   .ant-input-suffix {
     font-size: var(--font-size-md);
     color: #666666;
@@ -89,7 +84,8 @@ $prefix: aimlink-login-panel;
   .ant-input {
     //border: #CCCCCC solid 1px;
     font-size: var(--font-size-md);
-    font-weight: 500;
+    /* Login/register inputs should stay regular; Chrome autofill + blur was snapping heavier when this was 500. */
+    font-weight: 400;
     color: #333333;
     padding-bottom: 6px;
     border-radius: 4px;
@@ -516,7 +512,7 @@ $prefix: aimlink-login-panel;
 
   &-user {
     margin-top: 80px;
-    width: 360px;
+    width: 400px;
     height: auto;
     flex: 1;
     display: flex;
@@ -560,11 +556,6 @@ $prefix: aimlink-login-panel;
       width: 100% !important;
     }
 
-    .ant-form-item-explain {
-      height: 0px !important;
-      min-height: 0px !important;
-    }
-
     .ant-input-suffix {
       font-size: var(--font-size-md);
       color: #666666;
@@ -591,12 +582,13 @@ $prefix: aimlink-login-panel;
       border-radius: 4px !important;
     }
 
+    /* Default: medium weight. Login split (email/password) uses 400 so Chrome autofill + blur does not “snap” heavier. */
     .ant-input {
       //border: #CCCCCC solid 1px;
       font-size: var(--font-size-md);
-      font-weight: 500;
+      font-weight: 400;
       color: #333333;
-      padding-bottom: 6px;
+      padding-bottom: 0;
       border-radius: 4px;
 
       &::placeholder {
@@ -611,31 +603,110 @@ $prefix: aimlink-login-panel;
       }
     }
 
-    &-field {
+    /* --- `/signin` login: labels hang left; inputs + actions centered as a column --- */
+    &--loginSplit {
+      max-width: 100%;
+    }
+
+    &-loginLayout {
+      display: grid;
+      grid-template-columns: 1fr auto minmax(260px, min(340px, 100%)) 1fr;
+      /* Keep Email/Password labels visually close to the field column. */
+      column-gap: 4px;
+      width: 100%;
+      align-items: start;
+      box-sizing: border-box;
+    }
+
+    &-labelRail {
+      grid-column: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      /* Match first login `Form.Item` marginTop (10px); loginMain form uses margin-top 0 (see &-loginMain &-form). */
+      padding-top: 10px;
+    }
+
+    &-labelRail-row {
+      height: 42px;
+      min-height: 42px;
       display: flex;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 20px;
+      justify-content: flex-end;
 
-      &:first-of-type {
-        margin-top: 10px;
-      }
-
-      .ant-form-item {
-        flex: 1 1 0;
-        min-width: 0;
-        margin-bottom: 0 !important;
+      &:not(:first-of-type) {
+        margin-top: 20px;
       }
     }
 
     &-label {
-      flex: 0 0 72px;
-      width: 72px;
-      text-align: right;
       font-size: var(--font-size-md);
       font-weight: 500;
       color: #666666;
+      /* Flex row is 42px tall; avoid a single 42px line-height (often looks optically high for mixed-case labels). */
       line-height: 1.25;
+      display: inline-flex;
+      align-items: center;
+      min-height: 42px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    &-loginMain {
+      grid-column: 3;
+      width: 100%;
+      max-width: 340px;
+      justify-self: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+
+      .#{$prefix}-loginInnerForm {
+        width: 100%;
+        max-width: 320px;
+
+        & > .ant-row.ant-form-item:nth-child(1) {
+          margin-top: 10px;
+          margin-bottom: 20px;
+        }
+
+        & > .ant-row.ant-form-item:nth-child(2) {
+          margin-bottom: 20px;
+        }
+
+        /* Avoid negative horizontal margins / col padding shifting controls vs label rail. */
+        & > .ant-row {
+          margin-left: 0 !important;
+          margin-right: 0 !important;
+        }
+
+        & > .ant-row .ant-col {
+          max-width: 100%;
+        }
+      }
+    }
+
+    &-loginMain > .#{$prefix}-platform {
+      width: 100%;
+      max-width: 320px;
+      align-self: center;
+    }
+
+    &-loginMain > .#{$prefix}-tips.#{$prefix}-tips-signup {
+      max-width: 320px;
+      align-self: center;
+    }
+
+    &-loginMain .#{$prefix}-tips.#{$prefix}-tips-forgot {
+      text-align: left;
+      width: 100%;
+      max-width: 320px;
+      align-self: center;
+
+      .#{$prefix}-header-tips-resend.ant-btn,
+      button.#{$prefix}-header-tips-resend {
+        float: none;
+      }
     }
 
     &-form {
@@ -650,7 +721,8 @@ $prefix: aimlink-login-panel;
         border-radius: 4px;
 
         .ant-input {
-          height: 40px;
+          height: 42px;
+          line-height: 42px;
         }
       }
 
@@ -660,6 +732,7 @@ $prefix: aimlink-login-panel;
 
       .ant-input {
         height: 42px;
+        line-height: 42px;
       }
 
       .ant-select {
@@ -838,6 +911,14 @@ $prefix: aimlink-login-panel;
         //   }
         // }
       }
+    }
+
+    /* After general `&-form` so `margin-top: 0` wins over `margin-top: 5px` (label rail ↔ first row alignment). */
+    &-loginMain &-form {
+      width: 100%;
+      max-width: 320px;
+      align-self: center;
+      margin-top: 0;
     }
 
     &-ding {
@@ -1182,6 +1263,28 @@ $prefix: aimlink-login-panel;
     }
   }
 
+  /* Login footer: sentence first, then link (`header-tips-resend` uses float:left elsewhere). */
+  &-tips-signup {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    column-gap: 0;
+    row-gap: 0.15em;
+    max-width: 100%;
+    text-align: center;
+
+    /* Question is body text, not a link; keep `Sign up` as the only blue control. */
+    &-lead {
+      color: #333333 !important;
+    }
+
+    .aimlink-login-panel-header-tips-resend.ant-btn,
+    button.aimlink-login-panel-header-tips-resend {
+      float: none;
+    }
+  }
+
   &-agree {
     &-item {
       cursor: pointer;
@@ -1241,9 +1344,19 @@ $prefix: aimlink-login-panel;
 //   height: auto !important;
 //   min-height: 24px !important;
 // }
+/* Let Ant Design control validation spacing; avoid `height: 0` hacks that hid `.ant-form-item-explain` under higher-specificity selectors. */
 .aimlink-login-panel-user .ant-form-item-explain {
-  height: 24px !important;
-  min-height: 24px !important;
+  min-height: auto !important;
+  height: auto !important;
+}
+
+/* Sign-in divider: inside centered login column (not 544px legacy strip). */
+.aimlink-login-panel-user-loginMain > .aimlink-login-panel-divider {
+  width: 100%;
+  max-width: 320px;
+  left: 0;
+  transform: none;
+  align-self: center;
 }
 
 .users-gourp {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ensureDefaultWorkspace } from '@/lib/auth-helpers';
+import { navigateToPostAuthLanding } from '@/lib/workspace-gate';
 import { supabase } from '@/lib/supabase';
 
 export function AuthCallbackPage() {
@@ -36,11 +36,10 @@ export function AuthCallbackPage() {
           setError(sessionError.message);
           return;
         }
-        if (session) {
-          await ensureDefaultWorkspace(session.user.id);
-          if (cancelled) return;
+        if (session?.user?.id) {
           window.history.replaceState({}, '', `${window.location.pathname}`);
-          navigate('/app', { replace: true });
+          await navigateToPostAuthLanding(navigate, session.user.id);
+          if (cancelled) return;
           return;
         }
         const wait = await new Promise<boolean>((resolve) => {
@@ -63,10 +62,9 @@ export function AuthCallbackPage() {
             setError('Could not complete sign-in. Try again from the sign-in page.');
             return;
           }
-          await ensureDefaultWorkspace(s2.user.id);
-          if (cancelled) return;
           window.history.replaceState({}, '', `${window.location.pathname}`);
-          navigate('/app', { replace: true });
+          await navigateToPostAuthLanding(navigate, s2.user.id);
+          if (cancelled) return;
           return;
         }
         setError('Could not complete sign-in. Try again from the sign-in page.');

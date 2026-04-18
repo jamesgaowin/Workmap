@@ -1,0 +1,170 @@
+/*
+ * `/signin` only — imported **last** from `SignInPage.tsx` so this wins over `antd.css`,
+ * `login-panel.scss`, and `login-form-native.scss`.
+ * Targets the login `Form` by `aimlink-login-panel-loginInnerForm` (not fragile `nth-child`).
+ *
+ * Chrome drops `:-webkit-autofill` matching after blur; metrics must stay identical on the
+ * non-autofill selectors below (and on the login column fallback block).
+ */
+.aimlink-signin-root {
+  $field-h: 42px;
+  $field-fs: 16px;
+  $ink: #333333;
+  $border: #d9d9d9;
+
+  /*
+   * AntD `.ant-input` / `.ant-input-affix-wrapper` use `transition: all 0.3s`, which interpolates
+   * font-size/line-height when autofill state toggles — reads as a “jump”. Kill it here.
+   */
+  .aimlink-login-panel-user--loginSplit .aimlink-login-panel-user-loginMain {
+    .ant-input-affix-wrapper {
+      transition-property: border-color, box-shadow !important;
+      transition-duration: 0.2s !important;
+      transition-timing-function: ease !important;
+      font-weight: 400 !important;
+      font-synthesis: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .ant-input,
+    input.ant-input {
+      transition-property: border-color, box-shadow !important;
+      transition-duration: 0.2s !important;
+      transition-timing-function: ease !important;
+      font-weight: 400 !important;
+      font-size: $field-fs !important;
+      line-height: $field-h !important;
+      font-synthesis: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .ant-input-affix-wrapper input.ant-input {
+      transition-property: border-color, box-shadow !important;
+      transition-duration: 0.2s !important;
+      transition-timing-function: ease !important;
+    }
+  }
+
+  .aimlink-login-panel-loginInnerForm {
+    /* Email */
+    input.ant-input[type='email'] {
+      box-sizing: border-box !important;
+      width: 100% !important;
+      height: $field-h !important;
+      line-height: $field-h !important;
+      font-size: $field-fs !important;
+      font-weight: 400 !important;
+      font-synthesis: none;
+      -webkit-font-smoothing: antialiased;
+      font-family: inherit !important;
+      color: $ink !important;
+      -webkit-text-fill-color: $ink !important;
+      padding: 0 11px !important;
+      margin: 0 !important;
+      border: 1px solid $border !important;
+      border-radius: 4px !important;
+      background: #ffffff !important;
+      transition-property: border-color, box-shadow !important;
+      transition-duration: 0.2s !important;
+      transition-timing-function: ease !important;
+    }
+
+    /* Password shell */
+    .ant-input-affix-wrapper {
+      box-sizing: border-box !important;
+      display: flex !important;
+      align-items: center !important;
+      width: 100% !important;
+      min-height: $field-h !important;
+      height: $field-h !important;
+      padding-left: 11px !important;
+      padding-right: 11px !important;
+      margin: 0 !important;
+      border: 1px solid $border !important;
+      border-radius: 4px !important;
+      background: #ffffff !important;
+      font-size: $field-fs !important;
+      line-height: $field-h !important;
+      font-weight: 400 !important;
+      font-synthesis: none;
+      -webkit-font-smoothing: antialiased;
+      transition-property: border-color, box-shadow !important;
+      transition-duration: 0.2s !important;
+      transition-timing-function: ease !important;
+    }
+
+    .ant-input-affix-wrapper > input.ant-input {
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      align-self: center !important;
+      height: $field-h !important;
+      line-height: $field-h !important;
+      font-size: $field-fs !important;
+      font-weight: 400 !important;
+      font-synthesis: none;
+      -webkit-font-smoothing: antialiased;
+      font-family: inherit !important;
+      color: $ink !important;
+      -webkit-text-fill-color: $ink !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: none !important;
+      box-shadow: none !important;
+      background: transparent !important;
+      transition-property: border-color, box-shadow !important;
+      transition-duration: 0.2s !important;
+      transition-timing-function: ease !important;
+    }
+
+    .ant-input-affix-wrapper .ant-input-suffix {
+      display: inline-flex !important;
+      align-items: center !important;
+      flex-shrink: 0 !important;
+      margin-left: 8px !important;
+      line-height: 1 !important;
+    }
+
+    input.ant-input::placeholder,
+    .ant-input-affix-wrapper input.ant-input::placeholder {
+      color: #999999 !important;
+      font-size: $field-fs !important;
+      font-weight: 400 !important;
+    }
+
+    input.ant-input:-webkit-autofill,
+    input.ant-input:-webkit-autofill:hover,
+    input.ant-input:-webkit-autofill:focus,
+    input.ant-input:-webkit-autofill:active {
+      height: $field-h !important;
+      line-height: $field-h !important;
+      font-size: $field-fs !important;
+      font-weight: 400 !important;
+      font-synthesis: none;
+      -webkit-font-smoothing: antialiased;
+      font-family: inherit !important;
+      -webkit-text-fill-color: $ink !important;
+      caret-color: $ink !important;
+      -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+      box-shadow: 0 0 0 1000px #ffffff inset !important;
+      transition: background-color 50000s ease-in-out 0s, border-color 0.2s ease, box-shadow 0.2s ease !important;
+    }
+
+    .ant-input-affix-wrapper input.ant-input:-webkit-autofill,
+    .ant-input-affix-wrapper input.ant-input:-webkit-autofill:hover,
+    .ant-input-affix-wrapper input.ant-input:-webkit-autofill:focus,
+    .ant-input-affix-wrapper input.ant-input:-webkit-autofill:active {
+      height: $field-h !important;
+      line-height: $field-h !important;
+      font-size: $field-fs !important;
+      font-weight: 400 !important;
+      font-synthesis: none;
+      -webkit-font-smoothing: antialiased;
+      font-family: inherit !important;
+      -webkit-text-fill-color: $ink !important;
+      caret-color: $ink !important;
+      -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
+      box-shadow: 0 0 0 1000px transparent inset !important;
+      transition: background-color 50000s ease-in-out 0s, border-color 0.2s ease, box-shadow 0.2s ease !important;
+    }
+  }
+}

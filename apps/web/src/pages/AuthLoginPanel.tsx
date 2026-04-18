@@ -10,10 +10,18 @@ import {
 } from 'antd';
 import { ArrowRightOutlined, LoadingOutlined } from '@ant-design/icons';
 import cn from 'classnames';
-import { authCallbackUrl, resendSignupConfirmation, resetPasswordUrl } from '@/lib/auth-helpers';
+import {
+  authCallbackUrl,
+  describeAuthError,
+  resendSignupConfirmation,
+  resetPasswordUrl,
+  SIGNUP_EMAIL_OTP_LENGTH,
+  verifySignupEmailOtp,
+} from '@/lib/auth-helpers';
+import { navigateToPostAuthLanding } from '@/lib/workspace-gate';
 import { supabase } from '@/lib/supabase';
 import { LegalModal } from '@/components/LegalModal';
-import signinTopMarkUrl from '@/assets/home/login-new-top-mark.svg';
+import { AIMLINK_LOGO_DARK_ON_LIGHT } from '@/lib/brand-logos';
 import googleImg from '@/assets/img/google.png';
 import registerUserImg from '@/assets/en/register_user.svg';
 import arrow from '@/assets/home/arrow.svg';
@@ -51,6 +59,8 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
   const [resendTargetEmail, setResendTargetEmail] = useState<string | null>(null);
   const [resendNotice, setResendNotice] = useState<string | null>(null);
   const [resendBusy, setResendBusy] = useState(false);
+  /** Email from the last successful `signUp` when confirm-email + OTP is enabled (no session yet). */
+  const [registerPendingEmail, setRegisterPendingEmail] = useState<string | null>(null);
   const [win, setWin] = useState({ w: window.innerWidth, h: window.innerHeight });
 
   useEffect(() => {
@@ -64,7 +74,10 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
     setIconType('next');
     setResendTargetEmail(null);
     setResendNotice(null);
-  }, [view]);
+    if (view === 'register-done') {
+      form.setFieldsValue({ signupOtp: '', emailConfirmOtp: undefined });
+    }
+  }, [view, form]);
 
   const userStyle = useMemo((): CSSProperties => {
     const isReg = view === 'register';
@@ -84,7 +97,11 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
       position: isReg ? 'absolute' : 'relative',
       transform: isReg ? 'none' : 'translate(-50%)',
       left: isReg ? '250px' : iw < 730 ? '200px' : '50%',
-      width: isReg ? 'calc(400px * var(--aimlink-ui-scale, 1))' : 'calc(360px * var(--aimlink-ui-scale, 1))',
+      width: isReg
+        ? 'calc(400px * var(--aimlink-ui-scale, 1))'
+        : view === 'login'
+          ? 'min(560px, calc(100vw - 48px))'
+          : 'calc(400px * var(--aimlink-ui-scale, 1))',
       marginBottom: isReg ? '200px' : '0px',
     };
   }, [view, win.h, win.w]);
@@ -178,6 +195,7 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
   const goLogin = useCallback(() => {
     setView('login');
     setErrText(null);
+    setRegisterPendingEmail(null);
     form.resetFields();
   }, [form]);
 
@@ -186,15 +204,18 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
     setErrText(null);
     try {
       const { error } = await resendSignupConfirmation(email);
-      if (error) setErrText(error.message);
-      else setResendNotice('Check your inbox for the confirmation link.');
+      if (error) setErrText(describeAuthError(error));
+      else
+        setResendNotice(
+          `If you use email verification, we sent a new ${SIGNUP_EMAIL_OTP_LENGTH}-digit code. Check your inbox.`,
+        );
     } finally {
       setResendBusy(false);
     }
   };
 
   const onResendFromRegisterDone = async () => {
-    const email = String(form.getFieldValue('email') ?? '').trim();
+    const email = (registerPendingEmail ?? String(form.getFieldValue('email') ?? '')).trim();
     if (!email) {
       setErrText('Email not available. Please sign up again.');
       return;
@@ -203,10 +224,98 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
     setErrText(null);
     try {
       const { error } = await resendSignupConfirmation(email);
-      if (error) setErrText(error.message);
-      else setResendNotice('Check your inbox for the confirmation link.');
+      if (error) setErrText(describeAuthError(error));
+      else
+        setResendNotice(
+          `We sent a new ${SIGNUP_EMAIL_OTP_LENGTH}-digit code. Check your inbox (and spam).`,
+        );
     } finally {
       setResendBusy(false);
+    }
+  };
+
+  const signupOtpRules = useMemo(
+    () => [
+      { required: true, message: 'Enter the code from your email.' },
+      {
+        validator: async (_: unknown, value: string) => {
+          const d = String(value ?? '').replace(/\D/g, '');
+          if (d.length !== SIGNUP_EMAIL_OTP_LENGTH) {
+            return Promise.reject(
+              new Error(`Use the ${SIGNUP_EMAIL_OTP_LENGTH}-digit code from your email.`),
+            );
+          }
+          return Promise.resolve();
+        },
+      },
+    ],
+    [],
+  );
+
+  const onVerifySignupOtp = async () => {
+    const email = (registerPendingEmail ?? String(form.getFieldValue('email') ?? '')).trim();
+    if (!email) {
+      setErrText('Email not available. Please sign up again.');
+      return;
+    }
+    setErrText(null);
+    let otpRaw: string;
+    try {
+      const v = await form.validateFields(['signupOtp']);
+      otpRaw = String(v.signupOtp ?? '');
+    } catch {
+      return;
+    }
+    setIconType('wait');
+    setLoading(true);
+    try {
+      const { error, userId } = await verifySignupEmailOtp(email, otpRaw);
+      if (error) {
+        setErrText(error.message);
+        return;
+      }
+      if (userId) {
+        setRegisterPendingEmail(null);
+        await navigateToPostAuthLanding(navigate, userId);
+      } else {
+        setErrText('Verification succeeded but no session was returned. Try signing in.');
+        setView('login');
+      }
+    } finally {
+      setIconType('next');
+      setLoading(false);
+    }
+  };
+
+  const onVerifyUnconfirmedLoginOtp = async () => {
+    const email = resendTargetEmail?.trim();
+    if (!email) return;
+    setErrText(null);
+    let otpRaw: string;
+    try {
+      const v = await form.validateFields(['emailConfirmOtp']);
+      otpRaw = String(v.emailConfirmOtp ?? '');
+    } catch {
+      return;
+    }
+    setIconType('wait');
+    setLoading(true);
+    try {
+      const { error, userId } = await verifySignupEmailOtp(email, otpRaw);
+      if (error) {
+        setErrText(error.message);
+        return;
+      }
+      if (userId) {
+        setResendTargetEmail(null);
+        form.setFieldsValue({ emailConfirmOtp: '' });
+        await navigateToPostAuthLanding(navigate, userId);
+      } else {
+        setErrText('Verification succeeded but no session was returned. Try signing in.');
+      }
+    } finally {
+      setIconType('next');
+      setLoading(false);
     }
   };
 
@@ -223,7 +332,7 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
     setIconType('wait');
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data: signInData, error } = await supabase.auth.signInWithPassword({
         email: (values.email ?? '').trim(),
         password: values.pwd ?? '',
       });
@@ -234,11 +343,13 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
           return;
         }
         setResendTargetEmail(null);
-        setErrText(error.message);
+        setErrText(describeAuthError(error));
         return;
       }
       setResendTargetEmail(null);
-      navigate('/app', { replace: true });
+      if (signInData.session?.user?.id) {
+        await navigateToPostAuthLanding(navigate, signInData.session.user.id);
+      }
     } finally {
       setIconType('next');
       setLoading(false);
@@ -262,14 +373,17 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
         options: { emailRedirectTo: authCallbackUrl() },
       });
       if (error) {
-        setErrText(error.message);
+        setErrText(describeAuthError(error));
         return;
       }
       if (data.user && !data.session) {
+        setRegisterPendingEmail((values.email ?? '').trim());
         setView('register-done');
         return;
       }
-      if (data.session) navigate('/app', { replace: true });
+      if (data.session?.user?.id) {
+        await navigateToPostAuthLanding(navigate, data.session.user.id);
+      }
     } finally {
       setIconType('next');
       setLoading(false);
@@ -291,7 +405,7 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
         redirectTo: resetPasswordUrl(),
       });
       if (error) {
-        setErrText(error.message);
+        setErrText(describeAuthError(error));
         return;
       }
       setSentHint(
@@ -313,7 +427,7 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
         queryParams: { prompt: 'consent', access_type: 'offline' },
       },
     });
-    if (error) setErrText(error.message);
+    if (error) setErrText(describeAuthError(error));
   };
 
   const showTopLogo = ['login', 'forgot', 'forgot-sent', 'register-done'].includes(view);
@@ -324,7 +438,7 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
         <div style={{ height: '100vh', maxHeight: '100vh' }}>
           {showTopLogo && (
             <div className={`${loginPanelPrefix}-brand-mark`} style={brandMarkStyle}>
-              <img src={signinTopMarkUrl} alt="aim.link" className={`${loginPanelPrefix}-brand-logo`} />
+              <img src={AIMLINK_LOGO_DARK_ON_LIGHT} alt="aim.link" className={`${loginPanelPrefix}-brand-logo`} />
             </div>
           )}
           {errText && <div className={`${loginPanelPrefix}-error`}>{errText}</div>}
@@ -334,7 +448,10 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
             </div>
           )}
 
-          <div className={`${loginPanelPrefix}-user`} style={userStyle}>
+          <div
+            className={cn(`${loginPanelPrefix}-user`, view === 'login' && `${loginPanelPrefix}-user--loginSplit`)}
+            style={userStyle}
+          >
             <div className={`${loginPanelPrefix}-header`} style={headerStyle}>
               {view === 'login' && (
                 <div className={`${loginPanelPrefix}-header-title`} style={headerTitleStyle}>
@@ -375,7 +492,7 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
 
               {view === 'register-done' && (
                 <div className={`${loginPanelPrefix}-header-title`} style={headerTitleStyle}>
-                  Check your email
+                  Verify your email
                 </div>
               )}
 
@@ -386,30 +503,34 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
               )}
             </div>
 
-            <div className={`${loginPanelPrefix}-user-form`} style={formStyle}>
-              <Spin spinning={false}>
-                {(view === 'login' || view === 'forgot' || view === 'register') && (
-                  <Form form={form} layout="vertical">
-                    {view === 'login' && (
-                      <>
-                        <div className={`${loginPanelPrefix}-user-field`}>
-                          <div className={`${loginPanelPrefix}-user-label`}>Email</div>
-                          <Form.Item name="email" rules={emailRules} validateTrigger={['onBlur']}>
-                            <Input placeholder="Example@company.com" autoComplete="username" />
-                          </Form.Item>
-                        </div>
-                        <div className={`${loginPanelPrefix}-user-field`}>
-                          <div className={`${loginPanelPrefix}-user-label`}>Password</div>
-                          <Form.Item name="pwd" rules={pwdRules} validateTrigger={['onBlur']}>
-                            <Input.Password minLength={8} maxLength={16} autoComplete="current-password" />
-                          </Form.Item>
-                        </div>
-                        <Form.Item style={{ marginBottom: '20px', height: '20px', lineHeight: '20px', marginTop: '-10px' }}>
-                          <div className={`${loginPanelPrefix}-tips`}>
+            {view === 'login' ? (
+              <div className={`${loginPanelPrefix}-user-loginLayout`}>
+                <div className={`${loginPanelPrefix}-user-labelRail`}>
+                  <div className={`${loginPanelPrefix}-user-labelRail-row`}>
+                    <span className={`${loginPanelPrefix}-user-label`}>Email</span>
+                  </div>
+                  <div className={`${loginPanelPrefix}-user-labelRail-row`}>
+                    <span className={`${loginPanelPrefix}-user-label`}>Password</span>
+                  </div>
+                </div>
+                <div className={`${loginPanelPrefix}-user-loginMain`}>
+                  <div className={`${loginPanelPrefix}-user-form`} style={formStyle}>
+                    <Spin spinning={false}>
+                      <Form form={form} layout="vertical" className={`${loginPanelPrefix}-loginInnerForm`}>
+                        <Form.Item name="email" rules={emailRules} validateTrigger={['onBlur']}>
+                          <Input type="email" placeholder="Example@company.com" autoComplete="username" />
+                        </Form.Item>
+                        <Form.Item name="pwd" rules={pwdRules} validateTrigger={['onBlur']}>
+                          <Input.Password minLength={8} maxLength={16} autoComplete="current-password" />
+                        </Form.Item>
+                        <Form.Item
+                          style={{ marginBottom: '20px', height: '20px', lineHeight: '20px', marginTop: '-10px' }}
+                        >
+                          <div className={`${loginPanelPrefix}-tips ${loginPanelPrefix}-tips-forgot`}>
                             <Button
                               ghost
                               className={`${loginPanelPrefix}-header-tips-resend`}
-                              style={{ float: 'left', height: '20px' }}
+                              style={{ height: '20px', padding: 0 }}
                               onClick={() => {
                                 setView('forgot');
                                 setErrText(null);
@@ -430,20 +551,80 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
                           </Button>
                         </Form.Item>
                         {resendTargetEmail && (
-                          <Form.Item style={{ marginBottom: 0, textAlign: 'center' }}>
-                            <Button
-                              type="link"
-                              className={`${loginPanelPrefix}-header-tips-resend`}
-                              loading={resendBusy}
-                              onClick={() => onResendConfirmation(resendTargetEmail)}
+                          <>
+                            <Form.Item style={{ marginBottom: 0, textAlign: 'center' }}>
+                              <Button
+                                type="link"
+                                className={`${loginPanelPrefix}-header-tips-resend`}
+                                loading={resendBusy}
+                                onClick={() => onResendConfirmation(resendTargetEmail)}
+                              >
+                                Resend verification code
+                              </Button>
+                            </Form.Item>
+                            <Form.Item
+                              name="emailConfirmOtp"
+                              label="Verification code"
+                              style={{ marginBottom: 8 }}
+                              rules={signupOtpRules}
+                              validateTrigger={['onBlur']}
                             >
-                              Resend confirmation email
-                            </Button>
-                          </Form.Item>
+                              <Input
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                placeholder={`${SIGNUP_EMAIL_OTP_LENGTH}-digit code`}
+                                maxLength={SIGNUP_EMAIL_OTP_LENGTH + 6}
+                              />
+                            </Form.Item>
+                            <Form.Item style={{ marginBottom: 0 }}>
+                              <Button
+                                type="primary"
+                                className={`${loginPanelPrefix}-user-form-submit`}
+                                loading={loading}
+                                onClick={() => void onVerifyUnconfirmedLoginOtp()}
+                              >
+                                Verify code
+                              </Button>
+                            </Form.Item>
+                          </>
                         )}
-                      </>
-                    )}
-
+                      </Form>
+                    </Spin>
+                  </div>
+                  <div className={`${loginPanelPrefix}-divider`}>
+                    <span className={`${loginPanelPrefix}-divider-title`}>Or Sign in with</span>
+                  </div>
+                  <div className={`${loginPanelPrefix}-platform`}>
+                    <div
+                      className={cn(`${loginPanelPrefix}-platform-item`, `${loginPanelPrefix}-platform-item-active`)}
+                      role="button"
+                      tabIndex={0}
+                      onClick={onGoogle}
+                    >
+                      <img className={`${loginPanelPrefix}-platform-item-img`} src={googleImg} alt="" />
+                      <span>Google</span>
+                    </div>
+                  </div>
+                  <div className={cn(`${loginPanelPrefix}-tips`, `${loginPanelPrefix}-tips-signup`)}>
+                    <span className={`${loginPanelPrefix}-tips-signup-lead`}>Don&apos;t have an account yet?</span><Button
+                      ghost
+                      className={`${loginPanelPrefix}-header-tips-resend`}
+                      onClick={() => {
+                        setView('register');
+                        setErrText(null);
+                        form.resetFields();
+                      }}
+                    >
+                      Sign up
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className={`${loginPanelPrefix}-user-form`} style={formStyle}>
+                <Spin spinning={false}>
+                  {(view === 'forgot' || view === 'register') && (
+                    <Form form={form} layout="vertical">
                     {view === 'forgot' && (
                       <>
                         <Form.Item name="email" style={{ marginBottom: '20px', marginTop: '10px' }} rules={emailRules} validateTrigger={['onBlur']}>
@@ -540,21 +721,45 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
                       </>
                     )}
                   </Form>
-                )}
+                  )}
 
                 {view === 'register-done' && (
-                  <>
+                  <Form form={form} layout="vertical" className={`${loginPanelPrefix}-loginInnerForm`}>
                     <p
                       style={{
                         fontSize: 'calc(16px * var(--aimlink-ui-scale, 1))',
                         color: '#666',
                         lineHeight: 1.6,
-                        marginBottom: 24,
+                        marginBottom: 16,
                       }}
                     >
-                      We sent a confirmation link to <strong>{form.getFieldValue('email') ?? ''}</strong>. After confirming, you can sign in
-                      here.
+                      We sent a <strong>{SIGNUP_EMAIL_OTP_LENGTH}-digit verification code</strong> to{' '}
+                      <strong>{registerPendingEmail ?? form.getFieldValue('email') ?? ''}</strong>. Enter it below to
+                      finish creating your account. If your email also includes a confirmation link, you can use that
+                      instead, then sign in here.
                     </p>
+                    <Form.Item
+                      name="signupOtp"
+                      label="Verification code"
+                      rules={signupOtpRules}
+                      validateTrigger={['onBlur']}
+                    >
+                      <Input
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        placeholder={`${SIGNUP_EMAIL_OTP_LENGTH}-digit code`}
+                        maxLength={SIGNUP_EMAIL_OTP_LENGTH + 6}
+                      />
+                    </Form.Item>
+                    <Button
+                      type="primary"
+                      className={`${loginPanelPrefix}-user-form-submit`}
+                      style={{ marginBottom: 12 }}
+                      loading={loading}
+                      onClick={() => void onVerifySignupOtp()}
+                    >
+                      Verify and continue
+                    </Button>
                     <Button
                       type="default"
                       className={`${loginPanelPrefix}-user-form-submit`}
@@ -562,12 +767,12 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
                       loading={resendBusy}
                       onClick={onResendFromRegisterDone}
                     >
-                      Resend confirmation email
+                      Resend verification code
                     </Button>
-                    <Button type="primary" className={`${loginPanelPrefix}-user-form-submit`} onClick={goLogin}>
+                    <Button type="default" className={`${loginPanelPrefix}-user-form-submit`} onClick={goLogin}>
                       Back to Sign in
                     </Button>
-                  </>
+                  </Form>
                 )}
 
                 {view === 'forgot-sent' && (
@@ -589,38 +794,6 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
                 )}
               </Spin>
             </div>
-
-            {view === 'login' && (
-              <>
-                <div className={`${loginPanelPrefix}-divider`}>
-                  <span className={`${loginPanelPrefix}-divider-title`}>Or Sign in with</span>
-                </div>
-                <div className={`${loginPanelPrefix}-platform`}>
-                  <div
-                    className={cn(`${loginPanelPrefix}-platform-item`, `${loginPanelPrefix}-platform-item-active`)}
-                    role="button"
-                    tabIndex={0}
-                    onClick={onGoogle}
-                  >
-                    <img className={`${loginPanelPrefix}-platform-item-img`} src={googleImg} alt="" />
-                    <span>Google</span>
-                  </div>
-                </div>
-                <div className={`${loginPanelPrefix}-tips`}>
-                  Don&apos;t have an account yet?
-                  <Button
-                    ghost
-                    className={`${loginPanelPrefix}-header-tips-resend`}
-                    onClick={() => {
-                      setView('register');
-                      setErrText(null);
-                      form.resetFields();
-                    }}
-                  >
-                    Sign up
-                  </Button>
-                </div>
-              </>
             )}
           </div>
 

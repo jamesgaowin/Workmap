@@ -21,9 +21,9 @@ import {
 import { Badge, Dropdown, Input, Menu } from 'antd';
 import type { WorkspaceSummary } from '@/context/WorkspaceContext';
 import type { V2FeatureNav } from '@/lib/workspace-preferences';
-import headerLogoSvg from '@/assets/web-shell/logo-header.svg';
+import { AIMLINK_LOGO_LIGHT_ON_DARK } from '@/lib/brand-logos';
 
-const HELP_URL = 'https://alidocs.dingtalk.com/i/p/w0oXW58Z166NQG1J';
+const HELP_URL = 'https://aim.link/guide/quick-start';
 
 export type AlertPreview = {
   id: string;
@@ -91,7 +91,7 @@ export const AppNavHeader = memo(function AppNavHeader({
       <div className="ant4-header">
         <div className="ant4-header-left">
           <Link to="/app/todo" className="ant4-header-left-brand" aria-label="aim.link home">
-            <img src={headerLogoSvg} alt="" className="ant4-header-left-brand-logo" />
+            <img src={AIMLINK_LOGO_LIGHT_ON_DARK} alt="" className="ant4-header-left-brand-logo" />
           </Link>
         </div>
         <nav className="ant4-header-nav" aria-label="Main">

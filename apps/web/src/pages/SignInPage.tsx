@@ -5,12 +5,14 @@ import enUS from 'antd/es/locale/en_US';
 import '@/styles/login-new-shell.scss';
 import '@/styles/login-panel.scss';
 import '@/styles/login-form-native.scss';
+import '@/styles/signin-field-canonical.scss';
 import { AuthLoginPanel } from '@/pages/AuthLoginPanel';
 import { SIGN_IN_DOCUMENT_TITLE } from '@/lib/document-meta';
+import { navigateToPostAuthLanding } from '@/lib/workspace-gate';
 import { supabase } from '@/lib/supabase';
 
 /**
- * Web `/signin`: legacy `saas-weblogin` / `login.new` (Git `origin/master-oversea`) — `aimlink-auth-shell` + `aimlink-login-panel` (see SCSS). Headline copy: **Sign in**.
+ * Web `/signin`: legacy `saas-weblogin` / `login.new` (Git `origin/master-oversea`) — `aimlink-auth-shell` + `aimlink-login-panel` (see SCSS). Headline copy: **Log In** (legacy parity).
  */
 export function SignInPage() {
   const navigate = useNavigate();
@@ -29,7 +31,7 @@ export function SignInPage() {
   useEffect(() => {
     let cancelled = false;
     void supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!cancelled && session) navigate('/app', { replace: true });
+      if (!cancelled && session?.user?.id) void navigateToPostAuthLanding(navigate, session.user.id);
     });
     return () => {
       cancelled = true;
@@ -38,7 +40,7 @@ export function SignInPage() {
 
   return (
     <ConfigProvider locale={enUS}>
-      <div className="aimlink-auth-shell" style={{ minWidth: '970px' }}>
+      <div className="aimlink-auth-shell aimlink-signin-root" style={{ minWidth: '970px' }}>
         <AuthLoginPanel key={location.pathname} initialNav={initialNav} />
       </div>
     </ConfigProvider>

@@ -1313,3 +1313,466 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/root.tsx`、`apps/web/src/lib/document-meta.ts`、`apps/web/README.md`、`apps/web/src/components/app-chrome/README.md`、`docs/PRD.md`、`docs/PROMPTS-LOG.md`、`docs/PROJECT-DETAIL-PARITY-*.md`、`.cursor/rules/*.mdc`、`*feature-inventory*.csv`、`docs/aim-link-saas-pages-inventory.csv` 等。
 
 ---
+
+### 2026-04-17（登录前页面不跟 UI scale 1.25）
+
+**用户原意 / 摘录**  
+- 登录后的应用页面现在比例大体可以，但登录前的页面放得过大，应维持刚才加大 125% 之前的尺寸。
+
+**Assistant（实现前）**  
+- **`login-new-shell.scss`** 与 **`aimlink-web-theme-scope.scss`** 曾在大屏共用 **`--aimlink-ui-scale: 1.25`**，导致 **`/signin`** 在 **1920×700+** 也被放大；拟将 **`aimlink-auth-shell`** 上 scale **固定为 1**，登录后 **`.ant4-pc`** 仍保留 **1 / 1.25** 媒体查询。
+
+**Assistant（实现后）**  
+- **`login-new-shell.scss`**：移除大屏 **`@media`** 中对 **`--aimlink-ui-scale`** 的覆盖，**恒为 1**；头注释说明与登录后壳分离。  
+- **`aimlink-web-theme-scope.scss`**：头注释改为「仅 **`.ant4-pc`** 大屏 **1.25**；**`/signin`** 固定 **1**」。  
+- **`docs/PRD.md`**：**REQ-AUTH-001** 验收、**REQ-WEB-UI-001** Typography、来源与变更记录表追加一行。  
+- **验证**：**`npm run typecheck`**、**`npm run build`**（`apps/web`）。
+
+**关联**  
+- `apps/web/src/styles/login-new-shell.scss`、`apps/web/src/styles/aimlink-web-theme-scope.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-17（本地启动 Web 开发/测试服务）
+
+**用户原意 / 摘录**  
+- **aim.link-v2 测试服务器跑起来**。
+
+**Assistant（实现前）**  
+- 在仓库根执行 **`npm run dev`**（workspace 转发至 **`@aimlink/web`** 的 **`vite`**），后台运行以便持续访问。
+
+**Assistant（实现后）**  
+- 已在 **`/Users/macbook/aim.link-v2`** 启动 **Vite**：**Local `http://localhost:5173/`**；控制台有 **Sass legacy-js-api** 弃用警告，不影响当前访问。未改代码。  
+- **验证**：浏览器打开上述地址；若需局域网设备访问，可改用 **`npm run dev -w @aimlink/web -- --host`**。
+
+**关联**  
+- `package.json`、`apps/web/package.json`。
+
+---
+
+### 2026-04-17（/signin：密码标签与输入框对齐不受校验提示影响；Sign up 置于 Don’t 问句之后）
+
+**用户原意 / 摘录**  
+1. **password tag** 应始终跟输入框垂直对齐，即使有错误提示时。  
+2. 这个页面的 **Sign up** 要放在 **Don’t** 问句之后。
+
+**Assistant（实现前）**  
+- **`user-field`** 使用 **`align-items: center`** 时，**Ant Design** 的 **`Form.Item`** 把 **`explain`** 算进同一列高度，侧向 **Password** 标签会被垂直居中到「输入框+错误行」整体中间。  
+- 底栏 **`header-tips-resend`** 在 **`login-form-native.scss`** 上带 **`float: left`**，在 **`tips`** 里会让 **Sign up** 视觉上跑到 **Don’t have…** 前面。
+
+**Assistant（实现后）**  
+- **`login-panel.scss`**：**`&-user-field`** 改为 **`align-items: flex-start`**；**`&-user-label`** 增加与 **~42px** 控件对齐的 **`padding-top`**。  
+- 新增 **`aimlink-login-panel-tips-signup`** + **`tips-signup-lead`**（问句 **`#666`**，避免命中 **`.tips span`** 的链接色）；**`AuthLoginPanel`** 底栏加 **`cn(tips, tips-signup)`** 与问句 **`span`**。  
+- **`npm run typecheck`** 通过。  
+- **验证**：**`/signin`** 触发密码校验错误后 **Password** 标签仍与输入框对齐；底栏阅读顺序为 **Don’t have an account yet?** → **Sign up**。
+
+**关联**  
+- `apps/web/src/styles/login-panel.scss`、`apps/web/src/pages/AuthLoginPanel.tsx`、`docs/PRD.md`。
+
+---
+
+### 2026-04-17（/signin：占位符/预填文字在刷新与点击空白时不应闪动或改字号）
+
+**用户原意 / 摘录**  
+- 用户名和密码输入框内的预填文字（占位符），在**刷新页面**和**点击页面空白**时，会**变化大小和闪动**。
+
+**Assistant（实现前）**  
+- **Ant Design** 默认 **`.ant-input`** / **`.ant-input-affix-wrapper`** 使用 **`transition: all 0.3s`**；affix 外层默认 **`font-size: 14px`**，登录壳内控件用 **`var(--font-size-md)`**（通常 **16px**）。聚焦/失焦或首屏样式叠加上，**`all`** 会把边框/阴影与排版相关变化一并过渡，占位符易出现**跳变或「呼吸」**。  
+- **Chrome autofill** 也可能短暂改写内层字号。
+
+**Assistant（实现后）**  
+- **`login-form-native.scss`**：登录表单内 **native inputs** 与 **`.ant-input-affix-wrapper`** / 内层 **`.ant-input`** 将 **`transition`** 收窄为 **`border-color` + `box-shadow`**；affix **wrapper** 显式 **`font-size` / `line-height`** 与内层一致；**`input::placeholder`** 设 **`transition: none`**；**`-webkit-autofill`** 锁定 **`font-size` / `line-height`**。  
+- **`npm run typecheck`** 通过。  
+- **验证**：**`/signin`** 刷新、输入框聚焦后点击空白失焦，占位符与输入字重/字号保持稳定、无明显 **0.3s** 缩放感。
+
+**关联**  
+- `apps/web/src/styles/login-form-native.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-17（/signin：对齐与居中贴近原设计稿）
+
+**用户原意 / 摘录**  
+- **原设计的对齐和居中方式更美观一点**（附图：标签在输入主列左侧、标签互相对齐；**Forgot** 与输入左缘对齐；主列内 **Next** / 分隔线宽度一致等）。
+
+**Assistant（实现前）**  
+- 当时为 **72px + flex** 单行，**Forgot** 与整表单同宽；**`Or Sign in with`** 分隔线沿用 **544px** 在窄版心里偏宽；标签与校验行的关系已用 **flex-start** 处理，但与 legacy **「标签仅相对输入框垂直居中」** 的观感仍有差距。
+
+**Assistant（实现后）**  
+- **`AuthLoginPanel`**：登录 **Email / Password** 改为 **`user-labelCell` + `user-control`** 两列结构；**Forgot** 放入 **`user-forgotRow`** 网格第二列，与输入左缘对齐；去掉 **Forgot** 按钮 **`float: left`**，用 **`tips-forgot`** 左对齐。  
+- **`login-panel.scss`**：**`user`** 宽 **360→400**，**`--aimlink-login-label-col` / `--aimlink-login-field-gap`**；**`user-field`** 用 **CSS Grid**；**`labelCell`** **`min-height: 42px` + flex** 实现标签仅相对输入行垂直居中；**`user > divider`** 改为 **`width: 100%`** 取消 **544px** 溢出感。  
+- **`userStyle`** 登录宽度与 **`user`** 一致 **400px**（仍乘 **`--aimlink-ui-scale`**）。  
+- **`npm run typecheck`** 通过。  
+- **验证**：**/signin** 目视与稿图：标签列右对齐、主列齐平；校验错误仍在输入列下方，标签不随错误行下沉。
+
+**关联**  
+- `apps/web/src/pages/AuthLoginPanel.tsx`、`apps/web/src/styles/login-panel.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-17（/signin：说明本轮改动对照 + 修复 explain 被 `height:0` 压没）
+
+**用户原意 / 摘录**  
+- 质问：截图给了仍改不到位，**刚这三个问题都改成什么了**。
+
+**Assistant（实现前）**  
+- 梳理对话里三类诉求与仓库现状；复查 **`login-panel.scss`** 发现 **`.aimlink-login-panel .ant-form-item-explain { height:0 }`** 与 **`&-user`** 内重复规则，**特异性高于**文件末尾 **`24px`** 规则，会把 **`/signin`** 校验说明区压没或异常，导致「密码标签 + 错误提示」观感与稿图不一致。
+
+**Assistant（实现后）**  
+- **删除**根 **`.aimlink-login-panel`** 与 **`&-user`** 内对 **`.ant-form-item-explain`** 的 **`height:0`**；**`.aimlink-login-panel-user .ant-form-item-explain`** 改为 **`height/min-height: auto`**，交还 AntD 默认间距。  
+- **对照说明**（给用户）：  
+  1）**密码标签 + Sign up 顺序**：栅格 **`labelCell`/`control`**、**`tips-signup`** 等仍在 **`AuthLoginPanel` + `login-panel.scss`**；  
+  2）**占位符闪动**：**`login-form-native.scss`** 收窄 **`transition`**、统一 **affix** 字号、**autofill**；  
+  3）**整体对齐**：**400px** 版心、**Grid**、**`forgotRow`** 第二列、**`divider` 100%**。  
+- **验证**：刷新 **/signin**，触发密码校验，**explain** 应可见且排版正常。
+
+**关联**  
+- `apps/web/src/styles/login-panel.scss`、`docs/PROMPTS-LOG.md`。
+
+---
+
+### 2026-04-17（/signin：1:1 对比用户图 — Forgot 左对齐、输入垂直居中、标题与底栏贴近原版）
+
+**用户原意 / 摘录**  
+- **1 图是当前实现，2 图是希望的原版**，问能否对比出来。
+
+**Assistant（实现前）**  
+- 对比描述：**Forgot your password?** 在 1 图居中、2 图与**输入左缘**齐；1 图标题 **Sign in**、2 图 **Log In**；1 图邮箱字「贴顶」、2 图垂直更居中；底栏 2 图为 **`yet?Sign up`** 无空隙。  
+- 根因：**`tips-forgot`** 样式误嵌在 **`&-user`** 下编译成 **`.aimlink-login-panel-user-tips-forgot`**，与 DOM 的 **`.aimlink-login-panel-tips-forgot`** 不符，**`text-align:left` 未生效**，仍吃 **`.aimlink-login-panel-tips { text-align:center }`**。
+
+**Assistant（实现后）**  
+- **`login-panel.scss`**：在 **`&-user`** 内改为 **`.aimlink-login-panel-tips.aimlink-login-panel-tips-forgot`** 覆盖居中；**`tips-signup`** **`column-gap: 0`**。  
+- **`login-form-native.scss`** / **`login-panel`**：**42px` line-height`**、**affix 内层 42px**、**padding 垂直 0**，改善输入内文字垂直居中；**autofill** **`line-height: 42px`**。  
+- **`AuthLoginPanel`**：主标题 **Log In**；底栏 **`?</span><Button`** 去 JSX 空白。  
+- **`document-meta.ts`**、**`index.html`**：**`Log In — aim.link`**。  
+- **`npm run typecheck`** 通过。
+
+**关联**  
+- `apps/web/src/styles/login-panel.scss`、`apps/web/src/styles/login-form-native.scss`、`apps/web/src/pages/AuthLoginPanel.tsx`、`apps/web/src/lib/document-meta.ts`、`apps/web/index.html`、`apps/web/src/pages/SignInPage.tsx`。
+
+---
+
+### 2026-04-17（/signin：Email/Password 标签左挂、主列居中；输入同字号左对齐；Don’t 非蓝色与 Sign up 同行）
+
+**用户原意 / 摘录**  
+- **email、password** 两个 **tag** **悬挂在左侧**，**其余内容居中对齐**。  
+- **输入框内文字**始终**同一字号**，**两行输入**内文字**左端对齐**。  
+- **Don’t** 问句**不用蓝色**，且与后面的 **Sign up** **同一行对齐**。
+
+**Assistant（实现前）**  
+- 在既有 **`user--loginSplit` / `labelRail` / `loginMain`** 结构上：补全 **`user-label`** 字重色阶；**`loginMain`** 下 **platform / tips-signup** 与表单同 **max-width** 居中；**`login-form-native`** 在 **`user-loginMain`** 内统一 **affix** 与 **email** 的 **padding-left**、**input/placeholder** 字阶；底栏 **`span` 与 `Button` 紧贴**（去换行空白）；**`&-user .ant-input`** 去掉 **`padding-bottom: 6px`** 以免与 **42px** 行高打架。
+
+**Assistant（实现后）**  
+- **`login-panel.scss`**：**`&-user &-label`** 样式；**`loginMain > platform` / `tips-signup`** **max-width: 320px**、**align-self: center**；**`.ant-input`** **`padding-bottom: 0`**。  
+- **`login-form-native.scss`**：**`.aimlink-login-panel-user-loginMain`** 内 **affix** **`padding-left/right: 11px`**，**email/password/text** 与 **placeholder** **`font-size: var(--font-size-md) !important`**。  
+- **`AuthLoginPanel.tsx`**：**`?</span><Button`** 同一行无 JSX 空白。  
+- **`npm run typecheck`** 通过。
+
+**关联**  
+- `apps/web/src/styles/login-panel.scss`、`apps/web/src/styles/login-form-native.scss`、`apps/web/src/pages/AuthLoginPanel.tsx`。
+
+---
+
+### 2026-04-17（/signin：标签贴近输入并与行垂直对齐；刷新时输入字号稳定）
+
+**用户原意 / 摘录**  
+- 两个 **tag** 应对齐**靠近输入框**，并与输入框**垂直对齐**。  
+- 输入框内文字**刷新时仍有字号变化**。
+
+**Assistant（实现前）**  
+- 布局：**`loginLayout`** 列间距 **12px** 偏大；**`labelRail`** **`padding-top: 10px`** 与 **`user-form` margin-top 5px + 首项 marginTop 10px** 不一致；标签左对齐离输入列更远。  
+- 字号：AntD **`.ant-input-affix-wrapper`** 默认约 **14px**，与内层 **`.ant-input` 16px** 在首帧/样式顺序下易产生「跳变」；需在 **`.aimlink-auth-shell`** 下提高优先级并统一 **wrapper / input / placeholder / autofill**。
+
+**Assistant（实现后）**  
+- **`login-panel.scss`**：**`column-gap: 6px`**；**`labelRail`** **`align-items: flex-end`**、**`&-label`** **`text-align: right`**、**`line-height: 42px`**；**`labelRail-row`** 固定 **42px** 高并与第二行 **`margin-top: 20px`** 对齐输入行距；**`loginMain`** 内 **`user-form`** **`margin-top: 0`**，与 **`labelRail` `padding-top: 10px`** 对齐首行 **Form.Item** 的 **10px**。  
+- **`login-form-native.scss`**：新增 **`.aimlink-auth-shell .aimlink-login-panel-user-form`** 块 — **affix / input / placeholder / autofill（含 affix 内 input）** **`font-size: var(--font-size-md) !important`**，**`text-size-adjust: 100%`**，**`transition-property`** 限制为 **border-color, box-shadow**；原有 **`user-form`** 规则补充 **`!important`** 与 **affix 内层 font-size**。  
+- **`npm run typecheck`** 通过。
+
+**关联**  
+- `apps/web/src/styles/login-panel.scss`、`apps/web/src/styles/login-form-native.scss`。
+
+---
+
+### 2026-04-17（/signin：标签右对齐贴输入并与行对齐；刷新字号；email/密码框内文字左对齐）
+
+**用户原意 / 摘录**  
+- 两个 **tag** **右对齐**，**靠近输入框**，并**分别与输入框垂直对齐**。  
+- 输入框内文字**刷新仍有字号变化**；**email / 密码**两行**框内文字没有左端对齐**。
+
+**Assistant（实现前）**  
+- 字号：`login-form-native` 仅从 **SignInPage** 引入时，打包顺序可能仍晚于部分样式；Ant **affix** 与裸 **`Input`** 水平 **padding** 叠加倍率不一致导致左缘不齐；同规则内写两行 **`font-size`（16px + var）** 实际后者覆盖前者，无意义。  
+- 标签：**`loginLayout`** 再缩列间距；**`loginInnerForm`** 统一首两项 **`margin`**，抵消 **`ant-row` gutter** 对纵向对位的影响。
+
+**Assistant（实现后）**  
+- **`root.tsx`**：在 **`index.css` 之后**增加 **`import '@/styles/login-form-native.scss'`**，保证全局覆盖 **`antd.css`**；**`SignInPage.tsx`** 去掉重复引入。  
+- **`login-panel.scss`**：**`column-gap: 4px`**；**`user-loginMain`** 内 **`.aimlink-login-panel-loginInnerForm`**：第 1/2 个 **`.ant-row.ant-form-item`** 外边距、**`ant-row` margin 置 0**。  
+- **`AuthLoginPanel.tsx`**：登录 **`<Form className={…-loginInnerForm}>`**；**email** 使用 **`type="email"`**；去掉首两项 **inline margin**（改由 SCSS）。  
+- **`login-form-native.scss`**：**`user-loginMain`** 内 **affix** 统一 **`padding-left/right: 11px`**，**内层 `.ant-input` 水平 padding 0 + flex**；去掉无效的 **双 `font-size`**；文件头注释说明 **`root` 引入顺序**。  
+- **`npm run typecheck`** 通过。
+
+**关联**  
+- `apps/web/src/root.tsx`、`apps/web/src/pages/SignInPage.tsx`、`apps/web/src/pages/AuthLoginPanel.tsx`、`apps/web/src/styles/login-panel.scss`、`apps/web/src/styles/login-form-native.scss`。
+
+---
+
+### 2026-04-17（/signin：Password 标签/密码圆点垂直居中；预填失焦后字重字号不变）
+
+**用户原意 / 摘录**  
+- **password** 文字**考上了**，与密码输入框**没有垂直居中对齐**。  
+- 输入框内**浏览器预填**文字刷新后大小合适，**点击页面空白失焦**后文字会**加粗加大**。
+
+**Assistant（实现前）**  
+- 密码行：**`.ant-input-affix-wrapper`** 使用 **`line-height: 1.5715`** 与内层 **`42px`** 行高不一致，**flex 交叉轴**上圆点/字形易偏上。  
+- 失焦跳变：Chrome **`:-webkit-autofill`** 下默认字重/字色与 **`login-panel` 中 `.aimlink-login-panel-user .ant-input { font-weight: 500 }`** 在失焦后叠全，观感变**粗、大**；需 **`autofill` / `active` / 非 focus** 与常态统一 **`font-weight: 400`**、**`-webkit-text-fill-color`**、**`font-size` / `line-height`**。  
+- 侧栏 **Password** 文案：**`line-height: 42px`** 单行行高在 **42px** 行盒里常显光学偏高，改为 **`inline-flex` + `align-items: center` + `line-height: 1.25`**。
+
+**Assistant（实现后）**  
+- **`login-form-native.scss`**：**`.aimlink-auth-shell`** 下 **affix** **`line-height: 42px`**；**`input` / affix 内层** **`font-weight: 400 !important`**、**`-webkit-text-fill-color`**；**`-webkit-autofill` 含 `:active`** 同步字重/字号/行高/字色；全局 **`user-form`** 裸 **`input`** 与 **affix 内层** 字重 **400**；**affix wrapper** 默认 **`line-height: 42px`**（替代 **1.5715**）；**`user-loginMain`** 内 **affix** 强化 **`align-items`**、**`align-self: center`**、**suffix** **`inline-flex` 居中**。  
+- **`login-panel.scss`**：**`user-label`** 改为 **`inline-flex` + `align-items: center` + `min-height: 42px`**。  
+- **`npm run typecheck`** 通过。
+
+**关联**  
+- `apps/web/src/styles/login-form-native.scss`、`apps/web/src/styles/login-panel.scss`。
+
+---
+
+### 2026-04-17（/signin：根因 — `login-panel` 中 `user .ant-input` 字重 500 在打包后压过 `login-form-native`）
+
+**用户原意 / 摘录**  
+- 问题仍在，认为**没有优化到**。
+
+**Assistant（实现前）**  
+- 复盘：**`login-form-native.scss`** 在 **`root.tsx`** 先于 **`App` → `SignInPage` → `login-panel.scss`** 进入依赖图时，**`login-panel.scss`** 生成的 **`.aimlink-login-panel-user .ant-input { font-weight: 500 }`** 常在最终 **CSS 顺序里更靠后**，与 **`.aimlink-auth-shell .aimlink-login-panel-user-form …`** 特异度接近时**后者覆盖前者**，导致 **Chrome 预填失焦**后仍回到 **500**，观感**加粗**；与 **`loginInnerForm`** 内曾误嵌套**双层**同名块（已合并）。  
+- 密码行垂直：**`loginInnerForm`** 内对 **affix** 固定 **42px 行高 + flex 居中** 与 **内层 `margin: 0`** 在同一文件后部再声明一层。
+
+**Assistant（实现后）**  
+- **`login-panel.scss`**：**`&-user .ant-input`** 默认 **`font-weight: 400`**；**`&:not(&--loginSplit) .ant-input`** 单独 **`font-weight: 500`**（注册/忘记密码等**非**登录分栏保留原稿）；在 **`user-loginMain` → `loginInnerForm`** 内追加 **affix / autofill** 的 **`!important`** 与 **`transition: background-color 99999s`**（缓解 WebKit 失焦重绘）。  
+- **`npm run build`** 通过。
+
+**关联**  
+- `apps/web/src/styles/login-panel.scss`。
+
+---
+
+### 2026-04-17（/signin：canonical 收束与 login-form-native 去重）
+
+**用户原意 / 摘录**  
+- 问题仍在，认为**简单页面改不好**，还**改出新问题**；希望按**原版原图**重做也不至于如此。
+
+**Assistant（实现前）**  
+- 登录内表单已有 **`signin-field-canonical.scss`**，但 **`login-form-native.scss`** 仍含 **`.aimlink-auth-shell`** 大块与 **`.aimlink-login-panel-user-loginMain`** 的 affix/对齐规则，与 canonical **重复**；打包顺序下仍可能与 **`login-panel`** 产生**叠写**。  
+- canonical 仅对 **email** 写了 **`-webkit-autofill`**，**密码 affix 内层** 在 Chrome 下仍可能失焦后与外层规则不一致。
+
+**Assistant（实现后）**  
+- **`signin-field-canonical.scss`**：为 **`.ant-input-affix-wrapper input.ant-input`** 补全 **`-webkit-autofill`（含 hover/focus/active）** 与 **透明 inset box-shadow**、**长延迟 background transition**，与 email 路径一致。  
+- **`login-form-native.scss`**：删除 **`.aimlink-auth-shell …`** 与 **`.aimlink-login-panel-user-loginMain`** 整块；文件头注明 **登录内表单** 以 canonical 为准；保留 **`.aimlink-login-panel-user-form`** 供注册/忘记密码等。  
+- **`npm run typecheck`**、**`npm run build`** 通过。
+
+**关联**  
+- `apps/web/src/styles/signin-field-canonical.scss`、`apps/web/src/styles/login-form-native.scss`。
+
+---
+
+### 2026-04-17（/signin：预填失焦仍跳变 — `transition: all` 与 loginMain 兜底）
+
+**用户原意 / 摘录**  
+- **保存过密码的账号**自动填充 → **点空白失焦**，Email / Password 是否还会突然**变粗变大**：**问题仍在**；浏览器**没有插件**。
+
+**Assistant（实现前）**  
+- 复盘：页面 DOM **未挂** **`aimlink-login-panel`** 根类时，**`.aimlink-login-panel .ant-input { font-weight: 500 }`** 本就不命中；更可疑的是 AntD **`.ant-input` / `.ant-input-affix-wrapper`** 的 **`transition: all 0.3s`**：Chrome 在 **`-webkit-autofill` 伪类失配**（失焦）时会切换一套可用样式，**`all`** 会在 **font-size / line-height** 上插值，观感即**变大、变粗**；需在 **`/signin`** 侧显式收窄 **`transition-property`** 并提高 **`user-loginMain`** 下兜底特异度。
+
+**Assistant（实现后）**  
+- **`signin-field-canonical.scss`**：在 **`.aimlink-login-panel-user--loginSplit .aimlink-login-panel-user-loginMain`** 下对 **`.ant-input` / `input.ant-input` / `.ant-input-affix-wrapper`** 强制 **`font-weight: 400 !important`**、**`font-size: 16px` / `line-height: 42px`**（于裸 **`input`**）、**`font-synthesis: none`**、**`-webkit-font-smoothing: antialiased`**，并将 **`transition`** 收窄为 **`border-color, box-shadow`**；**`loginInnerForm`** 内同步用 **`transition-property`** 写法，affix 壳补 **`font-weight: 400`**；**autofill** 块补 **`font-synthesis` / smoothing**。  
+- **`login-panel.scss`**：顶层 **`.aimlink-login-panel .ant-input`** **`font-weight`** 由 **500** 改为 **400**（防将来挂载根类时与预填争）。  
+- **`npm run typecheck`**、**`npm run build`** 通过。
+
+**关联**  
+- `apps/web/src/styles/signin-field-canonical.scss`、`apps/web/src/styles/login-panel.scss`。
+
+---
+
+### 2026-04-17（注册与登录后选择/创建空间并读写库）
+
+**用户原意 / 摘录**  
+- **v2** 在**注册和登录后**的**选择和创建空间**的流程没有了，需要**补充**并**实际读写库**。
+
+**Assistant（实现前）**  
+- 现状：**`ensureDefaultWorkspace`** 在 **`AuthCallbackPage`**、**`AppLayout`** 中在无会员时直接 **`create_personal_workspace` RPC** 静默建 **`workspaces`**，用户**看不到** legacy **`/organization`** 选/建流程；**`OrganizationPage`** 已有但**未接入**登录后导航。  
+- 计划：抽出 **`workspace-gate.ts`**（修复无效 **`default_workspace_id`**、判断是否须打开 **`/organization`**、**`navigateToPostAuthLanding`**）；**`workspace-registry`** 增加 **`createWorkspaceAsOwner`**，**`setDefaultWorkspace`** 在 **`user_profiles` 无行时 insert**；重写 **`OrganizationPage`**（列表、**Create** Modal、**Back** 登出）；**`AppLayout`** 在须门闸时 **`replace` 到 `/organization`** 且**避免**在重定向前 **`setLoading(false)`** 闪错误壳。
+
+**Assistant（实现后）**  
+- **新增** **`apps/web/src/lib/workspace-gate.ts`**：**`repairInvalidDefaultWorkspaceProfile`**、**`shouldOpenWorkspaceOrganization`**、**`navigateToPostAuthLanding`**。  
+- **`apps/web/src/lib/workspace-registry.ts`**：**`createWorkspaceAsOwner`**；**`setDefaultWorkspace`** 支持 **无 profile 行时 insert**。  
+- **`apps/web/src/lib/auth-helpers.ts`**：移除 **`ensureDefaultWorkspace`**（及相关私有逻辑）。  
+- **`AuthCallbackPage` / `SignInPage` / `AuthLoginPanel`**：登录成功改调 **`navigateToPostAuthLanding`**。  
+- **`AppLayout`**：**`bootSession`** 返回是否已重定向；门闸时 **`/organization`**；**`onAuthStateChange`** 的 **`finally`** 仅在未重定向时 **`setLoading(false)`**。  
+- **`OrganizationPage`**：左右分栏 UI、**`workspaces`** 列表点击进入 **`/app`**、**+ Create organization** 写 **`workspaces` + `user_profiles`**、**Back** **`signOut`**。  
+- **`npm run typecheck`**、**`npm run build`** 通过；**`docs/PRD.md`** 变更记录与 **REQ-AUTH-001** 描述已同步；**`apps/web/README.md`** 认证说明已更新。
+
+**关联**  
+- `apps/web/src/lib/workspace-gate.ts`、`apps/web/src/lib/workspace-registry.ts`、`apps/web/src/pages/OrganizationPage.tsx`、`apps/web/src/components/AppLayout.tsx`、`apps/web/src/pages/AuthCallbackPage.tsx`、`apps/web/src/pages/SignInPage.tsx`、`apps/web/src/pages/AuthLoginPanel.tsx`。
+
+---
+
+### 2026-04-17（Product manual 链接）
+
+**用户原意 / 摘录**  
+- **Product manual** 的链接应为 **`https://aim.link/guide/quick-start`**。
+
+**Assistant（实现前）**  
+- 在 **`apps/web`** 内定位 **Product manual** / **`HELP_URL`**，将常量改为用户给定 URL；同步 **`docs/PRD.md`**、**`docs/PROMPTS-LOG.md`**。
+
+**Assistant（实现后）**  
+- **`apps/web/src/components/app-chrome/AppNavHeader.tsx`**：**`HELP_URL`** 由钉钉文档改为 **`https://aim.link/guide/quick-start`**（顶栏问号与 **More → Product manual** 共用）。  
+- **`docs/PRD.md`**：**REQ-WEB-UI-001** 描述/验收/来源与变更记录已更新。  
+- **`npm run typecheck`** 验证。
+
+**关联**  
+- `apps/web/src/components/app-chrome/AppNavHeader.tsx`。
+
+---
+
+### 2026-04-17（创建新空间 RLS：workspaces）
+
+**用户原意 / 摘录**  
+- 创建新空间报错：**`new row violates row-level security policy for table "workspaces"`**。
+
+**Assistant（实现前）**  
+- **根因**：**`SECURITY DEFINER`** 触发器仍以**会话角色**受 **RLS**；**`AFTER INSERT ON workspaces`** 会向 **`workspace_memberships`**、**`task_blueprints`** 等写入，在未满足 **`is_workspace_participant`** / 原 **`workspace_memberships_insert`** 时失败并**整单回滚**，客户端常看到 **`workspaces`** 相关 RLS 文案。对策与 **`create_personal_workspace`** 一致：触发器（及可选 RPC）内 **`SET LOCAL row_security = off`**；Web 侧优先 **`create_workspace_as_owner`** **RPC**；放宽 **`workspace_memberships_insert`** 允许创建者本人插入 **owner**。
+
+**Assistant（实现后）**  
+- **新增** **`supabase/migrations/20260417180000_workspace_create_triggers_bypass_rls.sql`**：重写 **`after_workspace_insert_owner_membership`**、**`after_workspace_insert_default_task_blueprint`**（开头 **`SET LOCAL row_security = off`**）；**`create_workspace_as_owner(text)`** + **`GRANT EXECUTE` → `authenticated`**；**`workspace_memberships_insert`** 增加 **`workspaces.created_by_user_id = auth.uid()`** 且 **`member_user_id = auth.uid()`** 分支。  
+- **`apps/web/src/lib/workspace-registry.ts`**：**`createWorkspaceAsOwner`** 先 **`rpc('create_workspace_as_owner')`**，**PGRST202** / 找不到函数时回退 **`workspaces` insert**。  
+- **`supabase/README.md`** 登记该迁移。  
+- **`docs/PRD.md`**：**REQ-DB-001** 与变更记录已更新。  
+- **`npm run typecheck`** 通过。
+
+**关联**  
+- `supabase/migrations/20260417180000_workspace_create_triggers_bypass_rls.sql`、`apps/web/src/lib/workspace-registry.ts`。
+
+---
+
+### 2026-04-17（Choose organization 字标深浅底）
+
+**用户原意 / 摘录**  
+- **Choose organization** 页左上角 **logo** 应采用**深色版**（与 **sign in** 页左上角一样）；其余各处：**深底色用浅色 logo**，**浅底色用深色 logo**。
+
+**Assistant（实现前）**  
+- **`OrganizationPage`** 误用 **`logo-header.svg`**（为深色 **`--nav-bg`** 顶栏准备的浅色字标），在 **`bg-white`** 上对比度错误；**`/signin`** 已用 **`login-new-top-mark.svg`**。集中导出常量并替换引用。
+
+**Assistant（实现后）**  
+- **新增** **`apps/web/src/lib/brand-logos.ts`**：**`AIMLINK_LOGO_DARK_ON_LIGHT`**（**`login-new-top-mark.svg`**）、**`AIMLINK_LOGO_LIGHT_ON_DARK`**（**`logo-header.svg`**），注释写明使用场景。  
+- **`OrganizationPage`**、**`AuthLoginPanel`** 改用 **`AIMLINK_LOGO_DARK_ON_LIGHT`**；**`AppNavHeader`** 改用 **`AIMLINK_LOGO_LIGHT_ON_DARK`**。  
+- **`docs/PRD.md`**：**REQ-WEB-UI-001** 与变更记录已更新。  
+- **`npm run typecheck`** 通过。
+
+**关联**  
+- `apps/web/src/lib/brand-logos.ts`、`apps/web/src/pages/OrganizationPage.tsx`、`apps/web/src/pages/AuthLoginPanel.tsx`、`apps/web/src/components/app-chrome/AppNavHeader.tsx`。
+
+---
+
+### 2026-04-17（注册邮箱验证码 / check email 流程）
+
+**用户原意 / 摘录**  
+- Supabase 已配置 **邮箱验证码** 验证新注册用户；需调整 **check email** 流程与页面（不再只强调确认链接）。
+
+**Assistant（实现前）**  
+- 注册成功无 session 时进入 **`register-done`**：改为 **Verify your email** + **6 位码** 输入，**`verifyOtp({ email, token, type: 'email' })`**；**`resend`** 仍 **`type: 'signup'`**；登录 **email not confirmed** 分支同样提供 **Verify code**。
+
+**Assistant（实现后）**  
+- **`apps/web/src/lib/auth-helpers.ts`**：**`verifySignupEmailOtp`**。  
+- **`apps/web/src/pages/AuthLoginPanel.tsx`**：**`registerPendingEmail`**、**`register-done`** 表单、**`onVerifySignupOtp`** / **`onVerifyUnconfirmedLoginOtp`**；重发与成功提示文案对齐 **6-digit code**。  
+- **`docs/PRD.md`**：**REQ-AUTH-001** 与变更记录、来源已更新。  
+- **`npm run typecheck`** 通过。
+
+**关联**  
+- `apps/web/src/lib/auth-helpers.ts`、`apps/web/src/pages/AuthLoginPanel.tsx`。
+
+---
+
+### 2026-04-17（v2 本地开发 / 模拟服务器）
+
+**用户原意 / 摘录**  
+- 把 **aim.link-v2** 的**模拟服务器**启动起来。
+
+**Assistant（实现前）**  
+- 仓库无独立 Mock API；本地开发即 **Vite**（**`npm run dev`**，根工作区代理 **`@aimlink/web`**），默认 **`http://localhost:5173/`**。
+
+**Assistant（实现后 / 本轮结论）**  
+- 在 **`/Users/macbook/aim.link-v2`** 执行 **`npm run dev`**：**VITE v5.4.x ready**，**Local: `http://localhost:5173/`**（后台进程）。首次需 **`npm install`**（根目录）；**`apps/web/.env`** 见 **`.env.example`**（Supabase 等）。
+
+**关联**  
+- 根 **`package.json`** **`dev`**、`apps/web/package.json` **`dev`**（**`vite`**）。
+
+---
+
+### 2026-04-17（Error sending confirmation email）
+
+**用户原意 / 摘录**  
+- **`Error sending confirmation email`**
+
+**Assistant（实现前）**  
+- 该文案来自 **Supabase GoTrue** 发信失败；前端仅透传 **`signUp` / `resend`** 的 **`error.message`**。拟补充 **`describeAuthError`**（附带 **`code` / HTTP status`**）并在 **`apps/web/README.md`** 写 SMTP / 配额排查。
+
+**Assistant（实现后）**  
+- **`apps/web/src/lib/auth-helpers.ts`**：新增 **`describeAuthError`**；**`resendSignupConfirmation`**、**`verifySignupEmailOtp`** 返回信息使用之。  
+- **`apps/web/src/pages/AuthLoginPanel.tsx`**：Supabase **`signInWithPassword` / `signUp` / `resetPasswordForEmail` / `signInWithOAuth`** 与重发分支的 **`setErrText`** 使用 **`describeAuthError`**。  
+- **`apps/web/README.md`**：新增小节 **「Error sending confirmation email」**（Custom SMTP、日志、Redirect URLs、限流）。  
+- **`npm run typecheck`** 通过。
+
+**关联**  
+- `apps/web/src/lib/auth-helpers.ts`、`apps/web/src/pages/AuthLoginPanel.tsx`、`apps/web/README.md`。
+
+---
+
+### 2026-04-17（unexpected_failure 确认邮件）
+
+**用户原意 / 摘录**  
+- **`Error sending confirmation email (unexpected_failure)`**
+
+**Assistant（实现前）**  
+- **`unexpected_failure`** 为 GoTrue 通用 **`error_code`**；根因需在 **Dashboard → Logs → Auth** 查看 **`error`** 等字段（如 **`unencrypted connection`**、**`535`**）。
+
+**Assistant（实现后）**  
+- **`apps/web/README.md`**：在「Error sending confirmation email」下增加 **`unexpected_failure`** 子节（日志位置、587/465 TLS、发件人验证、**`error_id`** 与 Support）。无代码变更。
+
+**关联**  
+- `apps/web/README.md`。
+
+---
+
+### 2026-04-18（Gmail SMTP 534 App Password）
+
+**用户原意 / 摘录**  
+- Auth 日志：**`534 5.7.9 Application-specific password required`**（**`gsmtp`**）。
+
+**Assistant（实现前）**  
+- **Gmail + 两步验证**：Supabase Custom SMTP 不能使用 Gmail 登录密码，需 **App Password** 或改用 Resend 等事务邮件。
+
+**Assistant（实现后）**  
+- **`apps/web/README.md`**：**`unexpected_failure`** 对照表增加 **Gmail 534** 一行（App Password 步骤与 Google 帮助链接）。无应用代码变更。
+
+**关联**  
+- `apps/web/README.md`。
+
+---
+
+### 2026-04-18（邮箱 OTP 8 位与 Supabase 一致）
+
+**用户原意 / 摘录**  
+- Supabase 发送的验证码是 **8 位**，需修改验证码验证页**内容与规则**。
+
+**Assistant（实现前）**  
+- 将 **`verifySignupEmailOtp`**、表单 **`signupOtpRules`**、**`register-done`** / 登录未确认文案与 **`maxLength`** 由 **6** 改为 **8**；抽常量 **`SIGNUP_EMAIL_OTP_LENGTH`** 便于与 Dashboard 再对齐；更新 **README / PRD / PROMPTS**。
+
+**Assistant（实现后）**  
+- **`apps/web/src/lib/auth-helpers.ts`**：新增 **`SIGNUP_EMAIL_OTP_LENGTH = 8`**；**`verifySignupEmailOtp`** 按长度校验。  
+- **`apps/web/src/pages/AuthLoginPanel.tsx`**：**`signupOtpRules`**、重发成功提示、说明段落、**`placeholder`**、**`maxLength`** 均用常量。  
+- **`apps/web/README.md`**：说明 **6/8** 以项目为准及 **`SIGNUP_EMAIL_OTP_LENGTH`**。  
+- **`docs/PRD.md`**：**REQ-AUTH-001** 描述、**来源**、**变更记录**。  
+- **`npm run typecheck`** 通过。
+
+**关联**  
+- `apps/web/src/lib/auth-helpers.ts`、`apps/web/src/pages/AuthLoginPanel.tsx`、`apps/web/README.md`、`docs/PRD.md`。
+
+---

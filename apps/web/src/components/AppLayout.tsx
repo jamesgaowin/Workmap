@@ -11,7 +11,10 @@ import {
 } from '@/context/WorkspaceContext';
 import { TaskDrawerProvider } from '@/context/TaskDrawerContext';
 import { TaskDetailDrawer } from '@/components/TaskDetailDrawer';
-import { ensureDefaultWorkspace } from '@/lib/auth-helpers';
+import {
+  repairInvalidDefaultWorkspaceProfile,
+  shouldOpenWorkspaceOrganization,
+} from '@/lib/workspace-gate';
 import { fetchUserWorkspaces, setDefaultWorkspace } from '@/lib/workspace-registry';
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
@@ -115,8 +118,12 @@ export function AppLayout() {
   }, []);
 
   const bootSession = useCallback(
-    async (s: Session) => {
-      await ensureDefaultWorkspace(s.user.id);
+    async (s: Session): Promise<boolean> => {
+      await repairInvalidDefaultWorkspaceProfile(s.user.id);
+      if (await shouldOpenWorkspaceOrganization(s.user.id)) {
+        navigateRef.current('/organization', { replace: true });
+        return true;
+      }
       let prof:
         | { default_workspace_id: string | null; preferences?: unknown }
         | null
@@ -148,6 +155,7 @@ export function AppLayout() {
       await refreshWorkspaceFlags(wid);
       await loadWorkspacesForUser(s.user.id);
       await refreshAlertCount(s.user.id, wid);
+      return false;
     },
     [loadWorkspacesForUser, refreshAlertCount, refreshWorkspaceFlags],
   );
@@ -169,15 +177,16 @@ export function AppLayout() {
         return;
       }
       setSession(s);
+      let redirectedToOrganization = false;
       try {
-        await bootSession(s);
+        redirectedToOrganization = await bootSession(s);
       } catch (e) {
         if (!cancelled) {
           setLoadError(toErrorMessage(e, 'Failed to load workspace.'));
           setWorkspaceId(null);
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && !redirectedToOrganization) setLoading(false);
       }
     };
 
@@ -194,11 +203,14 @@ export function AppLayout() {
       setSession(s);
       setLoading(true);
       void bootSession(s)
+        .then((redirected) => {
+          if (!redirected) setLoading(false);
+        })
         .catch((e) => {
           setLoadError(toErrorMessage(e, 'Failed to load workspace.'));
           setWorkspaceId(null);
-        })
-        .finally(() => setLoading(false));
+          setLoading(false);
+        });
     });
 
     return () => {
