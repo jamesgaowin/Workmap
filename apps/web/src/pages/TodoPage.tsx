@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Checkbox, Dropdown, Input, Menu, Modal, Spin, message } from 'antd';
+import { Button, Dropdown, Input, Menu, Spin, Tag, message } from 'antd';
 import {
   CaretRightOutlined,
-  MoreOutlined,
+  PlusOutlined,
   SearchOutlined,
   SortAscendingOutlined,
 } from '@ant-design/icons';
@@ -11,45 +11,54 @@ import { TodoLeftRail, type TodoNavKey } from '@/components/app-chrome/TodoLeftR
 import {
   DATE_BUCKET_ORDER,
   type DateBucketKey,
-  bucketForReminder,
+  bucketForDueOn,
 } from '@/lib/date-buckets';
 import { useTaskDrawer } from '@/context/TaskDrawerContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import {
+  createWorkTask,
+  getDefaultListId,
+  getGeneralBlueprintForProject,
+} from '@/lib/project-workflow';
+import { canonicalPhaseLabel } from '@/lib/domain-model';
 import { supabase } from '@/lib/supabase';
 
-type InboxRow = {
+type TodoTaskRow = {
   id: string;
-  subject: string;
-  progress: string;
-  linked_task_id: string | null;
-  linked_project_id: string | null;
+  headline: string;
+  project_id: string;
+  blueprint_id: string;
+  canonical_phase: string;
+  workflow_state_id: string | null;
+  due_on: string | null;
+  assignee_user_id: string | null;
+  confirmer_user_id: string | null;
+  created_by_user_id: string | null;
+  project_title: string | null;
   created_at: string;
   updated_at: string;
-  reminds_at: string | null;
 };
 
 const NAV_TITLE: Record<TodoNavKey, string> = {
   myTodo: 'My To-Do',
-  allTask: 'Pending execute',
-  todayAdd: 'Pending review',
-  todayFinish: 'Pending assign',
-  approvalItems: 'Pending approve',
-  workReport: 'Work report',
+  allTask: 'Pending Execute',
+  todayAdd: 'Pending Review',
+  todayFinish: 'Pending Assign',
 };
 
 const TODO_GROUP_LABEL: Record<DateBucketKey, string> = {
   overdue: 'Overdue',
-  today: "Today's To-Do",
+  today: 'Today',
   week: 'Within 7 days',
   later: 'Later',
-  none: 'Unscheduled',
+  none: 'Not Scheduled',
 };
 
 /** Legacy `sortList` keys from the archived Aim.link desktop app `pages/todo/data.js`: 1 / 3 / 2. */
 type SortKey = '1' | '2' | '3';
 
 const SORT_LABEL: Record<SortKey, string> = {
-  '1': 'Earliest End time',
+  '1': 'Earliest Deadline',
   '3': 'Last Update',
   '2': 'No Grouping',
 };
@@ -59,29 +68,25 @@ const QUICK_INBOX_PLACEHOLDER =
   'Task title, @Executor, @Reviewer1, @Reviewer2… #Deadline, ENTER to create';
 
 function navShowsInbox(nav: TodoNavKey) {
-  return nav === 'myTodo' || nav === 'allTask' || nav === 'todayAdd';
+  return nav === 'myTodo' || nav === 'allTask' || nav === 'todayAdd' || nav === 'todayFinish';
 }
 
-function formatReminder(iso: string | null) {
-  if (!iso) return 'No reminder';
-  try {
-    return new Date(iso).toLocaleString();
-  } catch {
-    return iso;
-  }
+function formatDueShort(dueOn: string | null) {
+  if (!dueOn) return 'No deadline';
+  const [y, m, d] = dueOn.split('-').map(Number);
+  if (!y || !m || !d) return dueOn;
+  return `${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`;
 }
 
 export function TodoPage() {
   const { session, workspaceId } = useWorkspace();
   const { openTask } = useTaskDrawer();
-  const [rows, setRows] = useState<InboxRow[]>([]);
+  const [rows, setRows] = useState<TodoTaskRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [navKey, setNavKey] = useState<TodoNavKey>('myTodo');
-  const [sortKey, setSortKey] = useState<SortKey>('3');
-  const [searchDraft, setSearchDraft] = useState('');
+  const [sortKey, setSortKey] = useState<SortKey>('1');
   const [searchValue, setSearchValue] = useState('');
-  const [isSearch, setIsSearch] = useState(false);
   /** Match desktop web shell default: focus near-term groups; expand the rest as needed. */
   const [openGroups, setOpenGroups] = useState<Record<DateBucketKey, boolean>>(() => ({
     overdue: true,
@@ -91,70 +96,127 @@ export function TodoPage() {
     none: false,
   }));
   const [quickDraft, setQuickDraft] = useState('');
-  const [selectedTodoIds, setSelectedTodoIds] = useState<string[]>([]);
   const [quickSubmitting, setQuickSubmitting] = useState(false);
+  const [stateLabelById, setStateLabelById] = useState<Map<string, string>>(new Map());
+  const [doneStateByBlueprint, setDoneStateByBlueprint] = useState<Map<string, string>>(new Map());
 
   const load = useCallback(async () => {
     setLoading(true);
+    const uid = session.user.id;
     const { data, error } = await supabase
-      .from('personal_inbox_items')
+      .from('work_tasks')
       .select(
-        'id, subject, progress, linked_task_id, linked_project_id, created_at, updated_at, reminds_at',
+        'id, headline, project_id, blueprint_id, canonical_phase, workflow_state_id, due_on, assignee_user_id, confirmer_user_id, created_by_user_id, created_at, updated_at, projects(title)',
       )
-      .eq('owner_user_id', session.user.id)
       .eq('workspace_id', workspaceId)
-      .in('progress', ['pending', 'in_progress'])
-      .order('list_position', { ascending: true })
+      .is('deleted_at', null)
+      .or(`assignee_user_id.eq.${uid},confirmer_user_id.eq.${uid},created_by_user_id.eq.${uid}`)
       .order('created_at', { ascending: false });
     setLoading(false);
     if (error) {
       message.error(error.message);
       return;
     }
-    setRows((data ?? []) as InboxRow[]);
+    const list = ((data ?? []) as Record<string, unknown>[]).map((r) => {
+      const project = r.projects as { title: string } | { title: string }[] | null | undefined;
+      const projectRow = Array.isArray(project) ? project[0] : project;
+      return {
+        id: String(r.id ?? ''),
+        headline: String(r.headline ?? ''),
+        project_id: String(r.project_id ?? ''),
+        blueprint_id: String(r.blueprint_id ?? ''),
+        canonical_phase: String(r.canonical_phase ?? 'planning'),
+        workflow_state_id: (r.workflow_state_id as string | null) ?? null,
+        due_on: (r.due_on as string | null) ?? null,
+        assignee_user_id: (r.assignee_user_id as string | null) ?? null,
+        confirmer_user_id: (r.confirmer_user_id as string | null) ?? null,
+        created_by_user_id: (r.created_by_user_id as string | null) ?? null,
+        project_title: projectRow?.title ?? null,
+        created_at: String(r.created_at ?? ''),
+        updated_at: String(r.updated_at ?? ''),
+      } satisfies TodoTaskRow;
+    });
+    const blueprintIds = [...new Set(list.map((r) => r.blueprint_id).filter(Boolean))];
+    const stateIds = [...new Set(list.map((r) => r.workflow_state_id).filter((v): v is string => !!v))];
+    if (blueprintIds.length === 0) {
+      setRows(list);
+      setStateLabelById(new Map());
+      setDoneStateByBlueprint(new Map());
+      return;
+    }
+    const { data: states, error: stateErr } = await supabase
+      .from('task_workflow_states')
+      .select('id, blueprint_id, internal_code, display_label')
+      .in('blueprint_id', blueprintIds);
+    if (stateErr) {
+      message.error(stateErr.message);
+      return;
+    }
+    const labelMap = new Map<string, string>();
+    const doneMap = new Map<string, string>();
+    const doneStateIds = new Set<string>();
+    for (const s of (states ?? []) as {
+      id: string;
+      blueprint_id: string;
+      internal_code: string;
+      display_label: string;
+    }[]) {
+      if (stateIds.includes(s.id)) labelMap.set(s.id, s.display_label);
+      if (s.internal_code === 'done') {
+        doneMap.set(s.blueprint_id, s.id);
+        doneStateIds.add(s.id);
+      }
+    }
+    setRows(list.filter((r) => !r.workflow_state_id || !doneStateIds.has(r.workflow_state_id)));
+    setStateLabelById(labelMap);
+    setDoneStateByBlueprint(doneMap);
   }, [session.user.id, workspaceId]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  useEffect(() => {
-    setSelectedTodoIds([]);
-  }, [navKey, searchValue]);
-
-  const openCount = rows.length;
-
   const counts = useMemo<Partial<Record<TodoNavKey, number>>>(
     () => ({
-      myTodo: openCount,
-      allTask: openCount,
-      todayAdd: openCount,
-      todayFinish: 0,
-      approvalItems: 0,
-      workReport: 0,
+      myTodo: rows.length,
+      allTask: rows.filter((r) => r.assignee_user_id === session.user.id).length,
+      todayAdd: rows.filter((r) => r.confirmer_user_id === session.user.id).length,
+      todayFinish: rows.filter((r) => r.created_by_user_id === session.user.id && !r.assignee_user_id).length,
     }),
-    [openCount],
+    [rows, session.user.id],
   );
 
   const visibleRows = useMemo(() => {
     if (!navShowsInbox(navKey)) return [];
     let list = rows;
+    if (navKey === 'allTask') {
+      list = list.filter((r) => r.assignee_user_id === session.user.id);
+    } else if (navKey === 'todayAdd') {
+      list = list.filter((r) => r.confirmer_user_id === session.user.id);
+    } else if (navKey === 'todayFinish') {
+      list = list.filter((r) => r.created_by_user_id === session.user.id && !r.assignee_user_id);
+    }
     const q = searchValue.trim().toLowerCase();
-    if (q) list = list.filter((r) => r.subject.toLowerCase().includes(q));
+    if (q) list = list.filter((r) => r.headline.toLowerCase().includes(q));
     const sorted = [...list];
     if (sortKey === '1') {
-      sorted.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+      sorted.sort((a, b) => {
+        if (!a.due_on && !b.due_on) return 0;
+        if (!a.due_on) return 1;
+        if (!b.due_on) return -1;
+        return a.due_on.localeCompare(b.due_on);
+      });
     } else if (sortKey === '3') {
       sorted.sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
     }
     return sorted;
-  }, [rows, navKey, searchValue, sortKey]);
+  }, [rows, navKey, searchValue, sortKey, session.user.id]);
 
   const grouped = useMemo(() => {
-    const m = new Map<DateBucketKey, InboxRow[]>();
+    const m = new Map<DateBucketKey, TodoTaskRow[]>();
     for (const k of DATE_BUCKET_ORDER) m.set(k, []);
     for (const r of visibleRows) {
-      const b = bucketForReminder(r.reminds_at);
+      const b = bucketForDueOn(r.due_on);
       m.get(b)!.push(r);
     }
     for (const k of DATE_BUCKET_ORDER) {
@@ -163,52 +225,94 @@ export function TodoPage() {
     return m;
   }, [visibleRows]);
 
-  const markDone = async (item: InboxRow) => {
+  const markDone = async (item: TodoTaskRow) => {
+    const doneStateId = doneStateByBlueprint.get(item.blueprint_id);
+    if (!doneStateId) {
+      message.error('This task workflow has no done state.');
+      return;
+    }
     const { error } = await supabase
-      .from('personal_inbox_items')
-      .update({ progress: 'done', finished_at: new Date().toISOString() })
-      .eq('id', item.id)
-      .eq('owner_user_id', session.user.id);
+      .from('work_tasks')
+      .update({ workflow_state_id: doneStateId })
+      .eq('id', item.id);
     if (error) message.error(error.message);
     else {
       message.success('Marked done.');
-      setSelectedTodoIds((prev) => prev.filter((id) => id !== item.id));
       await load();
     }
   };
 
-  const markDoneMany = async (ids: string[]) => {
-    if (ids.length === 0) return;
-    const { error } = await supabase
-      .from('personal_inbox_items')
-      .update({ progress: 'done', finished_at: new Date().toISOString() })
-      .in('id', ids)
-      .eq('owner_user_id', session.user.id);
-    if (error) message.error(error.message);
-    else {
-      message.success(ids.length === 1 ? 'Marked done.' : `Marked ${ids.length} items done.`);
-      setSelectedTodoIds([]);
-      await load();
-    }
-  };
-
-  const quickCreateInbox = async () => {
-    const subject = quickDraft.trim();
-    if (!subject) return;
+  const quickCreateTask = async () => {
+    const headline = quickDraft.trim();
+    if (!headline) return;
     setQuickSubmitting(true);
-    const { error } = await supabase.from('personal_inbox_items').insert({
-      workspace_id: workspaceId,
-      owner_user_id: session.user.id,
-      subject: subject.slice(0, 200),
-      origin_kind: 'manual',
-      progress: 'pending',
-      created_by_user_id: session.user.id,
-    });
+    const uid = session.user.id;
+    const { data: accessRows, error: accessErr } = await supabase
+      .from('project_access_grants')
+      .select('project_id')
+      .eq('granted_user_id', uid)
+      .order('granted_at', { ascending: false })
+      .limit(1);
+    if (accessErr) {
+      setQuickSubmitting(false);
+      message.error(accessErr.message);
+      return;
+    }
+    let projectId = accessRows?.[0]?.project_id ?? null;
+    if (!projectId) {
+      const { data: fallbackRows, error: fallbackErr } = await supabase
+        .from('projects')
+        .select('id')
+        .eq('workspace_id', workspaceId)
+        .is('deleted_at', null)
+        .is('archived_at', null)
+        .order('created_at', { ascending: true })
+        .limit(1);
+      if (fallbackErr) {
+        setQuickSubmitting(false);
+        message.error(fallbackErr.message);
+        return;
+      }
+      projectId = fallbackRows?.[0]?.id ?? null;
+    }
+    if (!projectId) {
+      setQuickSubmitting(false);
+      message.error('No project found. Create a project first.');
+      return;
+    }
+    const bp = await getGeneralBlueprintForProject(projectId);
+    if (!bp) {
+      setQuickSubmitting(false);
+      message.error('This project has no task blueprint.');
+      return;
+    }
+    const listId = await getDefaultListId(projectId);
+    if (!listId) {
+      setQuickSubmitting(false);
+      message.error('Could not resolve default list for project.');
+      return;
+    }
+    let taskError: Error | null = null;
+    try {
+      await createWorkTask({
+        workspaceId,
+        projectId,
+        blueprintId: bp.blueprintId,
+        openStateId: bp.openStateId,
+        listId,
+        headline: headline.slice(0, 500),
+        createdByUserId: uid,
+        assigneeUserId: uid,
+        confirmerUserId: null,
+      });
+    } catch (e) {
+      taskError = e as Error;
+    }
     setQuickSubmitting(false);
-    if (error) message.error(error.message);
+    if (taskError) message.error(taskError.message);
     else {
       setQuickDraft('');
-      message.success('Added to inbox.');
+      message.success('Task created.');
       await load();
     }
   };
@@ -226,84 +330,33 @@ export function TodoPage() {
     </Menu>
   );
 
-  const moreMenu = (
-    <Menu
-      onClick={({ key }) => {
-        if (key === 'markSelected') void markDoneMany(selectedTodoIds);
-        if (key === 'selectAll') setSelectedTodoIds(visibleRows.map((r) => r.id));
-        if (key === 'clear') setSelectedTodoIds([]);
-        if (key === 'markAllVisible') {
-          Modal.confirm({
-            title: 'Mark all visible items complete?',
-            content: `This will complete ${visibleRows.length} inbox item(s) in the current list.`,
-            okText: 'Mark complete',
-            cancelText: 'Cancel',
-            onOk: () => void markDoneMany(visibleRows.map((r) => r.id)),
-          });
-        }
-      }}
-    >
-      <Menu.Item key="markSelected" disabled={selectedTodoIds.length === 0}>
-        Mark selected complete
-      </Menu.Item>
-      <Menu.Item key="selectAll" disabled={visibleRows.length === 0}>
-        Select all in view
-      </Menu.Item>
-      <Menu.Item key="clear" disabled={selectedTodoIds.length === 0}>
-        Clear selection
-      </Menu.Item>
-      <Menu.Divider />
-      <Menu.Item key="markAllVisible" disabled={visibleRows.length === 0} danger>
-        Mark all visible complete…
-      </Menu.Item>
-    </Menu>
-  );
-
-  const showQuick = navShowsInbox(navKey) && (navKey === 'myTodo' || navKey === 'allTask') && searchValue === '';
+  const showQuick = navKey === 'myTodo' && searchValue === '';
 
   const toggleGroup = (g: DateBucketKey) => {
     setOpenGroups((o) => ({ ...o, [g]: !o[g] }));
   };
 
-  const toggleTodoSelected = (id: string, checked: boolean) => {
-    setSelectedTodoIds((prev) => {
-      if (checked) return prev.includes(id) ? prev : [...prev, id];
-      return prev.filter((x) => x !== id);
-    });
-  };
-
-  const renderItem = (item: InboxRow) => (
-    <div key={item.id} className="ant4-todo-item">
-      <div className="ant4-todo-item-box">
-        <div className="ant4-todo-item-content">
-          <div
-            className="ant4-todo-item-check"
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
-          >
-            <Checkbox
-              checked={selectedTodoIds.includes(item.id)}
-              onChange={(e) => toggleTodoSelected(item.id, e.target.checked)}
-              aria-label={`Select ${item.subject}`}
-            />
-          </div>
-          <div className="ant4-todo-item-left">
-            <div className="ant4-todo-left-name">
-              <span className="ant4-todo-item-left-name">{item.subject}</span>
+  const renderItem = (item: TodoTaskRow) => (
+    <div key={item.id} className="aimlink-todo-item">
+      <div className="aimlink-todo-item-box">
+        <div className="aimlink-todo-item-content">
+          <div className="aimlink-todo-item-left">
+            <div className="aimlink-todo-left-name">
+              <span className="aimlink-todo-item-left-name">{item.headline}</span>
             </div>
-            <div className="ant4-todo-left-info">
-              <span>{item.progress}</span>
-              <span>{formatReminder(item.reminds_at)}</span>
+            <div className="aimlink-todo-left-info">
+              <Tag className="m-0">{canonicalPhaseLabel(item.canonical_phase)}</Tag>
+              <span>{item.workflow_state_id ? (stateLabelById.get(item.workflow_state_id) ?? 'Open') : 'Open'}</span>
+              <span>{formatDueShort(item.due_on)}</span>
+              {item.project_title ? <span>{item.project_title}</span> : null}
             </div>
           </div>
-          <div className="ant4-todo-item-right ant4-todo-item-right--always">
-            {item.linked_task_id ? (
-              <Button type="link" className="px-0" onClick={() => openTask(item.linked_task_id!)}>
-                Open task
-              </Button>
-            ) : null}
-            {item.linked_project_id ? (
-              <Link to={`/app/projects/${item.linked_project_id}`}>Project</Link>
+          <div className="aimlink-todo-item-right">
+            <Button type="link" className="px-0" onClick={() => openTask(item.id)}>
+              Open task
+            </Button>
+            {item.project_id ? (
+              <Link to={`/app/projects/${item.project_id}`}>Project</Link>
             ) : null}
             <Button type="link" className="px-0" onClick={() => void markDone(item)}>
               Done
@@ -315,7 +368,7 @@ export function TodoPage() {
   );
 
   return (
-    <div className="ant4-todo-container">
+    <div className="aimlink-todo-container">
       <TodoLeftRail
         open={drawerOpen}
         onToggleOpen={() => setDrawerOpen((v) => !v)}
@@ -323,70 +376,42 @@ export function TodoPage() {
         onSelect={setNavKey}
         counts={counts}
       />
-      <div className="ant4-todo">
-        <div className="ant4-todo-header">
-          <div className="ant4-todo-header-left">
-            <div className="ant4-todo-header-left-title">{NAV_TITLE[navKey]}</div>
-            <div className="ant4-todo-header-left-count">{visibleRows.length}</div>
+      <div className="aimlink-todo">
+        <div className="aimlink-todo-header">
+          <div className="aimlink-todo-header-left">
+            <div className="aimlink-todo-header-left-title">{NAV_TITLE[navKey]}</div>
+            <div className="aimlink-todo-header-left-count">{visibleRows.length}</div>
           </div>
-          <div className="ant4-todo-header-right">
+          <div className="aimlink-todo-header-right">
             {navShowsInbox(navKey) ? (
               <>
-                <div className="ant4-todo-header-right-search">
-                  {isSearch ? (
-                    <Input
-                      allowClear
-                      autoFocus
-                      placeholder="Search"
-                      value={searchDraft}
-                      onChange={(e) => setSearchDraft(e.target.value)}
-                      onPressEnter={() => setSearchValue(searchDraft.trim())}
-                      onBlur={() => {
-                        setSearchValue(searchDraft.trim());
-                        if (!searchDraft.trim()) setIsSearch(false);
-                      }}
-                      style={{ width: 220 }}
-                    />
-                  ) : (
-                    <div
-                      className="ant4-icon-search"
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => setIsSearch(true)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setIsSearch(true);
-                        }
-                      }}
-                    >
-                      <SearchOutlined />
-                      Search
-                    </div>
-                  )}
+                <div className="aimlink-todo-header-right-search">
+                  <Input
+                    allowClear
+                    placeholder="Search"
+                    value={searchValue}
+                    onChange={(e) => setSearchValue(e.target.value)}
+                    prefix={<SearchOutlined />}
+                    style={{ width: 180 }}
+                  />
                 </div>
-                <Dropdown overlay={sortMenu} trigger={['click']} overlayClassName="ant4-todo-dropdown">
-                  <div className="ant4-todo-header-right-sort">
+                <Dropdown overlay={sortMenu} trigger={['click']} overlayClassName="aimlink-todo-dropdown">
+                  <div className="aimlink-todo-header-right-sort">
                     <SortAscendingOutlined />
                     {SORT_LABEL[sortKey]}
                   </div>
                 </Dropdown>
-                <Dropdown overlay={moreMenu} trigger={['click']} overlayClassName="ant4-todo-dropdown">
-                  <Button type="text" size="small" className="ant4-todo-more" icon={<MoreOutlined />} aria-label="More actions">
-                    More
-                  </Button>
-                </Dropdown>
-                <Button type="link" className="ml-2" onClick={() => void load()}>
-                  Refresh
-                </Button>
               </>
             ) : null}
           </div>
         </div>
 
         {showQuick ? (
-          <div className="ant4-todo-quick">
-            <div className="ant4-quick-task">
+          <div className="aimlink-todo-quick">
+            <div className="aimlink-todo-quick-task">
+              <span className="aimlink-todo-quick-task-prefix" aria-hidden>
+                <PlusOutlined />
+              </span>
               <Input
                 value={quickDraft}
                 placeholder={QUICK_INBOX_PLACEHOLDER}
@@ -394,46 +419,24 @@ export function TodoPage() {
                 allowClear
                 bordered={false}
                 onChange={(e) => setQuickDraft(e.target.value)}
-                onPressEnter={() => void quickCreateInbox()}
+                onPressEnter={() => void quickCreateTask()}
               />
             </div>
           </div>
         ) : null}
 
-        {navShowsInbox(navKey) && selectedTodoIds.length > 0 ? (
-          <div className="ant4-todo-selection-bar">
-            <span className="ant4-todo-selection-bar__text">
-              Batch selected {selectedTodoIds.length} item{selectedTodoIds.length === 1 ? '' : 's'}
-            </span>
-            <Button type="link" size="small" className="px-1" onClick={() => void markDoneMany(selectedTodoIds)}>
-              Mark complete
-            </Button>
-            <Button type="link" size="small" className="px-1" onClick={() => setSelectedTodoIds([])}>
-              Clear
-            </Button>
-          </div>
-        ) : null}
-
-        <div className="ant4-todo-scroll">
-          <div className="ant4-todo-scroll-container">
-            <div className="ant4-todo-group-content">
+        <div className="aimlink-todo-scroll">
+          <div className="aimlink-todo-scroll-container">
+            <div className="aimlink-todo-group-content">
               <Spin spinning={loading}>
-                {!navShowsInbox(navKey) ? (
-                  <div className="px-8 py-6 text-sm text-neutral-500">
-                    This category is not wired in v2 yet. Use &quot;My To-Do&quot;, &quot;Pending execute&quot;, or
-                    &quot;Pending review&quot; for your inbox.
-                  </div>
-                ) : visibleRows.length === 0 ? (
-                  <div className="ant4-todo-empty">Empty</div>
-                ) : (
+                {(
                   DATE_BUCKET_ORDER.map((bk) => {
                     const items = grouped.get(bk) ?? [];
-                    if (items.length === 0) return null;
                     const expanded = openGroups[bk];
                     return (
-                      <div key={bk} className="ant4-todo-group-block">
+                      <div key={bk} className="aimlink-todo-group-block">
                         <div
-                          className="ant4-todo-group-title"
+                          className="aimlink-todo-group-title"
                           role="button"
                           tabIndex={0}
                           onClick={() => toggleGroup(bk)}
@@ -444,15 +447,19 @@ export function TodoPage() {
                             }
                           }}
                         >
-                          <span className="ant4-todo-group-title-icon">
+                          <span className="aimlink-todo-group-title-icon">
                             <CaretRightOutlined
                               style={{ transform: expanded ? 'rotate(90deg)' : undefined, transition: 'transform 0.2s' }}
                             />
                           </span>
-                          <span className="ant4-todo-group-title-name">{TODO_GROUP_LABEL[bk]}</span>
-                          <span className="ant4-todo-group-title-count">{items.length}</span>
+                          <span className="aimlink-todo-group-title-name">{TODO_GROUP_LABEL[bk]}</span>
+                          <span className="aimlink-todo-group-title-count">{items.length}</span>
                         </div>
-                        {expanded ? <div className="ant4-todo-group-body">{items.map(renderItem)}</div> : null}
+                        {expanded ? (
+                          <div className="aimlink-todo-group-body">
+                            {items.length > 0 ? items.map(renderItem) : null}
+                          </div>
+                        ) : null}
                       </div>
                     );
                   })

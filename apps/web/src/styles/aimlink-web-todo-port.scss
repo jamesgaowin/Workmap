@@ -1,7 +1,7 @@
 // Ported from legacy Aim.link desktop Web tree — To-do module (pages/todo/index.scss, todo.list/index.scss, todo.item partial).
 // Scoped under .ant4-pc via theme tokens in aimlink-web-theme-scope.scss.
 
-$prefix: 'ant4-todo';
+$prefix: 'aimlink-todo';
 
 .ant4-pc .aimlink-web-app-shell-main > .#{$prefix}-container {
   flex: 1 1 auto;
@@ -16,32 +16,88 @@ $prefix: 'ant4-todo';
   width: 100%;
   position: relative;
 
+  .ant4-drawer-static {
+    width: calc(220px * var(--aimlink-ui-scale, 1));
+    min-width: calc(220px * var(--aimlink-ui-scale, 1));
+  }
+
+  .ant4-drawer-static-panel {
+    width: calc(220px * var(--aimlink-ui-scale, 1));
+  }
+
+  .ant4-sidebar-menu-wrapper {
+    height: 36px;
+    padding: 0 16px;
+  }
+
+  .ant4-sidebar-menu-title {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    letter-spacing: 0;
+  }
+
+  .ant4-sidebar-menu-txt {
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--color-G60);
+    margin-left: 8px;
+    min-width: 14px;
+  }
+
+  .aimlink-todo-rail-icon {
+    font-size: 14px !important;
+    color: #6b7280;
+    margin-right: 9px !important;
+  }
+
+  .ant4-sidebar-menu-selected .aimlink-todo-rail-icon {
+    color: var(--primary-color);
+  }
+
   .#{$prefix} {
     flex: 1 1;
     height: 100%;
     overflow: hidden;
 
     .#{$prefix}-quick {
-      padding: 0 30px var(--padding-md);
+      padding: 2px 16px 10px;
 
-      .ant4-quick-task {
+      .aimlink-todo-quick-task {
         margin: 0 auto;
-        max-width: 960px;
-        height: 46px;
-        border-radius: var(--border-radius-sm);
-        border: 1px solid var(--color-G30);
+        width: 100%;
+        max-width: none;
+        height: 32px;
+        border-radius: 0;
+        border: 1px solid var(--color-G40);
         display: flex;
         align-items: center;
-        padding: 0 var(--padding-md);
+        padding: 0 8px;
         transition: border-color 0.2s ease;
         background: var(--color-G0);
 
         &:hover {
-          border-color: var(--primary-color);
+          border-color: var(--color-G40);
+        }
+
+        &:focus-within {
+          border-color: var(--color-G40);
+        }
+
+        .aimlink-todo-quick-task-prefix {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 14px;
+          margin-right: 8px;
+          color: var(--color-G50);
+          font-size: 11px;
+          flex-shrink: 0;
         }
 
         .ant-input {
-          font-size: var(--font-size-sm);
+          font-size: 13px;
+          line-height: 1.45;
         }
 
         .ant-input,
@@ -97,9 +153,9 @@ $prefix: 'ant4-todo';
     }
 
     .#{$prefix}-header {
-      height: 44px;
+      height: 40px;
       margin: 0 auto;
-      padding: 0 16px;
+      padding: 0 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -138,17 +194,20 @@ $prefix: 'ant4-todo';
 
         .#{$prefix}-header-left-title {
           color: var(--color-G70);
-          font-size: var(--font-size-xl);
-          font-weight: var(--font-weight-medium);
+          font-size: 16px;
+          font-weight: 500;
+          line-height: 22px;
         }
 
         .#{$prefix}-header-left-count {
-          padding: 0 var(--padding-md);
+          padding: 0 6px;
           background: var(--color-G30);
-          border-radius: var(--border-radius-sm);
-          font-size: var(--font-size-xs);
+          border-radius: 2px;
+          font-size: 12px;
           font-weight: var(--font-weight-medium);
-          margin-left: var(--margin-md);
+          margin-left: 8px;
+          line-height: 18px;
+          height: 18px;
         }
       }
 
@@ -158,33 +217,23 @@ $prefix: 'ant4-todo';
 
         .#{$prefix}-header-right-search {
           display: flex;
-          margin-right: var(--margin-xll);
+          margin-right: var(--margin-sm);
 
-          .ant4-icon-search {
-            display: flex;
-            align-items: center;
-            cursor: pointer;
-            flex: 0 0 auto;
-            height: 24px;
+          .ant-input-affix-wrapper {
+            border-radius: 0;
+            height: 28px;
             padding: 0 8px;
-            border-radius: var(--border-radius-sm);
-            background-color: var(--color-G20);
-            color: var(--text-color);
-            font-weight: var(--font-weight-medium);
+            border-color: var(--color-G40);
+            min-width: 136px;
+          }
 
-            .anticon {
-              margin-right: var(--margin-xxs);
-              font-size: var(--font-size-xs);
-            }
-
-            &:hover {
-              background-color: var(--color-G30);
-            }
+          .ant-input {
+            font-size: 13px;
           }
         }
 
         .#{$prefix}-header-right-sort {
-          height: 24px;
+          height: 28px;
           display: flex;
           align-items: center;
           padding: 0 8px;
@@ -193,6 +242,7 @@ $prefix: 'ant4-todo';
           background-color: var(--color-G20);
           color: var(--text-color);
           font-weight: var(--font-weight-medium);
+          font-size: 12px;
 
           .anticon {
             margin-right: var(--margin-xxs);
@@ -215,17 +265,17 @@ $prefix: 'ant4-todo';
   }
 }
 
-.ant4-todo-empty {
+.aimlink-todo-empty {
   padding: var(--padding-xl) 30px;
   font-size: var(--font-size-sm);
   color: var(--text-secondary-color);
 }
 
-.ant4-todo-scroll {
-  height: calc(100% - 126px);
-  margin: 0 var(--margin-xxs);
+.aimlink-todo-scroll {
+  height: calc(100% - 98px);
+  margin: 0;
 
-  .ant4-todo-scroll-container {
+  .aimlink-todo-scroll-container {
     position: relative;
     width: 100%;
     height: 100%;
@@ -248,8 +298,8 @@ $prefix: 'ant4-todo';
     }
   }
 
-  .ant4-todo-group-content {
-    .ant4-todo-item {
+  .aimlink-todo-group-content {
+    .aimlink-todo-item {
       position: relative;
 
       .drag-icon {
@@ -259,11 +309,11 @@ $prefix: 'ant4-todo';
   }
 }
 
-.ant4-todo-scroll-auth {
+.aimlink-todo-scroll-auth {
   height: calc(100% - 182px);
 }
 
-.ant4-todo-item {
+.aimlink-todo-item {
   position: relative;
   background-color: var(--color-G0);
   user-select: none;
@@ -276,7 +326,7 @@ $prefix: 'ant4-todo';
   }
 }
 
-.ant4-todo-item-box {
+.aimlink-todo-item-box {
   border-radius: var(--border-radius-md);
   cursor: pointer;
 
@@ -285,49 +335,41 @@ $prefix: 'ant4-todo';
   }
 }
 
-.ant4-todo-item-content {
-  height: 58px;
+.aimlink-todo-item-content {
+  height: 62px;
   border-bottom: var(--border-width) solid var(--color-G40);
   display: flex;
-  margin: 0 16px;
+  margin: 0 18px;
   position: relative;
   align-items: center;
-  column-gap: var(--margin-sm);
-
-  .ant4-todo-item-check {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    padding-right: var(--margin-xxs);
-  }
+  column-gap: 10px;
 
   &:hover {
-    .ant4-todo-item-right {
+    .aimlink-todo-item-right {
       display: flex;
     }
   }
 
-  .ant4-todo-item-left {
+  .aimlink-todo-item-left {
     flex: 1;
     overflow: hidden;
     position: relative;
-    padding-top: 22px;
+    padding-top: 26px;
 
-    .ant4-todo-left-name {
+    .aimlink-todo-left-name {
       color: var(--color-G70);
       display: flex;
       align-items: center;
-      height: 30px;
       height: 22px;
       width: 90%;
       position: absolute;
       top: 0;
       left: 0;
-      font-weight: 500;
+      font-weight: 400;
 
-      .ant4-todo-item-left-name {
-        line-height: 22px;
-        height: 22px;
+      .aimlink-todo-item-left-name {
+        line-height: 20px;
+        height: 20px;
         width: fit-content;
         white-space: nowrap;
         overflow: hidden;
@@ -335,40 +377,86 @@ $prefix: 'ant4-todo';
         text-overflow: ellipsis;
         flex-shrink: 0;
         font-weight: 500;
-        font-size: calc(var(--font-size-xs) + 1px);
+        font-size: 13px;
       }
     }
 
-    .ant4-todo-left-info {
-      height: 20px;
+    .aimlink-todo-left-info {
+      height: 22px;
       display: flex;
       align-items: center;
       color: var(--color-G60);
-      font-size: calc(var(--font-size-xs) - 1px);
+      font-size: 12px;
+      line-height: 18px;
 
       > span {
-        margin-right: var(--margin-lmd);
+        margin-right: 10px;
       }
     }
   }
 
-  .ant4-todo-item-right {
-    margin: 0 var(--margin-xl);
+  .aimlink-todo-item-right {
+    margin: 0 12px;
     align-items: center;
     display: none;
-    gap: var(--margin-md);
+    gap: 10px;
+
+    .ant-btn-link,
+    a {
+      font-size: 13px;
+      padding-left: 0;
+      padding-right: 0;
+    }
   }
 }
 
-/* v2: always show row actions (legacy hides until hover). */
-.ant4-pc .ant4-todo-item-content .ant4-todo-item-right.ant4-todo-item-right--always {
-  display: flex;
+.aimlink-todo-group-block {
+  margin-bottom: 2px;
 }
 
-.ant4-todo-group-block {
-  margin-bottom: var(--margin-lg);
+.aimlink-todo-group-body {
+  padding-bottom: 4px;
 }
 
-.ant4-todo-group-body {
-  padding-bottom: var(--margin-sm);
+.aimlink-todo-group-title {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  margin: 10px 0 4px 14px;
+  padding: 0 6px;
+  color: var(--color-G70);
+  cursor: pointer;
+  border-radius: 2px;
+  user-select: none;
+
+  &:hover {
+    background: var(--color-G10);
+  }
+}
+
+.aimlink-todo-group-title-icon {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 4px;
+  font-size: 10px;
+  color: var(--color-G50);
+}
+
+.aimlink-todo-group-title-name {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.aimlink-todo-group-title-count {
+  margin-left: 6px;
+  min-width: 18px;
+  padding: 0 4px;
+  height: 16px;
+  line-height: 16px;
+  text-align: center;
+  border-radius: 2px;
+  background: var(--color-G20);
+  color: var(--color-G70);
+  font-size: 10px;
 }

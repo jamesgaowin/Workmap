@@ -73,7 +73,7 @@ export function OrganizationPage() {
   }, [loading, userId]);
 
   const enterApp = useCallback(() => {
-    navigate('/app', { replace: true });
+    navigate('/app/todo', { replace: true });
   }, [navigate]);
 
   const pick = async (id: string) => {

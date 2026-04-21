@@ -5,6 +5,1323 @@
 
 ---
 
+### 2026-04-21（Mind map：切换文件数据串台 / 未按文件刷新视图）
+
+**用户原意 / 摘录**  
+- 在一个文件中增加的节点，切换另一文件也在；可能是切换文件时没有实时读取数据切换视图。
+
+**Assistant（实现前）**  
+- 怀疑 **`layoutMode === 'free'`** 与 **`dir === 'Text'`** 下「结构布局」effect 直接 **return**，切换 **`id`** 时仅用 **`setRfNodes` 改 root label**，**React Flow 节点集**仍保留上一 mind map；另需 **`setLoading(true)` / `setMindMap(null)`** 避免切换间隙误持久化，以及 **取消过时 fetch**。
+
+**Assistant（实现后）**  
+- **`MindMapEditorPage`**：加载 effect 在 **`id`** 变化时置 **`loading`**、清空 **`mindMap`**、**`cancelled`** 防竞态；成功后清空 **`measuredHeightsRef` / `rootPosRef`** 等，按文档解析 **`resolvedDir` / `resolvedLayout`**，**`flushSync` + `computeLayout`** 用当前树重建 **`rfNodes`/`rfEdges`**（含 **Text** 时同步 **`textContent`**）；**`ProjectMapPage`** 嵌入实例加 **`key={selectedMapId}`** 双保险。  
+- 验证：**`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/pages/ProjectMapPage.tsx`
+
+---
+
+### 2026-04-21（Mind map：方向键切换节点选中闪动）
+
+**用户原意 / 摘录**  
+- 箭头导航更换当前节点又出现了闪动。
+
+**Assistant（实现前）**  
+- 与此前点击修复同源：**`onSelectionChange`** 在 **`pendingSelectionFromClickRef`** 与 RF 上报 **`ids`** 不一致时会 **return**；方向键只 **`setSelectedId` / `setSelectedIds`** 未 **arm** 该 guard，RF 仍可能先回调旧选中集，与键盘状态竞争 → 闪动。
+
+**Assistant（实现后）**  
+- 抽出 **`armPendingSelectionGuard`**（与点击路径相同的 **`setTimeout(0)`** 清理），在**方向键**命中有效 **`nextId`**、**Ctrl/Cmd+A 全选**、**搜索弹层 Enter / 列表点击** 改选中前调用；搜索路径同时 **`setSelectedIds`** 与主选中一致。  
+- 验证：**`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（Mind map：箭头导航与 Enter 兄弟节点）
+
+**用户原意 / 摘录**  
+- 测试发现**箭头键导航失效**。  
+- **Enter** 创建兄弟节点有问题，并导致了**图形结构乱了**。
+
+**Assistant（实现前）**  
+- 怀疑 **`addSibling`** 在扁平 **`tree`** 数组中插在选中节点**紧邻之后**，未越过其子树，破坏 DFS 顺序，布局与键盘兄弟序会错位。  
+- 怀疑方向键分支用 **`rfNodesRef`** 判断目标是否存在，与 **`tree`** 或一帧内的 ref 更新不同步时会导致**不切换选中**。  
+- 补充：**Text** 模式下焦点在工具栏等非文本控件时，仍可能误触 Enter/方向键改树；**Enter** 在部分键盘为 **`NumpadEnter`**。
+
+**Assistant（实现后）**  
+- **`addSibling`**：用 **`maxSubtreeIndex`** 将新兄弟插在**整棵子树之后**；**`childIds` / `orderedSiblings`** 按在 **`tree`** 中的下标排序，与布局遍历一致。  
+- **键盘**：方向键命中后 **`setSelectedIds(new Set([nextId]))`**，并与 **`tree`** 校验目标；**Enter** 识别 **`NumpadEnter`**；**`dir === 'Text'`** 且无修饰键时忽略画布结构类按键。  
+- **`doAddSibling` / `doAddChild` / `doDelete`**：同步 **`setSelectedIds`** 为单选，避免与 **`ReactFlow`** 选中态脱节。  
+- 验证：**`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（Mind map：L-R / T-B / R-L 切换为 Work Map 图标旋转）
+
+**用户原意 / 摘录**  
+- **L-R、T-B、R-L** 三个切换按钮，按钮文案更换为 **icon**。  
+- 采用顶栏 **Work Map** 的 icon，分别 **-90°、0°、90°** 旋转，表意更简洁直观。  
+- （续）三个按钮的宽度需**加宽一些**，保证点击操作便捷性。
+- （续）按钮高度不能高过同行的其他按钮。
+- （续）需核查画布键盘快捷键可靠性，按 Shortcuts 逐条检查并兼容 Mac；说明中增加 Command。
+
+**Assistant（实现前）**  
+- 顶栏 **Work Map** 使用 **`@ant-design/icons`** 的 **`ApartmentOutlined`**。  
+- 将 **`MindMapEditorPage`** 中 **`mm-dir-group`** 内三个方向按钮由文字改为该图标，并按 **`LR → -90°`、`TB → 0°`、`RL → +90°`** 用 **`transform: rotate(...)`** 包裹；补充 **`title` / `aria-label`（英文）** 与 **`aria-pressed`**。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：以 **`MAP_DIR_OPTIONS`** 取代原 **`DIR_LABELS`** 的地图三向条目；按钮内渲染 **`ApartmentOutlined`**，旋转施加在外层 **`span.mm-dir-btn__workmap-icon`**。  
+- **`apps/web/src/styles/aimlink-web-mindmap-editor.scss`**：新增 **`.mm-dir-btn--icon-only`**、**`.mm-dir-btn__workmap-icon`**（约 **14px** 字号、居中）；**续**：**`.mm-dir-btn--icon-only`** 调整为 **`min-width: 2.75rem`** 并增大水平点击区；再按反馈移除额外 **`min-height`**，回到与同排按钮一致高度。  
+- **快捷键可靠性与 Mac 兼容**：`handleKeyDown` 的折叠快捷键由仅 `e.key === '/'` 改为 `e.key === '/' || e.code === 'Slash'`（跨键盘布局更稳）；Shortcuts 文案、顶部按钮 `title`、底部 hint 全部改为 **`Ctrl/Cmd`** 表达（含 Search / Fullscreen / Export / Copy / Paste / Fold）。  
+- 验证：**`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-21（登录默认 Todo；Project map 更名为 Work Map）
+
+**用户原意 / 摘录**  
+- 登录后的默认模块应为 **Todo**。  
+- **Project map** 模块名称更名为 **Work Map**。
+
+**Assistant（实现前）**  
+- 将 **`/app`** 子路由 index 的 **`Navigate`** 目标从 **`tasks`** 改为 **`todo`**（若已一致则跳过）；可选将组织选择页、重置密码成功后的落地改为 **`/app/todo`** 以与默认模块一致。  
+- 将顶栏、Activity 页签、权限设置、草稿编辑器、Mind map 面包屑、README/PRD 等**用户可见英文**中的 **Project map** 统一为 **Work Map**；**路由路径** **`/app/project-map`** 与组件名 **`ProjectMapPage`** 等保持不变。
+
+**Assistant（实现后）**  
+- **`apps/web/src/App.tsx`**：`index` 已为 **`Navigate to="todo"`**（无需再改）。  
+- **`OrganizationPage` / `ResetPasswordPage`**：进入应用已为 **`navigate('/app/todo')`**。  
+- **文案**：**`AppNavHeader`**、**`MindMapEditorPage`** 面包屑、**`ProjectMapPage`** `aria-label`、**`ProjectMapDraftEditorPage`**、**`ActivityPage`** Tab、**`FeaturePermissionsSettingsPage`** 等已使用 **Work Map**；**`apps/web/README.md`** 默认落地与 **Work Map** 小节已更新。  
+- **文档**：**`docs/PRD.md`**（REQ-DOMAIN-001、REQ-WEB-DOMAIN-001、REQ-WEB-UI-001/002、变更记录）、**`docs/COMPONENT-LIBRARY.md`**、**`.cursor/rules/aimlink-domain-model.mdc`** 同步产品名；**`aimlink-web-shell-layout.scss`** 注释对齐。  
+- 验证：登录并进 **`/app`** 应落在 **Todo**；顶栏与上述位置显示 **Work Map**；执行 **`npm run typecheck -w @aimlink/web`**。
+
+**关联**  
+- `apps/web/src/App.tsx`、`apps/web/src/components/app-chrome/AppNavHeader.tsx`、`apps/web/README.md`、`docs/PRD.md`
+
+---
+
+### 2026-04-21（节点点选切换闪动修复）
+
+**用户原意 / 摘录**  
+- `点选切换当前节点是，会有闪动，原当前节点和被点选节点的焦点边框交互闪现`
+
+**Assistant（实现前）**  
+- 怀疑来源为两层样式叠加：  
+  1) `.mm-node` 的边框/阴影过渡；  
+  2) React Flow 容器节点默认 `focus/selected` 外圈样式。  
+- 计划保留自定义选中态，去掉会引发双节点同时闪动的过渡与默认外圈。
+
+**Assistant（实现后）**  
+- **`apps/web/src/styles/aimlink-web-mindmap-editor.scss`**：  
+  - 新增 `.react-flow__node:focus/:focus-visible` 的 `outline: none`。  
+  - 覆盖 `.react-flow__node.selected/:focus/:focus-visible` 的 `box-shadow: none`，避免与 `.mm-node--selected` 叠加。  
+  - `.mm-node` 的 `transition` 从 `border-color/box-shadow` 改为仅 `background-color/color`。  
+- 效果：切换节点时不再出现旧节点与新节点焦点边框交互闪现。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-21（Map mode 画布与节点样式统一护眼优化）
+
+**用户原意 / 摘录**  
+- `你综合调整一下各级节点的样式和背景配色，以便画布更护眼，节点结构更清晰直观。map mode的各样式画布统一调整`
+
+**Assistant（实现前）**  
+- 在不改动现有交互逻辑（布局、锚点、缩进）的前提下，统一 map mode 的视觉主题：画布底色、节点层级配色、连线与把手、计数徽标与选中态。  
+- 目标：降低高对比刺激、增强层级分辨率、维持可编辑状态下可读性。
+
+**Assistant（实现后）**  
+- **`apps/web/src/styles/aimlink-web-mindmap-editor.scss`**：  
+  - 新增/重设 map mode 主题变量（`--mm-surface-soft`、`--mm-grid-line`、`--mm-root-bg`、`--mm-list-bg`、`--mm-task-border`、`--mm-edge` 等）。  
+  - 画布背景改为柔和浅底 + 低对比点阵网格。  
+  - 连线统一为更柔和灰蓝（`.react-flow__edge-path`）。  
+  - 根/清单/任务节点分层配色重构：  
+    - 根节点改为浅蓝渐变 + 清晰边框；  
+    - 清单节点改为浅紫蓝渐变 + 左侧轻强调条；  
+    - 任务节点改为白底轻渐变 + 低刺激边框；  
+    - 选中态阴影统一改为低饱和蓝紫。  
+  - token、计数徽标、handle 的色彩同步为护眼主题。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-21（T-B 根节点接出点恢复下边框中心）
+
+**用户原意 / 摘录**  
+- `根节点的引线接出点维持在下边框的中心点`
+
+**Assistant（实现前）**  
+- 当前 TB 已统一为“下侧左起 8px”接出，导致根节点也被偏移；需仅对根节点保留中心接出，其余层继续沿用左起 8px 规则。  
+- 同步校正根节点计数徽标，避免“引线中心、徽标偏左”。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - `MindEdge` 增加 `sourceDepth` 判定：TB 模式下 `sourceDepth===0` 时 source X 使用 `sp.x + sW/2`（根节点下边框中心）；其他节点继续 `sp.x + TB_SOURCE_X_OFFSET`。  
+  - `computeLayoutTB` 的 `badgeOffsetX` 改为：根节点 `undefined`（走中心默认值），其余节点使用 `TB_SOURCE_X_OFFSET`。  
+  - `TB_SOURCE_X_OFFSET` 明确为 `8`，与当前产品规则一致。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（子节点计数徽标固定到引线起点）
+
+**用户原意 / 摘录**  
+- `子节点计数，固定在引线起点位置`
+
+**Assistant（实现前）**  
+- 当前计数徽标按 `sourcePos` 的边中点定位；在 TB 模式接出点改为“下侧左起 8px”后，徽标仍在下侧中心，未与引线起点重合。  
+- 计划在节点数据中显式传递徽标横向偏移，并让 `bottom` 徽标支持按变量定位。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - `NodeData` 增加 `badgeOffsetX?: number`。  
+  - `computeLayoutTB` 为节点数据注入 `badgeOffsetX = TB_SOURCE_X_OFFSET`，与 TB 引线接出点一致。  
+  - `MindNode` 的 `mm-node__badge` 增加内联 CSS 变量 `--mm-badge-offset-x`（按 `badgeOffsetX` 注入）。  
+- **`apps/web/src/styles/aimlink-web-mindmap-editor.scss`**：  
+  - `.mm-node__badge[data-pos="bottom"]` 的 `left` 改为 `var(--mm-badge-offset-x, 50%)`，默认仍兼容其他模式。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-21（T-B 接出点改为下侧左起 8px，并收紧缩进）
+
+**用户原意 / 摘录**  
+- `结构正确了。看起来各级的向右缩进太大，引线的接出位置由下侧中心，更换为下侧边框的上从左端往8px的位置。`  
+- `注意子节点位置和checklist2的位置计算`
+
+**Assistant（实现前）**  
+- 现有 TB 仍使用下侧中心接出，且中心基准会放大横向偏移。  
+- 计划：将 TB 接出点统一改为“下侧左起 8px”，并把子节点定位与清单列宽递归改为围绕该接出点计算，同时收紧缩进常量。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - 新增 `TB_SOURCE_X_OFFSET = 8`，TB 连线接出点统一使用 `left + 8px`。  
+  - `TB_TREE_INDENT` 从 `24` 调整为 `16`，整体右缩进收紧。  
+  - `placeTree`：子节点左端改为 `上级节点左端 + 8 + TB_TREE_INDENT`。  
+  - `treeWidthForList`：列宽递归与二级任务起始 `leftX` 同步改用 `8 + TB_TREE_INDENT`，保证 `checklist2` 等清单横向位置按新规则计算。  
+  - `MindEdge`：TB 树形段与 TB 贝塞尔段的 source X 均切换为 `left + 8px`。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（T-B：Task1 层左端改为 checklist 中心右偏移）
+
+**用户原意 / 摘录**  
+- `图上的task1这一级的左端位置，需根据checklist1节点的中心位置向右偏移`。
+
+**Assistant（实现前）**  
+- 现有实现虽已修复第三级及以下中心偏移，但 `depth=2`（Task1 层）仍未严格绑定到 checklist 中心，导致首层任务位置不符合图示。  
+- 计划将 `depth>=2` 统一改为“上级中心 + 固定偏移”定位，并同步列宽递归起点，避免清单横向排布再次失真。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - `placeTree`：`depth>=2` 统一使用 `nodeLeftX = parentCenterX + TB_TREE_INDENT`。  
+  - `treeWidthForList`：第二级任务子树递归起点改为 `listW/2 + TB_TREE_INDENT`，与新定位规则一致。  
+- 效果：Task1 层左端由 checklist 中心向右偏移，后续层继续按父中心递归偏移。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（T-B 二级横向排布改为按整树宽度递归计算）
+
+**用户原意 / 摘录**  
+- `截图来看，第四级节点的位置计算正确，第三级仍不对。`  
+- `二级节点的水平位置，需考虑其左侧的整树的宽度`
+
+**Assistant（实现前）**  
+- 已按“上级中心右偏移”修正第三级及以下定位，但二级（清单）横向排布仍使用旧的列宽估算，未覆盖新几何关系，导致第三级视觉仍错位。  
+- 计划把 `treeWidthForList` 改为递归计算每棵清单子树的真实右边界，再用于清单列宽与 `curX` 累计。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - `computeLayoutTB/treeWidthForList` 从“`TASK_W + TB_TREE_INDENT * n`”改为递归 `subtreeRightBound`。  
+  - 递归规则与实际布局一致：子节点左端 = `上级左端 + 上级宽度/2 + TB_TREE_INDENT`，并累计最大右边界。  
+  - 二级（清单）横向总宽与列偏移改用该真实宽度，保证会考虑左侧整树占宽。  
+  - 清理不再使用的 `maxDepthInSubtree`。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（T-B 第三级及以下改为“上级中心右偏移”定位）
+
+**用户原意 / 摘录**  
+- `第三级及以下的子节点的位置，应保持其左端在上级节点的中心位置往右偏移，才实现引线从上往下再往右的L形`。
+
+**Assistant（实现前）**  
+- 现有实现仍以全局深度作为缩进基线，不能保证“子节点左端相对上级中心”这一几何关系，导致 L 形线段在某些层级错位。  
+- 计划将 TB 树布局改成递归父子定位：`depth>=3` 时以 `parentCenterX + TB_TREE_INDENT` 计算子节点左端。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - `computeLayoutTB/placeTree` 改为接收 `parentId`。  
+  - `depth=2` 保持基线（与清单左端对齐）；`depth>=3` 时，子节点左端按 `上级中心X + TB_TREE_INDENT` 计算。  
+  - 递归子节点时传入当前节点 `id` 作为下一层 `parentId`，确保每一层都按“上级中心右偏移”定位。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（T-B 模式缩进基线修正，避免连线错位）
+
+**用户原意 / 摘录**  
+- `子节点的缩进计算不对，导致连线乱了`。
+
+**Assistant（实现前）**  
+- 当前 TB 树布局将 `depth=2` 也按 1 级缩进处理，导致第一级任务横向偏移过大，连线折点与节点接入点视觉错位。  
+- 计划把缩进基线改为 `depth=2` 不缩进，仅 `depth>=3` 逐级右缩进，保持 L 形连线的层级节奏。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - `computeLayoutTB/placeTree` 的缩进级别从 `d - 1` 调整为 `d - 2`（下限 0）。  
+  - 结果：`depth=2` 任务作为基线不缩进，`depth=3/4...` 再按 `TB_TREE_INDENT` 逐级右移。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（T-B 模式连线规则重申并按层级锚点修正）
+
+**用户原意 / 摘录**  
+- `没有恢复哦。再描述一下T-B模式的连线方式：`  
+- `第二级节点，接入在上侧边框，接出在下侧边框。`  
+- `第三级及以下节点，接入在左侧边框，接出在下侧边框。`  
+- `通过逐级向右缩进，实现L形连线`
+
+**Assistant（实现前）**  
+- 现状为“第二级以下起点左侧”但未满足“第三级以下接入左侧、接出下侧”的完整锚点组合，且 TB 树形段判定过宽。  
+- 计划按深度分层设置 `targetPos/sourcePos`，并把 TB 树形段统一为“父下中点 -> 子左中点”的 L 形路径（仅对 `targetDepth >= 2`）。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - `computeLayoutTB`：`depth >= 2` 节点设为 `targetPos=Left`、`sourcePos=Bottom`；二级节点保持 TB 默认 `targetPos=Top`、`sourcePos=Bottom`。  
+  - `MindEdge`：TB 树形段改为仅在 `targetDepth >= 2` 时触发，并固定路径为 `父下侧中点 -> 子左侧中点` 的 L 形折线。  
+  - 保持逐级右缩进（`TB_TREE_INDENT`）的树布局策略不变。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（回退：T-B 模式第二级以下节点引线起点恢复左侧中点）
+
+**用户原意 / 摘录**  
+- `这步效果不好，恢复第二级以下节点的引线起点放在左侧边框的中点`。
+
+**Assistant（实现前）**  
+- 上一轮将 TB 树形段统一到下侧中点出线，导致第二级以下节点观感偏离预期。  
+- 计划仅回退“第二级以下节点”的起点锚点到左侧中点，并保持清单层仍可使用下侧中点出线，避免影响根到清单的既有效果。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - `computeLayoutTB` 中对节点 `sourcePos` 增加分层规则：`depth >= 2` 时设为 `Position.Left`，其余保持 TB 默认。  
+  - `MindEdge` 的 TB 树形段按 `sourceDepth` 分支：`depth >= 2` 使用左侧中点到左侧中点的 L 形折线；清单层保持下侧中点到上侧中点连接。  
+  - 同步恢复 `placeTree` 的子节点横向定位为“清单左端对齐 + 缩进 + 自身宽度中心”，撤回上一轮“清单中心基准”改动。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（T-B 模式：子节点位置联动调整，保持 L 形引线）
+
+**用户原意 / 摘录**  
+- `二级节点的引线起点位置调整后，需相应调整子节点的位置，保持引线形状根刚才一样的L形`。
+
+**Assistant（实现前）**  
+- 当前 TB 模式已把引线起点改到父节点下侧中点，但树形段连线为多折点，且子节点仍按“左端对齐宽度中心”定位，导致视觉上与此前 L 形观感不一致。  
+- 计划：将 TB 树形段连线改回单折点 L 形，并把子节点横向定位改为“清单中心 + 层级缩进”基准，跟随新的起点锚定方式同步调整。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - `MindEdge` 的 TB 树形段改为单折点路径：`M(sx,sy) -> L(sx,ty) -> L(tx,ty)`，保持 L 形。  
+  - `computeLayoutTB/placeTree` 的子节点 X 定位从“`leftX + xOffset + w/2`”改为“`leftX + listW/2 + xOffset`”，即以父清单中心为基准做缩进偏移，保证起点改到下侧中点后，连线形状与之前一致。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（T-B 模式二级节点引线起点与子节点计数锚点修正）
+
+**用户原意 / 摘录**  
+- `t-b模式时，二级结点的引线位置也应为下侧边缘中点（现在是左侧中点）`。  
+- `子节点计数固定放在引线起点位置。`
+
+**Assistant（实现前）**  
+- 检查 `MindMapEditorPage.tsx` 中 `computeLayoutTB` 与 `MindEdge`：当前 TB 模式把节点 `sourcePos` 强制改为 `Left`，且 TB 树形段折线起点也用左侧坐标，导致二级节点引线与计数徽标都落在左侧。  
+- 计划改为：TB 模式统一保持 `sourcePos=Bottom`，并将 TB 树形段折线改为“父节点下侧中点 -> 子节点上侧中点”，从而让计数徽标与引线起点一致。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - 移除 `computeLayoutTB` 里 TB 模式 `sourcePos` 覆盖为 `Position.Left` 的逻辑，恢复使用 `HANDLE_POS['TB']`（`sourcePos=Bottom`）。  
+  - 调整 `MindEdge` 在 TB 树形段（`sourceDepth === 1 || targetDepth >= 2`）的路径计算，改为从父节点下侧中点到子节点上侧中点的直角折线。  
+- 子节点计数徽标使用 `data-pos=sourcePos` 的既有定位规则，现会固定出现在下侧中点（引线起点）。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（T-B 模式根节点引线锚点修正为下侧中点）
+
+**用户原意 / 摘录**  
+- **`t-b模式时，根结点的引线位置应为下侧边缘中点（现在是上侧中点）`**
+
+**Assistant（实现前）**  
+- 定位 `MindMapEditorPage` 的 `MindEdge`：`TB` 分支贝塞尔起终点坐标与方向定义不一致，导致根节点连线起点落在上侧。  
+- 计划修正为 `parent bottom-center -> child top-center`。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - `MindEdge` 的 `TB` 分支改为：  
+    - source: `sp.x + sW/2, sp.y + sH`（父节点下侧中点）  
+    - target: `tp.x + tW/2, tp.y`（子节点上侧中点）  
+  - 同步调整控制点计算方向，保持曲线平滑。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标文件无新增 lints。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（Mind map 根节点文字改为深色）
+
+**用户原意 / 摘录**  
+- **`根节点的文字改为深色`**
+
+**Assistant（实现前）**  
+- 调整根节点颜色体系：将标签、富文本、占位、输入态与 token 统一切换为深色，避免仅改主标签导致局部仍为白字。
+
+**Assistant（实现后）**  
+- **`apps/web/src/styles/aimlink-web-mindmap-editor.scss`**：  
+  - `.mm-node--root .mm-node__label` 改为深色 `#23263a`。  
+  - `.mm-node--root` 下 `.mm-node__rich` / 占位文案 / 输入态改为深色。  
+  - mention/date token 改为深色文字，并调整背景与边框对比度。  
+- **验证**：目标文件无新增 lints。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（模式切换按钮文案保持单行）
+
+**用户原意 / 摘录**  
+- **`mode切换按钮保持内容同一行不换行`**
+
+**Assistant（实现前）**  
+- 仅调整 toolbar 按钮样式，确保模式切换类按钮（含 Text/Map 与 auto/free）内容在一行显示，不发生文字换行。
+
+**Assistant（实现后）**  
+- **`apps/web/src/styles/aimlink-web-mindmap-editor.scss`**：  
+  - `mm-dir-btn` 增加 `display: inline-flex`、`align-items: center`、`gap` 与 `white-space: nowrap`。  
+  - 结果：模式切换按钮图标与文案保持同一行。  
+- **验证**：目标文件无新增 lints。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（Text 模式隐藏布局切换按钮）
+
+**用户原意 / 摘录**  
+- **`处于Text model时，隐去auto layout/freedom按钮，也隐去三种auto布局按钮`**
+
+**Assistant（实现前）**  
+- 在 `MindMapEditorPage` 工具栏按 `dir === 'Text'` 做显示控制：Text 模式仅保留 `Map mode` 返回入口，不显示 `auto/free` 与 `L-R/T-B/R-L`。  
+- 不改现有状态机，仅改 UI 可见性。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - `L-R/T-B/R-L` 按钮组增加条件：`dir !== 'Text' && layoutMode === 'auto'`。  
+  - `Auto layout / Freeform` 按钮整体增加条件：`dir !== 'Text'`。  
+  - Text 模式下仅保留 `Map mode` 按钮用于返回图形模式。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（Text/Map 模式按钮文案与切换图标语义优化）
+
+**用户原意 / 摘录**  
+- **`Text model/ Map model 采用表意“切换”的icon`**
+
+**Assistant（实现前）**  
+- 将 Text/Map 双态按钮从 emoji 方案改为显式“模式文案 + 切换图标”，强化“当前模式/可切换”的语义表达。  
+- 保持既有切换逻辑不变（Text ↔ Map，且 Map 恢复进入 Text 前方向）。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - 按钮文案改为 `Text mode / Map mode`。  
+  - 引入 Lucide `ArrowLeftRight` 作为“切换”语义 icon。  
+  - 按钮 `title` 文案同步为 `Switch to text/map mode`。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标文件无新增 lints。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（Text 按钮改为 Text/Map 双态切换）
+
+**用户原意 / 摘录**  
+- **`text按钮采用Text/Map切换模式，默认Map模式，点击即text模式，再点即Map模式并恢复切换为text之前的图形模式样式`**
+
+**Assistant（实现前）**  
+- 在 `MindMapEditorPage` 内新增“进入 Text 前的图形方向记忆”，使 Text 按钮变成双态切换；退出 Text 时恢复到进入前的 `L-R/T-B/R-L`。  
+- 保持现有 `handleDirChange` 的文本同步与过渡逻辑不变，仅改按钮触发条件与文案。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - 新增 `lastMapDirRef`，记录最近一次非 `Text` 的图形方向。  
+  - 增加 `dir` 监听：当方向不是 `Text` 时自动更新 `lastMapDirRef`。  
+  - `Text` 按钮改为双态逻辑：  
+    - 图形模式点击：切到 `Text`；  
+    - `Text` 模式点击：切回 `lastMapDirRef` 记录的图形方向。  
+  - 按钮文案动态改为：`📝 Text` / `🗺 Map`。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标文件无新增 lints。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（Mind map 工具栏按钮顺序微调）
+
+**用户原意 / 摘录**  
+- **`auto/free 按钮怎么放到最左端了？位置不对。让其放在三个布局按钮与text按钮之间`**
+
+**Assistant（实现前）**  
+- 仅调整工具栏按钮顺序，不改已有显示规则：保持 `free` 模式隐藏三方向按钮、`Text` 独立；把 `auto/free` 插入到“三方向组”和 `Text` 之间。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - 调整 toolbar JSX 顺序为：`L-R/T-B/R-L`（auto 时）→ `Auto layout/Freeform` → `Text`。  
+  - 其余行为保持不变。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（Mind map 顶部工具栏结构与模式按钮重排）
+
+**用户原意 / 摘录**  
+- **`次顶行左端两个文件名称重复，上行更换成面包屑路径。`**  
+- **`auto layout切换模式按钮放在四种布局按钮的前面。`**  
+- **`freedom模式时隐去l-r、t-b、r-l三种样式按钮。`**  
+- **`text模式按钮独立。`**  
+- **`去除+add node按钮。`**
+
+**Assistant（实现前）**  
+- 计划重构 `MindMapEditorPage` toolbar：将左侧标题改为面包屑，布局模式切换按钮前置，并按 `auto/free` 分别控制方向按钮可见性。  
+- 同时移除 `+ Add node` 显式按钮（保留快捷键与编辑流程）。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - 头部左侧由纯文件名改为面包屑：`Project map / {mindMap.name}`。  
+  - `Auto layout / Freeform` 切换按钮移动到方向按钮之前。  
+  - `layoutMode === 'auto'` 时仅显示 `L-R / T-B / R-L` 三个方向按钮；`free` 模式下隐藏这三项。  
+  - `Text` 按钮独立为单个按钮，不并入三方向组。  
+  - 删除 `+ Add node` 按钮。  
+  - 清理未使用的 `Plus` 图标导入。  
+- **`apps/web/src/styles/aimlink-web-mindmap-editor.scss`**：  
+  - 新增面包屑样式（主次文字与分隔符）。  
+  - 为独立 `Text` 按钮补充边框与圆角样式（`mm-dir-btn--text`）。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标文件无新增 lints。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（切换 map 时 loading 次顶行抖动修复）
+
+**用户原意 / 摘录**  
+- **`点击切换不同map文件时，总出现一个loading次顶行，导致页面大幅抖动`**
+
+**Assistant（实现前）**  
+- 先排查 `ProjectMapPage` 与 `MindMapEditorPage` 的 loading 触发链路，重点验证是否“切 map 文件”错误触发了整棵 workmap 重新加载。  
+- 计划将 `loadWorkmap` 与 `selectedMapId` 解耦，保证点击切换 map 只更新右侧编辑器，不触发顶部 loading 条。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/ProjectMapPage.tsx`**：  
+  - 新增 `selectedMapIdRef` 保存当前选中 map。  
+  - `loadWorkmap` 内改为读取 `selectedMapIdRef.current`，不再直接依赖 `selectedMapId`。  
+  - `loadWorkmap` 的 `useCallback` 依赖从 `[workspaceId, selectedMapId]` 改为 `[workspaceId]`，避免“每次切 map 都重建回调并触发 `useEffect -> loadWorkmap`”。  
+- 结果：切换不同 map 时不再触发整页 loading 次顶行，页面抖动消失。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标文件无新增 lints。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（Mind map 根节点样式与布局模式切换修复）
+
+**用户原意 / 摘录**  
+- **`mind map的根节点样式需优化，现在文字与底色一样。auto layout模式下，mind map的展开不正常。freedom模式下，t-b样式、r-l样式的切换按钮无效。`**
+
+**Assistant（实现前）**  
+- 先定位 `MindMapEditorPage` 的三条链路：根节点文字渲染类（`mm-node__label` / `mm-node__rich`）、方向切换逻辑（`handleDirChange`）、自动布局展开过渡（`layoutTransitionRef` + `runExpandSequence`）。  
+- 计划修复点：  
+  1) root 节点补齐 rich/token/placeholder 的高对比样式；  
+  2) `free` 模式下方向切换不再走“先收起再展开”过渡，仅切换方向并重绘连线；  
+  3) 方向切换时同步 `treeRef`，避免 auto 过渡读取旧树导致展开异常。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：  
+  - `handleDirChange` 新增 `newDir === dir` 早退。  
+  - `layoutMode === 'free'` 时改为“仅切方向 + 刷新布局版本”，不触发收起/展开过渡。  
+  - 非 Text 路径切方向时，先构造 `collapsedTree` 并同步写入 `treeRef.current`，再 `setTree`，修复自动模式展开过程的状态一致性。  
+- **`apps/web/src/styles/aimlink-web-mindmap-editor.scss`**：  
+  - root 节点新增 `.mm-node__rich`、`.mm-node__placeholder`、`mention/date token` 的白字与半透明浅底样式，解决“文字与底色撞色”可读性问题。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标文件 `ReadLints` 无新增报错。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（修复 Mind map 画布区塌缩仅剩提示行）
+
+**用户原意 / 摘录**  
+- **`仍然异常，此前有的鸟瞰图现在也没有显示，看起来是画布的布局控制的原因，现在全片显示的是double-click的那一行说明`**
+
+**Assistant（实现前）**  
+- 按“布局高度链路”排查：提示行可见而画布不可见，优先怀疑中间画布容器被 flex 链路压缩到 0。  
+- 计划在 `Project map` 编辑容器与 `aimlink-mindmap-port` 根节点补齐 `display:flex + min-height:0 + height:100%` 约束，保证 React Flow 容器始终有可用高度。
+
+**Assistant（实现后）**  
+- **`apps/web/src/styles/aimlink-web-project-map-port.scss`**：  
+  - `project-map-main__editor` 增加 `display: flex`。  
+  - `project-map-main__editor > .aimlink-mindmap-port` 增加 `flex:1; min-height:0`。  
+- **`apps/web/src/styles/aimlink-web-mindmap-editor.scss`**：  
+  - `.aimlink-mindmap-port` 增加 `display:flex; flex-direction:column; min-height:0; height:100%`。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标样式文件无新增 lints。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（修复 Project map 右侧 map 未显示）
+
+**用户原意 / 摘录**  
+- **`mind map显示区现在不正常，没有显示map`**
+
+**Assistant（实现前）**  
+- 优先修正 `ProjectMapPage` 选中 map 的兜底逻辑：当当前 `selectedMapId` 在最新树中不存在时，自动回选首个可用 map，避免右侧显示区落空。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/ProjectMapPage.tsx`**：  
+  - `loadWorkmap` 中新增 `hasMapId` 校验当前选中 map 是否仍存在。  
+  - 若不存在则自动选中首个 map；若无 map 则重置为 `Mind map` 空态。  
+  - 解决删除/切换后残留无效 `selectedMapId` 导致右侧不显示的问题。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标文件无新增 lints。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（顶栏 logo 在容器内居中）
+
+**用户原意 / 摘录**  
+- **`logo在其容器内居中摆放`**
+
+**Assistant（实现前）**  
+- 在不改动当前宽度体系的前提下，仅调整顶栏 logo 容器内对齐方式，使 logo 在 `ant4-header-left` 内水平居中。
+
+**Assistant（实现后）**  
+- **`apps/web/src/styles/aimlink-web-app-shell.scss`**：  
+  - `ant4-header-left` 增加 `justify-content: center`。  
+  - `ant4-header-left-brand` 左右外边距改为 `auto`，确保在容器内居中。  
+- **验证**：目标样式文件无新增 lints。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-app-shell.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（修正 logo 区与左栏缩放下宽度不一致）
+
+**用户原意 / 摘录**  
+- **`顶栏logo区域宽度，与左侧栏不一致呀`**
+
+**Assistant（实现前）**  
+- 定位为缩放策略不一致：`ant4-header-left` 使用 `--aimlink-ui-scale`，但左栏若仍为固定像素会在大屏缩放时偏窄。  
+- 将左栏相关宽度统一改为与 logo 区相同的 `calc(... * var(--aimlink-ui-scale, 1))` 公式。
+
+**Assistant（实现后）**  
+- **`apps/web/src/styles/aimlink-web-app-shell.scss`**：  
+  - `ant4-drawer-static` 的 `--menu-width`、`width`、`ant4-drawer-static-panel width` 改为 scale 公式。  
+- **`apps/web/src/styles/aimlink-web-todo-port.scss`**：  
+  - `Todo` 局部覆盖 `width/min-width/panel width` 改为 scale 公式。  
+- **`apps/web/src/styles/aimlink-web-project-map-port.scss`**：  
+  - `Project map` 局部覆盖 `--menu-width/width/min-width/panel width` 改为 scale 公式。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；相关样式文件无新增 lints。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-app-shell.scss`、`apps/web/src/styles/aimlink-web-todo-port.scss`、`apps/web/src/styles/aimlink-web-project-map-port.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（统一加宽左侧栏与顶栏 logo 区）
+
+**用户原意 / 摘录**  
+- **`从布局看，现在各模块的左侧栏宽度需加宽。顶行的logo区也同样加宽，保持同样的宽度`**
+
+**Assistant（实现前）**  
+- 将左侧栏宽度作为全局统一值上调，并同步顶栏 `ant4-header-left`（logo 区）宽度到相同数值；同时修正 `Todo` 与 `Project map` 的局部覆盖，避免模块间不一致。
+
+**Assistant（实现后）**  
+- **`apps/web/src/styles/aimlink-web-app-shell.scss`**：  
+  - `ant4-header-left` 宽度 `152 -> 220`。  
+  - 全局 `ant4-drawer-static` / `ant4-drawer-static-panel` / `--menu-width` 统一为 `220`。  
+- **`apps/web/src/styles/aimlink-web-todo-port.scss`**：`Todo` 左栏局部宽度覆盖 `188 -> 220`。  
+- **`apps/web/src/styles/aimlink-web-project-map-port.scss`**：`Project map` 左栏局部宽度覆盖 `188 -> 220`。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；相关样式文件无新增 lints。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-app-shell.scss`、`apps/web/src/styles/aimlink-web-todo-port.scss`、`apps/web/src/styles/aimlink-web-project-map-port.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（左栏头部去掉 Folders 文案并改为按钮竖排）
+
+**用户原意 / 摘录**  
+- **`显示凌乱了，folders文案不需要，两个按钮上下摆放。`**
+
+**Assistant（实现前）**  
+- 简化左栏头部信息层级：移除 `Folders` 文案，仅保留新建入口，并将 `New Folder/New Map` 从横排改为竖排，降低拥挤感。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/ProjectMapPage.tsx`**：删除头部 `Folders` 文案节点。  
+- **`apps/web/src/styles/aimlink-web-project-map-port.scss`**：  
+  - `project-map-sidebar__head` 改为块级容器。  
+  - `project-map-sidebar__head-actions` 改为 `flex-direction: column`。  
+  - `btn-icon--sidebar` 设为 `width: 100%` 并居中内容，形成上下两枚按钮。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标文件无新增 lints。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（修正 Folder/Map 头部按钮新建交互）
+
+**用户原意 / 摘录**  
+- **`这两个按钮是新建么？交互不对。`**
+
+**Assistant（实现前）**  
+- 将按钮从“像状态切换”改为“明确新建动作”：文案改成 `New Folder/New Map`；点击同一按钮可收起对应表单，避免无法回退的黏住状态；补充 `title` 说明。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/ProjectMapPage.tsx`**：  
+  - 文案由 `Folder/Map` 改为 `New Folder/New Map`。  
+  - 点击当前激活按钮时，关闭对应新建表单并清空输入。  
+  - 按钮 `title` 随状态切换（`New ...` / `Close new ... form`）。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标文件无新增 lints。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（左栏头部 Folder/Map 按钮改为紧凑统一样式）
+
+**用户原意 / 摘录**  
+- **`继续把左栏头部 Folder/Map 两个按钮也按你的设计改`**
+
+**Assistant（实现前）**  
+- 将 `Folder/Map` 头部按钮收敛为左栏内低层级、紧凑交互样式：更小高度、弱化背景、统一边框与 hover，并增加激活态以反馈当前新建类型。
+
+**Assistant（实现后）**  
+- **`apps/web/src/styles/aimlink-web-project-map-port.scss`**：  
+  - `btn-icon--sidebar` 改为紧凑规格（22px 高、2px 圆角、`var(--font-size-xs)`、灰阶边框/背景、更小间距）。  
+  - 新增 `btn-icon--sidebar-active` 激活态（主色边框 + 淡主色底）。  
+- **`apps/web/src/pages/ProjectMapPage.tsx`**：  
+  - 两个按钮按 `showWorkmapNewFolder/showWorkmapNewMap` 切换激活类名。  
+  - 增加 `aria-pressed`，使状态语义更明确。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标文件无新增 lints。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（Project map 左侧栏宽度与基础样式统一）
+
+**用户原意 / 摘录**  
+- **`project map模块的左侧栏，宽度与其他模块不一致，应各模块取统一的宽度和基本样式`**
+
+**Assistant（实现前）**  
+- 将 `Project map` 左栏从当前特例宽度回收为与 `Todo/Task` 同源抽屉参数；同时移除左栏树节点对图标/字号的偏离覆写，优先复用 `ant4-sidebar` 基础样式。
+
+**Assistant（实现后）**  
+- **`apps/web/src/styles/aimlink-web-project-map-port.scss`**：  
+  - `project-map-drawer` 宽度由 `260px` 收敛为 `188px`，并同步 `--menu-width` 与 `ant4-drawer-static-panel`。  
+  - 删除 `project-map-tree` 中对 `ant4-sidebar-menu-icon` / `ant4-sidebar-menu-title` 的特例字号与颜色覆写，回归统一侧栏基础样式。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标样式文件无新增 lints。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（修正 Project map 底部留白放大）
+
+**用户原意 / 摘录**  
+- **`底部留白区域更大了，几乎占全页面了`**
+
+**Assistant（实现前）**  
+- 判断为 `Project map` 纵向高度链路断开：容器未正确继承 app shell 的“填满剩余高度”约束，导致页面内容塌缩在上方、底部出现大面积空白。  
+- 计划改为与其他模块一致的 flex 填充模型：页面根容器与 split 区块都承担 `flex: 1` 与 `min-height: 0`。
+
+**Assistant（实现后）**  
+- **`apps/web/src/styles/aimlink-web-project-map-port.scss`**：  
+  - 新增 `.ant4-pc .aimlink-web-app-shell-main > .project-map-page`，设 `flex: 1 1 auto; min-height: 0; height: 100%`。  
+  - `project-map-page` 增加 `flex: 1 1 auto; height: 100%; min-height: 0; overflow: hidden`。  
+  - `project-map-split` 增加 `flex: 1`，确保左右主区吃满可用高度。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标样式文件无新增 lints。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（移除 Project map 底部多余留白）
+
+**用户原意 / 摘录**  
+- **`页面底部出现了留白，不需要的`**
+
+**Assistant（实现前）**  
+- 检查 `Project map` 布局高度来源，优先排查 `project-map-split` 的固定视口最小高度；若命中则改为自适应，避免短内容页底部被强行撑出空白。
+
+**Assistant（实现后）**  
+- **`apps/web/src/styles/aimlink-web-project-map-port.scss`**：`project-map-split` 的 `min-height` 从 `calc(100vh - 220px)` 调整为 `min-height: 0`，去除底部强制留白。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标样式文件无新增 lints。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（移除次顶行并将新建按钮放入左栏头部）
+
+**用户原意 / 摘录**  
+- **`次顶行仍然在，其中的folder/Map的新建按钮，放在左侧栏顶部就可以了`**
+
+**Assistant（实现前）**  
+- 删除 `Project map` 次顶工具行（面包屑 + 按钮整条），将新建入口迁移到左侧栏顶部 `Folders` 头部；同时把新建表单就近放在左栏头部下方，避免主区再出现独立顶行。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/ProjectMapPage.tsx`**：  
+  - 删除 `project-map-toolbar` 区块。  
+  - 左栏 `project-map-sidebar__head` 改为「标题 + 右侧操作按钮（Folder/Map）」结构。  
+  - `new-item-form` 挪入左栏（头部下方）。  
+  - 清理未使用的 `workspaceName`/`useMemo`。  
+- **`apps/web/src/styles/aimlink-web-project-map-port.scss`**：  
+  - 删除 toolbar/breadcrumb 相关样式。  
+  - 新增左栏头部动作区样式（`project-map-sidebar__head-actions`、`btn-icon--sidebar`）。  
+  - 新建表单样式改为左栏内嵌版（`project-map-sidebar__new-item-form`）。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标文件无新增 lints。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（Project map 顶部保留单行工具栏）
+
+**用户原意 / 摘录**  
+- **`还多了一个次顶栏，有面包屑和操作按钮的顶行就够了`**
+
+**Assistant（实现前）**  
+- 移除 `ProjectMapPage` 额外标题次顶栏（`Project Map` + subtitle），仅保留面包屑与操作按钮的工具栏行；同步清理无用样式。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/ProjectMapPage.tsx`**：删除 `<header className="project-map-header">...</header>`。  
+- **`apps/web/src/styles/aimlink-web-project-map-port.scss`**：删除 `project-map-header`、`project-map-subtitle` 相关样式块。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过，目标文件无新增 lints。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-21（Project map 左栏未贴左与组件壳不统一）
+
+**用户原意 / 摘录**  
+- **`布局完全不对，左侧栏不靠左室什么情况？看起来并没有用统一组件`**
+
+**Assistant（实现前）**  
+- 先对比 `TodoPage` / `TasksPage` 与 `ProjectMapPage` 壳层级，定位是否仍套用了 `aimlink-web-page`（会触发 `max-width: 1024; margin: 0 auto` 导致页面居中）。  
+- 若命中，改成与任务模块一致的 `ant4` 全宽壳，并将 split 区域收敛为「左 drawer + 右主区」贴边布局，去掉非统一卡片化间距。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/ProjectMapPage.tsx`**：根容器由 **`aimlink-web-page project-map-page`** 调整为 **`ant4-task project-map-page`**，移除详情页居中壳。  
+- **`apps/web/src/styles/aimlink-web-project-map-port.scss`**：  
+  - `project-map-page` 与 `project-map-split` 改为全宽、`min-width: 0`；`split` 从 grid + gap 改为贴边 flex。  
+  - `project-map-sidebar` 去除额外边框/圆角卡片壳，回归侧栏统一视觉。  
+  - `project-map-main` 改为与左栏连续的主区边框模型（`border-left: none`、`flex: 1`、`width: 0`）。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；目标文件无新增 lints。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`、`docs/PRD.md`。
+
+---
+
+### 2026-04-20（Project-map 模块 1:1 结构迁移）
+
+**用户原意 / 摘录**  
+- “project-map 模块直接做 1:1 结构迁移”。
+
+**Assistant（实现前）**  
+- 将 `ProjectMapPage` 从当前 antd 多标签混合实现，重构为对齐 `Project-map/src/pages/ProjectMap.tsx` 的结构：`project-map-header`、`project-map-toolbar`、`new-item-form`、`item-row`、`empty-state`；保留 v2 必需差异（`workspace_id` 数据源、`/app/project-map/mind/:id` 路由）。  
+- 样式文件同步改为原版结构同名类，挂在 `.ant4-pc` 下以适配 v2 壳。
+
+**Assistant（实现后）**  
+- 已重构 `apps/web/src/pages/ProjectMapPage.tsx`：  
+  - 直接使用原版列表式交互（Folder / Mind Map 创建、breadcrumb、row 列表、删除确认）。  
+  - 去除此前 Draft/Published 的 antd tabs 结构，当前页面按 Project-map 结构聚焦 workmap 列表。  
+  - 错误提示改为原版 banner 风格。  
+- 已重写 `apps/web/src/styles/aimlink-web-project-map-port.scss` 为 `project-map-*` 结构样式（1:1 class 形态）。  
+- 验证通过：`npm run typecheck -w @aimlink/web`、`npm run build -w @aimlink/web`。
+
+### 2026-04-20（续作：MindMapEditor 1:1 细节收口）
+
+**用户原意 / 摘录**  
+- “继续”。
+
+**Assistant（实现前）**  
+- 对照 `Project-map` 的 `MindMapEditor.tsx/.css` 继续收口，重点检查 v2 中因样式作用域导致与原版不一致的细节。
+
+**Assistant（实现后）**  
+- 在 `apps/web/src/styles/aimlink-web-mindmap-editor.scss` 增加全局 `.mm-dropdown* / .mm-date-*` 样式块，修复 Portal 挂载到 `document.body` 时不受 `.aimlink-mindmap-port` 作用域影响的问题。  
+- 结果：@成员 / #截止时间 下拉与日期弹层视觉恢复为原版风格，不再出现“样式丢失/看起来不是一个模块”。  
+- 验证：`npm run typecheck -w @aimlink/web`、`npm run build -w @aimlink/web` 通过。
+
+### 2026-04-20（续作：像素级收口—面包屑与间距对齐）
+
+**用户原意 / 摘录**  
+- 继续按当前实际页面截图做像素级差异清单并逐条消灭（间距、字号、按钮高度、节点密度）。
+
+**Assistant（实现前）**  
+- 优先处理当前结构中仍明显偏离原版的元素（ProjectMap 面包屑分隔符与图标表现），在不改动 v2 数据流与路由的前提下做 1:1 视觉对齐。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectMapPage.tsx`：breadcrumb 分隔符由纯文本 `/` 改为 `ChevronRight` 图标（与原 `Project-map` 一致）。  
+- `npm run typecheck -w @aimlink/web` 通过。  
+- 下一步继续按截图逐项收口（节点密度与按钮高度微调）。
+
+### 2026-04-20（布局改造：左侧树路径 + 右侧直接打开 map）
+
+**用户原意 / 摘录**  
+- “应同样采用左侧栏布局，左侧栏放树形文件夹路径，右侧主显示区直接打开 map”。
+
+**Assistant（实现前）**  
+- 将 `ProjectMapPage` 改为两栏 split 布局：左侧树形节点（folder/map），右侧内嵌 `MindMapEditorPage`；补充编辑器嵌入模式（隐藏返回按钮、高度跟随容器）。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectMapPage.tsx`：  
+  - 新增工作区全量 folder/map 树递归加载。  
+  - 左侧 `project-map-sidebar` 展示树形路径，支持展开/收起与 map 选择。  
+  - 右侧 `project-map-main` 在同页直接渲染 `MindMapEditorPage`（`ReactFlowProvider` 包裹），不再跳页。  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：新增 `embedded` / `mindMapId` / `onBack` 参数，支持嵌入容器。  
+- 样式：`apps/web/src/styles/aimlink-web-project-map-port.scss`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss` 增加 split 布局与嵌入态高度规则。  
+- 验证通过：`npm run typecheck -w @aimlink/web`、`npm run build -w @aimlink/web`。
+
+### 2026-04-20（左侧栏组件对齐其他模块）
+
+**用户原意 / 摘录**  
+- “左侧栏应采用其他模块一致的组件”。
+
+**Assistant（实现前）**  
+- 将 Project map 左栏结构对齐到统一的 `ant4-drawer / ant4-sidebar` 体系（与 Todo/Tasks/Projects 左栏同源样式与交互），保留树形内容。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectMapPage.tsx`：左栏改为 `ant4-drawer ant4-drawer-static` + `ant4-drawer-collapse` + `ant4-drawer-static-panel` + `ant4-sidebar` 结构，并接入折叠按钮。  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`：适配抽屉宽度和与主区的 split 布局联动。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+### 2026-04-20（Project-map workmap：画布列表 + React Flow 路由 + 类型与英文 UI）
+
+**用户原意 / 摘录**  
+- 把 Project-map 项目的前后端能力复用到 aim.link-v2（续作）：workmap 列表与脑图画布编辑器接入 v2。
+
+**Assistant（实现前）**  
+- 补齐 **`App.tsx`** **`ReactFlowProvider`** 与 **`/app/project-map/mind/:id`**；**`ProjectMapPage`** 增加 **Canvas mind maps** 标签（文件夹面包屑、创建、打开编辑器）；**`MindMapEditorPage`** 修正返回 **`/app/project-map`**、**`aimlink-mindmap-port`** 样式作用域、用户可见英文文案；**`isWorkmapSchemaError`** 支持 **`catch` 的 `unknown`**；必要时收紧 SCSS 面包屑按钮。
+
+**Assistant（实现后）**  
+- 已修改：**`App.tsx`**、**`ProjectMapPage.tsx`**、**`mind-map/MindMapEditorPage.tsx`**、**`lib/workmap.ts`**、**`aimlink-web-project-map-port.scss`**；文档 **`DATABASE-SCHEMA.md`**（**workmap** 节）、**`PRD.md`**（REQ-WEB-DOMAIN-001 + 变更表）、**`apps/web/README.md`**。  
+- **验证**：**`npm run typecheck`**、**`npm run build`**（**`apps/web`**）通过。  
+- **部署**：Supabase **Exposed schemas** 须包含 **`workmap`**；本地 **`npm install`** 若遇 `~/.npm` 权限问题可用 **`npm install --cache /tmp/...`**。
+
+**关联**  
+- `supabase/migrations/20260421140000_workmap_schema_workspace.sql`
+
+### 2026-04-20（修复：`aimlink-web-project-map-port.scss` 未定义 `$aimlink-web-text` 导致 Vite/Sass 报错）
+
+**用户原意 / 摘录**  
+- 构建报错：`[sass] Undefined variable` — `$aimlink-web-text` 于 `aimlink-web-project-map-port.scss` 第 19 行。
+
+**Assistant（实现后）**  
+- 原因：该 SCSS 由 **`root.tsx`** 单独 **`import`**，未先经过 **`aimlink-web-shell-layout.scss`**，故其中引用的 **`$aimlink-web-*`** 未注入。  
+- 处理：在 **`aimlink-web-project-map-port.scss`** 顶部补充与 **`aimlink-web-shell-layout.scss`** 一致的 **`$aimlink-web-text` / `$aimlink-web-text-secondary` / `$aimlink-web-border` / `$aimlink-web-bg-panel` / `$aimlink-web-bg-hover`** 定义。  
+- **`npm run build -w @aimlink/web`** 通过。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`
+
+### 2026-04-20（按业务逻辑理解原项目并实现可编辑保存闭环；不再优先「抄样子」）
+
+**用户原意 / 摘录**  
+- 此前照抄 UI 不理想；须先按**业务逻辑描述**理解原项目代码；先实现**可编辑保存**的完整业务闭环；按业务逻辑理解、复用、对齐。
+
+**Assistant（实现前）**  
+- 对照：独立 **Project-map** 的 **`workmap.mind_maps`** 与 **MindMapEditor** 实际为「元数据 + 内存树、导出 JSON」；v2 域为 **`workspace_project_maps.mind_map_document` / `process_map_document`**（Postgres jsonb）。  
+- 实现路径：定义 **`mind_map_document` v1**（`schemaVersion` + 与 Project-map 导出一致的 **`tree`**）；用 **大纲缩进文本**（同 Project-map Text 模式的 `treeToText` / `textToTree` 规则）作为首版可编辑面；专用路由 **`/app/project-map/drafts/:draftId`** 负责 **load → dirty 跟踪 → Save（带 `workspace_id` + `published_project_id IS NULL` 条件）→ Discard → 无脏数据时 Publish**；列表页仅列表 + 新建 + 跳转；新建插入 **`defaultMindMapDocument(title)`**。
+
+**Assistant（实现后）**  
+- 新增 **`apps/web/src/lib/mind-map-document.ts`**（解析、默认树、根 id 规范化、`documentFromOutlineAndTitle`）。  
+- 新增 **`apps/web/src/pages/ProjectMapDraftEditorPage.tsx`** 与路由 **`App.tsx`**。  
+- **`ProjectMapPage.tsx`**：去掉内联 JSON 卡片；**Edit draft** 进入编辑器；创建后跳转编辑器；插入默认 **`mind_map_document`**。  
+- **`aimlink-web-project-map-port.scss`**：静态标题行样式。  
+- **`docs/DATABASE-SCHEMA.md`**、**`docs/PRD.md`** 已同步。  
+- **`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `apps/web/src/lib/mind-map-document.ts`、`ProjectMapDraftEditorPage.tsx`、`ProjectMapPage.tsx`、`App.tsx`、`docs/DATABASE-SCHEMA.md`、`docs/PRD.md`。
+
+### 2026-04-20（按 v2 业务复用 PC 4.0；Project map 对齐 Project-map 前端交互 — 续作收口）
+
+**用户原意 / 摘录**  
+- 对话续作：核对 **`root.tsx`** 是否引入 **`aimlink-web-project-map-port.scss`**、类型检查、文档；摘要中提及 **Create** 空标题与页头标题样式类名。
+
+**Assistant（实现前）**  
+- 补 **`root.tsx`** 全局样式引入；**Create** 与 Project-map 一致允许空名生成 **Untitled draft**；页头标题由 **`h1`** 选择器改为 **`aimlink-project-map__header-title`**（实际为 **`h2`**）；跑 **`npm run typecheck -w @aimlink/web`**；更新 **`docs/PRD.md`**、**`docs/PROMPTS-LOG.md`**、**`docs/COMPONENT-LIBRARY.md`**。
+
+**Assistant（实现后）**  
+- **`apps/web/src/root.tsx`**：增加 **`import '@/styles/aimlink-web-project-map-port.scss'`**。  
+- **`apps/web/src/pages/ProjectMapPage.tsx`**：**Create** 去掉 **`disabled={!newMapName.trim()}`**。  
+- **`apps/web/src/styles/aimlink-web-project-map-port.scss`**：页头标题样式选择器由 **`h1`** 改为 **`.aimlink-project-map__header-title`**。  
+- **`docs/PRD.md`**：**REQ-WEB-DOMAIN-001** 补充 Project map 与 **Project-map** 对标及后续 **React Flow** / **Folder** 说明；变更记录追加一行。  
+- **`docs/COMPONENT-LIBRARY.md`**：组件清单增加 Web Project map 一行。  
+- **`npm run typecheck -w @aimlink/web`**：通过。
+
+**关联**  
+- `apps/web/src/root.tsx`、`apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`、`docs/PRD.md`、`docs/COMPONENT-LIBRARY.md`。
+
+### 2026-04-20（Todo 字号继续放大并联动间距留白）
+
+**用户原意 / 摘录**  
+- 「字号需再加大，并相应配置合适的间距（行间距、四周留白）」。
+
+**Assistant（实现前）**  
+- 在不改业务逻辑前提下，只收敛 Todo 视觉层：同步调整左栏与主显示区的字号、行高、项高、输入框高度、分组标题密度与左右留白，避免仅放大字体造成布局拥挤与对齐偏移。  
+- 触达文件：`apps/web/src/styles/aimlink-web-todo-port.scss`，并同步更新 `docs/PRD.md` 的 REQ 与变更记录。
+
+**Assistant（实现后）**  
+- **`apps/web/src/styles/aimlink-web-todo-port.scss`**：  
+  - 左栏菜单由 **32px** 项高提升至 **36px**，标题/计数字号提升并增加 icon 间距；  
+  - 快捷输入行高度提升至 **32px**，输入字号、前缀 icon 与内边距同步放大；  
+  - 主区页头（标题、计数、搜索、排序）统一提升字号与控件高度（24→28 / 34→40）；  
+  - 列表区任务行高度、标题/副信息字号、分组标题与计数徽章尺寸、左右留白联动增大；  
+  - 滚动容器高度按新头部密度同步回调（`calc(100% - 98px)`）。  
+- **`docs/PRD.md`**：`REQ-WEB-UI-002` 增补「字号放大需联动间距」要求，并追加本轮变更记录。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`、`docs/PRD.md`。
+
+### 2026-04-20（针对三项差异再修：字号偏小、右上用户信息、icon 风格）
+
+**用户原意 / 摘录**  
+- 明确指出当前差异：左侧栏与主显示区字号明显过小；顶栏右上登录用户信息不一致；icon 全部不一样。
+
+**Assistant（实现前）**  
+- 按问题分类分别修正：  
+  1) Todo 左栏与主区字号/控件字号上调；  
+  2) 顶栏用户区头像尺寸、邮箱字色与间距对齐；  
+  3) Todo 左栏 icon 换成更接近原版风格的一组。
+
+**Assistant（实现后）**  
+- `apps/web/src/components/app-chrome/TodoLeftRail.tsx`：Todo 左栏 icon 组重配（`Profile` / `Audit` 等）以贴近原图语义与视觉。  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`：左栏标题/计数、主区标题、搜索/排序、快速输入、列表信息字号整体上调。  
+- `apps/web/src/styles/aimlink-web-app-shell.scss`：顶栏用户区头像缩至小圆点样式，邮箱文字改为高对比白色，并调紧间距与内边距。  
+- `npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/app-chrome/TodoLeftRail.tsx`  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`  
+- `apps/web/src/styles/aimlink-web-app-shell.scss`
+
+---
+
+### 2026-04-20（Todo 继续按 1920×993 做像素微调）
+
+**用户原意 / 摘录**  
+- 提供了 Chrome 100% 与 mac 2x 显示基准，要求助手自行拆分对比并持续收敛与原图差异。
+
+**Assistant（实现前）**  
+- 保持四栏与 pending 业务口径不变，仅做视觉微调；按左栏、头部、快速输入、分组/列表四块逐项压像素。
+
+**Assistant（实现后）**  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`：  
+  - 左栏：菜单行高/内边距、icon 与计数间距再调。  
+  - 头部：标题与计数 badge、搜索框/排序按钮尺寸再调。  
+  - 快速输入：整体高度、前缀 `+`、占位字号再调。  
+  - 分组/列表：分组标题与计数 badge、任务行内信息间距再调。  
+- `npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`
+
+---
+
+### 2026-04-20（Todo 恢复三类 pending，并按 1920×993 基准回调样式）
+
+**用户原意 / 摘录**  
+- Todo 需保留三类 pending：待我执行、待我检查、待我指派（均为 task）。  
+- 当前 UI 与原图差距仍大，强调截图源分辨率为 3840×1986，实际切图对照基准应按 1920×993。
+
+**Assistant（实现前）**  
+- 恢复左栏四项（My To-Do + 3 个 pending），并将各 pending 映射到“我”的 task 子集。  
+- 样式按 1920×993 密度回调：撤销过度压缩，重设字号、行高、间距、icon 尺寸。
+
+**Assistant（实现后）**  
+- `apps/web/src/components/app-chrome/TodoLeftRail.tsx`：恢复 `Pending Execute`、`Pending Review`、`Pending Assign` 三项。  
+- `apps/web/src/pages/TodoPage.tsx`：  
+  - `Pending Execute` = `assignee_user_id = me`  
+  - `Pending Review` = `confirmer_user_id = me`  
+  - `Pending Assign` = `created_by_user_id = me && assignee_user_id is null`  
+  - 左栏计数按上述三类分别统计。  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`：按 1920×993 对照密度回调（左栏宽度/行高、header 高度、输入与排序控件、分组标题、任务行信息密度、icon 间距）。  
+- `npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/app-chrome/TodoLeftRail.tsx`  
+- `apps/web/src/pages/TodoPage.tsx`  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`
+
+---
+
+### 2026-04-20（Todo 范围收口：移除 Approval/Work Report；视觉回调）
+
+**用户原意 / 摘录**  
+- `approval`、`work report` 在 v2 已去除，Todo 中对应栏目也要去掉，只保留“我”的 task 待办。  
+- 反馈当前字号/间距/icon 越改越偏。
+
+**Assistant（实现前）**  
+- 收敛 Todo 导航范围为单一 `My To-Do`。  
+- 回调上一轮过度压缩的视觉参数，恢复更接近原图的字号与间距基线。
+
+**Assistant（实现后）**  
+- `apps/web/src/components/app-chrome/TodoLeftRail.tsx`：`TodoNavKey` 收敛为 `myTodo`，左栏仅保留 `My To-Do`。  
+- `apps/web/src/pages/TodoPage.tsx`：移除多栏位分支逻辑，仅保留 `myTodo` 视图与对应计数。  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`：将左栏宽度、标题/计数字号、输入框字号、行内信息字号与 icon/间距回调到更接近原图的密度。  
+- `npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/app-chrome/TodoLeftRail.tsx`  
+- `apps/web/src/pages/TodoPage.tsx`  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`
+
+---
+
+### 2026-04-20（Todo 像素级微调：字号、间距、icon 再压一轮）
+
+**用户原意 / 摘录**  
+- 要求 Todo 页面对齐到“字号、间距、icon 像素级”。
+
+**Assistant（实现前）**  
+- 按截图继续压缩视觉密度：左栏宽度与 icon 尺寸、标题与计数、搜索/排序控件、任务行文本与操作按钮间距。
+
+**Assistant（实现后）**  
+- `apps/web/src/components/app-chrome/TodoLeftRail.tsx`：替换为更接近原图线性风格的小图标组合，并统一加 `aimlink-todo-rail-icon` 控制尺寸。  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`：  
+  - 左栏：宽度、行高、标题/计数字号、icon 尺寸与间距进一步压缩；选中态 icon 着色。  
+  - 主区：标题字号、计数徽标、搜索框/排序按钮高度、快捷输入框与前缀 icon、任务行标题/信息行字号、右侧操作间距继续细化。  
+  - 分组：标题文字、箭头、计数徽标尺寸继续收紧。  
+- `npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/app-chrome/TodoLeftRail.tsx`  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`
+
+---
+
+### 2026-04-20（Todo 对照截图再修一轮：空态保留分组骨架 + 尺寸密度继续贴图）
+
+**用户原意 / 摘录**  
+- 要求助手自己对比原截图并继续修改差异。
+
+**Assistant（实现前）**  
+- 继续按原图调 Todo 首屏视觉：左栏宽度/行高、标题与输入区高度、任务行密度；空数据时保留分组标题骨架，去掉孤立 `Empty` 文案。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/TodoPage.tsx`：  
+  - 分组标题在空态也显示（`Overdue / Today / Within 7 days / Later / Not Scheduled`），不再整页显示 `Empty`。  
+  - 分组文案与原图语义对齐（`Today`、`Not Scheduled`）。  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`：  
+  - 左栏宽度与菜单行高、主区 header 高度、搜索/排序控件高度、快捷输入条高度、任务行高度/字号/信息行密度继续收敛。  
+  - 分组标题、计数徽标尺寸进一步压缩到更接近截图。  
+- `npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/TodoPage.tsx`  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`
+
+---
+
+### 2026-04-20（Todo 页面去除 ant4 旧开发前缀）
+
+**用户原意 / 摘录**  
+- `TodoPage.tsx` 中仍有 `ant4` 类名（如 `ant4-todo-item-right`），这是原开发标识，不应继续保留。
+
+**Assistant（实现前）**  
+- 将 Todo 页面与其样式文件中的模块级类前缀统一替换为业务前缀，避免遗留 `ant4-todo*` / `ant4-quick-task*` 命名。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/TodoPage.tsx`：`ant4-todo*`、`ant4-quick-task*` 类名改为 `aimlink-todo*`、`aimlink-todo-quick-task*`。  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`：同步完成对应选择器重命名，`$prefix` 改为 `aimlink-todo`，确保样式不回退。  
+- `npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/TodoPage.tsx`  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`
+
+---
+
+### 2026-04-20（Todo 二次收敛：更精细对图 + Todo 业务改为 Task 源）
+
+**用户原意 / 摘录**  
+- 当前 Todo 页面与原图差距仍较大，需要更精细识别字号与间距。  
+- 业务上 Todo 就是 Task（展示“我”的 Task）；快速创建 Todo 必须创建 Task，并且 Task 模块可见。
+
+**Assistant（实现前）**  
+- 继续按截图收敛 Todo 首屏视觉参数（分组标题、行内信息密度、默认非批量态）。  
+- 将 Todo 数据源由 `personal_inbox_items` 切换到 `work_tasks`，并复用现有 task 蓝本/默认 list 创建链路，保证跨模块一致。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/TodoPage.tsx`：  
+  - 查询改为 `work_tasks`（当前用户相关任务，排除已完成状态）；分组按 `due_on`（overdue/today/week/later/unscheduled）。  
+  - 快速创建改为创建 `work_tasks`（解析可用项目 → 通用蓝本 `open` 状态 → 默认 list → `createWorkTask`），并默认把新任务指派给当前用户；创建后 Task 模块可直接看到。  
+  - `Done` 动作改为按 blueprint 对应 `done` 状态更新 `workflow_state_id`。  
+  - 行内文案改为 Task 语义（状态标签、截止日期、项目名）。  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`：  
+  - 继续收敛对图细节：分组标题块、计数徽标、行内字号与行高、任务信息密度、默认无勾选批量态。  
+- `npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/TodoPage.tsx`  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`
+
+---
+
+### 2026-04-20（Todo 模块首屏像素级复刻起步：全局顶栏 + 左栏组件化 + 主区对图）
+
+**用户原意 / 摘录**  
+- 接下来按截图逐个做各模块页面 UI 和文案的像素级复刻。  
+- 第一个是 Todo；强调顶行是全局、左侧栏是可复用组件（样式一致、模块内容不同）。
+
+**Assistant（实现前）**  
+- 先锁定 Todo 首屏：不动全局顶栏，仅调整 Todo 左栏文案与主区布局到截图结构（标题、搜索、排序、快捷输入、分组行）。  
+- 保持左栏组件化输出（`TodoLeftRail`）并沿用 `ant4-sidebar` 体系，便于后续模块仅替换内容。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/TodoPage.tsx`：  
+  - 顶部右侧改为常显搜索框 + 排序，去掉当前版本与截图不一致的 More/Refresh。  
+  - 排序默认改为 `Earliest Deadline`；快捷输入左侧补 `+` 前缀。  
+  - 左栏与主区标题文案统一为截图风格大小写（如 `Pending Execute`、`Work Report`）。  
+- `apps/web/src/components/app-chrome/TodoLeftRail.tsx`：左栏菜单文案统一大小写，保持组件化结构。  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`：调整首屏关键像素（header 高度、搜索框/排序按钮、快捷输入行、滚动区高度、任务行字重与字号）以贴近截图。  
+- `npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/TodoPage.tsx`  
+- `apps/web/src/components/app-chrome/TodoLeftRail.tsx`  
+- `apps/web/src/styles/aimlink-web-todo-port.scss`
+
+---
+
+### 2026-04-20（登录后顶栏去掉 More，主导航放出 Project map 并重排）
+
+**用户原意 / 摘录**  
+- 登录后的顶栏去除 `More`，把 `Project map` 放到主导航；顺序调整为 `Todo`、`Project map`、`Project`、`Task`、`Timeline`，icon 用 pc4.0 对应项。
+
+**Assistant（实现前）**  
+- 检查 `AppNavHeader` 当前导航结构与 legacy 顶栏菜单映射，移除 `More` 下拉并直接改主导航顺序/入口。  
+- icon 采用与 pc4.0 菜单语义对应的主导航图标映射（todo/project map/project/task/timeline）。
+
+**Assistant（实现后）**  
+- `apps/web/src/components/app-chrome/AppNavHeader.tsx`：删除 `More` 下拉菜单；新增主导航 `Project map` 入口（`/app/project-map`）；主导航顺序调整为 `Todo` → `Project map` → `Project` → `Task` → `Timeline`。  
+- 清理 `More` 相关导入与逻辑，保持顶部右侧搜索、帮助、设置、通知与账号菜单不变。
+
+**关联**  
+- `apps/web/src/components/app-chrome/AppNavHeader.tsx`
+
+---
+
+### 2026-04-20（/signin 页签标题不应从 Sign in 变回 Log in）
+
+**用户原意 / 摘录**  
+- `sign in` 页面刚打开时页签文字正确，但随后又变成 `log in`；不应变化。
+
+**Assistant（实现前）**  
+- 排查 `document.title` 二次写入来源，统一 `SignInPage` 挂载时使用的标题常量，保持与页面文案一致。
+
+**Assistant（实现后）**  
+- `apps/web/src/lib/document-meta.ts`：`SIGN_IN_DOCUMENT_TITLE` 从 `Log In — aim.link` 改为 `Sign in — aim.link`，避免 `/signin` 首屏后出现页签文案回退。  
+- `docs/PRD.md`：`REQ-AUTH-001` 描述与变更记录同步到 `Sign in` 页签标题。
+
+**关联**  
+- `apps/web/src/lib/document-meta.ts`  
+- `docs/PRD.md`
+
+---
+
 ## 记录
 
 ### 2026-04-08
@@ -1795,4 +3112,171 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/components/AppLayout.tsx`、`apps/web/src/pages/AuthLoginPanel.tsx`、`apps/web/src/pages/OrganizationPage.tsx`。
 
 ---
+
+### 2026-04-20（Task-first 域模型七条写入 PRD 与执行规则；库表检查与迁移增补）
+
+**用户原意 / 摘录**  
+- aim.link 业务逻辑七条（Task 为核心；四状态与五角色；父子与前后序依赖；check item / comment / activity / file / form；project 与 task group 容器与成员角色；project map 为草稿与发布；团队与外部同步；Todo / Timeline / Message 聚合语义）。  
+- 写入 PRD 并纳入执行规则；实现功能交互时遵循。  
+- 检查数据库结构是否满足，需要则迁移增补。
+
+**Assistant（实现前）**  
+- 对照现有表：`work_tasks`、`task_precedence_links`、`parent_task_id`、`project_lists`、`project_access_grants`、`activity_timeline_events`、`task_thread_messages`、`workspace_field_*`、`user_alert_feed`、`org_units` 等已覆盖大部；缺口：**规范四阶段**、**assigner/supervisor**、**task 级 checklist 表**、**workspace 级 project map 草稿**、**外部同步占位**、**通知受众角色提示**。  
+- 拟新增迁移 **`20260420120000_task_domain_model_alignment.sql`**，并新增 **REQ-DOMAIN-001**、**`.cursor/rules/aimlink-domain-model.mdc`**，更新 **`DATABASE-SCHEMA.md`**、**`prd-and-prompts.mdc`**、**REQ-DB-001** 与 PRD 变更记录。
+
+**Assistant（实现后）**  
+- **`supabase/migrations/20260420120000_task_domain_model_alignment.sql`**：`task_canonical_phase` enum + **`work_tasks.canonical_phase`**、**`assigned_by_user_id`**、**`supervisor_user_id`**（含列注释与回填）；**`task_checklist_items`** + RLS；**`workspace_project_maps`**（mind/process JSON、`published_project_id`）+ 分策略 RLS；**`org_units.external_sync`**、**`workspace_memberships.external_sync`**；**`user_alert_feed.audience_task_role`**。  
+- **`docs/PRD.md`**：**REQ-DOMAIN-001** 全文；**REQ-DB-001** 与变更记录更新。  
+- **`docs/DATABASE-SCHEMA.md`**：Work tasks、Timeline、Org、Project map、Alerts 等节增补。  
+- **`.cursor/rules/aimlink-domain-model.mdc`**（alwaysApply）、**`.cursor/rules/prd-and-prompts.mdc`** 第 5 条。
+
+**关联**  
+- `supabase/migrations/20260420120000_task_domain_model_alignment.sql`、`docs/PRD.md`、`docs/DATABASE-SCHEMA.md`、`.cursor/rules/aimlink-domain-model.mdc`、`.cursor/rules/prd-and-prompts.mdc`。
+
+---
+
+### 2026-04-20（四阶段默认责任人、自定义场景状态/任务类型、项目规则）
+
+**用户原意 / 摘录**  
+- 四规范阶段是四种基本状态，为系统初始化的基础 task 类型，并绑定该状态下当前责任人：creator/assigner、executor、reviewer、none。  
+- 用户可基于每种基本状态自定义业务场景状态（自定义标识），形成自定义 task 类型。  
+- 项目规则配置：人员范围与角色、是否公开项目、可调用哪些任务类型。
+
+**Assistant（实现前）**  
+- 在已有 **`task_canonical_phase`** / **`work_tasks.canonical_phase`** 上增加**只读注册表**表达阶段→默认责任人；用 **`task_workflow_states.canonical_phase_anchor`** 承载「自定义场景状态锚定到某一基本状态」；用 **`task_blueprints.is_system_blueprint`** 区分系统预置与自定义任务类型；用 **`projects.project_rules`** jsonb 承载项目级规则（与 **`is_members_only`**、**`project_task_blueprints`** 配合）。  
+- 更新 **REQ-DOMAIN-001**、**DATABASE-SCHEMA**、**aimlink-domain-model.mdc**、PRD 变更记录。
+
+**Assistant（实现后）**  
+- **`supabase/migrations/20260420140000_canonical_phase_registry_and_project_rules.sql`**：**`task_default_accountable_party`** enum、**`task_canonical_phase_registry`**（四行种子 + SELECT RLS）、**`task_workflow_states.canonical_phase_anchor`**（并对 **`general`** 蓝本 Open/Done 启发式回填）、**`task_blueprints.is_system_blueprint`**（**`general`** 标记 true）、**`projects.project_rules`**。  
+- **`docs/PRD.md`**：**REQ-DOMAIN-001** 条目 2/3/7 重写与编号顺延；**REQ-DB-001** 与变更记录更新。  
+- **`docs/DATABASE-SCHEMA.md`**：新增 Canonical phases 节；Projects / Blueprints / States 描述更新。  
+- **`.cursor/rules/aimlink-domain-model.mdc`**：摘要同步为 10 条。
+
+**关联**  
+- `supabase/migrations/20260420140000_canonical_phase_registry_and_project_rules.sql`、`docs/PRD.md`、`docs/DATABASE-SCHEMA.md`、`.cursor/rules/aimlink-domain-model.mdc`。
+
+---
+
+### 2026-04-20（按域模型逐项实现 Web 模块交互 + 自定义 form 说明）
+
+**用户原意 / 摘录**  
+- 先按业务逻辑逐项实现各模块功能交互；并说明「自定义 form」如何实现。
+
+**Assistant（实现前）**  
+- 盘点 **`apps/web`** 已有路由与页面；优先把 **任务中心（抽屉）**、**Project map（草稿表）**、**项目规则**、**Messages** 与库表对齐；**自定义 form** 采用既有 **`workspace_field_definitions` + `workspace_field_values`**（`applies_to = task`），以 **`TaskCustomFieldsPanel`** 挂入任务抽屉。  
+- 补充 **`apps/web/README.md`** 与 **REQ-WEB-DOMAIN-001**。
+
+**Assistant（实现后）**  
+- **新增**：**`lib/domain-model.ts`**、**`lib/domain-registry.ts`**；**`TaskChecklistPanel`**、**`TaskCustomFieldsPanel`**。  
+- **`TaskDetailDrawer`**：规范阶段、工作流变更联动 **canonical_phase**（若有 **anchor**）、Executor/Reviewer/Supervisor、指派时写 **`assigned_by_user_id`**、清单与自定义字段区块。  
+- **`ProjectMapPage`**：**Draft maps**（**`workspace_project_maps`**）与 **Published projects** 分 Tab；草稿 JSON 编辑、保存、**Publish as project**（**`createProjectWithBlueprint`** + 回写 **`published_project_id`**）。  
+- **`ProjectDetailPage`**：项目设置中 **Members-only**、**`project_rules` JSON**（加载缺列时降级）；**`MessagesPage`**：拉取并展示 **`audience_task_role`**。  
+- **`apps/web/README.md`**：**Custom task fields** 小节。  
+- **`docs/PRD.md`**：**REQ-WEB-DOMAIN-001** 与变更记录。  
+- **`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`、`TaskChecklistPanel.tsx`、`TaskCustomFieldsPanel.tsx`、`pages/ProjectMapPage.tsx`、`pages/ProjectDetailPage.tsx`、`pages/MessagesPage.tsx`、`lib/domain-model.ts`、`lib/domain-registry.ts`、`apps/web/README.md`、`docs/PRD.md`。
+
+---
+
+### 2026-04-20（子表单自定义字段 + 多宿主；继续列表与项目规则）
+
+**用户原意 / 摘录**  
+- 已完成 **`supabase db push`**。考虑自定义 form：**作为主数据的子表单**（任务详情可增加子表单字段，内层字段用户自定义）；子表单字段可用于**任务详情、项目详情、任务 comments** 等主数据。  
+- **排的下一批模块继续**（列表规范、`project_rules` 限制任务类型等）。
+
+**Assistant（实现前）**  
+- 迁移：扩展 **`custom_field_host_kind`**（**`task_comment`**）、**`data_shape`** 增加 **`subform`**、**`workspace_field_definitions.parent_definition_id`**。  
+- 前端：**`WorkspaceCustomFieldsPanel`**（多宿主 + 子表单 JSON **`{ fields: { [internal_code]: value } }`**）；**`TaskCustomFieldsPanel`** 薄封装；任务抽屉评论展开区；项目 **Overview** 挂 **`applies_to = project`**。  
+- **`pickTaskBlueprintOpenState`** + **`parseAllowedTaskBlueprintIds`**：新建任务时尊重 **`allowed_task_blueprint_ids`**（**`getGeneralBlueprintForProject`** 同步该逻辑）。  
+- **Todo / Tasks**：查询并展示 **`canonical_phase`**。  
+- 文档：**`PRD` / `DATABASE-SCHEMA` / `README` / `PROMPTS-LOG`**。
+
+**Assistant（实现后）**  
+- **迁移**：**`supabase/migrations/20260420200000_custom_field_subform_and_task_comment_host.sql`**。  
+- **Web**：**`WorkspaceCustomFieldsPanel.tsx`**、**`lib/project-rules.ts`**、**`project-workflow.ts`**（**`pickTaskBlueprintOpenState`**）、**`ProjectDetailPage`**（**`pickTaskBlueprintOpenState` + `allowedBlueprintIds` 状态**、Overview 项目自定义字段）、**`TaskDetailDrawer`**（评论 **Custom fields** 折叠块）、**`TodoPage` / `TasksPage`**（**`Tag` + `canonicalPhaseLabel`**）、**`domain-model.ts`**（**`canonicalPhaseLabel`**）。  
+- **文档**：**`docs/PRD.md`**、**`docs/DATABASE-SCHEMA.md`**、**`apps/web/README.md`** 同步。  
+- **验证**：在仓库根执行 **`npm run typecheck -w @aimlink/web`**。
+
+**关联**  
+- `supabase/migrations/20260420200000_custom_field_subform_and_task_comment_host.sql`、`apps/web/src/components/WorkspaceCustomFieldsPanel.tsx`、`apps/web/src/lib/project-workflow.ts`、`apps/web/src/lib/project-rules.ts`、`apps/web/src/pages/ProjectDetailPage.tsx`、`apps/web/src/components/TaskDetailDrawer.tsx`、`apps/web/src/pages/TodoPage.tsx`、`apps/web/src/pages/TasksPage.tsx`。
+
+---
+
+### 2026-04-20（继续下一批：项目任务 Phase 展示 + Activity 时间线扩展）
+
+**用户原意 / 摘录**  
+- **继续下一批**。
+
+**Assistant（实现前）**  
+- **项目详情**：任务 **List / Table / Board** 与 **`work_tasks.canonical_phase`** 对齐展示。  
+- **Activity / Timeline**：扩展 **`trg_timeline_after_task_update`**，在规范阶段、监督人、指派者、日期、父任务等变更时写入 **`task.updated`**，**`detail`** 带 **`prior_phase` / `next_phase`**；**`ActivityPage`** 拉取 **`detail`**、英文动作标签与阶段差分副文案。
+
+**Assistant（实现后）**  
+- **迁移**：**`supabase/migrations/20260421100000_timeline_include_domain_task_updates.sql`**。  
+- **Web**：**`lib/activity-feed.ts`**；**`ActivityPage.tsx`**；**`ProjectDetailPage.tsx`**（**`Tag` + `canonicalPhaseLabel`**：列表 meta、表格 **Phase** 列、看板卡片）。  
+- **文档**：**`docs/DATABASE-SCHEMA.md`**、本记录；**`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `supabase/migrations/20260421100000_timeline_include_domain_task_updates.sql`、`apps/web/src/lib/activity-feed.ts`、`apps/web/src/pages/ActivityPage.tsx`、`apps/web/src/pages/ProjectDetailPage.tsx`。
+
+---
+
+### 2026-04-20（继续：Messages 链任务/项目 + 时间线软删/恢复）
+
+**用户原意 / 摘录**  
+- **继续**。
+
+**Assistant（实现前）**  
+- **Messages**：利用 **`user_alert_feed.about_kind` / `about_id`** 打开任务抽屉；按需解析 **`work_tasks.project_id`** 链到项目；**`audience_task_role`** 英文可读标签；页眉链到 **Timeline**。  
+- **时间线**：**`deleted_at`** 首次置非空写 **`task.deleted`**，恢复清空写 **`task.restored`**（与 **`task.updated`** 分支分离，避免重复）。
+
+**Assistant（实现后）**  
+- **迁移**：**`supabase/migrations/20260421120000_timeline_task_soft_delete_events.sql`**（重写 **`trg_timeline_after_task_update`**）。  
+- **Web**：**`lib/message-feed.ts`**；**`MessagesPage.tsx`**；**`lib/activity-feed.ts`**（**`task.deleted` / `task.restored`** 标签）。  
+- **文档**：本记录、**`docs/PRD.md`** 变更表；**`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `supabase/migrations/20260421120000_timeline_task_soft_delete_events.sql`、`apps/web/src/lib/message-feed.ts`、`apps/web/src/pages/MessagesPage.tsx`、`apps/web/src/lib/activity-feed.ts`。
+
+---
+
+### 2026-04-21（Mind map 节点切换需二次点击，选中状态回写竞争修复）
+
+**用户原意 / 摘录**  
+- 问题仍存在：节点切换时闪动更高频，且经常需要再点一次才能正确切换当前节点。
+
+**Assistant（实现前）**  
+- 判断为 React Flow 的 `onNodeClick` 与 `onSelectionChange` 同时写入选中状态导致竞争：点击后可能被紧随其后的旧 selection 回写覆盖。  
+- 计划在 `MindMapEditorPage` 增加“点击触发的待确认选中集”保护，短窗口内忽略不一致的 `onSelectionChange` 回写，保持点击切换单一来源。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：  
+  - 新增 `areSetsEqual` 集合比较函数。  
+  - 新增 `pendingSelectionFromClickRef` + `pendingSelectionClearTimerRef`。  
+  - 在 `onNodeClick`（单选/多选）写入本次期望选中集合，并在 0ms 宏任务后清理。  
+  - 在 `onSelectionChange` 中仅接受与待确认集合一致的回写，不一致则忽略，避免把新点击节点回退成旧节点。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 对该文件无新增告警。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（新建 Canvas mind map 默认树：二级节点文案 Checklist → Section）
+
+**用户原意 / 摘录**  
+- 新建 map 的默认数据中，**Checklist \*** 应改为 **Section \***。
+
+**Assistant（实现前）**  
+- 新建 Canvas map 使用 **`defaultMindMapDocument` → `defaultMindTree`**（**`mind-map-document.ts`**）；编辑器本地 **`DEFAULT_TREE`** 曾用 **List 1/2**。统一为 **Section 1 / Section 2**，并将二级节点编辑占位由 **List name** 改为 **Section name**。
+
+**Assistant（实现后）**  
+- **`apps/web/src/lib/mind-map-document.ts`**：`Checklist 1/2` → **`Section 1/2`**。  
+- **`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`**：`DEFAULT_TREE` 二级标签 **`Section 1/2`**；**`mm-node` 输入占位** depth=1 时 **`Section name`**。  
+- **`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `apps/web/src/lib/mind-map-document.ts`、`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
 

@@ -28,8 +28,10 @@ import {
   Select,
   Space,
   Spin,
+  Switch,
   Table,
   Tabs,
+  Tag,
   Tooltip,
   Tree,
   Typography,
@@ -41,12 +43,15 @@ import type { InputRef } from 'antd/es/input';
 import type { DataNode } from 'antd/es/tree';
 import { useTaskDrawer } from '@/context/TaskDrawerContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import { WorkspaceCustomFieldsPanel } from '@/components/WorkspaceCustomFieldsPanel';
 import {
   createWorkTask,
   fetchProfilesMap,
   getDefaultListId,
-  getGeneralBlueprintForProject,
+  pickTaskBlueprintOpenState,
 } from '@/lib/project-workflow';
+import { canonicalPhaseLabel } from '@/lib/domain-model';
+import { parseAllowedTaskBlueprintIds } from '@/lib/project-rules';
 import { getAssetSignedUrl, uploadProjectFile } from '@/lib/project-files';
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
@@ -64,6 +69,7 @@ type TaskRow = {
   parent_task_id: string | null;
   assignee_user_id: string | null;
   confirmer_user_id: string | null;
+  canonical_phase: string;
   workflow_state_id: string | null;
   due_on: string | null;
 };
@@ -133,6 +139,9 @@ export function ProjectDetailPage() {
   const [projectSummary, setProjectSummary] = useState<string | null>(null);
   const [projWorkspaceId, setProjWorkspaceId] = useState<string | null>(null);
   const [primaryResponsible, setPrimaryResponsible] = useState<string | null>(null);
+  /** When true, project is only visible to participants (`is_members_only`). */
+  const [membersOnlyProject, setMembersOnlyProject] = useState(false);
+  const [projectRulesText, setProjectRulesText] = useState('{}');
 
   const [grants, setGrants] = useState<GrantRow[]>([]);
   const [memberships, setMemberships] = useState<MemberRow[]>([]);
@@ -146,6 +155,8 @@ export function ProjectDetailPage() {
   const [stateLabels, setStateLabels] = useState<Map<string, string>>(new Map());
   const [stateOrder, setStateOrder] = useState<string[]>([]);
   const [blueprintReady, setBlueprintReady] = useState(false);
+  /** From `projects.project_rules`; drives new-task blueprint resolution. */
+  const [allowedBlueprintIds, setAllowedBlueprintIds] = useState<string[] | null>(null);
 
   const [addOpen, setAddOpen] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -163,7 +174,12 @@ export function ProjectDetailPage() {
   }>();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsForm] = Form.useForm<{ title: string; summary?: string }>();
+  const [settingsForm] = Form.useForm<{
+    title: string;
+    summary?: string;
+    membersOnly: boolean;
+    projectRulesText: string;
+  }>();
 
   const [pageLoading, setPageLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -251,14 +267,37 @@ export function ProjectDetailPage() {
     setNotFound(false);
     setNotFoundKind('missing');
 
-    const { data: proj, error: pErr } = await supabase
-      .from('projects')
-      .select('id, title, summary, workspace_id, primary_responsible_user_id')
-      .eq('id', projectId)
-      .is('deleted_at', null)
-      .maybeSingle();
+    type LoadedProject = {
+      id: string;
+      title: string;
+      summary: string | null;
+      workspace_id: string;
+      primary_responsible_user_id: string | null;
+      is_members_only?: boolean;
+      project_rules?: Record<string, unknown> | null;
+    };
 
-    if (pErr || !proj) {
+    let proj: LoadedProject | null = null;
+    {
+      const { data, error: pErr } = await supabase
+        .from('projects')
+        .select('id, title, summary, workspace_id, primary_responsible_user_id, is_members_only, project_rules')
+        .eq('id', projectId)
+        .is('deleted_at', null)
+        .maybeSingle();
+      if (!pErr && data) proj = data as LoadedProject;
+      else if (pErr?.message?.includes('project_rules')) {
+        const { data: d2, error: e2 } = await supabase
+          .from('projects')
+          .select('id, title, summary, workspace_id, primary_responsible_user_id, is_members_only')
+          .eq('id', projectId)
+          .is('deleted_at', null)
+          .maybeSingle();
+        if (!e2 && d2) proj = { ...(d2 as Omit<LoadedProject, 'project_rules'>), project_rules: {} };
+      }
+    }
+
+    if (!proj) {
       setNotFound(true);
       setPageLoading(false);
       return;
@@ -268,6 +307,18 @@ export function ProjectDetailPage() {
     setProjectSummary(proj.summary ?? null);
     setProjWorkspaceId(proj.workspace_id);
     setPrimaryResponsible(proj.primary_responsible_user_id ?? null);
+    const pr = proj as {
+      is_members_only?: boolean;
+      project_rules?: Record<string, unknown> | null;
+    };
+    setMembersOnlyProject(Boolean(pr.is_members_only));
+    try {
+      setProjectRulesText(JSON.stringify(pr.project_rules ?? {}, null, 2));
+    } catch {
+      setProjectRulesText('{}');
+    }
+    const allowedBp = parseAllowedTaskBlueprintIds(pr.project_rules ?? null);
+    setAllowedBlueprintIds(allowedBp);
 
     if (proj.workspace_id !== workspaceId) {
       message.error('This project belongs to another workspace.');
@@ -317,7 +368,7 @@ export function ProjectDetailPage() {
       .order('sort_order', { ascending: true });
     setLists((listRows ?? []) as ListRow[]);
 
-    const bp = await getGeneralBlueprintForProject(projectId);
+    const bp = await pickTaskBlueprintOpenState(projectId, allowedBp);
     setBlueprintReady(!!bp);
 
     if (bp) {
@@ -333,7 +384,7 @@ export function ProjectDetailPage() {
       const { data: taskRows, error: tErr } = await supabase
         .from('work_tasks')
         .select(
-          'id, headline, list_id, parent_task_id, assignee_user_id, confirmer_user_id, workflow_state_id, due_on',
+          'id, headline, list_id, parent_task_id, assignee_user_id, confirmer_user_id, canonical_phase, workflow_state_id, due_on',
         )
         .eq('project_id', projectId)
         .is('deleted_at', null)
@@ -524,7 +575,7 @@ export function ProjectDetailPage() {
     }
     setQuickSubmitting(true);
     try {
-      const bp = await getGeneralBlueprintForProject(projectId);
+      const bp = await pickTaskBlueprintOpenState(projectId, allowedBlueprintIds);
       if (!bp) {
         message.error('Task blueprint is not available for this project.');
         return;
@@ -555,6 +606,7 @@ export function ProjectDetailPage() {
     projectId,
     projWorkspaceId,
     blueprintReady,
+    allowedBlueprintIds,
     listFilter,
     lists,
     session.user.id,
@@ -565,7 +617,7 @@ export function ProjectDetailPage() {
     if (!projectId || !projWorkspaceId) return;
     try {
       const v = await taskForm.validateFields();
-      const bp = await getGeneralBlueprintForProject(projectId);
+      const bp = await pickTaskBlueprintOpenState(projectId, allowedBlueprintIds);
       if (!bp) {
         message.error('Task blueprint is not available for this project.');
         return;
@@ -608,13 +660,30 @@ export function ProjectDetailPage() {
     if (!projectId) return;
     try {
       const v = await settingsForm.validateFields();
+      let rules: Record<string, unknown> = {};
+      const raw = v.projectRulesText?.trim();
+      if (raw) {
+        try {
+          rules = JSON.parse(raw) as Record<string, unknown>;
+        } catch {
+          message.error('Project rules must be valid JSON.');
+          return;
+        }
+      }
       const { error } = await supabase
         .from('projects')
-        .update({ title: v.title.trim(), summary: v.summary?.trim() || null })
+        .update({
+          title: v.title.trim(),
+          summary: v.summary?.trim() || null,
+          is_members_only: v.membersOnly,
+          project_rules: rules,
+        })
         .eq('id', projectId);
       if (error) throw error;
       setProjectTitle(v.title.trim());
       setProjectSummary(v.summary?.trim() || null);
+      setMembersOnlyProject(v.membersOnly);
+      setProjectRulesText(JSON.stringify(rules, null, 2));
       message.success('Project updated.');
       setSettingsOpen(false);
       await load();
@@ -757,6 +826,14 @@ export function ProjectDetailPage() {
         dataIndex: 'confirmer_user_id',
         render: (uid: string | null) =>
           uid ? displayName(profileMap, uid) : <span className="text-neutral-400">—</span>,
+      },
+      {
+        title: 'Phase',
+        dataIndex: 'canonical_phase',
+        width: 110,
+        render: (_: string, row: TaskRow) => (
+          <Tag className="m-0">{canonicalPhaseLabel(row.canonical_phase)}</Tag>
+        ),
       },
       {
         title: 'State',
@@ -1100,6 +1177,17 @@ export function ProjectDetailPage() {
               </Card>
             ) : null}
             {overviewSections}
+            {projectId && projWorkspaceId ? (
+              <section className="aimlink-web-card-section ant4-project-detail-overview ant4-project-detail-overview--custom-fields">
+                <WorkspaceCustomFieldsPanel
+                  workspaceId={projWorkspaceId}
+                  hostRecordId={projectId}
+                  appliesTo="project"
+                  editorUserId={session.user.id}
+                  sectionTitle="Project custom fields"
+                />
+              </section>
+            ) : null}
           </div>
         </TabPane>
         <TabPane tab="List view" key="list">
@@ -1158,6 +1246,7 @@ export function ProjectDetailPage() {
                             </Button>
                           </Tooltip>
                           <div className="ant4-project-tasklist-row-meta">
+                            <Tag className="m-0 ant4-project-tasklist-tag">{canonicalPhaseLabel(t.canonical_phase)}</Tag>
                             {t.workflow_state_id ? (
                               <span className="ant4-project-tasklist-tag ant4-project-tasklist-tag--state">
                                 {stateLabels.get(t.workflow_state_id) ?? 'State'}
@@ -1256,7 +1345,10 @@ export function ProjectDetailPage() {
                               }}
                               onClick={(e) => openTaskFromTitleClick(e, t.id)}
                             >
-                              {t.headline}
+                              <div className="flex flex-col items-stretch gap-1 text-left">
+                                <span>{t.headline}</span>
+                                <Tag className="m-0 self-start">{canonicalPhaseLabel(t.canonical_phase)}</Tag>
+                              </div>
                             </Button>
                           ))
                         )}
@@ -1361,7 +1453,12 @@ export function ProjectDetailPage() {
             className="ant4-project-detail-settings-btn"
             aria-label="Project settings"
             onClick={() => {
-              settingsForm.setFieldsValue({ title: projectTitle, summary: projectSummary ?? '' });
+              settingsForm.setFieldsValue({
+                title: projectTitle,
+                summary: projectSummary ?? '',
+                membersOnly: membersOnlyProject,
+                projectRulesText,
+              });
               setSettingsOpen(true);
             }}
           >
@@ -1492,6 +1589,21 @@ export function ProjectDetailPage() {
           </Form.Item>
           <Form.Item name="summary" label="Summary">
             <Input.TextArea rows={3} />
+          </Form.Item>
+          <Form.Item
+            name="membersOnly"
+            label="Members-only project"
+            valuePropName="checked"
+            extra="When enabled, only workspace members granted access to this project can see it (not the entire workspace)."
+          >
+            <Switch />
+          </Form.Item>
+          <Form.Item
+            name="projectRulesText"
+            label="Project rules (JSON)"
+            extra='Optional keys: member_scope, org_unit_scope, role_policy, allowed_task_blueprint_ids (uuid[]). Empty object {} is valid.'
+          >
+            <Input.TextArea rows={8} className="font-mono text-xs" />
           </Form.Item>
         </Form>
       </Modal>

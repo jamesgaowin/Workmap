@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type Key } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Select, Spin, Table, Typography, message } from 'antd';
+import { Button, Card, Select, Spin, Table, Tag, Typography, message } from 'antd';
 import { TaskCreateCenterModal } from '@/components/app-chrome/TaskCreateCenterModal';
 import { TaskOperateBlock, type TaskCenterViewMode } from '@/components/app-chrome/TaskOperateBlock';
 import { TasksLeftRail, type TasksMenuKey } from '@/components/app-chrome/TasksLeftRail';
 import { useTaskDrawer } from '@/context/TaskDrawerContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { DATE_BUCKET_LABEL, DATE_BUCKET_ORDER, bucketForDueOn } from '@/lib/date-buckets';
+import { canonicalPhaseLabel } from '@/lib/domain-model';
 import { fetchProfilesMap } from '@/lib/project-workflow';
 import { supabase } from '@/lib/supabase';
 
@@ -17,6 +18,7 @@ type Row = {
   headline: string;
   project_id: string;
   blueprint_id: string;
+  canonical_phase: string;
   assignee_user_id: string | null;
   confirmer_user_id: string | null;
   workflow_state_id: string | null;
@@ -49,7 +51,7 @@ export function TasksPage() {
     let q = supabase
       .from('work_tasks')
       .select(
-        'id, headline, project_id, blueprint_id, assignee_user_id, confirmer_user_id, workflow_state_id, due_on, created_at, updated_at, projects(title)',
+        'id, headline, project_id, blueprint_id, canonical_phase, assignee_user_id, confirmer_user_id, workflow_state_id, due_on, created_at, updated_at, projects(title)',
       )
       .eq('workspace_id', workspaceId)
       .is('deleted_at', null);
@@ -73,6 +75,7 @@ export function TasksPage() {
         headline: r.headline as string,
         project_id: r.project_id as string,
         blueprint_id: r.blueprint_id as string,
+        canonical_phase: String(r.canonical_phase ?? 'planning'),
         assignee_user_id: (r.assignee_user_id as string | null) ?? null,
         confirmer_user_id: (r.confirmer_user_id as string | null) ?? null,
         workflow_state_id: (r.workflow_state_id as string | null) ?? null,
@@ -251,6 +254,7 @@ export function TasksPage() {
             {t}
           </Button>
           <div className="ant4-task-list-title-meta">
+            <Tag className="ant4-task-list-chip m-0">{canonicalPhaseLabel(r.canonical_phase)}</Tag>
             {r.workflow_state_id ? (
               <span className="ant4-task-list-chip">{stateLabels.get(r.workflow_state_id) ?? 'State'}</span>
             ) : null}

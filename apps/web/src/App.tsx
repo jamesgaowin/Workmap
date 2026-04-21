@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { ReactFlowProvider } from '@xyflow/react';
 import { AppLayout } from '@/components/AppLayout';
 import { AuthCallbackPage } from '@/pages/AuthCallbackPage';
 import { ActivityPage } from '@/pages/ActivityPage';
@@ -7,7 +8,9 @@ import { OnboardingPage } from '@/pages/OnboardingPage';
 import { OrganizationPage } from '@/pages/OrganizationPage';
 import { ProjectDetailPage } from '@/pages/ProjectDetailPage';
 import { ProjectListPage } from '@/pages/ProjectListPage';
+import { ProjectMapDraftEditorPage } from '@/pages/ProjectMapDraftEditorPage';
 import { ProjectMapPage } from '@/pages/ProjectMapPage';
+import { MindMapEditorPage } from '@/pages/mind-map/MindMapEditorPage';
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { SearchPage } from '@/pages/SearchPage';
 import { SignInPage } from '@/pages/SignInPage';
@@ -40,7 +43,7 @@ export function App() {
         <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
         <Route path="/organization" element={<OrganizationPage />} />
         <Route path="/app" element={<AppLayout />}>
-          <Route index element={<Navigate to="tasks" replace />} />
+          <Route index element={<Navigate to="todo" replace />} />
           <Route path="onboarding" element={<OnboardingPage />} />
           <Route path="todo" element={<TodoPage />} />
           <Route path="tasks" element={<TasksPage />} />
@@ -48,6 +51,15 @@ export function App() {
           <Route path="projects/:projectId" element={<ProjectDetailPage />} />
           <Route path="activity" element={<ActivityPage />} />
           <Route path="project-map" element={<ProjectMapPage />} />
+          <Route path="project-map/drafts/:draftId" element={<ProjectMapDraftEditorPage />} />
+          <Route
+            path="project-map/mind/:id"
+            element={(
+              <ReactFlowProvider>
+                <MindMapEditorPage />
+              </ReactFlowProvider>
+            )}
+          />
           <Route path="search" element={<SearchPage />} />
           <Route path="messages" element={<MessagesPage />} />
           <Route path="settings" element={<SettingsLayout />}>

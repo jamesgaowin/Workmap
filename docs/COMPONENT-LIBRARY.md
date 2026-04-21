@@ -48,6 +48,7 @@ apps/mobile/          # 仅组合与数据
 | 组件 / 模式 | 状态 | Legacy 参照（填路径） |
 |-------------|------|------------------------|
 | Web `/signin` auth | **`apps/web`** **`AuthLoginPanel`** + **`login-panel.scss`** / **`login-form-native.scss`**（BEM 根 **`aimlink-login-panel`**，壳 **`aimlink-auth-shell`**） | `saas-weblogin` `login.new`（Git `origin/master-oversea`）；legacy 前缀已替换 |
+| Web Work Map / Draft maps | **`ProjectMapPage`**（列表 + 新建）+ **`ProjectMapDraftEditorPage`**（**`/app/project-map/drafts/:id`**，`mind_map_document` v1 大纲保存）+ **`mind-map-document.ts`** + **`aimlink-web-project-map-port.scss`** | **Project-map** **`MindMapEditor.tsx`** 导出树结构 / Text 缩进规则；数据 **`workspace_project_maps`** |
 | Tab shell | planned | `saas-mobile-app/App.js` |
 | Primary button / link style | planned | theme primary |
 | List row (task/project) | planned | `saas-mobile-app/src/screens/*` |

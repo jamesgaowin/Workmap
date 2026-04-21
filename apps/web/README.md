@@ -66,7 +66,7 @@ After SMTP is valid, retry **Sign up** or **Resend verification code**. The UI a
 
 **Project detail page** — structured parity work is tracked in **`docs/PROJECT-DETAIL-PARITY-CHECKLIST.md`** (checkboxes `PD-xxx`). Reference tokens, legacy paths, out-of-scope items, and **`?view=`** URL convention: **`docs/PROJECT-DETAIL-PARITY-SCOPE.md`**. Manual RLS / signed-URL / remove-file matrix: **`docs/PROJECT-DETAIL-RLS-MANUAL-TEST.md`**.
 
-After login, **`/app`** redirects to **`/app/projects`**. Flow (aligned with legacy **create project → roster → assign**):
+After login, **`/app`** index redirects to **`/app/todo`** (default module). Flow for creating projects (aligned with legacy **create project → roster → assign**):
 
 1. **New project** — creates a `projects` row, links the workspace **general** task blueprint (`internal_code = general`), and grants the creator **owner** on `project_access_grants` (DB trigger).
 2. **Participants** — add users who are already in **`workspace_memberships`** as `project_access_grants` (contributor by default).
@@ -103,3 +103,17 @@ From the **monorepo root**, use `npm run dev` (workspace) or `npm run dev -w @ai
 **Preferred (monorepo root):** from repository root, `npm ci && npm run build` — output is **`apps/web/dist`**. See root [`README.md`](../../README.md) and [`wrangler.toml`](../../wrangler.toml).
 
 **Alternative:** set the Pages **Root directory** to `apps/web`, then build command `npm run build` and output directory `dist`.
+
+## Domain model — workspace custom fields (“custom form”)
+
+Per **`docs/PRD.md` · REQ-DOMAIN-001**, structured custom data uses **`workspace_field_definitions`** + **`workspace_field_values`** (no separate “form” table).
+
+1. **Schema** (`workspace_field_definitions`): per workspace, **`applies_to`** = **`task`**, **`project`**, or **`task_comment`** (message row). Each field has **`internal_code`**, **`display_label`**, **`data_shape`** (`text`, `number`, `boolean`, `date`, `select`, `multi_select`, `url`, `json`, **`subform`**), **`choice_options`** where needed, **`list_position`**, optional **`parent_definition_id`** (child fields nested under a **`subform`** root).
+2. **Values** (`workspace_field_values`): one row per `(workspace_id, applies_to, definition_id, host_record_id)` — **`host_record_id`** is **`work_tasks.id`**, **`projects.id`**, or **`task_thread_messages.id`** matching **`applies_to`**; payload in **`value` (jsonb)**. For a **`subform`** root definition, store nested answers as **`{ "fields": { "<child_internal_code>": <jsonb> } }`** (one **`workspace_field_values`** row for the subform root).
+3. **UI** (`WorkspaceCustomFieldsPanel`): shared panel; **`TaskCustomFieldsPanel`** wraps **`applies_to = task`**. **`TaskDetailDrawer`** also mounts comment fields (**`task_comment`**) per message; **Project Overview** mounts **`applies_to = project`**.
+
+Workspace admins can insert definitions via SQL or a future **Settings → Custom fields** screen; until then, use Supabase SQL or Table Editor. After **`20260420200000_custom_field_subform_and_task_comment_host.sql`**, enum and **`subform`** / **`parent_definition_id`** are available.
+
+## Work Map (Web)
+
+**`/app/project-map`** (**`ProjectMapPage`**) has **Draft maps** ( **`workspace_project_maps`** ), **Canvas mind maps** ( **`workmap.folders`** / **`workmap.mind_maps`** — expose schema **`workmap`** in Supabase API settings), and **Published projects**. Draft editing: **`/app/project-map/drafts/:draftId`** (**`ProjectMapDraftEditorPage`**): **Save** persists **`title`**, **`mind_map_document`** (v1 **`tree`**), **`process_map_document`**. Canvas editing: **`/app/project-map/mind/:mindMapId`** (**`MindMapEditorPage`**, wrapped in **`ReactFlowProvider`** in **`App.tsx`**), debounced saves to **`workmap.mind_maps`**. Outline uses **two spaces per indent** (Work Map Text mode; same rules as legacy Project-map editor). **Publish as project** (drafts) requires no unsaved changes. See **`docs/DATABASE-SCHEMA.md`**, **`src/lib/mind-map-document.ts`**, **`src/lib/workmap.ts`**. Styles: **`aimlink-web-project-map-port.scss`**, **`aimlink-web-mindmap-editor.scss`**.

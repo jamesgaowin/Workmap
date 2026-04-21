@@ -1,21 +1,19 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 import { Link, NavLink } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import {
-  AppstoreOutlined,
+  ApartmentOutlined,
   BellOutlined,
   BookOutlined,
   CheckSquareOutlined,
-  ClusterOutlined,
-  DownOutlined,
   QuestionCircleOutlined,
   LineChartOutlined,
   LogoutOutlined,
-  MessageOutlined,
   ProjectOutlined,
   SearchOutlined,
   SettingOutlined,
+  UnorderedListOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
 import { Badge, Dropdown, Input, Menu } from 'antd';
@@ -66,25 +64,6 @@ export const AppNavHeader = memo(function AppNavHeader({
   onRefreshRecentAlerts,
 }: AppNavHeaderProps) {
   const [searchQ, setSearchQ] = useState('');
-  const moreMenu = useMemo(
-    () => (
-      <Menu onClick={({ key }) => navigate(String(key))}>
-        <Menu.Item key="/app/messages" icon={<MessageOutlined />}>
-          Messages
-        </Menu.Item>
-        <Menu.Item key="/app/search" icon={<SearchOutlined />}>
-          Search
-        </Menu.Item>
-        <Menu.Item key="/app/settings/team" icon={<SettingOutlined />}>
-          Settings
-        </Menu.Item>
-        <Menu.Item key="/app/project-map" icon={<ClusterOutlined />}>
-          Project map
-        </Menu.Item>
-      </Menu>
-    ),
-    [navigate],
-  );
 
   return (
     <header className="ant4-app-chrome-header">
@@ -108,16 +87,16 @@ export const AppNavHeader = memo(function AppNavHeader({
               </span>
             </NavLink>
           ) : null}
-          {featureNav.tasks ? (
+          {featureNav.projectMap ? (
             <NavLink
-              to="/app/tasks"
+              to="/app/project-map"
               className={({ isActive }) =>
                 `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
               }
             >
               <span className="ant4-header-nav-menu-child">
-                <AppstoreOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-                Task
+                <ApartmentOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+                Work Map
               </span>
             </NavLink>
           ) : null}
@@ -135,6 +114,19 @@ export const AppNavHeader = memo(function AppNavHeader({
               </span>
             </NavLink>
           ) : null}
+          {featureNav.tasks ? (
+            <NavLink
+              to="/app/tasks"
+              className={({ isActive }) =>
+                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+              }
+            >
+              <span className="ant4-header-nav-menu-child">
+                <UnorderedListOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+                Task
+              </span>
+            </NavLink>
+          ) : null}
           {featureNav.activity ? (
             <NavLink
               to="/app/activity"
@@ -148,14 +140,6 @@ export const AppNavHeader = memo(function AppNavHeader({
               </span>
             </NavLink>
           ) : null}
-          <Dropdown overlay={moreMenu} trigger={['click']} placement="bottomLeft">
-            <button type="button" className="ant4-header-nav-menu">
-              <span className="ant4-header-nav-menu-child">
-                <span>More</span>
-                <DownOutlined style={{ marginLeft: 6, fontSize: 11 }} />
-              </span>
-            </button>
-          </Dropdown>
         </nav>
         <div className="ant4-header-right">
           <Input

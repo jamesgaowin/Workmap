@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Drawer, Form, Input, Select, Space, Spin, Typography, message } from 'antd';
+import { TaskChecklistPanel } from '@/components/TaskChecklistPanel';
+import { TaskCustomFieldsPanel } from '@/components/TaskCustomFieldsPanel';
+import { WorkspaceCustomFieldsPanel } from '@/components/WorkspaceCustomFieldsPanel';
 import { useTaskDrawer } from '@/context/TaskDrawerContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import type { CanonicalPhase, DefaultAccountableParty } from '@/lib/domain-model';
+import { CANONICAL_PHASE_OPTIONS, defaultAccountableLabel } from '@/lib/domain-model';
+import { fetchCanonicalPhaseAccountableMap } from '@/lib/domain-registry';
 import { fetchProfilesMap } from '@/lib/project-workflow';
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
@@ -16,6 +22,10 @@ type TaskRow = {
   body: string | null;
   assignee_user_id: string | null;
   confirmer_user_id: string | null;
+  supervisor_user_id: string | null;
+  assigned_by_user_id: string | null;
+  created_by_user_id: string;
+  canonical_phase: CanonicalPhase;
   workflow_state_id: string | null;
   due_on: string | null;
   planned_start_on: string | null;
@@ -34,13 +44,25 @@ export function TaskDetailDrawer() {
   const { session, workspaceId } = useWorkspace();
   const [loading, setLoading] = useState(false);
   const [task, setTask] = useState<TaskRow | null>(null);
-  const [states, setStates] = useState<{ id: string; display_label: string }[]>([]);
+  const [states, setStates] = useState<{ id: string; display_label: string; canonical_phase_anchor: CanonicalPhase | null }[]>(
+    [],
+  );
+  const [phaseAccountable, setPhaseAccountable] = useState<Map<CanonicalPhase, DefaultAccountableParty>>(new Map());
   const [members, setMembers] = useState<{ userId: string; label: string }[]>([]);
   const [messages, setMessages] = useState<MsgRow[]>([]);
   const [profileMap, setProfileMap] = useState<Map<string, { full_name: string | null }>>(new Map());
   const [posting, setPosting] = useState(false);
   const [note, setNote] = useState('');
   const [mentionUserIds, setMentionUserIds] = useState<string[]>([]);
+  const [expandedCommentFieldsId, setExpandedCommentFieldsId] = useState<string | null>(null);
+
+  useEffect(() => {
+    void fetchCanonicalPhaseAccountableMap().then(setPhaseAccountable);
+  }, []);
+
+  useEffect(() => {
+    setExpandedCommentFieldsId(null);
+  }, [openTaskId]);
 
   const load = useCallback(async () => {
     if (!openTaskId) {
@@ -52,7 +74,7 @@ export function TaskDetailDrawer() {
       const { data: t, error: te } = await supabase
         .from('work_tasks')
         .select(
-          'id, project_id, headline, body, assignee_user_id, confirmer_user_id, workflow_state_id, blueprint_id, due_on, planned_start_on',
+          'id, project_id, headline, body, assignee_user_id, confirmer_user_id, supervisor_user_id, assigned_by_user_id, created_by_user_id, canonical_phase, workflow_state_id, blueprint_id, due_on, planned_start_on',
         )
         .eq('id', openTaskId)
         .maybeSingle();
@@ -61,15 +83,20 @@ export function TaskDetailDrawer() {
         openTask(null);
         return;
       }
-      const row = t as TaskRow;
+      const row = {
+        ...(t as TaskRow),
+        canonical_phase: ((t as TaskRow).canonical_phase ?? 'planning') as CanonicalPhase,
+      };
       setTask(row);
 
       const { data: st } = await supabase
         .from('task_workflow_states')
-        .select('id, display_label')
+        .select('id, display_label, canonical_phase_anchor')
         .eq('blueprint_id', row.blueprint_id)
         .order('list_position', { ascending: true });
-      setStates((st ?? []) as { id: string; display_label: string }[]);
+      setStates(
+        (st ?? []) as { id: string; display_label: string; canonical_phase_anchor: CanonicalPhase | null }[],
+      );
 
       const { data: grants } = await supabase
         .from('project_access_grants')
@@ -114,6 +141,22 @@ export function TaskDetailDrawer() {
     }
     message.success('Saved.');
     setTask({ ...task, ...patch });
+  };
+
+  const onWorkflowStateChange = async (stateId: string) => {
+    if (!task) return;
+    const st = states.find((s) => s.id === stateId);
+    const anchor = st?.canonical_phase_anchor ?? null;
+    const patch: Partial<TaskRow> = { workflow_state_id: stateId };
+    if (anchor) patch.canonical_phase = anchor;
+    await saveField(patch);
+  };
+
+  const onAssigneeChange = (next: string | null) => {
+    if (!task) return;
+    const patch: Partial<TaskRow> = { assignee_user_id: next };
+    if (next !== task.assignee_user_id) patch.assigned_by_user_id = session.user.id;
+    void saveField(patch);
   };
 
   const postMessage = async () => {
@@ -166,15 +209,30 @@ export function TaskDetailDrawer() {
       ) : (
         <Space direction="vertical" size="large" style={{ width: '100%' }}>
           <div>
-            <Text type="secondary">Status</Text>
+            <Text type="secondary">Workflow status</Text>
             <div className="mt-1">
               <Select
                 style={{ width: '100%' }}
                 value={task.workflow_state_id ?? undefined}
                 options={states.map((s) => ({ value: s.id, label: s.display_label }))}
-                onChange={(v) => void saveField({ workflow_state_id: v })}
+                onChange={(v) => void onWorkflowStateChange(v as string)}
               />
             </div>
+          </div>
+          <div>
+            <Text type="secondary">Canonical phase</Text>
+            <div className="mt-1">
+              <Select
+                style={{ width: '100%' }}
+                value={task.canonical_phase}
+                options={CANONICAL_PHASE_OPTIONS}
+                onChange={(v) => void saveField({ canonical_phase: v as CanonicalPhase })}
+              />
+            </div>
+            <Text type="secondary" className="mt-1 block text-xs">
+              Default accountable:{' '}
+              {defaultAccountableLabel(phaseAccountable.get(task.canonical_phase) ?? 'none')}
+            </Text>
           </div>
           <div>
             <Text type="secondary">Planned start</Text>
@@ -205,7 +263,7 @@ export function TaskDetailDrawer() {
             </div>
           </div>
           <div>
-            <Text type="secondary">Responsible (assignee)</Text>
+            <Text type="secondary">Executor (assignee)</Text>
             <div className="mt-1">
               <Select
                 allowClear
@@ -215,12 +273,12 @@ export function TaskDetailDrawer() {
                 placeholder="Unassigned"
                 value={task.assignee_user_id ?? undefined}
                 options={members.map((m) => ({ value: m.userId, label: m.label }))}
-                onChange={(v) => void saveField({ assignee_user_id: (v as string | undefined) ?? null })}
+                onChange={(v) => onAssigneeChange((v as string | undefined) ?? null)}
               />
             </div>
           </div>
           <div>
-            <Text type="secondary">Confirmer</Text>
+            <Text type="secondary">Reviewer (confirmer)</Text>
             <div className="mt-1">
               <Select
                 allowClear
@@ -234,6 +292,23 @@ export function TaskDetailDrawer() {
               />
             </div>
           </div>
+          <div>
+            <Text type="secondary">Supervisor</Text>
+            <div className="mt-1">
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                style={{ width: '100%' }}
+                placeholder="None"
+                value={task.supervisor_user_id ?? undefined}
+                options={members.map((m) => ({ value: m.userId, label: m.label }))}
+                onChange={(v) => void saveField({ supervisor_user_id: (v as string | undefined) ?? null })}
+              />
+            </div>
+          </div>
+          <TaskChecklistPanel workspaceId={workspaceId} taskId={task.id} />
+          <TaskCustomFieldsPanel workspaceId={workspaceId} taskId={task.id} editorUserId={session.user.id} />
           <div>
             <Text type="secondary">Description</Text>
             <Form layout="vertical" className="mt-1">
@@ -256,11 +331,30 @@ export function TaskDetailDrawer() {
                 </Paragraph>
               ) : (
                 messages.map((m) => (
-                  <div key={m.id}>
+                  <div key={m.id} className="space-y-2">
                     <Text type="secondary" className="text-xs">
                       {displayName(profileMap, m.author_user_id)} · {new Date(m.posted_at).toLocaleString()}
                     </Text>
                     <div className="whitespace-pre-wrap text-sm">{m.content}</div>
+                    <Button
+                      type="link"
+                      size="small"
+                      className="h-auto p-0"
+                      onClick={() =>
+                        setExpandedCommentFieldsId((cur) => (cur === m.id ? null : m.id))
+                      }
+                    >
+                      {expandedCommentFieldsId === m.id ? 'Hide custom fields' : 'Custom fields on this comment'}
+                    </Button>
+                    {expandedCommentFieldsId === m.id ? (
+                      <WorkspaceCustomFieldsPanel
+                        workspaceId={workspaceId}
+                        hostRecordId={m.id}
+                        appliesTo="task_comment"
+                        editorUserId={session.user.id}
+                        sectionTitle="Comment custom fields"
+                      />
+                    ) : null}
                   </div>
                 ))
               )}

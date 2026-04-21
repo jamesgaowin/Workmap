@@ -11,6 +11,7 @@ alwaysApply: true
 2. **同一轮内**将提示词中**可纳入产品规格**的内容，提炼并**即时更新** `docs/PRD.md`：新增或修订 **REQ-** 条目、验收要点、范围与依赖；在 PRD「变更记录」表追加一行（日期、摘要、关联提示词条目）。
 3. **禁止**修改 Vouchap 仓库内任何 PRD / 溯源日志（例如 `Vouchap/docs/PRD-*.md`、`PRD-SOURCE-LOG.md`）。**唯一事实来源**为本仓库的 `docs/PRD.md` + `docs/PROMPTS-LOG.md`。
 4. 若本轮仅修订组件库策略或设计 token，同步更新 `docs/COMPONENT-LIBRARY.md`，并在 PRD 变更记录中引用。
+5. **域模型与数据**：凡涉及任务、项目、地图、时间线、消息、角色与权限的实现或迁移，须遵守 **`docs/PRD.md` · REQ-DOMAIN-001** 与 **`.cursor/rules/aimlink-domain-model.mdc`**；库表变更同步 **`docs/DATABASE-SCHEMA.md`**。
 
 ## 文件职责
 

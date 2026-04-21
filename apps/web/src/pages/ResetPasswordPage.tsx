@@ -27,7 +27,7 @@ export function ResetPasswordPage() {
       return;
     }
     setMessage({ type: 'ok', text: 'Password updated. You can continue to the app.' });
-    setTimeout(() => navigate('/app', { replace: true }), 1200);
+    setTimeout(() => navigate('/app/todo', { replace: true }), 1200);
   };
 
   return (

@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
+import { parseAllowedTaskBlueprintIds } from '@/lib/project-rules';
 
 export async function createProjectWithBlueprint(params: {
   workspaceId: string;
@@ -85,19 +86,35 @@ export async function getDefaultListId(projectId: string): Promise<string | null
   return data?.id ?? null;
 }
 
-export async function getGeneralBlueprintForProject(projectId: string): Promise<{
-  blueprintId: string;
-  openStateId: string;
-} | null> {
-  const { data: link } = await supabase
+/** Resolves linked blueprint + `open` state, honoring `project_rules.allowed_task_blueprint_ids` when set. */
+export async function pickTaskBlueprintOpenState(
+  projectId: string,
+  allowedBlueprintIds: string[] | null,
+): Promise<{ blueprintId: string; openStateId: string } | null> {
+  const { data: links, error } = await supabase
     .from('project_task_blueprints')
     .select('blueprint_id')
     .eq('project_id', projectId)
-    .limit(1)
-    .maybeSingle();
+    .order('linked_at', { ascending: true });
+  if (error) {
+    console.warn('[pickTaskBlueprintOpenState]', error);
+    return null;
+  }
+  let ids = (links ?? []).map((r) => r.blueprint_id as string).filter(Boolean);
+  if (allowedBlueprintIds?.length) {
+    const allow = new Set(allowedBlueprintIds);
+    ids = ids.filter((id) => allow.has(id));
+  }
+  if (!ids.length) return null;
 
-  const blueprintId = link?.blueprint_id;
-  if (!blueprintId) return null;
+  const { data: brows, error: bErr } = await supabase.from('task_blueprints').select('id, internal_code').in('id', ids);
+  if (bErr) {
+    console.warn('[pickTaskBlueprintOpenState]', bErr);
+    return null;
+  }
+  const list = brows ?? [];
+  const generalId = list.find((b) => b.internal_code === 'general')?.id;
+  const blueprintId = generalId && ids.includes(generalId) ? generalId : ids[0]!;
 
   const { data: openRow } = await supabase
     .from('task_workflow_states')
@@ -108,6 +125,15 @@ export async function getGeneralBlueprintForProject(projectId: string): Promise<
 
   if (!openRow?.id) return null;
   return { blueprintId, openStateId: openRow.id };
+}
+
+export async function getGeneralBlueprintForProject(projectId: string): Promise<{
+  blueprintId: string;
+  openStateId: string;
+} | null> {
+  const { data: proj } = await supabase.from('projects').select('project_rules').eq('id', projectId).maybeSingle();
+  const allowed = parseAllowedTaskBlueprintIds(proj?.project_rules ?? null);
+  return pickTaskBlueprintOpenState(projectId, allowed);
 }
 
 export async function createWorkTask(params: {

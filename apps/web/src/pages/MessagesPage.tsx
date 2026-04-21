@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { BellOutlined } from '@ant-design/icons';
-import { Badge, Button, Spin, message } from 'antd';
+import { Badge, Button, Spin, Typography, message } from 'antd';
 import { MessagesLeftRail, type MessagesNavKey } from '@/components/app-chrome/MessagesLeftRail';
+import { useTaskDrawer } from '@/context/TaskDrawerContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import { audienceTaskRoleLabel } from '@/lib/message-feed';
 import { supabase } from '@/lib/supabase';
+
+const { Text } = Typography;
+
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 type AlertRow = {
   id: string;
@@ -11,6 +18,10 @@ type AlertRow = {
   detail: string | null;
   issued_at: string;
   seen_at: string | null;
+  audience_task_role: string | null;
+  about_kind: string | null;
+  about_id: string | null;
+  payload: Json;
 };
 
 const NAV_TITLE: Record<MessagesNavKey, string> = {
@@ -42,7 +53,9 @@ function formatMessageTime(iso: string) {
 
 export function MessagesPage() {
   const { session, workspaceId, refreshWorkspaces } = useWorkspace();
+  const { openTask } = useTaskDrawer();
   const [rows, setRows] = useState<AlertRow[]>([]);
+  const [taskProjectByTaskId, setTaskProjectByTaskId] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -55,7 +68,7 @@ export function MessagesPage() {
     async (from: number, to: number) => {
       return supabase
         .from('user_alert_feed')
-        .select('id, subject, detail, issued_at, seen_at')
+        .select('id, subject, detail, issued_at, seen_at, audience_task_role, about_kind, about_id, payload')
         .eq('recipient_user_id', session.user.id)
         .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
         .order('issued_at', { ascending: false })
@@ -63,6 +76,24 @@ export function MessagesPage() {
     },
     [session.user.id, workspaceId],
   );
+
+  const resolveTaskProjects = useCallback(async (list: AlertRow[]) => {
+    const taskIds = [
+      ...new Set(
+        list
+          .filter((r) => r.about_kind === 'task' && r.about_id)
+          .map((r) => r.about_id as string),
+      ),
+    ];
+    if (!taskIds.length) return;
+    const { data, error } = await supabase.from('work_tasks').select('id, project_id').in('id', taskIds);
+    if (error) return;
+    setTaskProjectByTaskId((prev) => {
+      const m = new Map(prev);
+      for (const r of data ?? []) m.set(r.id as string, r.project_id as string);
+      return m;
+    });
+  }, []);
 
   const refreshHeadCounts = useCallback(async () => {
     const { count: un, error: e1 } = await supabase
@@ -88,11 +119,17 @@ export function MessagesPage() {
       message.error(error.message);
       return;
     }
-    const list = (data ?? []) as AlertRow[];
+    const list = (data ?? []).map((r) => ({
+      ...(r as AlertRow),
+      about_kind: ((r as AlertRow).about_kind ?? null) as string | null,
+      about_id: ((r as AlertRow).about_id ?? null) as string | null,
+      payload: ((r as AlertRow).payload ?? {}) as Json,
+    }));
     setRows(list);
     setHasMore(list.length === PAGE_SIZE);
+    await resolveTaskProjects(list);
     await refreshHeadCounts();
-  }, [fetchSlice, refreshHeadCounts]);
+  }, [fetchSlice, refreshHeadCounts, resolveTaskProjects]);
 
   useEffect(() => {
     void load();
@@ -109,9 +146,15 @@ export function MessagesPage() {
       message.error(error.message);
       return;
     }
-    const next = (data ?? []) as AlertRow[];
+    const next = (data ?? []).map((r) => ({
+      ...(r as AlertRow),
+      about_kind: ((r as AlertRow).about_kind ?? null) as string | null,
+      about_id: ((r as AlertRow).about_id ?? null) as string | null,
+      payload: ((r as AlertRow).payload ?? {}) as Json,
+    }));
     setRows((prev) => [...prev, ...next]);
     setHasMore(next.length === PAGE_SIZE);
+    await resolveTaskProjects(next);
   };
 
   const counts = useMemo(() => {
@@ -173,11 +216,14 @@ export function MessagesPage() {
         counts={counts}
       />
       <div className="news-right-content">
-        <div className="new-right-title">
+          <div className="new-right-title">
           <div className="news-tab-title">
             {NAV_TITLE[navKey]}
             <div className="news-count-top">{displayed.length}</div>
           </div>
+          <Text type="secondary" className="mr-3 hidden text-sm sm:inline">
+            <Link to="/app/activity">Timeline</Link>
+          </Text>
           <div
             className="news-set-read"
             role="button"
@@ -229,9 +275,29 @@ export function MessagesPage() {
                         <div className="news-title">{item.subject}</div>
                         <div className="news-time">{formatMessageTime(item.issued_at)}</div>
                       </div>
+                      {audienceTaskRoleLabel(item.audience_task_role) ? (
+                        <div className="text-xs text-neutral-500">
+                          Role: {audienceTaskRoleLabel(item.audience_task_role)}
+                        </div>
+                      ) : null}
                       {item.detail ? (
                         <div className="news-log">
                           <div className="news-log-item">{item.detail}</div>
+                        </div>
+                      ) : null}
+                      {item.about_kind === 'task' && item.about_id ? (
+                        <div
+                          className="mt-2 flex flex-wrap gap-x-3 gap-y-1"
+                          onClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => e.stopPropagation()}
+                          role="presentation"
+                        >
+                          <Button type="link" className="h-auto p-0" onClick={() => openTask(item.about_id)}>
+                            Open task
+                          </Button>
+                          {taskProjectByTaskId.get(item.about_id) ? (
+                            <Link to={`/app/projects/${taskProjectByTaskId.get(item.about_id)}`}>Open project</Link>
+                          ) : null}
                         </div>
                       ) : null}
                     </div>

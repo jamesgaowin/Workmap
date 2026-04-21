@@ -12,6 +12,7 @@ import '@/styles/aimlink-web-news-port.scss';
 import '@/styles/aimlink-web-settings-port.scss';
 import '@/styles/aimlink-web-global-polish.scss';
 import '@/styles/aimlink-web-shell-layout.scss';
+import '@/styles/aimlink-web-project-map-port.scss';
 import '@/index.css';
 import { App } from '@/App';
 import { ErrorBoundary } from '@/components/ErrorBoundary';

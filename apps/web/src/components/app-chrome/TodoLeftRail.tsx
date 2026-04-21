@@ -2,20 +2,12 @@ import type { ReactNode } from 'react';
 import cn from 'classnames';
 import {
   AuditOutlined,
-  CalendarOutlined,
-  CarryOutOutlined,
-  CheckCircleOutlined,
-  FileTextOutlined,
+  CheckSquareOutlined,
+  ProfileOutlined,
   UserSwitchOutlined,
 } from '@ant-design/icons';
 
-export type TodoNavKey =
-  | 'myTodo'
-  | 'allTask'
-  | 'todayAdd'
-  | 'todayFinish'
-  | 'approvalItems'
-  | 'workReport';
+export type TodoNavKey = 'myTodo' | 'allTask' | 'todayAdd' | 'todayFinish';
 
 export type TodoLeftRailProps = {
   open: boolean;
@@ -26,12 +18,26 @@ export type TodoLeftRailProps = {
 };
 
 const ITEMS: { key: TodoNavKey; title: string; icon: ReactNode }[] = [
-  { key: 'myTodo', title: 'My To-Do', icon: <CalendarOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'allTask', title: 'Pending execute', icon: <CarryOutOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'todayAdd', title: 'Pending review', icon: <CheckCircleOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'todayFinish', title: 'Pending assign', icon: <UserSwitchOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'approvalItems', title: 'Pending approve', icon: <AuditOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'workReport', title: 'Work report', icon: <FileTextOutlined className="ant4-sidebar-menu-icon" /> },
+  {
+    key: 'myTodo',
+    title: 'My To-Do',
+    icon: <CheckSquareOutlined className="ant4-sidebar-menu-icon aimlink-todo-rail-icon" />,
+  },
+  {
+    key: 'allTask',
+    title: 'Pending Execute',
+    icon: <ProfileOutlined className="ant4-sidebar-menu-icon aimlink-todo-rail-icon" />,
+  },
+  {
+    key: 'todayAdd',
+    title: 'Pending Review',
+    icon: <AuditOutlined className="ant4-sidebar-menu-icon aimlink-todo-rail-icon" />,
+  },
+  {
+    key: 'todayFinish',
+    title: 'Pending Assign',
+    icon: <UserSwitchOutlined className="ant4-sidebar-menu-icon aimlink-todo-rail-icon" />,
+  },
 ];
 
 export function TodoLeftRail({ open, onToggleOpen, selected, onSelect, counts }: TodoLeftRailProps) {

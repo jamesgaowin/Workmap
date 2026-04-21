@@ -11,7 +11,7 @@ const SWITCHES: { key: V2FeatureNavKey; label: string }[] = [
   { key: 'tasks', label: 'Tasks' },
   { key: 'projects', label: 'Projects' },
   { key: 'activity', label: 'Activity' },
-  { key: 'projectMap', label: 'Project map' },
+  { key: 'projectMap', label: 'Work Map' },
 ];
 
 export function FeaturePermissionsSettingsPage() {

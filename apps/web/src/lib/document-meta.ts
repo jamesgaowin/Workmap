@@ -11,7 +11,7 @@ export const LEGACY_APP_DOCUMENT_TITLE =
   "aim.link: Mind map as your team's work map!";
 
 /** Auth routes (`apps/web/index.html` initial marketing/sign-in shell). */
-export const SIGN_IN_DOCUMENT_TITLE = 'Log In — aim.link';
+export const SIGN_IN_DOCUMENT_TITLE = 'Sign in — aim.link';
 
 let faviconInstalled = false;
 

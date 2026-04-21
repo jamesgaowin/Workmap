@@ -3,12 +3,15 @@ import { Link } from 'react-router-dom';
 import { Button, Select, Spin, Tabs, Typography, message } from 'antd';
 import { useTaskDrawer } from '@/context/TaskDrawerContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import { activityActionLabel, activityDetailHint } from '@/lib/activity-feed';
 import { fetchProfilesMap } from '@/lib/project-workflow';
 import { supabase } from '@/lib/supabase';
 import { ProjectMapPage } from '@/pages/ProjectMapPage';
 
 const { TabPane } = Tabs;
 const { Text } = Typography;
+
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 type Ev = {
   id: string;
@@ -18,6 +21,7 @@ type Ev = {
   actor_user_id: string | null;
   project_id: string | null;
   task_id: string | null;
+  detail: Json;
 };
 
 type ProjOpt = { id: string; title: string };
@@ -50,7 +54,7 @@ export function ActivityPage() {
     setLoading(true);
     let q = supabase
       .from('activity_timeline_events')
-      .select('id, action_code, summary, created_at, actor_user_id, project_id, task_id')
+      .select('id, action_code, summary, created_at, actor_user_id, project_id, task_id, detail')
       .eq('workspace_id', workspaceId)
       .order('created_at', { ascending: false })
       .limit(150);
@@ -68,7 +72,10 @@ export function ActivityPage() {
       setRows([]);
       return;
     }
-    const list = (data ?? []) as Ev[];
+    const list = (data ?? []).map((r) => ({
+      ...(r as Ev),
+      detail: ((r as Ev).detail ?? {}) as Json,
+    }));
     setRows(list);
     const ids = [...new Set(list.map((e) => e.actor_user_id).filter((x): x is string => !!x))];
     if (ids.length) {
@@ -114,51 +121,57 @@ export function ActivityPage() {
                 </div>
               ) : (
                 <ul className="ant4-activity-feed">
-                  {rows.map((item) => (
-                    <li key={item.id} className="ant4-activity-feed__row">
-                      <div className="ant4-activity-feed__main">
-                        <div className="ant4-activity-feed__title">
-                          <span className="ant4-activity-feed__code">{item.action_code}</span>
-                          {item.actor_user_id ? (
-                            <span className="ant4-activity-feed__actor">{names.get(item.actor_user_id) ?? '—'}</span>
+                  {rows.map((item) => {
+                    const detailHint = activityDetailHint(item.action_code, item.detail);
+                    return (
+                      <li key={item.id} className="ant4-activity-feed__row">
+                        <div className="ant4-activity-feed__main">
+                          <div className="ant4-activity-feed__title">
+                            <span className="ant4-activity-feed__code">{activityActionLabel(item.action_code)}</span>
+                            {item.actor_user_id ? (
+                              <span className="ant4-activity-feed__actor">{names.get(item.actor_user_id) ?? '—'}</span>
+                            ) : null}
+                          </div>
+                          <div className="ant4-activity-feed__summary">{item.summary}</div>
+                          {detailHint ? (
+                            <div className="ant4-activity-feed__detail text-sm text-neutral-500">{detailHint}</div>
                           ) : null}
+                          <div className="ant4-activity-feed__meta">
+                            <span>
+                              {new Date(item.created_at).toLocaleString(undefined, {
+                                dateStyle: 'medium',
+                                timeStyle: 'short',
+                              })}
+                            </span>
+                            {item.project_id ? (
+                              <>
+                                {' · '}
+                                <Link to={`/app/projects/${item.project_id}`}>Project</Link>
+                              </>
+                            ) : null}
+                            {item.task_id ? (
+                              <>
+                                {' · '}
+                                <Button
+                                  type="link"
+                                  className="ant4-activity-open-task"
+                                  onClick={() => openTask(item.task_id!)}
+                                >
+                                  Open task
+                                </Button>
+                              </>
+                            ) : null}
+                          </div>
                         </div>
-                        <div className="ant4-activity-feed__summary">{item.summary}</div>
-                        <div className="ant4-activity-feed__meta">
-                          <span>
-                            {new Date(item.created_at).toLocaleString(undefined, {
-                              dateStyle: 'medium',
-                              timeStyle: 'short',
-                            })}
-                          </span>
-                          {item.project_id ? (
-                            <>
-                              {' · '}
-                              <Link to={`/app/projects/${item.project_id}`}>Project</Link>
-                            </>
-                          ) : null}
-                          {item.task_id ? (
-                            <>
-                              {' · '}
-                              <Button
-                                type="link"
-                                className="ant4-activity-open-task"
-                                onClick={() => openTask(item.task_id!)}
-                              >
-                                Open task
-                              </Button>
-                            </>
-                          ) : null}
-                        </div>
-                      </div>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </Spin>
           </div>
         </TabPane>
-        <TabPane tab="Project map" key="2">
+        <TabPane tab="Work Map" key="2">
           <ProjectMapPage />
         </TabPane>
       </Tabs>
