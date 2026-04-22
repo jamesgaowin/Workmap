@@ -356,7 +356,7 @@ export function AppLayout() {
     <ConfigProvider locale={enUS}>
       <WorkspaceProvider value={workspaceContextValue!}>
         <TaskDrawerProvider>
-          <div className="ant4-pc aimlink-web-app-chrome">
+          <div className="aimlink-pc ant4-pc aimlink-web-app-chrome">
             <a href="#main-content" className="aimlink-web-skip-to-content">
               Skip to content
             </a>

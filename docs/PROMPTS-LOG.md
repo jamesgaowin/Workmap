@@ -5,6 +5,56 @@
 
 ---
 
+### 2026-04-22（Work Map 清理 legacy ant4 标识 + 去除次顶行 loading 抖动）
+
+**用户原意 / 摘录**  
+- 代码里还有 `ant4` 这类原项目标识，需搜索并清理替换。  
+- Work Map 模块仍经常出现次顶行 loading，导致页面抖动，需要清理。
+
+**Assistant（实现前）**  
+- 先在 `apps/web` 检索 `ant4` 与 loading 来源，确认 Work Map 抖动来自 `ProjectMapPage` 顶部条件渲染的 `project-map-loading` 行。  
+- 计划优先处理 Work Map 模块：`ProjectMapPage.tsx` 与 `aimlink-web-project-map-port.scss` 的 `ant4-*` 类名前缀迁移为 `aimlink-*`；去除次顶行 loading，保留无布局位移的加载状态语义。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectMapPage.tsx`：  
+  - 移除顶部 `Loading...` 行，避免切换 map 时插入/移除次顶行导致抖动。  
+  - 页面根节点增加 `aria-busy={workmapLoading}`，保留加载状态语义。  
+  - Work Map 页面内类名前缀由 `ant4-*` 统一替换为 `aimlink-*`。  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`：  
+  - 同步替换对应选择器前缀为 `aimlink-*`，保证样式与新 class 对齐。  
+- `apps/web/src/components/AppLayout.tsx`：  
+  - 根容器补充 `aimlink-pc` class，保证迁移后的 Work Map 样式作用域可命中（同时保留旧 class 兼容其他模块）。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`、`apps/web/src/components/AppLayout.tsx`
+
+### 2026-04-22（Work Map Chat 首页布局：黄金比例输入框 + 弱化 Recent）
+
+**用户原意 / 摘录**  
+- Chat 页上部标题行不需要。  
+- 说明放在输入框下方，英文大意：把工作目标与规范告知 AI，大模型会快速展开整个项目工作计划。  
+- Recent list 弱化：不要明显表格/表行感，两列简洁展示。  
+- 输入框为主视觉：在主显示区内，垂直重心落在主区下 38.2%；宽度占主区 61.8% 并居中。  
+- 去掉 Tools / Fast / 录音；突出提交按钮（参考 Vouchap chat-to-log 的 web input block 风格）。
+
+**Assistant（实现前）**  
+- 计划：无选中 map 时隐藏右侧 `project-map-main__head` 标题行；重做 Chat 首页 DOM 与样式类名；Recent 改为两列文本链接；Composer 使用白底圆角卡片 + 大号紫色圆形提交按钮（对齐 Vouchap `webInputBlockStyles` 的边框/圆角/字阶/Disclaimer 语气）。  
+- 垂直“重心”实现为：以主区高度为参考，将 composer 锚点置于距底部 **38.2%** 并对整块 composer 做 `translateY(50%)`，使视觉重心落在该标尺线附近。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectMapPage.tsx`：  
+  - `selectedMapId` 为空时不渲染右侧标题行；Chat 首页移除顶部标题与 Tools/Fast/语音占位。  
+  - Recent 改为两列（最多 12 条）弱样式文本按钮；说明文案移动到输入框卡片下方。  
+  - 输入区使用可编辑 `textarea`；提交按钮在空内容时禁用，点击提示「尚未接入」占位反馈（避免静默无响应）。  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`：新增 `project-map-chat-shell*` 样式，落实 **61.8% 宽居中** 与 **38.2% 垂直锚点 + translateY(50%)**；提交按钮强化。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`
+
+---
+
 ### 2026-04-22（Map 模式 @/# 特殊样式识别收紧）
 
 **用户原意 / 摘录**  
@@ -19,6 +69,456 @@
   - 新增 `DATE_TOKEN_PREFIX_RE`；  
   - `parseLabel` 对 `#` token 仅提取合法日期前缀作为 `date` 样式，其余尾部文本回落为普通文本（`plain`），避免橙色混染。  
 - 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-22（Work Map 左侧栏交互与视觉重构：行内创建、行尾菜单、回收站）
+
+**用户原意 / 摘录**  
+- 优化 Work Map 左侧栏：  
+  1) 美化并规范创建按钮；  
+  2) 创建改为在列表插入行并输入确认；  
+  3) 优化列表 icon；  
+  4) 每行右端增加触摸/悬浮可见的操作菜单入口（重命名、删除、复制、移动）；  
+  5) 底部增加回收站，删除项进入回收站。
+
+**Assistant（实现前）**  
+- 计划重构 `ProjectMapPage` 侧栏渲染：拆掉顶部独立创建表单，改为树列表行内输入；每行加入右侧操作入口与轻量菜单。  
+- 为支持“删除进回收站”和行菜单动作，补齐 `workmap` 数据层的 rename/move API；以系统保留文件夹承载回收站内容。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectMapPage.tsx`：  
+  - 创建交互改为“树内插入行”：`pendingCreate` 行内输入 + Enter/确认/取消。  
+  - 行级重命名：`pendingRename` 行内输入。  
+  - 行右端新增操作入口（`MoreHorizontal`），菜单含 Rename / Copy / Move to current / Delete。  
+  - 删除语义改为“移动到回收站”而非直接物理删除。  
+  - 新增底部 `Recycle Bin` 入口与内容区；点击后可查看回收站内条目。  
+  - 首次加载自动确保系统回收站文件夹存在（内部名 `__system_recycle_bin__`），主树中隐藏该内部节点，仅以底部回收站入口展示。
+- `apps/web/src/lib/workmap.ts`：  
+  - 新增 `renameFolder` / `moveFolder` / `renameMindMap` / `moveMindMap`。  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`：  
+  - 规范创建按钮、行右端操作区、菜单浮层、行内输入、回收站入口与回收站列表样式。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 对相关文件无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/lib/workmap.ts`、`apps/web/src/styles/aimlink-web-project-map-port.scss`
+
+---
+
+### 2026-04-22（Work Map 侧栏二次收敛：按钮同源、回收站折叠替换、图标升级、默认介绍页）
+
+**用户原意 / 摘录**  
+- 创建按钮需与创建项目/任务同风格；  
+- 回收站做成折叠按钮，展开后替换文件/文件夹列表；  
+- 文件夹与文档 icon 更美观；  
+- 新增 Work Map 功能介绍页，进入模块默认显示介绍页，不默认打开首个文件。
+
+**Assistant（实现前）**  
+- 基于现有侧栏重构再收敛交互：  
+  1) 创建按钮切换到 `ant4-operator-create-left` 同源样式体系；  
+  2) 增加 `recycleOpen`，回收站展开时主列表切换为回收站列表；  
+  3) 将 folder/map 图标切换到与应用风格一致的 Ant 图标；  
+  4) 移除自动选中首个 map，右侧无选中时展示介绍页。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectMapPage.tsx`：  
+  - 去掉 `loadWorkmap` 中“自动打开首个 map”的逻辑；首次进入默认 `selectedMapId = null`。  
+  - 新增 `recycleOpen` 折叠态，回收站按钮切换后由 `project-map-tree` 区域直接渲染回收站内容（替换主树列表）。  
+  - 创建按钮 class 改为 `ant4-operator-create-left project-map-create-btn`，与项目/任务创建按钮同源。  
+  - folder/map 图标改为 `FolderFilled` / `FolderOpenFilled` / `FileOutlined`。  
+  - 右侧空态替换为 `Work Map Guide` 介绍页（静态说明，不自动播放交互）。  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`：  
+  - 对齐 `project-map-create-btn` 主按钮视觉；  
+  - 增加文件夹/文档图标配色与介绍页样式；  
+  - 头部按钮排布改为并排同风格。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`
+
+---
+
+### 2026-04-22（回收站标题行视觉强化：缩小文字、突出 icon、与列表区一体化开合）
+
+**用户原意 / 摘录**  
+- 回收站标题行文字缩小，突出 icon。  
+- 标题行与列表区融合一体，做收起/打开的一体化效果。
+
+**Assistant（实现前）**  
+- 仅调整视觉样式，不改交互语义：  
+  - 标题文案降字号并减弱色彩；  
+  - icon 放大；  
+  - 展开态按钮与列表区边框/圆角打通，形成同一卡片的开合效果。
+
+**Assistant（实现后）**  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`：  
+  - 标题文案：`font-size` 调整到 11px，提升 icon 视觉主导。  
+  - icon：从 15px 调整到 17px。  
+  - 展开一体化：`project-map-trash-trigger--active` 去掉底部圆角；`project-map-trash-list-wrap` 改为同色边框、去顶边、负 margin 贴合并加轻微内阴影，形成收起/展开的一体感。  
+- 验证：`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`
+
+---
+
+### 2026-04-22（简介页改为 Chat 首页：上 Recent list，下 AI 输入框）
+
+**用户原意 / 摘录**  
+- 简介页改为 chat 页：上部展示 recent list，下部按截图样式设计 AI chat 输入框。
+
+**Assistant（实现前）**  
+- 将未选中 map 的右侧占位页从静态介绍文案改为 Chat 首页布局。  
+- 方案：  
+  1) 上部 recent list（从当前工作区 map 树提取，点击可直接打开）；  
+  2) 下部静态 AI 输入框（仅视觉层，暂不接入对话逻辑）。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectMapPage.tsx`：  
+  - 无选中 map 时渲染 Chat 首页容器（后续迭代中类名从早期的 `project-map-chat-home` 收敛为 `project-map-chat-shell`）；  
+  - 新增 `recentMaps` 采集逻辑（从 tree 中提取 map，展示前 8 条）；  
+  - recent 条目可点击打开对应 map；  
+  - 底部新增 AI composer 区（首版为静态视觉占位）。  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`：  
+  - 新增 Chat 首页、recent list、composer 相关样式（后续在「黄金比例 composer」条目继续收敛交互与类名）。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`
+
+---
+
+### 2026-04-22（回收站展开区高度固定为侧栏 38.4%，内部滚动）
+
+**用户原意 / 摘录**  
+- 回收站展开区域固定占左侧栏 38.4% 高度；不随内部数量自适应；数量多时出现滚动条。
+
+**Assistant（实现前）**  
+- 在侧栏 actions 容器增加展开态 class，并在该状态下固定容器高度为 38.4%。  
+- 让回收站面板与列表改为 `flex + min-height:0`，将溢出交给内部滚动容器。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectMapPage.tsx`：  
+  - `project-map-sidebar__actions` 增加展开态类：`is-recycle-open`。  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`：  
+  - `.project-map-sidebar__actions.is-recycle-open { height: 38.4%; min-height: 0; }`  
+  - `.project-map-trash-list-wrap` 增加 `flex:1` 与 `min-height:0`；  
+  - `.project-map-trash-list` 高度改为 `height:100%`（移除固定 `max-height`），超出由内部滚动承载。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`
+
+---
+
+### 2026-04-22（回收站头部交互收口：单行标题 + 右端展开图标；收起显示计数、展开显示 Empty）
+
+**用户原意 / 摘录**  
+- “Back to files” 行保持为 `Recycle Bin` 单行标题，不要两行标题。  
+- 最右端放收起/展开 icon；收起时显示计数，展开时显示 `Empty` 按钮。
+
+**Assistant（实现前）**  
+- 把回收站入口与展开区头部合并为一个单行头部（按钮行），移除展开区中的重复标题。  
+- 右侧信息区按展开态切换：`count` ↔ `Empty`，并始终带方向图标。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectMapPage.tsx`：  
+  - 回收站按钮文案固定 `Recycle Bin`；  
+  - 新增右侧 `project-map-trash-trigger__meta`：  
+    - 收起：显示 `count + RightOutlined`  
+    - 展开：显示 `Empty + DownOutlined`  
+  - 移除展开区内部 `project-map-trash-list-head` 标题行；  
+  - `Empty` 点击使用 `stopPropagation`，避免触发折叠切换。  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`：  
+  - 新增 `project-map-trash-trigger__meta`；  
+  - 头部按钮样式重命名为 `project-map-trash-empty-btn` 并清理旧的双标题样式。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`
+
+---
+
+### 2026-04-22（回收站头部与列表简化：单行标题+Empty，回收站项仅保留彻删图标）
+
+**用户原意 / 摘录**  
+- 回收站展开后不需要单独一行“Recycle Bin”标题样式；带 icon 的一行作为标题即可，`Empty` 放右侧。  
+- 回收站内列表不需要 rename；直接放删除 icon 用于彻底删除。
+
+**Assistant（实现前）**  
+- 调整展开区头部为“icon + Recycle Bin + 右侧 Empty”单行。  
+- 在回收站上下文里禁用行菜单与 rename，仅保留一个危险删除按钮，触发永久删除。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectMapPage.tsx`：  
+  - 回收站头部改为 `project-map-trash-list-title`（含 icon + 文案）+ 右侧 `Empty`。  
+  - `renderChildren(..., inRecycleBin=true)` 分支：folder/map 行操作改为单个 `Trash` icon。  
+  - 回收站内 `Delete` 直接调用 `deleteFolder/deleteMindMap`（永久删除），不再显示 rename/菜单。  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`：  
+  - 新增 `project-map-trash-list-title` 样式与危险删除按钮样式。  
+  - 回收站列表强制显示右端操作按钮（仅删除）。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`
+
+---
+
+### 2026-04-22（Work Map 图标改为用户指定风格：自定义 SVG 资产替换）
+
+**用户原意 / 摘录**  
+- icon 仍不合适，按给定参考图那组风格来。
+
+**Assistant（实现前）**  
+- 采用与参考图一致的扁平写实风格，直接落地一组本地 SVG 资产并替换侧栏全部相关图标，避免依赖在线图标检索不确定性。  
+- 覆盖范围：folder（开/闭）、mind map 文件、回收站入口、菜单中的 move 图标。
+
+**Assistant（实现后）**  
+- 新增图标资产：  
+  - `apps/web/src/assets/workmap-icons/folder-closed.svg`  
+  - `apps/web/src/assets/workmap-icons/folder-open.svg`  
+  - `apps/web/src/assets/workmap-icons/mindmap-file.svg`  
+  - `apps/web/src/assets/workmap-icons/recycle-folder.svg`  
+- `apps/web/src/pages/ProjectMapPage.tsx`：引入上述 SVG，并替换 tree 行、创建行、回收站按钮与菜单 move 图标。  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`：新增 `project-map-icon-img` / `project-map-menu-icon-img` / `project-map-trash-icon-img` 尺寸规则。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`、`apps/web/src/assets/workmap-icons/*.svg`
+
+---
+
+### 2026-04-22（回收站交互改造：底部折叠区 + 清空 + 回收站内删除即彻底删除）
+
+**用户原意 / 摘录**  
+- 回收站打开后不替换文件列表区；在左侧栏底部展开一个可收起区域显示回收站列表。  
+- 支持清空。  
+- 回收站内对象再次执行删除应为彻底删除。
+
+**Assistant（实现前）**  
+- 调整回收站为“底部折叠面板”模式：主树列表始终保留。  
+- 在回收站面板内新增 `Clear` 操作；回收站上下文中的删除动作改为物理删除（folder/map 调用 delete API）。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectMapPage.tsx`：  
+  - 主列表固定渲染 `treeRoot`，不再被回收站替换。  
+  - `recycleOpen` 展开时在侧栏底部渲染回收站面板。  
+  - 新增 `clearRecycleBin()`：清空回收站（二次确认后彻底删除全部顶层条目）。  
+  - `renderChildren` 增加 `inRecycleBin` 参数：当处于回收站上下文时，`Delete` 直接调用 `deleteFolder/deleteMindMap` 物理删除。  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`：  
+  - 新增回收站折叠区容器、头部、清空按钮与滚动列表样式。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`
+
+---
+
+### 2026-04-22（Work Map 侧栏创建按钮文案降字号并禁换行）
+
+**用户原意 / 摘录**  
+- 两个按钮文案字号减小，避免按钮内换行。
+
+**Assistant（实现前）**  
+- 仅调整侧栏创建按钮样式，不改结构与交互：  
+  - 文案字号从 `sm` 降到 `xs`；  
+  - 增加单行约束避免折行。
+
+**Assistant（实现后）**  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`：  
+  - `.project-map-create-btn.ant4-operator-create-left`  
+    - `font-size: var(--font-size-xs)`  
+    - `white-space: nowrap`  
+    - `min-width: 0`（配合 flex 收缩不换行）  
+- 验证：`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`
+
+---
+
+### 2026-04-22（Work Map 图标升级：更写实双色 folder + mind map）
+
+**用户原意 / 摘录**  
+- 找一套文件夹和 mind map 的更写实美观 icon。
+
+**Assistant（实现前）**  
+- 在现有依赖内统一替换为一套视觉更“实物化”的组合：  
+  - 文件夹使用双色 `FolderTwoTone / FolderOpenTwoTone`；  
+  - mind map 使用结构感更强的 `ApartmentOutlined`。  
+- 保证列表行、创建行、菜单项中的图标全部统一。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectMapPage.tsx`：  
+  - folder icon：`FolderTwoTone` / `FolderOpenTwoTone`（`twoToneColor="#d97706"`）；  
+  - mind map icon：`ApartmentOutlined`；  
+  - 行内创建态与“Move to current”菜单图标同步替换。  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`：  
+  - 图标色值微调为 `folder=#d97706`、`map=#2563eb`。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectMapPage.tsx`、`apps/web/src/styles/aimlink-web-project-map-port.scss`
+
+---
+
+### 2026-04-22（Map 方向键命中改为连续加权：方向最邻近）
+
+**用户原意 / 摘录**  
+- 现有“法向/垂向优先级拆分”仍不对，表现生硬；预期应是方向上最邻近，建议用权重而非硬优先级。
+
+**Assistant（实现前）**  
+- 将候选命中从“分级排序”改为“连续加权评分”，避免在边界场景（尤其 T-B 与斜向分布）出现跳变。  
+- 思路：方向偏离作为连续惩罚，距离作为基础成本，直系关系仅用于同分打平。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：  
+  - 候选评分改为：`score = distance * (1 + directionPenalty * 0.65)`，其中  
+    - `distance = hypot(primary, orth)`  
+    - `directionPenalty = orth / (primary + eps)`  
+  - 排序改为：`score -> distance -> directionPenalty -> directRelationRank`；  
+  - 保持方向半平面过滤（`primary > 0.5`）与可视区自动平移逻辑。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-22（Map 方向键规则统一：法向距离→垂向距离→父子直系）
+
+**用户原意 / 摘录**  
+- 现在规则在 T-B 布局中不理想，且三个不同规则较复杂；应统一为：优先方向键法向距离，其次垂向距离，然后父子直系关系。
+
+**Assistant（实现前）**  
+- 将当前“父方向兜底 + 子方向兜底 + 跨树几何排序”三段式合并为单一排序链，适用于所有布局（含 T-B）：  
+  1) 法向距离（primary）  
+  2) 垂向距离（orth）  
+  3) 父子直系关系（同值时再偏好 direct parent/direct child）。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：  
+  - 移除 `parentDirectionKey` / `childDirectionKey` 及对应的父/子兜底分支；  
+  - 候选统一为“按方向半平面过滤后的全节点”；  
+  - 排序统一为：`primary` 升序 → `orth` 升序 → `directRelationRank`（直系优先）；  
+  - 保留原有切焦点后自动平移入可视区能力。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-22（Map 子方向兜底细化：直属子节点中按方向最近命中）
+
+**用户原意 / 摘录**  
+- 命中首个子节点有点问题，应该是优先命中最接近该方向的子节点。
+
+**Assistant（实现前）**  
+- 保留“子方向优先子节点”兜底，但将“固定首个子节点”改为“仅在直属子节点集合内执行方向优先、距离次之排序”。  
+- 这样可避免因 tree 顺序导致的错选，同时仍保证子方向不会跳到旁支。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：  
+  - 子方向分支中新增 `kidCandidates`，仅遍历当前节点的直属子节点；  
+  - 子节点候选排序改为 `directionPenalty(orth/primary) -> distance -> primary -> orth`；  
+  - 命中 `kidCandidates[0]` 作为目标子节点；  
+  - 额外加“极端布局”兜底：若所有子节点都不在严格方向半平面，退化为直属子节点中的几何最近。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-22（Map 方向键子方向误跳修复：子方向优先首个子节点）
+
+**用户原意 / 摘录**  
+- 很好，往子节点方向也是一样的情况。
+
+**Assistant（实现前）**  
+- 延续“父方向优先父节点”策略，对称补齐“子方向优先子节点”：  
+  - 在进入子级的方向键下，若当前节点存在可展开子节点，则先进入首个子节点；  
+  - 仅在无子节点（或不可进入）时，回落到跨树几何就近导航。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：  
+  - 新增 `childDirectionKey`（LR=Right、RL=Left、TB=Down）；  
+  - 在方向键分支中：`parent` 兜底后，补充 `child` 兜底（`!sel.collapsed` 且有 `childIds` 时 `nextId = kids[0]`）；  
+  - 其余场景继续使用“先方向一致性、后距离”的跨树几何排序。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-22（Map 方向键左移误跳祖先修复：父方向优先父节点）
+
+**用户原意 / 摘录**  
+- 大部分已符合预期，但在示例场景里，左移预期应到父节点，实际会跳到祖节点。
+
+**Assistant（实现前）**  
+- 维持“跨树几何导航”用于一般方向移动；  
+- 新增“父方向兜底优先级”：当按键方向是当前布局的回父方向时，若存在父节点则直接命中父节点，避免几何排序把祖先/旁支抢到前面。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：  
+  - 依据布局方向计算 `parentDirectionKey`（LR=Left、RL=Right、TB=Up）；  
+  - 当按下该方向且存在 `sel.parentId` 时，`nextId` 直接取父节点；  
+  - 仅在非父方向（或无父节点）时，才执行跨树候选的“先方向、后距离”几何排序。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-22（Map 跨树方向键导航排序规则微调：先方向后距离）
+
+**用户原意 / 摘录**  
+- 该方向上最近的：需优先该方向，其次是最近。
+
+**Assistant（实现前）**  
+- 保留“跨树候选”策略，但将候选排序从加权分数改为显式两级优先级：  
+  1) 先比较方向一致性（越贴近按键方向越优先）；  
+  2) 再比较几何距离（越近越优先）。  
+- 这样可避免斜向但很近的节点抢占更“正方向”的目标。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：  
+  - 候选项新增 `directionPenalty = orth / primary` 与 `distance = hypot(dx, dy)`；  
+  - 排序改为：`directionPenalty` 升序 → `distance` 升序 → 其余兜底；  
+  - 去除原先单一 `score = primary + orth * 0.35` 的混合打分。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-22（Map 方向键导航支持跨树就近节点）
+
+**用户原意 / 摘录**  
+- 方向键进行节点导航时，需支持跨树，即焦点移动到与当前焦点节点在该方向上靠近的其他节点，而不局限在其上下级节点。
+
+**Assistant（实现前）**  
+- 将方向键导航从“树关系（父/子/兄弟）”切换为“画布几何就近”：  
+  - 以当前节点中心为基准，只在目标方向（左/右/上/下）候选节点中筛选；  
+  - 按主方向距离优先、正交偏移次优进行评分；  
+  - 取得分最小节点作为下一焦点，支持跨分支/跨子树跳转。  
+- 保留上一轮“焦点节点超出视区时自动平移画布”能力，确保键盘导航连续可见。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：  
+  - 替换原 Arrow 导航逻辑，移除对 parent/child/sibling 的限定；  
+  - 基于 React Flow 节点实际位置与尺寸（含 measured 回退）计算中心点，方向过滤后按 `score = primary + orth * 0.35` 排序选最近节点；  
+  - 维持原有选中集同步与自动滚入可视区流程。  
+- 清理已无引用的 `orderedSiblings` 辅助函数，避免死代码与告警。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 对该文件无新增问题。
 
 **关联**  
 - `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`

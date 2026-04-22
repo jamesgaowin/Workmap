@@ -125,6 +125,50 @@ export async function deleteMindMap(mindMapId: string) {
   if (error) throw error;
 }
 
+export async function renameFolder(folderId: string, name: string) {
+  const { data, error } = await workmapDb()
+    .from('folders')
+    .update({ name: name.trim() })
+    .eq('id', folderId)
+    .select()
+    .single();
+  if (error) throw error;
+  return data as WorkmapFolder;
+}
+
+export async function moveFolder(folderId: string, parentId: string | null) {
+  const { data, error } = await workmapDb()
+    .from('folders')
+    .update({ parent_id: parentId })
+    .eq('id', folderId)
+    .select()
+    .single();
+  if (error) throw error;
+  return data as WorkmapFolder;
+}
+
+export async function renameMindMap(mindMapId: string, name: string) {
+  const { data, error } = await workmapDb()
+    .from('mind_maps')
+    .update({ name: name.trim() })
+    .eq('id', mindMapId)
+    .select()
+    .single();
+  if (error) throw error;
+  return data as WorkmapMindMap;
+}
+
+export async function moveMindMap(mindMapId: string, folderId: string | null) {
+  const { data, error } = await workmapDb()
+    .from('mind_maps')
+    .update({ folder_id: folderId })
+    .eq('id', mindMapId)
+    .select()
+    .single();
+  if (error) throw error;
+  return data as WorkmapMindMap;
+}
+
 export async function getMindMapById(id: string) {
   const { data, error } = await workmapDb().from('mind_maps').select('*').eq('id', id).single();
   if (error) throw error;

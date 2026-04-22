@@ -66,16 +66,6 @@ function descendants(tree: MindTreeNode[], id: string): string[] {
   const kids = childIds(tree, id);
   return [...kids, ...kids.flatMap(k => descendants(tree, k))];
 }
-const orderedSiblings = (tree: MindTreeNode[], id: string) => {
-  const node = tree.find(n => n.id === id);
-  if (!node) return [];
-  return tree
-    .filter(n => n.parentId === node.parentId)
-    .slice()
-    .sort((a, b) => tree.findIndex((n) => n.id === a.id) - tree.findIndex((n) => n.id === b.id))
-    .map((n) => n.id);
-};
-
 /** Last index in flat `tree` array for `rootId`'s subtree (node + descendants), for DFS-safe inserts. */
 function maxSubtreeIndex(tree: MindTreeNode[], rootId: string): number {
   const inSub = new Set<string>([rootId, ...descendants(tree, rootId)]);
@@ -2417,19 +2407,51 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
       const cur  = treeRef.current;
       const sel  = cur.find(n => n.id === selectedId);
       if (!sel) return;
-      const kids = childIds(cur, selectedId);
-      const sibs = orderedSiblings(cur, selectedId);
-      const sIdx = sibs.indexOf(selectedId);
-      let tp: string, tc: string, tprev: string, tnext: string;
-      if      (dir === 'LR') { tp='ArrowLeft';  tc='ArrowRight'; tprev='ArrowUp';   tnext='ArrowDown'; }
-      else if (dir === 'RL') { tp='ArrowRight'; tc='ArrowLeft';  tprev='ArrowUp';   tnext='ArrowDown'; }
-      else if (dir === 'TB') { tp='ArrowUp';    tc='ArrowDown';  tprev='ArrowLeft'; tnext='ArrowRight'; }
-      else                   { tp='ArrowDown';  tc='ArrowUp';    tprev='ArrowLeft'; tnext='ArrowRight'; }
+      const selectedNode = rfNodesRef.current.find((n) => n.id === selectedId);
+      if (!selectedNode) return;
+      const selectedW = selectedNode.width ?? (selectedNode as any).measured?.width ?? TASK_W;
+      const selectedH = selectedNode.height ?? (selectedNode as any).measured?.height ?? TASK_H;
+      const selectedCx = selectedNode.position.x + selectedW / 2;
+      const selectedCy = selectedNode.position.y + selectedH / 2;
+
       let nextId: string | undefined;
-      if (e.key === tp    && sel.parentId)               nextId = sel.parentId;
-      if (e.key === tc    && kids.length && !sel.collapsed) nextId = kids[0];
-      if (e.key === tprev && sIdx > 0)                   nextId = sibs[sIdx - 1];
-      if (e.key === tnext && sIdx < sibs.length - 1)     nextId = sibs[sIdx + 1];
+      type Candidate = { id: string; score: number; distance: number; directionPenalty: number; directRelationRank: number };
+      const candidates: Candidate[] = [];
+      for (const n of rfNodesRef.current) {
+        if (n.id === selectedId) continue;
+        const w = n.width ?? (n as any).measured?.width ?? TASK_W;
+        const h = n.height ?? (n as any).measured?.height ?? TASK_H;
+        const cx = n.position.x + w / 2;
+        const cy = n.position.y + h / 2;
+        const dx = cx - selectedCx;
+        const dy = cy - selectedCy;
+
+        let primary = 0;
+        let orth = 0;
+        if (e.key === 'ArrowRight') { primary = dx; orth = Math.abs(dy); }
+        else if (e.key === 'ArrowLeft') { primary = -dx; orth = Math.abs(dy); }
+        else if (e.key === 'ArrowDown') { primary = dy; orth = Math.abs(dx); }
+        else { primary = -dy; orth = Math.abs(dx); } // ArrowUp
+
+        // 仅保留“在该方向上”的节点，允许极小浮点误差。
+        if (primary <= 0.5) continue;
+        const isDirectParent = sel.parentId === n.id;
+        const isDirectChild = n.parentId === selectedId;
+        const directRelationRank = (isDirectParent || isDirectChild) ? 0 : 1;
+        const distance = Math.hypot(primary, orth);
+        const directionPenalty = orth / (primary + 0.0001);
+        // 连续权重：方向越偏离、代价越高；同方向下按距离近优先。
+        const score = distance * (1 + directionPenalty * 0.65);
+        candidates.push({ id: n.id, score, distance, directionPenalty, directRelationRank });
+      }
+      // 统一规则（加权而非硬优先级）：综合“方向上最邻近”。
+      candidates.sort((a, b) => {
+        if (a.score !== b.score) return a.score - b.score;
+        if (a.distance !== b.distance) return a.distance - b.distance;
+        if (a.directionPenalty !== b.directionPenalty) return a.directionPenalty - b.directionPenalty;
+        return a.directRelationRank - b.directRelationRank;
+      });
+      nextId = candidates[0]?.id;
       if (nextId && cur.some((n) => n.id === nextId)) {
         const nextSel = new Set([nextId]);
         armPendingSelectionGuard(pendingSelectionFromClickRef, pendingSelectionClearTimerRef, nextSel);
