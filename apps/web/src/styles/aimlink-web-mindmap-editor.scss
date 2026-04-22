@@ -27,6 +27,7 @@
   min-width: 0;
   min-height: 0;
   height: 100%;
+  max-height: 100%;
   overflow: hidden;
   /* =============================================
      MindMap Editor
@@ -37,7 +38,9 @@
     flex-direction: column;
     width: 100%;
     min-width: 0;
+    min-height: 0;
     height: 100%;
+    max-height: 100%;
     overflow: hidden;
     outline: none;
   }
@@ -182,9 +185,10 @@
   
   /* ── Canvas ────────────────────────────────── */
   .mindmap-main {
-    flex: 1;
+    flex: 1 1 0;
     min-width: 0;
     min-height: 0;
+    max-height: 100%;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -407,9 +411,10 @@
   
   /* ── Text Editor ─────────────────────────────────────── */
   .mindmap-text-editor-container {
-    flex: 1;
+    flex: 1 1 0;
     min-width: 0;
     min-height: 0;
+    max-height: 100%;
     display: flex;
     flex-direction: column;
     background: #ffffff;
@@ -425,11 +430,12 @@
 
   /* 唯一滚动视口：内层画布 + textarea 同尺寸叠放，与装饰层物理同滚（无 translate 镜像） */
   .mindmap-text-scroll {
-    flex: 1;
+    flex: 1 1 0;
     min-width: 0;
     min-height: 0;
+    max-height: 100%;
     position: relative;
-    overflow: hidden;
+    overflow: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-x pan-y;
@@ -456,7 +462,7 @@
     resize: none;
     white-space: pre;
     overflow-wrap: normal;
-    overflow: auto;
+    overflow: hidden;
     tab-size: 4;
     letter-spacing: normal;
     position: relative;
@@ -471,8 +477,7 @@
     width: 100%;
     height: 100%;
     min-height: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
+    overflow: hidden;
   }
   
   .mindmap-text-editor::placeholder {

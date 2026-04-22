@@ -5,6 +5,111 @@
 
 ---
 
+### 2026-04-22（Mind map Text：清理冗余滚动样式，保持现有效果）
+
+**用户原意 / 摘录**  
+- 当前效果已理想；在“画布高度 + 顶栏 + 次顶栏 + 底行 = 窗口高度”前提下，左侧栏不应出现多余滚动条；可清理无用逻辑/代码。
+
+**Assistant（实现前）**  
+- 采用“只清理、不改行为”策略，避免破坏当前稳定状态：优先删除明显互相冲突或无效的样式声明，不触碰滚动架构与事件链。
+
+**Assistant（实现后）**  
+- `aimlink-web-mindmap-editor.scss`：  
+  - 将 `.mindmap-text-editor` 的基础 `overflow` 从 `auto` 调整为 `hidden`，与当前 Text 方案（外层 `mindmap-text-scroll` 为唯一滚动源）一致，去除基础样式与 `--scroll-canvas` 覆盖样式的冲突。  
+  - 删除 `.mindmap-text-editor--scroll-canvas` 上冗余的 `overscroll-behavior: auto`（浏览器默认值，无实际增益）。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-22（Mind map Text：高度链回归修复（撤销 100% 撑高，改 flex 收缩链））
+
+**用户原意 / 摘录**  
+- 当前基本只剩高度问题：画布超出窗口；左侧栏与画布内都无法上下滚动。
+
+**Assistant（实现前）**  
+- 复盘判定上一轮为稳高度加的 `height: 100%`（`mindmap-main / text-editor-container / text-scroll`）在“顶栏 + 画布”的列布局中会形成总高叠加，导致容器外溢而非内部滚动。  
+- 计划改回标准可收缩链：`flex: 1 1 0 + min-height: 0`，撤掉这三处 `height:100%`；并补齐左栏容器（`drawer static panel / project-left / sidebar`）的 `display:flex; flex-direction:column; min-height:0`，让 `.project-map-tree` 的 `overflow:auto` 真正生效。
+
+**Assistant（实现后）**  
+- `aimlink-web-mindmap-editor.scss`：  
+  - `.mindmap-main`、`.mindmap-text-editor-container`、`.mindmap-text-scroll` 由 `flex:1` 调整为 `flex:1 1 0`；移除三处 `height:100%`；保留 `min-height:0` / `max-height:100%`。  
+- `aimlink-web-project-map-port.scss`：  
+  - `.project-map-drawer .ant4-drawer-static-panel`、`.project-map-drawer .ant4-project-left`、`.project-map-sidebar` 补 `display:flex` + `flex-direction:column` + `min-height:0`（并保留侧栏滚动链约束），保证左栏树在固定视口内纵向滚动。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`
+
+---
+
+### 2026-04-22（Mind map Text：同源滚动后回归修复（高度链/纵向滚动/整页滚动））
+
+**用户原意 / 摘录**  
+- 回到原点：画布高度再次超出窗口，画布内上下滚动不了，左侧栏可触发整页滚动；左右滚动仍理想。
+
+**Assistant（实现前）**  
+- 判断是同源滚动回切后出现两类回归叠加：  
+  1) `textarea` 覆盖在最上层但自身不内滚，导致纵向滚轮未稳定命中外层滚动容器；  
+  2) Project map 页面滚动链约束不足，侧栏滚轮在边界会冒泡到整页。  
+- 计划最小修复：保留“外层同源滚动”结构，仅补 `textarea -> host` 轮滚转发、容器高度链 `height:100%`、以及侧栏/主区 `overscroll-behavior: contain`。
+
+**Assistant（实现后）**  
+- `MindMapEditorPage.tsx`：给 Text `textarea` 增加 `onWheel`，统一把 `deltaX/deltaY`（含 `deltaMode`、`Shift` 横滚）写入 `textScrollRef`，仅在 host 实际滚动时 `preventDefault + stopPropagation`，恢复画布内纵向滚动并阻断外溢。  
+- `aimlink-web-mindmap-editor.scss`：为 `.mindmap-main`、`.mindmap-text-editor-container`、`.mindmap-text-scroll` 补 `height:100%`，锁定 Text 画布高度链到可视区。  
+- `aimlink-web-project-map-port.scss`：对 `.project-map-page/.project-map-split/.project-map-sidebar/.project-map-tree/.project-map-main` 增加 `overflow:hidden`（相关容器）与 `overscroll-behavior: contain`，抑制侧栏触发整页滚动。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`  
+- `apps/web/src/styles/aimlink-web-project-map-port.scss`
+
+---
+
+### 2026-04-22（Mind map Text：回到横向理想机制，改为同源物理滚动）
+
+**用户原意 / 摘录**  
+- 反馈装饰层仍是步进更细，不是同步滚动；要求回顾此前“左右滚动很理想”的处理机制。
+
+**Assistant（实现前）**  
+- 研判当前实现仍是 `textarea` 内滚 + 装饰层 `transform` 镜像（即便有 rAF 也只是更密采样），本质不是同源滚动。  
+- 计划切回“外层唯一滚动容器”方案：`mindmap-text-scroll` 负责滚动，`text-inner`/装饰层/textarea 同坐标系同物理位移，移除 `onScroll + CSS 变量 + rAF` 镜像链。
+
+**Assistant（实现后）**  
+- `MindMapEditorPage.tsx`：移除 `syncTextDecoScrollVars`、`scheduleTextDecoScrollSync` 与相关 rAF 状态；`text-inner` 尺寸改为 `decoViewport.width/height`；删除装饰层 `transform`；文档切换时重置 `textScrollRef` 的 `scrollTop/Left`。  
+- `aimlink-web-mindmap-editor.scss`：`.mindmap-text-scroll` 改为 `overflow:auto`；`.mindmap-text-editor--scroll-canvas` 改为 `overflow:hidden`，恢复“外层滚、内层不滚”。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-22（Mind map Text：装饰层跟随仍步进，需连续同步）
+
+**用户原意 / 摘录**  
+- 反馈当前装饰层跟随更紧，但仍不同步，表现为**步进移动**而非连续移动。
+
+**Assistant（实现前）**  
+- 判断根因是仅依赖 `onScroll` 触发点更新装饰层，事件频率在触控板连续滚动时可能不足，导致视觉离散。  
+- 计划改为 `requestAnimationFrame` 连续采样 `textarea.scrollTop/scrollLeft`：`onScroll` 只负责“启动/续命”同步循环，滚动尾段自动停机。
+
+**Assistant（实现后）**  
+- 已在 `MindMapEditorPage.tsx` 新增 `textDecoSyncRafRef`、`textDecoLastScrollTsRef`，并实现 `scheduleTextDecoScrollSync`：滚动期间按帧读取 `textarea` 滚动偏移并写入 `--mm-text-scroll-x/y`。  
+- `textarea onScroll` 现在执行“即时同步 + 启动 rAF 连续同步”，减少装饰层步进感。  
+- 增加卸载清理，避免遗留动画帧。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 对目标文件无新增告警。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
 ### 2026-04-21（Mind map Text：内容超高但纵向仍不滚）
 
 **用户原意 / 摘录**  

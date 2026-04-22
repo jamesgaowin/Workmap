@@ -102,6 +102,15 @@
 
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
+| 2026-04-22 | **REQ-WEB-UI-002** 收尾清理：Text 样式删除与当前架构冲突/冗余的滚动声明（基础 `textarea overflow:auto` 与 `--scroll-canvas` 覆盖冲突、`overscroll-behavior:auto` 冗余），在不改变现有效果下减少后续回归风险 | `PROMPTS-LOG.md` 2026-04-22（清理冗余滚动样式，保持现有效果） |
+| 2026-04-22 | **REQ-WEB-UI-002** 高度链再收敛：撤销 Text 主链路三处 `height:100%`（避免“工具栏+主区”列布局总高叠加外溢），改为 `flex:1 1 0 + min-height:0` 收缩；并补齐 Project map 左栏容器 `flex-column + min-height:0` 以恢复侧栏树内部纵向滚动 | `PROMPTS-LOG.md` 2026-04-22（高度链回归修复：撤销 100% 撑高，改 flex 收缩链） |
+| 2026-04-22 | **REQ-WEB-UI-002** 同源滚动回归修复：Text 模式在保留外层唯一滚动源前提下，增加 `textarea` 轮滚到 `textScroll` 的转发（含 `deltaMode`/`Shift`），并补齐编辑区高度链 `height:100%`；Project map 侧栏与主区容器统一 `overscroll-behavior: contain` 抑制整页滚动 | `PROMPTS-LOG.md` 2026-04-22（同源滚动后回归修复：高度链/纵向滚动/整页滚动） |
+| 2026-04-22 | **REQ-WEB-UI-002** Text 装饰同步回退到“同源物理滚动”：由外层 `.mindmap-text-scroll` 作为唯一滚动源，装饰层与文本层共享 `text-inner` 坐标并同滚；移除 `onScroll + CSS 变量 + rAF` 镜像链，避免步进跟随 | `PROMPTS-LOG.md` 2026-04-22（回到横向理想机制，改为同源物理滚动） |
+| 2026-04-22 | **REQ-WEB-UI-002** 同步机制二次优化：Text 装饰层在 `onScroll` 直写 CSS 变量基础上，引入 `requestAnimationFrame` 连续采样 `textarea.scrollTop/Left` 的滚动跟随循环（滚动尾段自动停机），将“步进跟随”收敛为连续跟随 | `PROMPTS-LOG.md` 2026-04-22（装饰层仍步进，改为连续同步） |
+| 2026-04-22 | **REQ-WEB-UI-002** 同步机制优化：Text 装饰滚动跟随由 React state 更新改为 `textarea` 滚动事件直写 CSS 变量（`--mm-text-scroll-x/y`）驱动 transform，同步函数在布局重算后也立即回写，消除横纵滚动滞后 | `PROMPTS-LOG.md` 2026-04-22（聚焦修复装饰层滞后） |
+| 2026-04-22 | **REQ-WEB-UI-002** 视口固定策略：Text 画布容器 `mindmap-text-inner` 固定 `100%` 视口尺寸，不再由内容驱动高度；滚动改由 `textarea` 内部承载（`overflow:auto`），装饰层按 `textarea` 滚动偏移平移同步，实现“内容超出内滚、容器不超窗” | `PROMPTS-LOG.md` 2026-04-22（窗口固定画布） |
+| 2026-04-22 | **REQ-WEB-UI-002** 高度计算修正：Text `geoMinH` 去除额外 `2*rowPx` 缓冲，避免画布高度比内容多算数行；并恢复 Text 外层滚动容器（`.mindmap-text-scroll { overflow:auto }`，`textarea` 仅承载输入 `overflow:hidden`），确保高度以窗口可视区为准、内容在内部滚动 | `PROMPTS-LOG.md` 2026-04-22（按窗口高度重梳） |
+| 2026-04-22 | **REQ-WEB-UI-002** 高度链约束：ProjectMap 主编辑容器与 MindMap 根容器统一 `height/max-height:100%`（含 `overflow:hidden`、`min-height:0` 断点），使 Text/Map mode 共享同一可视高度且不超出窗口下缘 | `PROMPTS-LOG.md` 2026-04-22（只重梳高度链） |
 | 2026-04-21 | **REQ-WEB-UI-002** 回退到原生滚动：Text 模式改由 `textarea` 自身 `overflow:auto` 承担滚动，外层 `.mindmap-text-scroll` 仅作承载（`overflow:hidden`）；装饰层通过 `textarea onScroll` 同步平移，规避外层容器 wheel 链在纵向上的兼容问题 | `PROMPTS-LOG.md` 2026-04-21（左栏可滚但画布纵向仍不滚） |
 | 2026-04-21 | **REQ-WEB-UI-002** 细化：Text 纵向滚动硬兜底——当内容超视口时 `decoViewport.sw/sh` 强制 `+1px` 保证真实溢出；`wheel` 处理改为直接写 `scrollTop/scrollLeft`（不再依赖 `canY/canX` 条件），防止取整边界导致“内容超高但纵向不滚” | `PROMPTS-LOG.md` 2026-04-21（内容超高但纵向仍不滚） |
 | 2026-04-21 | **REQ-WEB-UI-002** 修正：撤销 MindMap 编辑页 **`html/body overflow:hidden`** 全站锁滚动；Text **`wheel`** 仅在容器确有溢出（`scrollHeight>clientHeight` / `scrollWidth>clientWidth`）且对应 delta 非 0 时才 **`preventDefault`** 并写入滚动，避免无纵向溢出时把默认滚动链完全掐死 | `PROMPTS-LOG.md` 2026-04-21（纵向仍不滚 + 左侧栏也不能滚） |

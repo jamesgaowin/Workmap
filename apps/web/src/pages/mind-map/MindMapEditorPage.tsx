@@ -38,6 +38,7 @@ import {
   treeToText,
   type MindTreeNode,
 } from '@/lib/mind-map-document';
+import { DatePicker, MentionPicker } from '@/components/mind-map/TokenPickers';
 import '@/styles/aimlink-web-mindmap-editor.scss';
 
 // ─────────────────────────────────────────────────────────────────
@@ -696,6 +697,48 @@ function defaultDatetime() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T18:00`;
 }
 
+function formatDatetimeForToken(value: string) {
+  const dt = new Date(value);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}/${pad(dt.getMonth() + 1)}/${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+}
+
+function getCaretPortalStyle(el: HTMLTextAreaElement): React.CSSProperties {
+  const rect = el.getBoundingClientRect();
+  const cs = window.getComputedStyle(el);
+  const mirror = document.createElement('div');
+  mirror.style.position = 'fixed';
+  mirror.style.left = `${rect.left}px`;
+  mirror.style.top = `${rect.top}px`;
+  mirror.style.width = `${rect.width}px`;
+  mirror.style.height = `${rect.height}px`;
+  mirror.style.visibility = 'hidden';
+  mirror.style.whiteSpace = 'pre-wrap';
+  mirror.style.wordWrap = 'break-word';
+  mirror.style.overflow = 'hidden';
+  mirror.style.font = cs.font;
+  mirror.style.lineHeight = cs.lineHeight;
+  mirror.style.letterSpacing = cs.letterSpacing;
+  mirror.style.padding = cs.padding;
+  mirror.style.border = cs.border;
+  mirror.style.boxSizing = cs.boxSizing;
+  mirror.style.tabSize = cs.tabSize;
+  const idx = el.selectionStart ?? 0;
+  mirror.textContent = el.value.slice(0, idx);
+  const caret = document.createElement('span');
+  caret.textContent = '\u200b';
+  mirror.appendChild(caret);
+  document.body.appendChild(mirror);
+  const caretRect = caret.getBoundingClientRect();
+  document.body.removeChild(mirror);
+  return {
+    position: 'fixed',
+    top: caretRect.bottom + 6,
+    left: Math.min(caretRect.left, window.innerWidth - 280),
+    zIndex: 99999,
+  };
+}
+
 // ─────────────────────────────────────────────────────────────────
 // Custom Node
 // ─────────────────────────────────────────────────────────────────
@@ -1261,7 +1304,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
     rowPx: 28.8,
   });
   const [textDecoPad, setTextDecoPad] = useState({ top: 24, left: 44, right: 24, bottom: 24 });
-  /** 装饰 SVG 画布尺寸（与滚动偏移解耦：偏移用 CSS 变量同步，避免滚动时 setState 滞后） */
+  /** 装饰 SVG 画布尺寸（与 textarea 共享同一滚动坐标系） */
   const [decoViewport, setDecoViewport] = useState({ sw: 800, sh: 600 });
 
   const syncTextDecoFromTextarea = useCallback(() => {
@@ -1287,7 +1330,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
     setTextDecoPad({ top: padT, left: padL, right: padR, bottom: padB });
     const lines = (ta.value ?? '').split('\n');
     const numLines = Math.max(1, lines.length);
-    const geoMinH = Math.ceil(padT + padB + numLines * rowPx + 2 * rowPx);
+    const geoMinH = Math.ceil(padT + padB + numLines * rowPx);
     let maxLineTextW = 0;
     for (const line of lines) {
       maxLineTextW = Math.max(maxLineTextW, lineWidthForTextModeMeasure(line, fontCss));
@@ -1308,29 +1351,6 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
     setDecoViewport({ sw, sh });
     wrap.style.setProperty('--mm-text-indent-step', `${stepPx}px`);
   }, [dir]);
-
-  const applyTextScrollHostWheelNative = useCallback((host: HTMLDivElement, e: WheelEvent) => {
-    let dy = e.deltaY;
-    let dx = e.deltaX;
-    if (e.shiftKey && dx === 0 && dy !== 0) {
-      dx = dy;
-      dy = 0;
-    }
-    const mode = e.deltaMode;
-    const ta = textEditorRef.current;
-    const lineStep = parseFloat(getComputedStyle(ta ?? host).fontSize) || 16;
-    if (mode === 1) {
-      dy *= lineStep;
-      dx *= lineStep;
-    } else if (mode === 2) {
-      dy *= host.clientHeight || 1;
-      dx *= host.clientWidth || 1;
-    }
-    if (dy !== 0) host.scrollTop += dy;
-    if (dx !== 0) host.scrollLeft += dx;
-    e.preventDefault();
-    e.stopPropagation();
-  }, []);
 
   useLayoutEffect(() => {
     if (dir !== 'Text' || loading) return;
@@ -1353,28 +1373,20 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
         raf3 = requestAnimationFrame(() => syncTextDecoFromTextarea());
       });
     });
-    const onWheelCapture = (e: WheelEvent) => {
-      if (!scrollHost) return;
-      applyTextScrollHostWheelNative(scrollHost, e);
-    };
-    if (scrollHost) {
-      scrollHost.addEventListener('wheel', onWheelCapture, { passive: false, capture: true });
-    }
     return () => {
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
       cancelAnimationFrame(raf3);
       ro.disconnect();
-      if (scrollHost) scrollHost.removeEventListener('wheel', onWheelCapture, true);
     };
-  }, [dir, id, textContent, loading, mindMap?.id, syncTextDecoFromTextarea, applyTextScrollHostWheelNative]);
+  }, [dir, id, textContent, loading, mindMap?.id, syncTextDecoFromTextarea]);
 
   useEffect(() => {
     if (dir !== 'Text') return;
-    const el = textScrollRef.current;
-    if (!el) return;
-    el.scrollTop = 0;
-    el.scrollLeft = 0;
+    const host = textScrollRef.current;
+    if (!host) return;
+    host.scrollTop = 0;
+    host.scrollLeft = 0;
   }, [id, dir]);
 
   // Text 模式：装饰 SVG 与 textarea scrollWidth/scrollHeight 同坐标系；圆点按 padding + 行距 + depth×stepPx；随滚动平移
@@ -2518,8 +2530,8 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
               className="mindmap-text-inner"
               style={{
                 position: 'relative',
-                width: decoViewport.sw,
-                height: decoViewport.sh,
+                width: textDecorationSvg.width,
+                height: textDecorationSvg.height,
               }}
             >
             <div ref={textDecorationRef} className="mindmap-text-decoration" aria-hidden="true">
@@ -2559,6 +2571,21 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
             ref={textEditorRef}
             className="mindmap-text-editor mindmap-text-editor--scroll-canvas"
             value={textContent}
+            onWheel={(e) => {
+              const host = textScrollRef.current;
+              if (!host) return;
+              const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * host.clientHeight : e.deltaY;
+              const dxRaw = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaMode === 2 ? e.deltaX * host.clientWidth : e.deltaX;
+              const dx = e.shiftKey && dxRaw === 0 ? dy : dxRaw;
+              const prevTop = host.scrollTop;
+              const prevLeft = host.scrollLeft;
+              if (dy !== 0) host.scrollTop += dy;
+              if (dx !== 0) host.scrollLeft += dx;
+              if (host.scrollTop !== prevTop || host.scrollLeft !== prevLeft) {
+                e.preventDefault();
+                e.stopPropagation();
+              }
+            }}
             onChange={(e) => {
               const val = e.target.value;
               const cursor = e.target.selectionStart ?? val.length;
