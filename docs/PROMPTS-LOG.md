@@ -5,6 +5,208 @@
 
 ---
 
+### 2026-04-22（Map 模式 @/# 特殊样式识别收紧）
+
+**用户原意 / 摘录**  
+- Map 模式需要更准确识别“@人员”和“#时间”用于特殊样式显示；当前时间（橙色）会混入非时间内容。
+
+**Assistant（实现前）**  
+- 识别到 `parseLabel` 中 `#` 规则过宽（`#[^@#]+`），会把 `#` 后非时间文本整段误判成时间 token。  
+- 计划改为“仅匹配合法日期前缀”着色：`#YYYY/MM/DD` 或 `#YYYY/MM/DD HH:mm`（兼容 `-` 分隔）。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：  
+  - 新增 `DATE_TOKEN_PREFIX_RE`；  
+  - `parseLabel` 对 `#` token 仅提取合法日期前缀作为 `date` 样式，其余尾部文本回落为普通文本（`plain`），避免橙色混染。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-22（一体化 datetime 交互下补齐“时分可空”）
+
+**用户原意 / 摘录**  
+- 年月日与时分一体化交互优先级高，且“时分允许为空”需求仍需满足。
+
+**Assistant（实现前）**  
+- 在保留单个 `datetime-local` 的前提下补“日期回退提交”机制：  
+  - 用户删时分时保留日期部分；  
+  - Enter 在输入值为空时也可按日期-only 提交。
+
+**Assistant（实现后）**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`：  
+  - `DatePicker` 新增 `dateOnlyFallback` 状态（默认取 `defaultValue` 的日期部分）。  
+  - `onChange` 持续更新可用日期回退值。  
+  - `Backspace/Delete` 在存在 datetime 值时，提取日期并清空控件值（等效“时分同清”）。  
+  - `Enter` 提交规则：优先提交完整 datetime；若当前值为空则提交 `dateOnlyFallback`（仅日期）。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`
+
+---
+
+### 2026-04-22（时间选择器回调为同一行 datetime 输入）
+
+**用户原意 / 摘录**  
+- 年月日时分需放在同一行，方向键可连续触达；  
+- 通过空格/鼠标进一步激活的日历选择器，也需年月日时分同时出现以便一次性选择。
+
+**Assistant（实现前）**  
+- 由于双输入（date + time）会打断方向键焦点流，且无法满足“同一行一次性选择”，计划回调为单一 `datetime-local` 输入。
+
+**Assistant（实现后）**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`：  
+  - `DatePicker` 从双输入（date/time）回调为单个 `datetime-local` 输入；  
+  - 保留 Enter 确认、Escape 关闭与可选自动聚焦行为。  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`：  
+  - `mm-date-input` 间距恢复单输入布局（去掉双输入专用末项规则）。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-22（时间选择器：时分可空与 Enter 确认规则）
+
+**用户原意 / 摘录**  
+- 时间选择器中时分删除后不能 Enter。  
+- 交互要求：  
+  1) 删除一个即两个同删；  
+  2) 仅有年月日、无时分时允许 Enter，并只取年月日。
+
+**Assistant（实现前）**  
+- 计划把 DatePicker 从单一 `datetime-local` 调整为“`date` + `time` 双输入”模型：日期必填、时间可选。  
+- 在 time 输入中将“部分删除”归一为清空整个时分，并让 Enter 在“仅日期”场景也能确认。
+
+**Assistant（实现后）**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`：  
+  - `DatePicker` 改为 `date` 与 `time` 两个输入；  
+  - `time` 输入删除任一部分时归一为 `''`（时分同清）；  
+  - Enter 提交规则：有日期即可提交（有时分则 `YYYY-MM-DDTHH:mm`，无时分则 `YYYY-MM-DD`）。  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：  
+  - `formatDatetimeForToken` 新增对日期-only 的格式化（输出 `YYYY/MM/DD`）。  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`：  
+  - 调整 `mm-date-input` 间距，适配双输入布局。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-22（时间选择器允许小时/分钟删空编辑）
+
+**用户原意 / 摘录**  
+- 时间选择器中的小时分钟需要允许删空。
+
+**Assistant（实现前）**  
+- 识别到当前 `DatePicker` 的 `onBlur` 会自动确认/关闭，容易打断 `datetime-local` 的分段编辑（删空后尚未重填即被提交/关闭）。  
+- 计划改为仅键盘显式动作生效：`Enter` 确认、`Escape` 关闭。
+
+**Assistant（实现后）**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`：移除 `DatePicker` 的 `onBlur` 自动确认/关闭逻辑。  
+- 结果：小时/分钟可先删空再继续编辑，不会因为失焦瞬间被强制提交。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`
+
+---
+
+### 2026-04-22（时间选择器标题留白与人员选择器统一）
+
+**用户原意 / 摘录**  
+- 时间选择器标题的上侧/左侧留白尺寸与人员选择器不一致，需统一同一套规范取值。
+
+**Assistant（实现前）**  
+- 复盘样式后判断为“容器 padding + 标题 padding”叠加导致时间选择器比人员选择器多一层内缩。  
+- 计划将 `mm-date-wrap` 设为无内边距，统一由共享标题类与输入框自身 margin 承载留白。
+
+**Assistant（实现后）**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`：  
+  - 两处 `mm-date-wrap` 从 `padding: 0.75rem` 改为 `padding: 0`；  
+  - 两处 `mm-date-input` 改为统一盒模型：`width: calc(100% - 1.5rem)` + `margin: 0 0.75rem 0.75rem`（保留同规格边距）。  
+- 结果：时间选择器标题的上/左留白与人员选择器标题一致，均由 `mm-dropdown-title` 统一控制。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-22（选择器标题留白规范化）
+
+**用户原意 / 摘录**  
+- 人员选择器标题的上侧、左侧留白需要与规范一致。
+
+**Assistant（实现前）**  
+- 通过共享标题类统一 `Assignee` 与 `Due time` 两个标题的留白，避免分别维护导致偏移不一致。
+
+**Assistant（实现后）**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`：两处标题统一改用 `mm-dropdown-title`。  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`：新增并全局同步 `mm-dropdown-title` 样式（`padding: 0.75rem 0.75rem 0.375rem`），确保标题上/左留白一致。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-22（选择器标题文案补齐）
+
+**用户原意 / 摘录**  
+- 两个选择器都加标题文案：  
+  - `Assignee (ENTER to confirm)`  
+  - `Due time (ENTER to confirm)`
+
+**Assistant（实现前）**  
+- 直接在共享选择器组件里补标题，确保 Map/Text 两模式同步生效。
+
+**Assistant（实现后）**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`：  
+  - `MentionPicker` 顶部新增标题 `Assignee (ENTER to confirm)`；  
+  - `DatePicker` 标题改为 `Due time (ENTER to confirm)`。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`
+
+---
+
+### 2026-04-22（选择器视觉规范化：不透明、置顶、浮窗样式统一）
+
+**用户原意 / 摘录**  
+- 继续优化选择器样式：  
+  1) 不能透明；  
+  2) 必须置顶；  
+  3) 抽取为规范浮窗边缘、阴影、字体等样式。
+
+**Assistant（实现前）**  
+- 计划统一 `mm-dropdown` 的局部与全局（portal）样式，显式设置不透明背景与最高层级 z-index，并收敛边框/圆角/阴影/字阶为统一浮窗规范。
+
+**Assistant（实现后）**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`：  
+  - `.mm-dropdown`（作用域内 + 全局 portal）统一为不透明白底 `background-color: #fff; opacity: 1`；  
+  - 统一边框与圆角（`1px rgba(15,23,42,.12)` + `10px`）；  
+  - 统一双层阴影（主阴影 + 近场阴影）；  
+  - 统一字阶（`font-size: 13px; line-height: 1.4`）；  
+  - 关闭任何毛玻璃效果（`backdrop-filter: none`）；  
+  - 全局 portal 选择器强制最高层级 `z-index: 2147483000 !important`，保证置顶显示。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
 ### 2026-04-22（# 选择器延迟接管焦点与前导空格优化）
 
 **用户原意 / 摘录**  
@@ -4052,3 +4254,24 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 **关联**  
 - `apps/web/src/lib/mind-map-document.ts`、`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
 
+---
+
+### 2026-04-22（Map 方向键切焦点时自动平移画布至可视区）
+
+**用户原意 / 摘录**  
+- map 画布中，方向键更换节点焦点时，如焦点节点在画布显示范围外，应移动画布让其在画布内显示。
+
+**Assistant（实现前）**  
+- 在 `MindMapEditorPage` 的方向键导航分支补充“选中后自动可见”逻辑。  
+- 方案：获取当前 React Flow viewport 与目标节点在屏幕坐标下的边界，当越界时只做最小位移（保留当前 zoom，不强制居中），并留可读边距，避免突兀大跳。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：  
+  - 在方向键切换 `nextId` 后，新增 `requestAnimationFrame` 可见性校正。  
+  - 读取 `.react-flow` 视口尺寸与节点 `position/width/height`，按当前 `viewport(x,y,zoom)` 计算节点屏幕边界。  
+  - 当节点超出可视区时，按左右/上下分别执行最小平移，并通过 `reactFlowInstance.setViewport(..., { duration: 180 })` 平滑回收至可见区。  
+  - Text 模式不触发该逻辑。  
+- 验证：`npx tsc --noEmit` 通过；`ReadLints` 对修改文件无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`

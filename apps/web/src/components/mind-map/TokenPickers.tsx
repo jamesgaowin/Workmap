@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { useState } from 'react';
 import type { WorkspaceMemberMention } from '@/lib/workmap';
 
 interface MentionPickerProps {
@@ -30,6 +31,7 @@ export function MentionPicker({
 }: MentionPickerProps) {
   return (
     <div ref={listRef} className="mm-dropdown mm-mention-list" style={style} tabIndex={-1}>
+      <div className="mm-dropdown-title">Assignee (ENTER to confirm)</div>
       {members.length === 0 ? (
         <div className="mm-dropdown-empty">No matching members</div>
       ) : (
@@ -61,6 +63,8 @@ export function DatePicker({
   onInputFocus,
   autoFocusInput = true,
 }: DatePickerProps) {
+  const [dateOnlyFallback, setDateOnlyFallback] = useState<string>(() => defaultValue.slice(0, 10));
+
   return (
     <div
       className="mm-dropdown mm-date-wrap"
@@ -68,7 +72,7 @@ export function DatePicker({
       tabIndex={-1}
       onMouseDown={(e) => e.preventDefault()}
     >
-      <label className="mm-date-label">Due date (Enter to confirm)</label>
+      <label className="mm-dropdown-title">Due time (ENTER to confirm)</label>
       <input
         ref={inputRef}
         type="datetime-local"
@@ -76,20 +80,35 @@ export function DatePicker({
         defaultValue={defaultValue}
         autoFocus={autoFocusInput}
         onFocus={() => onInputFocus?.()}
+        onChange={(e) => {
+          const val = e.currentTarget.value;
+          const datePart = val.includes('T') ? val.split('T')[0] : val;
+          if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+            setDateOnlyFallback(datePart);
+          }
+        }}
         onKeyDown={(e) => {
+          const currentVal = inputRef?.current?.value ?? '';
+          if (e.key === 'Backspace' || e.key === 'Delete') {
+            if (currentVal.includes('T')) {
+              const datePart = currentVal.split('T')[0] ?? '';
+              if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+                setDateOnlyFallback(datePart);
+                e.preventDefault();
+                if (inputRef?.current) inputRef.current.value = '';
+              }
+            }
+            return;
+          }
           if (e.key === 'Enter') {
             e.preventDefault();
             const val = inputRef?.current?.value ?? '';
             if (val) onConfirm(val);
+            else if (dateOnlyFallback) onConfirm(dateOnlyFallback);
           } else if (e.key === 'Escape') {
             e.preventDefault();
             onCancel();
           }
-        }}
-        onBlur={() => {
-          const val = inputRef?.current?.value ?? '';
-          if (val) onConfirm(val);
-          else onCancel();
         }}
       />
     </div>

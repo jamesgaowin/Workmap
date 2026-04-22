@@ -658,15 +658,29 @@
   
   /* ── Dropdowns — Portal-based (position:fixed injected inline) ── */
   .mm-dropdown {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.14);
-    min-width: 180px;
+    background-color: #ffffff;
+    opacity: 1;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 10px;
+    box-shadow: 0 14px 36px rgba(2, 6, 23, 0.18), 0 2px 8px rgba(2, 6, 23, 0.1);
+    min-width: 220px;
     overflow: hidden;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #0f172a;
   }
   
   /* Member list */
+  .mm-dropdown-title {
+    display: block;
+    margin: 0;
+    padding: 0.75rem 0.75rem 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+  }
   .mm-mention-list { max-height: 180px; overflow-y: auto; }
   .mm-dropdown-item {
     display: flex; align-items: center; gap: 0.5rem;
@@ -687,13 +701,16 @@
   }
   
   /* Date picker wrapper */
-  .mm-date-wrap { padding: 0.75rem; min-width: 220px; }
+  .mm-date-wrap { padding: 0; min-width: 220px; }
   .mm-date-label {
     display: block; font-size: 0.75rem; font-weight: 600;
     color: var(--color-text-secondary); margin-bottom: 0.375rem;
   }
   .mm-date-input {
-    width: 100%; padding: 0.375rem 0.5rem;
+    display: block;
+    width: calc(100% - 1.5rem);
+    margin: 0 0.75rem 0.75rem;
+    padding: 0.375rem 0.5rem;
     border: 1px solid var(--color-border); border-radius: 6px;
     font-size: 0.8125rem; color: var(--color-text-main);
     background: var(--color-input-bg); outline: none;
@@ -764,13 +781,19 @@
 /* Portal content is mounted under document.body, outside .aimlink-mindmap-port.
    Keep these selectors global so mention/date popovers match Project-map styles. */
 .mm-dropdown {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
-  min-width: 180px;
+  background-color: #ffffff;
+  opacity: 1;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 10px;
+  box-shadow: 0 14px 36px rgba(2, 6, 23, 0.18), 0 2px 8px rgba(2, 6, 23, 0.1);
+  min-width: 220px;
   overflow: hidden;
-  z-index: 99999;
+  z-index: 2147483000 !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #0f172a;
 }
 .mm-dropdown-item {
   display: flex; align-items: center; gap: 0.5rem;
@@ -782,13 +805,24 @@
 .mm-dropdown-item:hover,
 .mm-dropdown-item--active { background: var(--color-input-bg); }
 .mm-dropdown-item--active { color: var(--color-primary); }
-.mm-date-wrap { padding: 0.75rem; min-width: 220px; }
+.mm-dropdown-title {
+  display: block;
+  margin: 0;
+  padding: 0.75rem 0.75rem 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+.mm-date-wrap { padding: 0; min-width: 220px; }
 .mm-date-label {
   display: block; font-size: 0.75rem; font-weight: 600;
   color: var(--color-text-secondary); margin-bottom: 0.375rem;
 }
 .mm-date-input {
-  width: 100%; padding: 0.375rem 0.5rem;
+  display: block;
+  width: calc(100% - 1.5rem);
+  margin: 0 0.75rem 0.75rem;
+  padding: 0.375rem 0.5rem;
   border: 1px solid var(--color-border); border-radius: 6px;
   font-size: 0.8125rem; color: var(--color-text-main);
   background: var(--color-input-bg); outline: none;

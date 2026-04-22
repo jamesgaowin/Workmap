@@ -284,6 +284,7 @@ function getSortAxis(dir: LayoutDir, depth: number): 'x' | 'y' {
 // Label parser
 // ─────────────────────────────────────────────────────────────────
 type LabelToken = { type: 'plain' | 'mention' | 'date'; text: string };
+const DATE_TOKEN_PREFIX_RE = /^#\d{4}[/-]\d{2}[/-]\d{2}(?:\s+(?:[01]\d|2[0-3]):[0-5]\d)?/;
 function parseLabel(text: string, members: WorkspaceMemberMention[]): LabelToken[] {
   const out: LabelToken[] = [];
   const re = /(@[^@#\s]+(?:\s|$)|#[^@#]+|[^@#]+)/g;
@@ -307,7 +308,14 @@ function parseLabel(text: string, members: WorkspaceMemberMention[]): LabelToken
         out.push({ type: 'plain', text: v });
       }
     } else if (v.startsWith('#')) {
-      out.push({ type: 'date', text: v.trimEnd() });
+      const datePrefix = v.match(DATE_TOKEN_PREFIX_RE)?.[0] ?? '';
+      if (datePrefix) {
+        out.push({ type: 'date', text: datePrefix.trimEnd() });
+        const rest = v.slice(datePrefix.length);
+        if (rest) out.push({ type: 'plain', text: rest });
+      } else {
+        out.push({ type: 'plain', text: v });
+      }
     } else {
       out.push({ type: 'plain', text: v });
     }
@@ -700,6 +708,10 @@ function defaultDatetime() {
 }
 
 function formatDatetimeForToken(value: string) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [y, m, d] = value.split('-');
+    return `${y}/${m}/${d}`;
+  }
   const dt = new Date(value);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${dt.getFullYear()}/${pad(dt.getMonth() + 1)}/${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
@@ -2423,9 +2435,38 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
         armPendingSelectionGuard(pendingSelectionFromClickRef, pendingSelectionClearTimerRef, nextSel);
         setSelectedId(nextId);
         setSelectedIds(nextSel);
+        requestAnimationFrame(() => {
+          if (dir === 'Text') return;
+          const rfHost = containerRef.current?.querySelector<HTMLElement>('.react-flow');
+          if (!rfHost) return;
+          const vw = rfHost.clientWidth;
+          const vh = rfHost.clientHeight;
+          if (vw <= 0 || vh <= 0) return;
+          const node = rfNodesRef.current.find((n) => n.id === nextId);
+          if (!node) return;
+          const nodeW = node.width ?? (node as any).measured?.width ?? TASK_W;
+          const nodeH = node.height ?? (node as any).measured?.height ?? TASK_H;
+          const vx = node.position.x;
+          const vy = node.position.y;
+          const margin = 48;
+          const { x: vpX, y: vpY, zoom } = reactFlowInstance.getViewport();
+          const left = vx * zoom + vpX;
+          const top = vy * zoom + vpY;
+          const right = (vx + nodeW) * zoom + vpX;
+          const bottom = (vy + nodeH) * zoom + vpY;
+          let nextX = vpX;
+          let nextY = vpY;
+          if (left < margin) nextX += margin - left;
+          else if (right > vw - margin) nextX -= right - (vw - margin);
+          if (top < margin) nextY += margin - top;
+          else if (bottom > vh - margin) nextY -= bottom - (vh - margin);
+          if (nextX !== vpX || nextY !== vpY) {
+            reactFlowInstance.setViewport({ x: nextX, y: nextY, zoom }, { duration: 180 });
+          }
+        });
       }
     }
-  }, [selectedId, editingId, dir, clipboard, selectedIds, doAddSibling, doAddChild, doDelete]);
+  }, [selectedId, editingId, dir, clipboard, selectedIds, doAddSibling, doAddChild, doDelete, reactFlowInstance]);
 
   useEffect(() => {
     // 用捕获阶段确保在 React Flow 内部处理器之前拦截键盘事件
