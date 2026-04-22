@@ -5,6 +5,201 @@
 
 ---
 
+### 2026-04-22（# 选择器延迟接管焦点与前导空格优化）
+
+**用户原意 / 摘录**  
+- 在文本中输入 `#` 激活时间选择器并 Enter 确认后，应与 `@` 一样在必要时自动补前导空格（若前方已有空格则不补）。  
+- 当前 `#` 确认会导致画布滚动到其他位置。  
+- `#` 触发后不应立即把键盘焦点抢到年份输入框（用户可能继续输入 `#` 相关文本）；只有按上下左右方向键和 Enter 时才让按键作用于时间选择器。
+
+**Assistant（实现前）**  
+- 计划在 Text 模式把 date picker 改为“延迟接管焦点”：触发后先保持 textarea 焦点，检测到方向键/Enter 再转交给日期输入。  
+- 同步补齐 `#` 确认时的前导空格规则，并在恢复 textarea 焦点时锁住 scroll 位置，避免画布被 focus 带着跳动。
+
+**Assistant（实现后）**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`：  
+  - `DatePicker` 新增 `autoFocusInput`，支持关闭“弹出即抢焦点”。  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：  
+  - 新增 `withLeadingSpaceForTokenPrefix`，`#` 时间确认（Map/Text）在必要时自动补前导空格，若前方已有空白不重复补。  
+  - Text mode：新增 `textDatePickerFocused` 状态；`#` 触发后 picker 打开但不自动聚焦输入框。  
+  - Text mode：在 picker 打开且未接管焦点时，`ArrowUp/ArrowDown/ArrowLeft/ArrowRight/Enter` 会先把焦点转交给日期输入，再由 picker 处理。  
+  - Text mode：时间确认/取消后恢复 textarea 焦点时使用 `preventScroll`（并兜底恢复 `textScrollRef` 的 `scrollTop/scrollLeft`），避免确认后画布跳滚。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-22（选择器交互优化：# 继续输入自动关闭；@ 无匹配自动关闭）
+
+**用户原意 / 摘录**  
+- 当前功能已正常，继续优化：  
+  1) 输入 `#` 激活时间选择器后，若继续输入内容应自动关闭；只有上下键和 Enter 作用于时间选择器。  
+  2) 输入 `@` 激活人员选择器后，继续输入应缩小范围（模糊查找）；无可选范围时自动关闭；上下键和 Enter 直接作用于人员选择器。
+
+**Assistant（实现前）**  
+- 在 Map/Text 两套输入链统一加“选择器会话规则”：  
+  - date picker 打开时，普通输入触发自动关闭；  
+  - mention 输入持续模糊匹配，0 命中时自动关闭。
+
+**Assistant（实现后）**  
+- `MindMapEditorPage.tsx`：  
+  - **Map mode**：`datePick` 打开后，普通字符输入会自动关闭日期选择器；仅 `ArrowUp/ArrowDown/Enter/Escape` 保留给 picker。  
+  - **Text mode**：同样实现 date picker 的自动关闭规则；`Escape` 关闭时同步清理 `textDateAnchorStart`。  
+  - **Text mode mention**：补充与 Map 一致的模糊匹配判定，查询非空且 0 命中时自动 `setTextMention(null)` 关闭人员选择器。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-22（Text 行尾空格根因修复：解析阶段不再 trim）
+
+**用户原意 / 摘录**  
+- 进一步测试确认：前述问题很可能都由“行尾不能输入空格”引起；行内操作基本正常。当前行尾仍不能输入空格。
+
+**Assistant（实现前）**  
+- 复盘锁定根因不在键盘事件，而在 Text 同步链：`handleTextChange -> textToTree -> treeToText`。  
+- `textToTree` 使用 `trim()` 会在每次同步时抹掉行尾空格，表现为“行尾永远输入不进去”。
+
+**Assistant（实现后）**  
+- `apps/web/src/lib/mind-map-document.ts`：  
+  - `textToTree` 根行解析由 `trim()` 改为保留原文（仅取行内容）。  
+  - 子行解析由 `line.trim()` 改为 `line.replace(/^[ \t]*/, '')`：仅去掉行首缩进，不再删除行尾空格。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/lib/mind-map-document.ts`
+
+---
+
+### 2026-04-22（Mind map Text：space/换行与日期替换回归二次修复）
+
+**用户原意 / 摘录**  
+- 上轮问题仍在：  
+  1) 行尾仍不能输入空格（仅行首连续空格区应被 4-space depth 规则接管，中间/末尾应自由输入）；  
+  2) 行尾 `@` 选人后仍出现换行；  
+  3) `#` 选时间后仍有删除动作、把后一行拉到当前行，且焦点跳到最后一行末尾。
+
+**Assistant（实现前）**  
+- 复盘为三点未完全收口：  
+  1) mention/date 打开态仍把 Space 当确认键拦截，挤占正常空格输入；  
+  2) `#` 确认替换仍用 `^\s+`，会吞掉换行；  
+  3) 时间确认后未显式恢复到插入点光标，导致焦点落到末尾。
+
+**Assistant（实现后）**  
+- `MindMapEditorPage.tsx`：  
+  - Map/Text mention 与 date 打开态确认键收敛为 **Enter only**（不再拦截 Space），恢复文本中间/末尾自由空格输入。  
+  - Map/Text `#` 替换后缀清理从 `replace(/^\s+/, '')` 改为 `replace(/^[ \t]+/, '')`，仅去空格/Tab，不再吞掉换行，避免把下一行并入当前行。  
+  - Map/Text 时间确认后都显式设置 caret 到 `#时间` 之后，避免焦点跳到文末。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-22（Mind map Text：锚点替换与词内触发边界修复）
+
+**用户原意 / 摘录**  
+- 新问题：  
+  1) 文本末尾输入不了空格；  
+  2) 行尾 `@` 激活人员选择器后 Enter/Space 仍有换行；  
+  3) 时间选择器 Enter 确认后会混入人员并把焦点跳到最后一行末尾；  
+  4) 时间选择器里用上下键改时间再 Enter 会出现意外效果（大段文本删除、插入内容混杂）。
+
+**Assistant（实现前）**  
+- 判定为三类根因叠加：  
+  1) `@/#` 锚点检测未限制在“当前词内”，会跨空白回溯到历史 token；  
+  2) 日期确认仍按“重新扫描全文找 `#` + 贪婪替换”执行，容易误替换大段文本；  
+  3) 空格缩进快捷逻辑对“行尾追加空格”场景拦截过宽。
+
+**Assistant（实现后）**  
+- `MindMapEditorPage.tsx`：  
+  - `findMentionAnchor` / `findDateAnchor` 增加空白边界：回溯遇到任意空白即停止，避免跨词命中历史 `@/#`。  
+  - **Map mode**：新增 `dateAnchorStart`，`#` 触发时记录锚点；日期确认只在该锚点处替换，不再全局扫描与贪婪删改。  
+  - **Text mode**：新增 `textDateAnchorStart`；日期确认同样改为“锚点定点替换”，取消 `replace(/^[^@#]*/)` 这类大范围吞噬。  
+  - Space 缩进快捷仅在 `start < value.length` 时生效，允许行尾正常输入单个空格。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-22（Mind map：选择器焦点与 Enter 接管修复）
+
+**用户原意 / 摘录**  
+- 问题：  
+  1) Map mode 时间选择器触发后闪退，无法选时间；  
+  2) Text mode 输入空格后经常失焦；  
+  3) 选择器出现后 Enter 确认会导致文本换行或内容丢失。  
+- 需求：选择器出现时 Enter 只负责确认选项，不影响输入文本。
+
+**Assistant（实现前）**  
+- 判断是“选择器开启态”未完全接管 Enter 与 blur：输入框在 picker 打开时仍可能继续处理 Enter（插入换行/提交），且 Map 节点 blur 定时提交会与日期输入焦点切换竞争。  
+- 计划在 Map/Text 两套输入链路统一做三点：  
+  1) picker 开启时拦截 Enter/Space；  
+  2) mention 打开时即使无匹配也拦截确认键，避免落到文本编辑默认行为；  
+  3) DatePicker 聚焦时清理 Map 的 blur 提交定时器，避免闪退。
+
+**Assistant（实现后）**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`：`DatePicker` 新增 `onInputFocus` 回调。  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：  
+  - **Map mode**：  
+    - 节点输入 `onBlur` 的延迟提交在 `mention/datePick` 打开时不再执行；  
+    - mention 打开时 `Enter/Space` 一律 `preventDefault`（有匹配才插入，无匹配仅拦截）；  
+    - date 打开时 `Enter/Space` 一律拦截，避免文本换行；  
+    - `DatePicker` 传入 `onInputFocus={clearBlurTimer}`，解决日期选择器闪退。  
+  - **Text mode**：  
+    - mention 打开时 `Enter/Space` 一律拦截；  
+    - date 打开时 `Enter/Space` 一律拦截；  
+    - 避免选择器开启态把确认键落到 textarea 换行逻辑。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-22（Mind map：@/# 触发规则与选择器组件统一）
+
+**用户原意 / 摘录**  
+- 继续优化细节：  
+  1) Text 模式除输入 `#` 外不应触发时间选择器（当前增减空格会触发）；  
+  2) `@` 选择人员后应自动在 `@` 前补空格（与 `#` 选择时间一致的分词效果）；  
+  3) 抽取组件并统一人员/时间选择器样式，Map 与 Text 共用；选择器应在输入焦点就地出现（Text 现在定位偏离焦点）。
+
+**Assistant（实现前）**  
+- 计划把选择器抽成共享组件（Mention + Date），并统一接入 Map 节点编辑与 Text 模式 textarea。  
+- 触发规则改为“输入字符触发”而非“扫描全文触发”：`#` 仅在本次输入为 `#` 时打开日期选择器；`@` 支持打开/继续过滤。  
+- 定位从“输入框整体底部”改为“光标位置”计算，确保弹层就地出现。
+
+**Assistant（实现后）**  
+- 新增共享组件：`apps/web/src/components/mind-map/TokenPickers.tsx`（`MentionPicker` / `DatePicker`）。  
+- `MindMapEditorPage.tsx`：  
+  - 新增 `getCaretPortalStyle`（基于 textarea mirror 计算光标视口坐标）与 `formatDatetimeForToken`。  
+  - **Map mode**：  
+    - `handleChange` 中改为仅在本次输入 `#` 时触发日期选择器；  
+    - 人员选择 `insertMember` 改为必要时自动在 `@` 前补空格；  
+    - Mention/Date portal 改为共享组件。  
+  - **Text mode**：  
+    - 增加 `textMention` / `textMentionIdx` / `textPortalStyle` / `textMentionListRef` 状态与过滤逻辑；  
+    - `onChange` 改为字符触发：仅 `#` 打开日期，`@` 打开/续筛成员；  
+    - `onKeyDown` 增加 mention 导航与确认（↑/↓/Enter/Space/Esc）；  
+    - Mention/Date picker 使用同一共享组件并通过 `getCaretPortalStyle` 在光标就地定位。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增告警。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
 ### 2026-04-22（Mind map Text：清理冗余滚动样式，保持现有效果）
 
 **用户原意 / 摘录**  

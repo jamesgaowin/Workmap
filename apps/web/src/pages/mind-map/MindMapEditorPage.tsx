@@ -673,6 +673,7 @@ const CB = {
 // ─────────────────────────────────────────────────────────────────
 function findMentionAnchor(text: string, cursor: number) {
   for (let i = cursor - 1; i >= 0; i--) {
+    if (/\s/.test(text[i] ?? '')) return null;
     if (text[i] === '@' || text[i] === '＠') {
       return { start: i, query: text.slice(i + 1, cursor) };
     }
@@ -682,6 +683,7 @@ function findMentionAnchor(text: string, cursor: number) {
 }
 function findDateAnchor(text: string, cursor: number) {
   for (let i = cursor - 1; i >= 0; i--) {
+    if (/\s/.test(text[i] ?? '')) return null;
     if (text[i] === '#' || text[i] === '＃') {
       return { start: i };
     }
@@ -701,6 +703,11 @@ function formatDatetimeForToken(value: string) {
   const dt = new Date(value);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${dt.getFullYear()}/${pad(dt.getMonth() + 1)}/${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+}
+
+function withLeadingSpaceForTokenPrefix(before: string): string {
+  if (!before) return before;
+  return /\s$/.test(before) ? before : `${before} `;
 }
 
 function getCaretPortalStyle(el: HTMLTextAreaElement): React.CSSProperties {
@@ -757,6 +764,7 @@ function MindNode({ id, data, selected }: NodeProps) {
   const [draft,       setDraft]       = useState(d.label);
   const [mention,     setMention]     = useState<{ start: number; query: string } | null>(null);
   const [datePick,    setDatePick]    = useState<boolean>(false);
+  const [dateAnchorStart, setDateAnchorStart] = useState<number | null>(null);
   const [mentionIdx,  setMentionIdx]  = useState(0);
   // Portal dropdown position (fixed, screen coords)
   const [portalStyle, setPortalStyle] = useState<React.CSSProperties>({});
@@ -784,11 +792,11 @@ function MindNode({ id, data, selected }: NodeProps) {
     if (blurTimer.current) { clearTimeout(blurTimer.current); blurTimer.current = null; }
   };
 
-  // Update portal position from input rect
+  // Update portal position from caret
   const updatePortalPos = useCallback(() => {
-    const rect = inputRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    setPortalStyle({ position: 'fixed', top: rect.bottom + 4, left: rect.left, zIndex: 99999 });
+    const el = inputRef.current;
+    if (!el) return;
+    setPortalStyle(getCaretPortalStyle(el));
   }, []);
 
   // Auto-focus on editing start
@@ -823,7 +831,16 @@ function MindNode({ id, data, selected }: NodeProps) {
     // to avoid accidentally closing the dropdown mid-composition
     if ((e.nativeEvent as InputEvent).isComposing) return;
 
-    let ma = findMentionAnchor(val, cursor);
+    const nativeEvt = e.nativeEvent as InputEvent;
+    const inputChar = nativeEvt.data ?? '';
+    const mentionTyped = nativeEvt.inputType === 'insertText' && (inputChar === '@' || inputChar === '＠');
+    const hashTyped = nativeEvt.inputType === 'insertText' && (inputChar === '#' || inputChar === '＃');
+    const plainTypingWhileDateOpen =
+      datePick
+      && nativeEvt.inputType?.startsWith('insert')
+      && !hashTyped;
+
+    let ma = mention || mentionTyped ? findMentionAnchor(val, cursor) : null;
     // @ 后继续输入若无任何成员匹配，则 @ 及后续文字当作普通文本，不识别为提及
     if (ma && ma.query.trim() !== '') {
       const q = ma.query.toLowerCase();
@@ -837,9 +854,10 @@ function MindNode({ id, data, selected }: NodeProps) {
       });
       if (!hasMatch) ma = null;
     }
-    const da = !ma ? findDateAnchor(val, cursor) : null;
+    const da = !ma && hashTyped ? findDateAnchor(val, cursor) : null;
     setMention(ma);
-    setDatePick(!!da);
+    setDatePick(plainTypingWhileDateOpen ? false : !!da);
+    setDateAnchorStart(da ? da.start : null);
     if (ma || da) updatePortalPos();
   };
 
@@ -855,7 +873,8 @@ function MindNode({ id, data, selected }: NodeProps) {
     if (!mention) return;
     clearBlurTimer();
     const name   = m.name || m.email.split('@')[0];
-    const before = draft.slice(0, mention.start);
+    const rawBefore = draft.slice(0, mention.start);
+    const before = rawBefore && !/\s$/.test(rawBefore) ? `${rawBefore} ` : rawBefore;
     const after  = draft.slice(mention.start + 1 + mention.query.length);
     setDraft(`${before}@${name} ${after}`);
     setMention(null);
@@ -864,24 +883,19 @@ function MindNode({ id, data, selected }: NodeProps) {
 
   const insertDate = (fmt: string) => {
     clearBlurTimer();
-    const anchor = findDateAnchor(draft, draft.length);
-    const start  = anchor ? anchor.start : draft.lastIndexOf('#');
+    const start = dateAnchorStart ?? draft.lastIndexOf('#');
     if (start < 0) return;
-    const before = draft.slice(0, start);
-    const rest   = draft.slice(start + 1).replace(/^[^@#]*/, '');
-    setDraft(`${before}#${fmt} ${rest}`.trimEnd());
+    const beforeRaw = draft.slice(0, start);
+    const before = withLeadingSpaceForTokenPrefix(beforeRaw);
+    const after = draft.slice(start + 1).replace(/^[ \t]+/, '');
+    setDraft(`${before}#${fmt} ${after}`);
     setDatePick(false);
-    requestAnimationFrame(() => inputRef.current?.focus());
-  };
-
-  // Read current value from the uncontrolled date input and commit it.
-  // Safe to call even after the input is unmounted (ref will be null → no-op).
-  const doCommitDate = () => {
-    const val = dateInputRef.current?.value;
-    if (!val) { setDatePick(false); return; }
-    const dt  = new Date(val);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    insertDate(`${dt.getFullYear()}/${pad(dt.getMonth()+1)}/${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`);
+    setDateAnchorStart(null);
+    const nextCaret = (before + `#${fmt} `).length;
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.setSelectionRange(nextCaret, nextCaret);
+    });
   };
 
   // Reset selection when mention query changes
@@ -935,6 +949,7 @@ function MindNode({ id, data, selected }: NodeProps) {
             onChange={handleChange}
             onBlur={() => {
               blurTimer.current = setTimeout(() => {
+                if (mention !== null || datePick) return;
                 setMention(null);
                 setDatePick(false);
                 commit();
@@ -957,9 +972,11 @@ function MindNode({ id, data, selected }: NodeProps) {
                   setMentionIdx(i => Math.max(i - 1, 0));
                   return;
                 }
-                if ((e.key === 'Enter' || e.key === ' ') && filteredMembers.length > 0) {
+                if (e.key === 'Enter') {
                   e.preventDefault();
-                  insertMember(filteredMembers[Math.min(mentionIdx, filteredMembers.length - 1)]);
+                  if (filteredMembers.length > 0) {
+                    insertMember(filteredMembers[Math.min(mentionIdx, filteredMembers.length - 1)]);
+                  }
                   return;
                 }
                 if (e.key === 'Escape') {
@@ -968,6 +985,21 @@ function MindNode({ id, data, selected }: NodeProps) {
                   setMention(null);
                   return;
                 }
+              }
+
+              if (datePick && e.key === 'Enter') {
+                e.preventDefault();
+                return;
+              }
+              if (
+                datePick
+                && e.key !== 'ArrowDown'
+                && e.key !== 'ArrowUp'
+                && e.key !== 'Enter'
+                && e.key !== 'Escape'
+              ) {
+                setDatePick(false);
+                setDateAnchorStart(null);
               }
 
               if (e.key === 'Escape') {
@@ -987,57 +1019,38 @@ function MindNode({ id, data, selected }: NodeProps) {
 
           {/* @mention portal dropdown */}
           {mention !== null && createPortal(
-            <div ref={mentionListRef} className="mm-dropdown mm-mention-list" style={portalStyle} tabIndex={-1}>
-              {filteredMembers.length === 0 ? (
-                <div className="mm-dropdown-empty">
-                  {CB.members.length === 0 ? '暂无空间成员' : '无匹配成员'}
-                </div>
-              ) : (
-                filteredMembers.map((m, i) => (
-                  <button key={m.id}
-                    className={`mm-dropdown-item${i === mentionIdx ? ' mm-dropdown-item--active' : ''}`}
-                    onMouseEnter={() => setMentionIdx(i)}
-                    onMouseDown={e => { e.preventDefault(); clearBlurTimer(); insertMember(m); }}>
-                    <span className="mm-avatar">{(m.name || m.email)[0].toUpperCase()}</span>
-                    <span>{m.name || m.email}</span>
-                  </button>
-                ))
-              )}
-            </div>,
+            <MentionPicker
+              members={filteredMembers}
+              activeIndex={mentionIdx}
+              style={portalStyle}
+              listRef={mentionListRef}
+              onHover={setMentionIdx}
+              onSelect={(m) => {
+                clearBlurTimer();
+                insertMember(m);
+              }}
+            />,
             document.body
           )}
 
           {/* # date picker portal */}
           {datePick && createPortal(
-            <div className="mm-dropdown mm-date-wrap" style={portalStyle} tabIndex={-1}
-              onMouseDown={e => { e.preventDefault(); clearBlurTimer(); }}>
-              <label className="mm-date-label">Due date (Enter to confirm)</label>
-              <input
-                ref={dateInputRef}
-                type="datetime-local"
-                className="mm-date-input"
-                defaultValue={defaultDatetime()}
-                autoFocus
-                onFocus={() => {
-                  clearBlurTimer();
-                }}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    clearBlurTimer();
-                    doCommitDate();
-                  } else if (e.key === 'Escape') {
-                    e.preventDefault();
-                    clearBlurTimer();
-                    setDatePick(false);
-                    requestAnimationFrame(() => inputRef.current?.focus());
-                  }
-                }}
-                onBlur={() => {
-                  blurTimer.current = setTimeout(doCommitDate, 180);
-                }}
-              />
-            </div>,
+            <DatePicker
+              style={portalStyle}
+              inputRef={dateInputRef}
+              defaultValue={defaultDatetime()}
+              onInputFocus={clearBlurTimer}
+              onConfirm={(value) => {
+                clearBlurTimer();
+                insertDate(formatDatetimeForToken(value));
+              }}
+              onCancel={() => {
+                clearBlurTimer();
+                setDatePick(false);
+                setDateAnchorStart(null);
+                requestAnimationFrame(() => inputRef.current?.focus());
+              }}
+            />,
             document.body
           )}
         </div>
@@ -1292,8 +1305,14 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
   // Text 模式文本编辑器
   const [textContent,  setTextContent]  = useState<string>('');
   const textEditorRef  = useRef<HTMLTextAreaElement>(null);
+  const [textMention, setTextMention] = useState<{ start: number; query: string } | null>(null);
+  const [textMentionIdx, setTextMentionIdx] = useState(0);
   const [textDatePick, setTextDatePick] = useState<boolean>(false);
+  const [textDateAnchorStart, setTextDateAnchorStart] = useState<number | null>(null);
+  const [textDatePickerFocused, setTextDatePickerFocused] = useState(false);
   const textDateInputRef = useRef<HTMLInputElement>(null);
+  const textMentionListRef = useRef<HTMLDivElement>(null);
+  const [textPortalStyle, setTextPortalStyle] = useState<React.CSSProperties>({});
   const textDecorationRef = useRef<HTMLDivElement>(null);
   const textEditorContainerRef = useRef<HTMLDivElement>(null);
   /** Text 模式：唯一滚动视口（与 textarea 内滚二选一；现为外层滚 + textarea overflow:hidden） */
@@ -1388,6 +1407,29 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
     host.scrollTop = 0;
     host.scrollLeft = 0;
   }, [id, dir]);
+
+  useEffect(() => { setTextMentionIdx(0); }, [textMention?.query]);
+
+  useEffect(() => {
+    const list = textMentionListRef.current;
+    if (!list) return;
+    const active = list.querySelector<HTMLElement>('.mm-dropdown-item--active');
+    active?.scrollIntoView({ block: 'nearest' });
+  }, [textMentionIdx]);
+
+  const textFilteredMembers = useMemo(() => {
+    if (!textMention) return [];
+    if (!textMention.query.trim()) return CB.members;
+    const q = textMention.query.toLowerCase();
+    return CB.members.filter(m => {
+      const text = (m.name || m.email).toLowerCase();
+      let qi = 0;
+      for (let i = 0; i < text.length && qi < q.length; i++) {
+        if (text[i] === q[qi]) qi++;
+      }
+      return qi === q.length;
+    });
+  }, [textMention]);
 
   // Text 模式：装饰 SVG 与 textarea scrollWidth/scrollHeight 同坐标系；圆点按 padding + 行距 + depth×stepPx；随滚动平移
   const textDecorationSvg = useMemo(() => {
@@ -2591,8 +2633,35 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
               const cursor = e.target.selectionStart ?? val.length;
               handleTextChange(val);
               if ((e.nativeEvent as InputEvent).isComposing) return;
-              const da = findDateAnchor(val, cursor);
-              setTextDatePick(!!da);
+              const nativeEvt = e.nativeEvent as InputEvent;
+              const inputChar = nativeEvt.data ?? '';
+              const mentionTyped = nativeEvt.inputType === 'insertText' && (inputChar === '@' || inputChar === '＠');
+              const hashTyped = nativeEvt.inputType === 'insertText' && (inputChar === '#' || inputChar === '＃');
+              const plainTypingWhileDateOpen =
+                textDatePick
+                && nativeEvt.inputType?.startsWith('insert')
+                && !hashTyped;
+              let ma = (textMention || mentionTyped) ? findMentionAnchor(val, cursor) : null;
+              if (ma && ma.query.trim() !== '') {
+                const q = ma.query.toLowerCase();
+                const hasMatch = CB.members.some(m => {
+                  const text = (m.name || m.email).toLowerCase();
+                  let qi = 0;
+                  for (let i = 0; i < text.length && qi < q.length; i++) {
+                    if (text[i] === q[qi]) qi++;
+                  }
+                  return qi === q.length;
+                });
+                if (!hasMatch) ma = null;
+              }
+              const da = !ma && hashTyped ? findDateAnchor(val, cursor) : null;
+              setTextMention(ma);
+              setTextDatePick(plainTypingWhileDateOpen ? false : !!da);
+              setTextDateAnchorStart(da ? da.start : null);
+              if (plainTypingWhileDateOpen || da) setTextDatePickerFocused(false);
+              if ((ma || da) && textEditorRef.current) {
+                setTextPortalStyle(getCaretPortalStyle(textEditorRef.current));
+              }
             }}
             onKeyDown={(e) => {
               const textarea = e.currentTarget;
@@ -2601,15 +2670,63 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
               const value = textarea.value;
               if ((e.nativeEvent as KeyboardEvent).isComposing) return;
 
+              if (textMention !== null) {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setTextMentionIdx(i => Math.min(i + 1, textFilteredMembers.length - 1));
+                  return;
+                }
+                if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setTextMentionIdx(i => Math.max(i - 1, 0));
+                  return;
+                }
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  const m = textFilteredMembers[Math.min(textMentionIdx, textFilteredMembers.length - 1)];
+                  if (m && textMention && textFilteredMembers.length > 0) {
+                    const name = m.name || m.email.split('@')[0];
+                    const rawBefore = value.slice(0, textMention.start);
+                    const before = rawBefore && !/\s$/.test(rawBefore) ? `${rawBefore} ` : rawBefore;
+                    const after = value.slice(textMention.start + 1 + textMention.query.length);
+                    const next = `${before}@${name} ${after}`;
+                    const caret = (before + `@${name} `).length;
+                    handleTextChange(next);
+                    setTextMention(null);
+                    setTimeout(() => textarea.setSelectionRange(caret, caret), 0);
+                  }
+                  return;
+                }
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setTextMention(null);
+                  return;
+                }
+              }
+
               if (textDatePick) {
+                if (!textDatePickerFocused && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Enter')) {
+                  e.preventDefault();
+                  textDateInputRef.current?.focus();
+                  return;
+                }
                 if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                   e.preventDefault();
                   // 日期选择器不需要上下键导航，但需要阻止文本编辑器处理
                   return;
+                } else if (e.key === 'Enter') {
+                  e.preventDefault();
+                  return;
                 } else if (e.key === 'Escape') {
                   e.preventDefault();
                   setTextDatePick(false);
+                  setTextDateAnchorStart(null);
+                  setTextDatePickerFocused(false);
                   return;
+                } else {
+                  setTextDatePick(false);
+                  setTextDateAnchorStart(null);
+                  setTextDatePickerFocused(false);
                 }
               }
 
@@ -2631,7 +2748,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
                   return;
                 }
               }
-              if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && start === end) {
+              if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && start === end && start < value.length) {
                 const ins = insertIndentStepAt(value, start, ' ');
                 if (ins) {
                   e.preventDefault();
@@ -2728,39 +2845,86 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
             </div>
           </div>
           
+          {/* @ 人员选择 */}
+          {textMention !== null && createPortal(
+            <MentionPicker
+              members={textFilteredMembers}
+              activeIndex={textMentionIdx}
+              style={textPortalStyle}
+              listRef={textMentionListRef}
+              onHover={setTextMentionIdx}
+              onSelect={(m) => {
+                if (!textEditorRef.current || !textMention) return;
+                const ta = textEditorRef.current;
+                const name = m.name || m.email.split('@')[0];
+                const rawBefore = textContent.slice(0, textMention.start);
+                const before = rawBefore && !/\s$/.test(rawBefore) ? `${rawBefore} ` : rawBefore;
+                const after = textContent.slice(textMention.start + 1 + textMention.query.length);
+                const next = `${before}@${name} ${after}`;
+                const caret = (before + `@${name} `).length;
+                handleTextChange(next);
+                setTextMention(null);
+                requestAnimationFrame(() => {
+                  ta.focus();
+                  ta.setSelectionRange(caret, caret);
+                });
+              }}
+            />,
+            document.body
+          )}
+
           {/* # 日期选择 */}
-          {textDatePick && (
-            <div className="mm-dropdown" style={{ position: 'fixed', top: textEditorRef.current ? textEditorRef.current.getBoundingClientRect().top + 20 : 0, left: textEditorRef.current ? textEditorRef.current.getBoundingClientRect().left : 0, zIndex: 99999 }}>
-              <input
-                ref={textDateInputRef}
-                type="datetime-local"
-                className="mm-date-input"
-                onBlur={() => {
-                  const val = textDateInputRef.current?.value;
-                  if (val) {
-                    const dt = new Date(val);
-                    const pad = (n: number) => String(n).padStart(2, '0');
-                    const fmt = `${dt.getFullYear()}/${pad(dt.getMonth()+1)}/${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
-                    const anchor = findDateAnchor(textContent, textContent.length);
-                    const start = anchor ? anchor.start : textContent.lastIndexOf('#');
-                    if (start >= 0) {
-                      const before = textContent.slice(0, start);
-                      const rest = textContent.slice(start + 1).replace(/^[^@#]*/, '');
-                      const newText = `${before}#${fmt} ${rest}`.trimEnd();
-                      handleTextChange(newText);
-                    }
+          {textDatePick && createPortal(
+            <DatePicker
+              style={textPortalStyle}
+              inputRef={textDateInputRef}
+              defaultValue={defaultDatetime()}
+              onConfirm={(value) => {
+                const fmt = formatDatetimeForToken(value);
+                const start = textDateAnchorStart ?? textContent.lastIndexOf('#');
+                if (start >= 0) {
+                  const beforeRaw = textContent.slice(0, start);
+                  const before = withLeadingSpaceForTokenPrefix(beforeRaw);
+                  const after = textContent.slice(start + 1).replace(/^[ \t]+/, '');
+                  const next = `${before}#${fmt} ${after}`;
+                  const nextCaret = (before + `#${fmt} `).length;
+                  handleTextChange(next);
+                  setTimeout(() => textEditorRef.current?.setSelectionRange(nextCaret, nextCaret), 0);
+                }
+                setTextDatePick(false);
+                setTextDateAnchorStart(null);
+                setTextDatePickerFocused(false);
+                requestAnimationFrame(() => {
+                  const host = textScrollRef.current;
+                  const prevTop = host?.scrollTop ?? 0;
+                  const prevLeft = host?.scrollLeft ?? 0;
+                  try {
+                    textEditorRef.current?.focus({ preventScroll: true } as FocusOptions);
+                  } catch {
+                    textEditorRef.current?.focus();
                   }
-                  setTextDatePick(false);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    textDateInputRef.current?.blur();
+                  if (host) {
+                    host.scrollTop = prevTop;
+                    host.scrollLeft = prevLeft;
                   }
-                }}
-                autoFocus
-              />
-            </div>
+                });
+              }}
+              onCancel={() => {
+                setTextDatePick(false);
+                setTextDateAnchorStart(null);
+                setTextDatePickerFocused(false);
+                requestAnimationFrame(() => {
+                  try {
+                    textEditorRef.current?.focus({ preventScroll: true } as FocusOptions);
+                  } catch {
+                    textEditorRef.current?.focus();
+                  }
+                });
+              }}
+              onInputFocus={() => setTextDatePickerFocused(true)}
+              autoFocusInput={false}
+            />,
+            document.body
           )}
         </div>
         )}

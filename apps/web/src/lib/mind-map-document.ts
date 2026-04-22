@@ -161,7 +161,7 @@ export function treeToText(tree: MindTreeNode[]): string {
 export function textToTree(text: string, rootId: string = ROOT_ID): MindTreeNode[] {
   const lines = text.split(/\r?\n/);
   const nodes: MindTreeNode[] = [];
-  const rootLabel = lines.length > 0 && lines[0] ? lines[0].trim() : '';
+  const rootLabel = lines.length > 0 && lines[0] ? lines[0] : '';
   nodes.push({ id: rootId, label: rootLabel, parentId: null, collapsed: false });
   if (lines.length <= 1) return nodes;
 
@@ -171,7 +171,7 @@ export function textToTree(text: string, rootId: string = ROOT_ID): MindTreeNode
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i]!;
     const indent = outlineIndentLevel(line);
-    const label = line.trim();
+    const label = line.replace(/^[ \t]*/, '');
     if (!label && indent === 0) continue;
 
     while (stack.length > 1 && stack[stack.length - 1]!.indentLevel >= indent) {

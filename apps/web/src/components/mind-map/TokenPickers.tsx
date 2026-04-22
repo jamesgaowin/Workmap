@@ -1,21 +1,23 @@
-import type { CSSProperties, RefObject } from 'react';
+import type { CSSProperties } from 'react';
 import type { WorkspaceMemberMention } from '@/lib/workmap';
 
 interface MentionPickerProps {
   members: WorkspaceMemberMention[];
   activeIndex: number;
   style: CSSProperties;
-  listRef?: RefObject<HTMLDivElement | null>;
+  listRef?: { current: HTMLDivElement | null };
   onHover: (idx: number) => void;
   onSelect: (member: WorkspaceMemberMention) => void;
 }
 
 interface DatePickerProps {
   style: CSSProperties;
-  inputRef?: RefObject<HTMLInputElement | null>;
+  inputRef?: { current: HTMLInputElement | null };
   defaultValue: string;
   onConfirm: (value: string) => void;
   onCancel: () => void;
+  onInputFocus?: () => void;
+  autoFocusInput?: boolean;
 }
 
 export function MentionPicker({
@@ -56,6 +58,8 @@ export function DatePicker({
   defaultValue,
   onConfirm,
   onCancel,
+  onInputFocus,
+  autoFocusInput = true,
 }: DatePickerProps) {
   return (
     <div
@@ -70,7 +74,8 @@ export function DatePicker({
         type="datetime-local"
         className="mm-date-input"
         defaultValue={defaultValue}
-        autoFocus
+        autoFocus={autoFocusInput}
+        onFocus={() => onInputFocus?.()}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
