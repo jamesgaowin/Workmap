@@ -5,6 +5,170 @@
 
 ---
 
+### 2026-04-21（Mind map Text：内容超高但纵向仍不滚）
+
+**用户原意 / 摘录**  
+- 左侧栏已可上下滚；画布区纵向仍不滚；确认测试文本高度已超出画布。
+
+**Assistant（实现前）**  
+- 判断是“可滚高度边界 + wheel 条件判定”叠加：当内容高度与视口高度在浏览器取整后相等，`scrollHeight-clientHeight` 可能为 0；再叠加轮询条件会导致纵向不写入。拟：当内容超视口时 `sh/sw` 至少 `+1px` 保证溢出；wheel 直接写 `scrollTop += dy` / `scrollLeft += dx` 并阻断冒泡。
+
+**Assistant（实现后）**  
+- 已在 `MindMapEditorPage.tsx`：`syncTextDecoFromTextarea` 改为 `content>viewport` 时 `sw/sh` 强制 `+1px`；`applyTextScrollHostWheelNative` 移除 `canY/canX` 判定，改为直接写滚动位移。验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+---
+
+### 2026-04-21（Mind map Text：左栏可滚但画布纵向仍不滚）
+
+**用户原意 / 摘录**  
+- 左侧栏可上下滚，画布区纵向仍不行；文本高度确认已超出画布。
+
+**Assistant（实现前）**  
+- 决定切到最保守路径：由 **`textarea` 原生滚动**承接纵向/横向，彻底绕过外层容器 wheel 链；装饰层用 `textarea onScroll` 同步平移。
+
+**Assistant（实现后）**  
+- 已改：`MindMapEditorPage.tsx` 重新引入 `textDecoScroll`，移除外层原生 wheel 监听，改为 `textarea onScroll` 同步装饰层；`aimlink-web-mindmap-editor.scss` 调整为 `.mindmap-text-scroll { overflow:hidden }`、`.mindmap-text-editor--scroll-canvas { overflow:auto }`。验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+---
+
+### 2026-04-21（Mind map Text：纵向仍不滚 + 左侧栏也不能滚 + 画布纹丝不动）
+
+**用户原意 / 摘录**  
+- 上下仍滚不动；之前还有一点位移，现在**纹丝不动**；左侧栏区域也**滚不了**；左右仍正常。
+
+**Assistant（实现前）**  
+- 研判：上一轮 **`html/body overflow:hidden`** 会锁死**整站滚动**（含左侧栏）；同时 **`wheel` 里无条件 `preventDefault`** 会在 **`scrollHeight==clientHeight`**（实际无纵向溢出）时把浏览器默认滚动也掐死 → **完全不动**。拟移除 body 锁；`wheel` 仅在确有 **`scrollHeight>clientHeight` 或 `scrollWidth>clientWidth`** 且对应 delta 非 0 时才 `preventDefault+stopPropagation` 并手动写滚动位置。
+
+**Assistant（实现后）**  
+- 已改 `MindMapEditorPage.tsx`：删除页面级 overflow 锁；`applyTextScrollHostWheelNative` 增加 `maxY/maxX` 判定与 clamp。验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（Mind map Text：横向已好，纵向仍不滚）
+
+**用户原意 / 摘录**  
+- 横向滚动已理想；**上下仍滚动不了**。
+
+**Assistant（实现前）**  
+- 研判：React **`onWheelCapture`** 在部分浏览器为 **passive**，**`preventDefault` 对纵向滚轮无效**，导致 **`scrollTop` 写入被浏览器默认滚动链覆盖**。拟在 **`.mindmap-text-scroll` DOM** 上 **`addEventListener('wheel', …, { passive:false, capture:true })`** 接管，并移除 JSX 上的 **`onWheelCapture`** 避免双处理。
+
+**Assistant（实现后）**  
+- 已在 `MindMapEditorPage.tsx`：`applyTextScrollHostWheelNative` + `useLayoutEffect` 绑定原生 `wheel`（`passive:false`）；移除 `onWheelCapture={forwardTextCanvasWheel}`。验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（Mind map Text：横向已好，纵向仍不滚；左侧栏仍可滚整页）
+
+**用户原意 / 摘录**  
+- 画布内左右滚动已理想；但纵向仍不能滚，左侧栏区域仍会滚动整页（顶栏离屏）。
+
+**Assistant（实现前）**  
+- 继续收敛滚动链：在 Text 滚动容器使用 `onWheelCapture` 统一接管滚轮并写入内部 `scrollTop/Left`；同时锁定页面级滚动（`html/body overflow:hidden`），避免左栏/空白区把整个页面滚走。
+
+**Assistant（实现后）**  
+- 已在 `MindMapEditorPage.tsx` 完成：  
+  1) `forwardTextCanvasWheel` 泛化为 `HTMLElement`，挂到 `.mindmap-text-scroll` 的 `onWheelCapture`；  
+  2) 移除 `textarea` 上的 `onWheel`，统一由容器捕获处理；  
+  3) 新增页面级滚动锁（进入编辑页设置 `documentElement/body overflow=hidden`，离开恢复）。  
+- 验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（Mind map Text：左侧可滚整页、画布区仍不滚，装饰不跟随）
+
+**用户原意 / 摘录**  
+- 次顶行按钮回屏，但底部仍在屏外；左侧栏可滚动整个屏幕（顶栏滚出）；画布范围仍不能滚，文字只有弹性位移且装饰层不跟随。
+
+**Assistant（实现前）**  
+- 判断为两问题叠加：1）编辑页高度使用 `100vh` 计算导致容器比可用区高，触发整页滚动；2）Text 画布区滚轮未稳定转发到内部滚动容器。拟：`mindmap-editor-page` 高度改 `100%`；恢复外层 `.mindmap-text-scroll` 滚动并在 `textarea onWheel` 强制转发到 `scrollHost`（含 `deltaMode`），阻断冒泡。
+
+**Assistant（实现后）**  
+- 已改：  
+  1) `aimlink-web-mindmap-editor.scss`：`.mindmap-editor-page { height:100% }`；`.mindmap-text-scroll { overflow:auto }`；`textarea` 回 `overflow:hidden`；  
+  2) `MindMapEditorPage.tsx`：恢复 `forwardTextCanvasWheel`，`textarea onWheel` 人工滚动 `textScrollRef` 并 `preventDefault + stopPropagation`；移除上一轮 `textDecoScroll` 平移逻辑，装饰层回同容器物理滚动。  
+- 验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-21（Mind map Text：触控板仍不能滚，且键盘浏览触发整页位移）
+
+**用户原意 / 摘录**  
+- 仍然无法用鼠标/触控板滚动；键盘焦点移动会把左侧栏和顶栏带出屏幕（整页位移），右侧时才看到操作按钮。
+
+**Assistant（实现前）**  
+- 判断为页面被内容撑宽/撑高导致的“页面级滚动”与 Text 区滚动链冲突。采取兜底：让 `textarea` 恢复自身滚动并同步装饰层滚动偏移，同时在 MindMap 根容器到主区链路增加 `width/min-width/overflow` 约束，禁止页面级横向溢出。
+
+**Assistant（实现后）**  
+- 已改：  
+  1) `MindMapEditorPage.tsx` 恢复 `textDecoScroll`，`textarea onScroll` 驱动装饰层 `transform`；切换文档时重置 `textarea` 滚动。  
+  2) `aimlink-web-mindmap-editor.scss`：`textarea` 恢复 `overflow:auto`，外层 `.mindmap-text-scroll` 为 `overflow:hidden`；并给 `.aimlink-mindmap-port`、`.mindmap-editor-page`、`.mindmap-main` 补 `width:100%/min-width:0/overflow:hidden`（含主区裁剪）。  
+- 验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-21（Mind map Text：鼠标/触控板仍不能滚，页面整体被带着滚）
+
+**用户原意 / 摘录**  
+- 鼠标/触控板仍不能滚；键盘焦点可到右下，但表现为**左侧栏、顶部栏移出屏幕**（即整页在滚），不是画布区滚动。
+
+**Assistant（实现前）**  
+- 判定当前问题是 Text 内容在 flex 布局下把页面撑出，滚动落到页面级；需恢复“外层滚动容器”并补齐 flex 子项的 `min-width:0` 约束，避免横向内容撑开整页。
+
+**Assistant（实现后）**  
+- 已恢复 Text 为外层滚动：`.mindmap-text-scroll { overflow:auto }`、`textarea` 回 `overflow:hidden`；移除 `textarea` 自身滚动同步逻辑。  
+- 已在 `.mindmap-main`、`.mindmap-text-editor-container`、`.mindmap-text-scroll` 增加 `min-width:0`，防止长行把整个页面撑宽导致“全页滚动”。  
+- 验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-21（Mind map Text：奇怪内容已消失，但按钮未恢复且仍不能滚）
+
+**用户原意 / 摘录**  
+- 当前“奇怪内容”已消失，但**按钮没有恢复**，且 **Text 模式仍不能滚**。
+
+**Assistant（实现前）**  
+- 采用“可用优先”回退到更稳路径：Text 模式改为 **`textarea` 自身滚动**（不依赖外层滚动容器），并让装饰层按 **`textarea.scrollTop/scrollLeft`** 同步平移；同时为 ReactFlow 加 `key`（按 `id + dir`）在 Text↔Map 切换时重建实例，恢复可能丢失的按钮/控件层。
+
+**Assistant（实现后）**  
+- 已改：  
+  1) `MindMapEditorPage.tsx` 新增 `textDecoScroll`，`textarea onScroll` 同步装饰层 `transform`;  
+  2) 切换文档时重置 `textarea` 滚动；  
+  3) `ReactFlow` 增加 `key={rf-${id}-${dir}}` 强制切换重建；  
+  4) `aimlink-web-mindmap-editor.scss`：`.mindmap-text-scroll` 改 `overflow:hidden`，`.mindmap-text-editor--scroll-canvas` 改 `overflow:auto`。  
+- 验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
 ### 2026-04-21（Mind map Text：仍不能滚 + 出现异常内容/按钮消失）
 
 **用户原意 / 摘录**  

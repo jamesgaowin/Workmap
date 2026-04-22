@@ -1300,11 +1300,37 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
       wrap.clientWidth ?? 0,
     );
     const vh = Math.max(32, scrollHost?.clientHeight ?? 0, wrap.clientHeight ?? 0);
-    const sw = Math.ceil(Math.max(vw, contentBoxW));
-    const sh = Math.ceil(Math.max(vh, geoMinH));
+    const swBase = Math.max(vw, contentBoxW);
+    const shBase = Math.max(vh, geoMinH);
+    // Ensure actual overflow when content exceeds viewport; avoid equal-size edge case on some browsers.
+    const sw = Math.ceil(contentBoxW > vw ? swBase + 1 : swBase);
+    const sh = Math.ceil(geoMinH > vh ? shBase + 1 : shBase);
     setDecoViewport({ sw, sh });
     wrap.style.setProperty('--mm-text-indent-step', `${stepPx}px`);
   }, [dir]);
+
+  const applyTextScrollHostWheelNative = useCallback((host: HTMLDivElement, e: WheelEvent) => {
+    let dy = e.deltaY;
+    let dx = e.deltaX;
+    if (e.shiftKey && dx === 0 && dy !== 0) {
+      dx = dy;
+      dy = 0;
+    }
+    const mode = e.deltaMode;
+    const ta = textEditorRef.current;
+    const lineStep = parseFloat(getComputedStyle(ta ?? host).fontSize) || 16;
+    if (mode === 1) {
+      dy *= lineStep;
+      dx *= lineStep;
+    } else if (mode === 2) {
+      dy *= host.clientHeight || 1;
+      dx *= host.clientWidth || 1;
+    }
+    if (dy !== 0) host.scrollTop += dy;
+    if (dx !== 0) host.scrollLeft += dx;
+    e.preventDefault();
+    e.stopPropagation();
+  }, []);
 
   useLayoutEffect(() => {
     if (dir !== 'Text' || loading) return;
@@ -1327,13 +1353,21 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
         raf3 = requestAnimationFrame(() => syncTextDecoFromTextarea());
       });
     });
+    const onWheelCapture = (e: WheelEvent) => {
+      if (!scrollHost) return;
+      applyTextScrollHostWheelNative(scrollHost, e);
+    };
+    if (scrollHost) {
+      scrollHost.addEventListener('wheel', onWheelCapture, { passive: false, capture: true });
+    }
     return () => {
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
       cancelAnimationFrame(raf3);
       ro.disconnect();
+      if (scrollHost) scrollHost.removeEventListener('wheel', onWheelCapture, true);
     };
-  }, [dir, id, textContent, loading, mindMap?.id, syncTextDecoFromTextarea]);
+  }, [dir, id, textContent, loading, mindMap?.id, syncTextDecoFromTextarea, applyTextScrollHostWheelNative]);
 
   useEffect(() => {
     if (dir !== 'Text') return;
