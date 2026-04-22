@@ -3,7 +3,7 @@
  * Persists `mind_map_document` on `workmap.mind_maps` (debounced).
  */
 import {
-  useCallback, useEffect, useMemo, useRef, useState,
+  useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import { createPortal, flushSync } from 'react-dom';
@@ -31,7 +31,11 @@ import {
 import {
   applyRowTitleToDocumentTitle,
   documentFromEditorTree,
+  outlineIndentLevel,
+  outlineLeadingWhitespace,
   parseMindMapDocument,
+  textToTree,
+  treeToText,
   type MindTreeNode,
 } from '@/lib/mind-map-document';
 import '@/styles/aimlink-web-mindmap-editor.scss';
@@ -86,98 +90,131 @@ function getDepth(tree: MindTreeNode[], id: string): number {
   return 1 + getDepth(tree, node.parentId);
 }
 
-// 将树结构转换为文本（Text 模式）
-// depth 0（根）不缩进，depth 1（清单）缩进 1 级，depth 2+（任务）缩进 2+ 级
-function treeToText(tree: MindTreeNode[]): string {
-  const root = tree.find(n => !n.parentId);
-  if (!root) return '';
-  
-  function buildText(id: string, indent: number): string[] {
-    const node = tree.find(n => n.id === id);
-    if (!node) return [];
-    
-    const lines: string[] = [];
-    const indentStr = '  '.repeat(indent); // 每级 2 个空格
-    lines.push(indentStr + node.label);
-    
-    const children = tree.filter(n => n.parentId === id);
-    for (const child of children) {
-      lines.push(...buildText(child.id, indent + 1));
-    }
-    
-    return lines;
-  }
-  
-  const children = tree.filter(n => n.parentId === root.id);
-  const lines: string[] = [];
-  // 始终包含根节点行，即使 label 为空（depth 0，不缩进）
-  lines.push(root.label || '');
-  // 清单节点（depth 1）应该缩进 1 级（2 个空格）
-  for (const child of children) {
-    lines.push(...buildText(child.id, 1));
-  }
-  
-  return lines.join('\n');
+const TEXT_TAB_UNIT = '    ';
+const LINE_INDENT_UNITS = 4;
+/** Horizontal gap (px) from root-line dot center toward first glyph column */
+const TEXT_DECO_ROOT_GAP = 10;
+/** Nudge root dot center right (px), closer to first glyph; capped by `rootCxFromText +` this value. */
+const TEXT_DECO_ROOT_NUDGE_RIGHT = 8;
+
+/**
+ * Text-mode tree dot center X.
+ * **depth ≥ 1**: `rootCx + depth * stepPx` so every step from root keeps **exactly `stepPx`** between
+ * consecutive levels (after root nudge). **depth ≤ 0**: left gutter `padL + ½·step` (unchanged).
+ */
+function textDecoDotCxFromRoot(rootCx: number, padL: number, stepPx: number, depth: number): number {
+  if (depth <= 0) return padL + 0.5 * stepPx;
+  return rootCx + depth * stepPx;
 }
 
-// 将文本解析为树结构（Text 模式）
-// 确保根节点始终存在且唯一（parentId 为 null）
-function textToTree(text: string, rootId: string): MindTreeNode[] {
-  const lines = text.split(/\r?\n/);
-  
-  const nodes: MindTreeNode[] = [];
-  // 始终创建根节点，即使文本为空
-  const rootLabel = lines.length > 0 && lines[0] ? lines[0].trim() : '';
-  nodes.push({ id: rootId, label: rootLabel, parentId: null, collapsed: false });
-  
-  // 如果没有其他行，直接返回只有根节点的树
-  if (lines.length <= 1) return nodes;
-  
-  // 解析缩进层级（每 2 个空格算一级）
-  const parseIndent = (line: string): number => {
-    let indent = 0;
-    for (let i = 0; i < line.length; i++) {
-      if (line[i] === ' ') indent++;
-      else if (line[i] === '\t') indent += 2;
-      else break;
-    }
-    return Math.floor(indent / 2);
-  };
-  
-  // stack 中存储的是 { id, indentLevel }
-  // indentLevel: 0 = 根节点（depth 0），1 = 清单（depth 1），2 = 任务（depth 2），...
-  const stack: Array<{ id: string; indentLevel: number }> = [{ id: rootId, indentLevel: -1 }]; // 根节点 indentLevel 设为 -1，确保所有子节点都能找到它
-  let nextId = 1000;
-  
-  // 从第二行开始解析（第一行是根节点）
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i];
-    const indent = parseIndent(line); // 缩进级别（0 = 无缩进，1 = 2个空格，2 = 4个空格...）
-    const label = line.trim();
-    
-    // 跳过完全空白的行（除非有缩进，表示是子节点）
-    if (!label && indent === 0) continue;
-    
-    // 找到合适的父节点：找到 stack 中 indentLevel < 当前 indent 的最后一个节点
-    while (stack.length > 1 && stack[stack.length - 1].indentLevel >= indent) {
-      stack.pop();
-    }
-    const parent = stack[stack.length - 1];
-    if (!parent) {
-      // 如果没有父节点，将其作为根节点的子节点
-      const id = `n${nextId++}`;
-      nodes.push({ id, label, parentId: rootId, collapsed: false });
-      stack.push({ id, indentLevel: indent });
-      continue;
-    }
-    
-    const id = `n${nextId++}`;
-    nodes.push({ id, label, parentId: parent.id, collapsed: false });
-    stack.push({ id, indentLevel: indent });
-  }
-  
-  return nodes;
+function lineMetaAtAbs(value: string, abs: number): { lineStart: number; col: number; line: string } {
+  const lineStart = value.lastIndexOf('\n', abs - 1) + 1;
+  const nl = value.indexOf('\n', lineStart);
+  const line = nl === -1 ? value.slice(lineStart) : value.slice(lineStart, nl);
+  return { lineStart, col: abs - lineStart, line };
 }
+
+function lineLeadingEndCol(line: string): number {
+  let j = 0;
+  for (; j < line.length; j++) {
+    const c = line[j];
+    if (c !== ' ' && c !== '\t') break;
+  }
+  return j;
+}
+
+function leadingCharUnit(c: string | undefined): number {
+  if (c === '\t') return LINE_INDENT_UNITS;
+  if (c === ' ') return 1;
+  return 0;
+}
+
+/** Backspace in line-leading: remove up to 4 units immediately before `abs`. */
+function backspaceLeadingChunk(value: string, abs: number): { next: string; cursor: number } | null {
+  const { lineStart, col, line } = lineMetaAtAbs(value, abs);
+  const leadEnd = lineLeadingEndCol(line);
+  if (col <= 0 || col > leadEnd) return null;
+  let from = col;
+  let need = LINE_INDENT_UNITS;
+  while (from > 0 && need > 0) {
+    const u = leadingCharUnit(line[from - 1]);
+    if (!u) break;
+    need -= u;
+    from--;
+  }
+  const cut = lineStart + from;
+  return { next: value.slice(0, cut) + value.slice(abs), cursor: cut };
+}
+
+/** Delete in line-leading: remove up to 4 units starting at `abs`. */
+function deleteForwardLeadingChunk(value: string, abs: number): { next: string; cursor: number } | null {
+  const { lineStart, col, line } = lineMetaAtAbs(value, abs);
+  const leadEnd = lineLeadingEndCol(line);
+  if (col < 0 || col >= leadEnd) return null;
+  let to = col;
+  let need = LINE_INDENT_UNITS;
+  while (to < leadEnd && need > 0) {
+    const u = leadingCharUnit(line[to]);
+    if (!u) break;
+    need -= u;
+    to++;
+  }
+  return { next: value.slice(0, abs) + value.slice(lineStart + to), cursor: abs };
+}
+
+/**
+ * Tab / Space in indent zone: insert exactly one 4-space step at caret (or Tab before content = prepend).
+ * Space on a line with no leading keeps default (single space for first character).
+ */
+function insertIndentStepAt(value: string, pos: number, key: 'Tab' | ' '): { next: string; cursor: number } | null {
+  const { lineStart, col, line } = lineMetaAtAbs(value, pos);
+  const leadEnd = lineLeadingEndCol(line);
+  if (key === ' ' && leadEnd === 0) return null;
+  if (col <= leadEnd) {
+    const abs = lineStart + col;
+    return {
+      next: value.slice(0, abs) + TEXT_TAB_UNIT + value.slice(abs),
+      cursor: abs + TEXT_TAB_UNIT.length,
+    };
+  }
+  if (key === 'Tab') {
+    const next = value.slice(0, lineStart) + TEXT_TAB_UNIT + line + value.slice(lineStart + line.length);
+    return { next, cursor: pos + TEXT_TAB_UNIT.length };
+  }
+  return null;
+}
+
+let _measureCanvas: HTMLCanvasElement | null = null;
+function measureTextWidthPx(text: string, fontCss: string): number {
+  if (!text) return 0;
+  if (typeof document === 'undefined') return text.length * 8;
+  if (!_measureCanvas) _measureCanvas = document.createElement('canvas');
+  const ctx = _measureCanvas.getContext('2d');
+  if (!ctx) return text.length * 8;
+  ctx.font = fontCss;
+  return ctx.measureText(text).width;
+}
+
+/** Textarea `tab-size: 4`：用四空格宽度近似 Tab 占位，供画布宽测量。 */
+function lineWidthForTextModeMeasure(line: string, fontCss: string): number {
+  return measureTextWidthPx(line.replace(/\t/g, TEXT_TAB_UNIT), fontCss);
+}
+
+function lineStartOffsets(value: string): number[] {
+  const lines = value.split('\n');
+  const offs: number[] = [];
+  let o = 0;
+  for (let i = 0; i < lines.length; i++) {
+    offs.push(o);
+    o += lines[i].length + 1;
+  }
+  return offs;
+}
+
+function lineIndexAt(value: string, pos: number): number {
+  return value.slice(0, pos).split('\n').length - 1;
+}
+
 let _seq = 100;
 const uid = () => `n${++_seq}`;
 
@@ -1212,78 +1249,180 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
   // Text 模式文本编辑器
   const [textContent,  setTextContent]  = useState<string>('');
   const textEditorRef  = useRef<HTMLTextAreaElement>(null);
-  const [textMention, setTextMention]  = useState<{ start: number; query: string } | null>(null);
   const [textDatePick, setTextDatePick] = useState<boolean>(false);
-  const [textMentionIdx, setTextMentionIdx] = useState(0);
-  const textMentionListRef = useRef<HTMLDivElement>(null);
   const textDateInputRef = useRef<HTMLInputElement>(null);
   const textDecorationRef = useRef<HTMLDivElement>(null);
-  const [decorationSize, setDecorationSize] = useState({ w: 400, h: 600 });
+  const textEditorContainerRef = useRef<HTMLDivElement>(null);
+  /** Text 模式：唯一滚动视口（与 textarea 内滚二选一；现为外层滚 + textarea overflow:hidden） */
+  const textScrollRef = useRef<HTMLDivElement>(null);
+  const [textPaintMetrics, setTextPaintMetrics] = useState({
+    fontCss: 'normal 400 16px ui-monospace, Menlo, Monaco, Consolas, monospace',
+    stepPx: 38.4,
+    rowPx: 28.8,
+  });
+  const [textDecoPad, setTextDecoPad] = useState({ top: 24, left: 44, right: 24, bottom: 24 });
+  /** 装饰 SVG 画布尺寸（与滚动偏移解耦：偏移用 CSS 变量同步，避免滚动时 setState 滞后） */
+  const [decoViewport, setDecoViewport] = useState({ sw: 800, sh: 600 });
 
-  // 测量文本装饰层内容区域，使 SVG 与 textarea 对齐
-  useEffect(() => {
-    if (dir !== 'Text' || !textDecorationRef.current) return;
-    const el = textDecorationRef.current;
-    const padding = 24;
-    const measure = () => {
-      const w = el.clientWidth - padding * 2;
-      const h = el.clientHeight - padding * 2;
-      if (w > 0 && h > 0) setDecorationSize({ w: Math.max(200, w), h: Math.max(200, h) });
+  const syncTextDecoFromTextarea = useCallback(() => {
+    if (dir !== 'Text') return;
+    const ta = textEditorRef.current;
+    const wrap = textEditorContainerRef.current;
+    const scrollHost = textScrollRef.current;
+    if (!ta || !wrap) return;
+    const cs = getComputedStyle(ta);
+    const fontCss = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const fs = parseFloat(cs.fontSize) || 16;
+    const lhRaw = cs.lineHeight;
+    let rowPx: number;
+    if (lhRaw.endsWith('px')) rowPx = parseFloat(lhRaw);
+    else rowPx = fs * (parseFloat(lhRaw) || 1.8);
+    rowPx = Math.max(12, rowPx);
+    const stepPx = Math.max(8, measureTextWidthPx(TEXT_TAB_UNIT, fontCss));
+    setTextPaintMetrics({ fontCss, stepPx, rowPx });
+    const padT = parseFloat(cs.paddingTop) || 0;
+    const padL = parseFloat(cs.paddingLeft) || 0;
+    const padR = parseFloat(cs.paddingRight) || 0;
+    const padB = parseFloat(cs.paddingBottom) || 0;
+    setTextDecoPad({ top: padT, left: padL, right: padR, bottom: padB });
+    const lines = (ta.value ?? '').split('\n');
+    const numLines = Math.max(1, lines.length);
+    const geoMinH = Math.ceil(padT + padB + numLines * rowPx + 2 * rowPx);
+    let maxLineTextW = 0;
+    for (const line of lines) {
+      maxLineTextW = Math.max(maxLineTextW, lineWidthForTextModeMeasure(line, fontCss));
+    }
+    const contentBoxW = padL + maxLineTextW + padR;
+    /** 视口尺寸取自滚动盒/容器，避免 textarea 与 inner 同环时 client 尺寸锁死 */
+    const vw = Math.max(
+      32,
+      scrollHost?.clientWidth ?? 0,
+      wrap.clientWidth ?? 0,
+    );
+    const vh = Math.max(32, scrollHost?.clientHeight ?? 0, wrap.clientHeight ?? 0);
+    const sw = Math.ceil(Math.max(vw, contentBoxW));
+    const sh = Math.ceil(Math.max(vh, geoMinH));
+    setDecoViewport({ sw, sh });
+    wrap.style.setProperty('--mm-text-indent-step', `${stepPx}px`);
+  }, [dir]);
+
+  useLayoutEffect(() => {
+    if (dir !== 'Text' || loading) return;
+    const ta = textEditorRef.current;
+    const scrollHost = textScrollRef.current;
+    const wrap = textEditorContainerRef.current;
+    if (!ta) return;
+    syncTextDecoFromTextarea();
+    const ro = new ResizeObserver(() => syncTextDecoFromTextarea());
+    ro.observe(ta);
+    if (scrollHost) ro.observe(scrollHost);
+    if (wrap) ro.observe(wrap);
+    let raf1 = 0;
+    let raf2 = 0;
+    let raf3 = 0;
+    raf1 = requestAnimationFrame(() => {
+      syncTextDecoFromTextarea();
+      raf2 = requestAnimationFrame(() => {
+        syncTextDecoFromTextarea();
+        raf3 = requestAnimationFrame(() => syncTextDecoFromTextarea());
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      cancelAnimationFrame(raf3);
+      ro.disconnect();
     };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [dir, textContent]);
+  }, [dir, id, textContent, loading, mindMap?.id, syncTextDecoFromTextarea]);
 
-  // Text 模式：预计算装饰数据，供单层 SVG 绘制（坐标与 textarea content 一致：0-based，与 padding 无关）
+  useEffect(() => {
+    if (dir !== 'Text') return;
+    const el = textScrollRef.current;
+    if (!el) return;
+    el.scrollTop = 0;
+    el.scrollLeft = 0;
+  }, [id, dir]);
+
+  // Text 模式：装饰 SVG 与 textarea scrollWidth/scrollHeight 同坐标系；圆点按 padding + 行距 + depth×stepPx；随滚动平移
   const textDecorationSvg = useMemo(() => {
-    if (dir !== 'Text') return { viewBox: '0 0 1 1', dots: [] as Array<{ cx: number; cy: number }>, paths: [] as Array<string> };
+    const empty = {
+      viewBox: '0 0 1 1',
+      width: 1,
+      height: 1,
+      padLForGuide: 0,
+      dots: [] as Array<{ cx: number; cy: number }>,
+      paths: [] as string[],
+      rootDot: null as { cx: number; cy: number } | null,
+    };
+    if (dir !== 'Text') return empty;
 
     const lines = textContent.split('\n');
-    const lineHeight = 1.8;
-    const fontSize = 14;
-    const indentWidth = 16;
+    const { fontCss, stepPx, rowPx } = textPaintMetrics;
+    const { top: padT, left: padL } = textDecoPad;
+    const { sw, sh } = decoViewport;
     const dotRadius = 4;
-    const rowHeight = fontSize * lineHeight;
+
+    const lineCy = (lineIdx: number) => padT + (lineIdx + 0.5) * rowPx;
+
+    const rootLine = lines[0] ?? '';
+    const rootLeadW = measureTextWidthPx(outlineLeadingWhitespace(rootLine), fontCss);
+    const rootContentX = padL + rootLeadW;
+    const firstIndentDotCx = padL + 0.5 * stepPx;
+    const rootCxGrid = firstIndentDotCx - stepPx;
+    const rootCxFromText = rootContentX - TEXT_DECO_ROOT_GAP;
+    const rootCxBase = Math.min(rootCxFromText, rootCxGrid);
+    /** Final root X; all deeper dots use `rootCx + depth * stepPx` so horizontal gaps stay `stepPx`. */
+    const rootCx = Math.max(
+      dotRadius + 1,
+      Math.min(rootCxFromText + TEXT_DECO_ROOT_NUDGE_RIGHT, rootCxBase + TEXT_DECO_ROOT_NUDGE_RIGHT),
+    );
+    const rootCy = lineCy(0);
+    const rootDot = { cx: rootCx, cy: rootCy };
 
     const dots: Array<{ cx: number; cy: number }> = [];
-    const paths: Array<string> = [];
+    const paths: string[] = [];
 
     for (let idx = 1; idx < lines.length; idx++) {
       const line = lines[idx];
-      const indent = Math.floor((line.match(/^(\s*)/)?.[1]?.length || 0) / 2);
-      const lineTop = idx * rowHeight;
-      const dotLeft = indent * indentWidth;
-      const cx = dotLeft + dotRadius;
-      const cy = lineTop + rowHeight / 2;
+      const depth = outlineIndentLevel(line);
+      const cx = textDecoDotCxFromRoot(rootCx, padL, stepPx, depth);
+      const cy = lineCy(idx);
       dots.push({ cx, cy });
 
       let parentIdx = -1;
-      let parentIndent = -1;
       for (let i = idx - 1; i >= 0; i--) {
-        const prevIndent = Math.floor((lines[i].match(/^(\s*)/)?.[1]?.length || 0) / 2);
-        if (prevIndent < indent) {
+        const prevDepth = i === 0 ? -1 : outlineIndentLevel(lines[i]);
+        if (prevDepth < depth) {
           parentIdx = i;
-          parentIndent = prevIndent;
           break;
         }
       }
 
-      if (parentIdx >= 0 && indent > 0) {
-        const parentTop = parentIdx * rowHeight;
-        const parentLeft = parentIndent * indentWidth;
-        const parentCx = parentLeft + dotRadius;
-        const parentCy = parentTop + rowHeight / 2;
-        const d = `M ${parentCx} ${parentCy} V ${cy} H ${cx}`;
-        paths.push(d);
+      if (parentIdx >= 0) {
+        let pcx: number;
+        let pcy: number;
+        if (parentIdx === 0) {
+          pcx = rootDot.cx;
+          pcy = rootDot.cy;
+        } else {
+          const pd = outlineIndentLevel(lines[parentIdx]);
+          pcx = textDecoDotCxFromRoot(rootCx, padL, stepPx, pd);
+          pcy = lineCy(parentIdx);
+        }
+        paths.push(`M ${pcx} ${pcy} V ${cy} H ${cx}`);
       }
     }
 
-    const maxY = Math.max(decorationSize.h, lines.length > 0 ? lines.length * rowHeight + 40 : 400);
-    const viewBox = `0 0 ${decorationSize.w} ${maxY}`;
-    return { viewBox, dots, paths };
-  }, [textContent, dir, decorationSize]);
+    return {
+      viewBox: `0 0 ${sw} ${sh}`,
+      width: sw,
+      height: sh,
+      padLForGuide: padL,
+      dots,
+      paths,
+      rootDot,
+    };
+  }, [textContent, dir, textPaintMetrics, textDecoPad, decoViewport]);
 
   const [rfNodes, setRfNodes, onRfNodesChange] = useNodesState<Node>(initNodes);
   const [rfEdges, setRfEdges, onRfEdgesChange] = useEdgesState<Edge>(initEdges);
@@ -1347,14 +1486,6 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
       textContentSyncedRef.current = '';
     }
   }, [tree, dir]); // eslint-disable-line react-hooks/exhaustive-deps
-  
-  // Text 模式：成员选单选中项变化时滚动到视图
-  useEffect(() => {
-    if (textMention && textMentionListRef.current) {
-      const active = textMentionListRef.current.querySelector<HTMLElement>('.mm-dropdown-item--active');
-      active?.scrollIntoView({ block: 'nearest' });
-    }
-  }, [textMentionIdx, textMention]);
   
   // Text 模式：文本内容变化时更新树结构
   // 确保根节点始终存在，即使文本被完全删除
@@ -2346,121 +2477,69 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
       {/* Canvas / Text Editor */}
       <div className="mindmap-main">
         {dir === 'Text' && (
-        <div className="mindmap-text-editor-container">
-          {/* 装饰层：单层 SVG 绘制 L 形连线和圆点，与 textarea 坐标一致 */}
-          <div ref={textDecorationRef} className="mindmap-text-decoration" aria-hidden="true">
-            <svg
-              className="mindmap-text-decoration-svg"
-              viewBox={textDecorationSvg.viewBox}
-              preserveAspectRatio="none"
+        <div ref={textEditorContainerRef} className="mindmap-text-editor-container">
+          <div ref={textScrollRef} className="mindmap-text-scroll">
+            {/* 内层画布与 textarea 同像素尺寸，由外层 mindmap-text-scroll 统一滚动，避免 transform 与内滚合成滞后 */}
+            <div
+              className="mindmap-text-inner"
+              style={{
+                position: 'relative',
+                width: decoViewport.sw,
+                height: decoViewport.sh,
+              }}
             >
-              <defs>
-                <circle id="mm-text-dot-shape" r="4" fill="#7B7EFF" />
-              </defs>
-              {/* L 形连线 */}
-              {textDecorationSvg.paths.map((d, i) => (
-                <path key={`p-${i}`} d={d} fill="none" stroke="rgba(123, 126, 255, 0.5)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              ))}
-              {/* 圆点 */}
-              {textDecorationSvg.dots.map((dot, i) => (
-                <use key={`d-${i}`} href="#mm-text-dot-shape" x={dot.cx - 4} y={dot.cy - 4} />
-              ))}
-            </svg>
-          </div>
-          <textarea
+            <div ref={textDecorationRef} className="mindmap-text-decoration" aria-hidden="true">
+              <div
+                className="mindmap-text-decoration-pan"
+                style={{
+                  width: textDecorationSvg.width,
+                  height: textDecorationSvg.height,
+                }}
+              >
+                <div
+                  className="mindmap-text-indent-guide"
+                  style={{ backgroundPosition: `${textDecorationSvg.padLForGuide}px 0` }}
+                />
+                <svg
+                  className="mindmap-text-decoration-svg"
+                  width={textDecorationSvg.width}
+                  height={textDecorationSvg.height}
+                  viewBox={textDecorationSvg.viewBox}
+                >
+                  <defs>
+                    <circle id="mm-text-dot-shape" r="4" fill="#7B7EFF" />
+                  </defs>
+                  {textDecorationSvg.paths.map((d, i) => (
+                    <path key={`p-${i}`} d={d} fill="none" stroke="rgba(123, 126, 255, 0.5)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  ))}
+                  {textDecorationSvg.rootDot ? (
+                    <use href="#mm-text-dot-shape" x={textDecorationSvg.rootDot.cx} y={textDecorationSvg.rootDot.cy} opacity={0.55} />
+                  ) : null}
+                  {textDecorationSvg.dots.map((dot, i) => (
+                    <use key={`d-${i}`} href="#mm-text-dot-shape" x={dot.cx} y={dot.cy} />
+                  ))}
+                </svg>
+              </div>
+            </div>
+            <textarea
             ref={textEditorRef}
-            className="mindmap-text-editor"
+            className="mindmap-text-editor mindmap-text-editor--scroll-canvas"
             value={textContent}
             onChange={(e) => {
               const val = e.target.value;
               const cursor = e.target.selectionStart ?? val.length;
               handleTextChange(val);
-              
-              // 检测 @ 和 # 的自动完成
               if ((e.nativeEvent as InputEvent).isComposing) return;
-              let ma = findMentionAnchor(val, cursor);
-              if (ma && ma.query.trim() !== '') {
-                const q = ma.query.toLowerCase();
-                const hasMatch = CB.members.some(m => {
-                  const text = (m.name || m.email).toLowerCase();
-                  let qi = 0;
-                  for (let i = 0; i < text.length && qi < q.length; i++) {
-                    if (text[i] === q[qi]) qi++;
-                  }
-                  return qi === q.length;
-                });
-                if (!hasMatch) ma = null;
-              }
-              const da = !ma ? findDateAnchor(val, cursor) : null;
-              setTextMention(ma);
+              const da = findDateAnchor(val, cursor);
               setTextDatePick(!!da);
-              // 当 mention 查询变化时，重置选中索引
-              if (ma && ma.query !== textMention?.query) {
-                setTextMentionIdx(0);
-              }
             }}
             onKeyDown={(e) => {
               const textarea = e.currentTarget;
               const start = textarea.selectionStart;
               const end = textarea.selectionEnd;
               const value = textarea.value;
-              
-              // 如果成员选单或日期选择器打开，优先处理它们的键盘事件
-              if (textMention) {
-                const filteredMembers = CB.members.filter(m => {
-                  const text = (m.name || m.email).toLowerCase();
-                  const q = textMention.query.toLowerCase();
-                  let qi = 0;
-                  for (let i = 0; i < text.length && qi < q.length; i++) {
-                    if (text[i] === q[qi]) qi++;
-                  }
-                  return qi === q.length;
-                });
-                
-                if (e.key === 'ArrowDown') {
-                  e.preventDefault();
-                  setTextMentionIdx(prev => Math.min(prev + 1, filteredMembers.length - 1));
-                  // 滚动到选中项
-                  setTimeout(() => {
-                    const active = textMentionListRef.current?.querySelector<HTMLElement>('.mm-dropdown-item--active');
-                    active?.scrollIntoView({ block: 'nearest' });
-                  }, 0);
-                  return;
-                } else if (e.key === 'ArrowUp') {
-                  e.preventDefault();
-                  setTextMentionIdx(prev => Math.max(prev - 1, 0));
-                  // 滚动到选中项
-                  setTimeout(() => {
-                    const active = textMentionListRef.current?.querySelector<HTMLElement>('.mm-dropdown-item--active');
-                    active?.scrollIntoView({ block: 'nearest' });
-                  }, 0);
-                  return;
-                } else if (e.key === 'Enter') {
-                  e.preventDefault();
-                  if (filteredMembers.length > 0 && filteredMembers[textMentionIdx]) {
-                    const m = filteredMembers[textMentionIdx];
-                    const name = m.name || m.email.split('@')[0];
-                    const before = textContent.slice(0, textMention.start);
-                    const after = textContent.slice(textMention.start + 1 + textMention.query.length);
-                    const newText = `${before}@${name} ${after}`;
-                    handleTextChange(newText);
-                    setTextMention(null);
-                    setTextMentionIdx(0);
-                    setTimeout(() => {
-                      const newPos = textMention.start + 1 + name.length + 1;
-                      textEditorRef.current?.setSelectionRange(newPos, newPos);
-                      textEditorRef.current?.focus();
-                    }, 0);
-                  }
-                  return;
-                } else if (e.key === 'Escape') {
-                  e.preventDefault();
-                  setTextMention(null);
-                  setTextMentionIdx(0);
-                  return;
-                }
-              }
-              
+              if ((e.nativeEvent as KeyboardEvent).isComposing) return;
+
               if (textDatePick) {
                 if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                   e.preventDefault();
@@ -2472,55 +2551,100 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
                   return;
                 }
               }
-              
+
+              if (e.key === 'Backspace' && start === end) {
+                const r = backspaceLeadingChunk(value, start);
+                if (r) {
+                  e.preventDefault();
+                  handleTextChange(r.next);
+                  setTimeout(() => textarea.setSelectionRange(r.cursor, r.cursor), 0);
+                  return;
+                }
+              }
+              if (e.key === 'Delete' && start === end) {
+                const r = deleteForwardLeadingChunk(value, start);
+                if (r) {
+                  e.preventDefault();
+                  handleTextChange(r.next);
+                  setTimeout(() => textarea.setSelectionRange(r.cursor, r.cursor), 0);
+                  return;
+                }
+              }
+              if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && start === end) {
+                const ins = insertIndentStepAt(value, start, ' ');
+                if (ins) {
+                  e.preventDefault();
+                  handleTextChange(ins.next);
+                  setTimeout(() => textarea.setSelectionRange(ins.cursor, ins.cursor), 0);
+                  return;
+                }
+              }
+
               if (e.key === 'Tab') {
                 e.preventDefault();
+                const lines = value.split('\n');
+                const startLine = lineIndexAt(value, start);
+                const endLine = lineIndexAt(value, Math.max(end - 1, 0));
+                const lo = Math.min(startLine, endLine);
+                const hi = Math.max(startLine, endLine);
+                const lineStarts = lineStartOffsets(value);
+
+                const stripOneUnit = (line: string): [string, number] => {
+                  if (line.startsWith('\t')) return [line.slice(1), 1];
+                  const m = line.match(/^ {1,4}/);
+                  if (m) return [line.slice(m[0].length), m[0].length];
+                  return [line, 0];
+                };
+
                 if (e.shiftKey) {
-                  // Shift+Tab: 减少一级缩进
-                  const lines = value.split('\n');
-                  const lineStart = value.substring(0, start).lastIndexOf('\n') + 1;
-                  const lineIdx = value.substring(0, lineStart).split('\n').length - 1;
-                  
-                  if (lineIdx < lines.length) {
-                    const line = lines[lineIdx];
-                    if (line.startsWith('  ')) {
-                      const newLine = line.substring(2);
-                      lines[lineIdx] = newLine;
-                      const newValue = lines.join('\n');
-                      const newStart = Math.max(0, start - 2);
-                      const newEnd = Math.max(0, end - 2);
-                      handleTextChange(newValue);
-                      setTimeout(() => {
-                        textarea.setSelectionRange(newStart, newEnd);
-                      }, 0);
-                    } else if (line.startsWith('\t')) {
-                      const newLine = line.substring(1);
-                      lines[lineIdx] = newLine;
-                      const newValue = lines.join('\n');
-                      const newStart = Math.max(0, start - 1);
-                      const newEnd = Math.max(0, end - 1);
-                      handleTextChange(newValue);
-                      setTimeout(() => {
-                        textarea.setSelectionRange(newStart, newEnd);
-                      }, 0);
+                  let removedBeforeStart = 0;
+                  let removedBeforeEnd = 0;
+                  for (let li = lo; li <= hi; li++) {
+                    const [nextLine, n] = stripOneUnit(lines[li]);
+                    const ls = lineStarts[li]!;
+                    if (n > 0) {
+                      if (ls <= start) removedBeforeStart += n;
+                      if (ls < end) removedBeforeEnd += n;
                     }
+                    lines[li] = nextLine;
+                  }
+                  const newValue = lines.join('\n');
+                  handleTextChange(newValue);
+                  const newStart = Math.max(0, start - removedBeforeStart);
+                  const newEnd = Math.max(newStart, end - removedBeforeEnd);
+                  setTimeout(() => textarea.setSelectionRange(newStart, newEnd), 0);
+                } else if (start === end) {
+                  const ins = insertIndentStepAt(value, start, 'Tab');
+                  if (ins) {
+                    handleTextChange(ins.next);
+                    setTimeout(() => textarea.setSelectionRange(ins.cursor, ins.cursor), 0);
+                  } else {
+                    let addedBeforeStart = 0;
+                    let addedBeforeEnd = 0;
+                    const u = TEXT_TAB_UNIT.length;
+                    for (let li = lo; li <= hi; li++) {
+                      const ls = lineStarts[li]!;
+                      if (ls <= start) addedBeforeStart += u;
+                      if (ls < end) addedBeforeEnd += u;
+                      lines[li] = TEXT_TAB_UNIT + lines[li];
+                    }
+                    const newValue = lines.join('\n');
+                    handleTextChange(newValue);
+                    setTimeout(() => textarea.setSelectionRange(start + addedBeforeStart, end + addedBeforeEnd), 0);
                   }
                 } else {
-                  // Tab: 增加一级缩进（2 个空格）
-                  const lines = value.split('\n');
-                  const lineStart = value.substring(0, start).lastIndexOf('\n') + 1;
-                  const lineIdx = value.substring(0, lineStart).split('\n').length - 1;
-                  
-                  if (lineIdx < lines.length) {
-                    lines[lineIdx] = '  ' + lines[lineIdx];
-                    const newValue = lines.join('\n');
-                    const newStart = start + 2;
-                    const newEnd = end + 2;
-                    handleTextChange(newValue);
-                    setTimeout(() => {
-                      textarea.setSelectionRange(newStart, newEnd);
-                    }, 0);
+                  let addedBeforeStart = 0;
+                  let addedBeforeEnd = 0;
+                  const u = TEXT_TAB_UNIT.length;
+                  for (let li = lo; li <= hi; li++) {
+                    const ls = lineStarts[li]!;
+                    if (ls <= start) addedBeforeStart += u;
+                    if (ls < end) addedBeforeEnd += u;
+                    lines[li] = TEXT_TAB_UNIT + lines[li];
                   }
+                  const newValue = lines.join('\n');
+                  handleTextChange(newValue);
+                  setTimeout(() => textarea.setSelectionRange(start + addedBeforeStart, end + addedBeforeEnd), 0);
                 }
               } else if (e.key === 'Enter' && !e.shiftKey) {
                 // Enter: 换行，保持当前行的缩进
@@ -2537,46 +2661,11 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
                 }, 0);
               }
             }}
-            placeholder="Type here. Tab / Shift+Tab to change indent…"
+            placeholder="Type here. Tab / Space: +4 spaces in indent; Backspace: -4 in indent. # opens date…"
             spellCheck={false}
           />
-          
-          {/* @ 成员选择下拉 */}
-          {textMention && (
-            <div className="mm-dropdown" style={{ position: 'fixed', top: textEditorRef.current ? textEditorRef.current.getBoundingClientRect().top + 20 : 0, left: textEditorRef.current ? textEditorRef.current.getBoundingClientRect().left : 0, zIndex: 99999 }}>
-              <div ref={textMentionListRef} className="mm-dropdown-list">
-                {CB.members.filter(m => {
-                  const text = (m.name || m.email).toLowerCase();
-                  const q = textMention.query.toLowerCase();
-                  let qi = 0;
-                  for (let i = 0; i < text.length && qi < q.length; i++) {
-                    if (text[i] === q[qi]) qi++;
-                  }
-                  return qi === q.length;
-                }).map((m, i) => (
-                  <div
-                    key={m.id}
-                    className={`mm-dropdown-item${i === textMentionIdx ? ' mm-dropdown-item--active' : ''}`}
-                    onClick={() => {
-                      const name = m.name || m.email.split('@')[0];
-                      const before = textContent.slice(0, textMention.start);
-                      const after = textContent.slice(textMention.start + 1 + textMention.query.length);
-                      const newText = `${before}@${name} ${after}`;
-                      handleTextChange(newText);
-                      setTextMention(null);
-                      setTimeout(() => {
-                        const newPos = textMention.start + 1 + name.length + 1;
-                        textEditorRef.current?.setSelectionRange(newPos, newPos);
-                        textEditorRef.current?.focus();
-                      }, 0);
-                    }}
-                  >
-                    {m.name || m.email}
-                  </div>
-                ))}
-              </div>
             </div>
-          )}
+          </div>
           
           {/* # 日期选择 */}
           {textDatePick && (

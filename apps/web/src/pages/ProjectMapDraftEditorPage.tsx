@@ -217,8 +217,8 @@ export function ProjectMapDraftEditorPage() {
         <h1 className="mt-2 mb-1 text-xl font-semibold">Edit draft map</h1>
         <Text type="secondary">
           Data model: <code>workspace_project_maps</code> — <code>mind_map_document</code> holds a versioned tree (same
-          node shape as the Work Map canvas editor export). The outline below uses two spaces per indent level for
-          nesting (Text mode rules).
+          node shape as the Work Map canvas editor export). The outline below uses four spaces per indent level for
+          nesting (same Text mode rules as the mind map editor).
         </Text>
       </div>
 
@@ -235,7 +235,7 @@ export function ProjectMapDraftEditorPage() {
               rows={14}
               value={outline}
               onChange={(e) => setOutline(e.target.value)}
-              placeholder="First line = root title. Each two leading spaces = one level deeper."
+              placeholder="First line = root title. Each four leading spaces = one level deeper."
             />
           </div>
           <Collapse ghost>

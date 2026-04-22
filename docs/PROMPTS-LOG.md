@@ -5,6 +5,314 @@
 
 ---
 
+### 2026-04-21（Mind map Text：仍不能滚 + 出现异常内容/按钮消失）
+
+**用户原意 / 摘录**  
+- 问题仍在：**不能滚动**、**按钮消失**，并出现更多**异常内容**。
+
+**Assistant（实现前）**  
+- 判断上一轮新增的“隐藏但保留尺寸”方案可能引入显示副作用；滚轮拦截链（外层原生监听 + textarea 转发）也可能造成冲突。拟做最小回退：恢复 **`.mindmap-flow-container--hidden { display:none; }`**，并移除 Text 模式全部 `wheel` 拦截逻辑，改回浏览器原生对 **`.mindmap-text-scroll`** 的滚动处理。
+
+**Assistant（实现后）**  
+- 已回退上述两项：`MindMapEditorPage.tsx` 移除 `applyTextScrollHostWheel` / `forwardTextCanvasWheel` 与相关监听；`aimlink-web-mindmap-editor.scss` 恢复 `display:none` 隐藏 flow 容器并去掉 `mindmap-main` 的 `position: relative`。验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-21（Mind map Text：已完整但仍不能滚 + Map 按钮消失）
+
+**用户原意 / 摘录**  
+- 现在 **Text** 已显示完整，但仍**不能滚动**溢出部分；同时反馈**画布按钮都不见了**。
+
+**Assistant（实现前）**  
+- 研判两处风险：1）仅在 **`.mindmap-text-scroll`** 绑原生 `wheel`，在某些事件路径下可能不触发；2）Text 模式把 **`.mindmap-flow-container--hidden`** 设为 **`display:none`**，切回 Map 可能导致 ReactFlow 控件层尺寸/可见性异常。拟：恢复 **`textarea onWheel`** 作为兜底并转发到 `scrollHost`；将 hidden 策略改为**保留尺寸但不可见不可交互**（`position:absolute + visibility:hidden + pointer-events:none`）。
+
+**Assistant（实现后）**  
+- 已在 `MindMapEditorPage.tsx` 增加 `forwardTextCanvasWheel`（`textarea` 兜底转发至 `scrollHost`）；已将 `aimlink-web-mindmap-editor.scss` 中 `.mindmap-flow-container--hidden` 从 `display:none` 改为保留布局尺寸隐藏。验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-21（Mind map Text：切换文档仍不全 + 编辑后仍不能滚）
+
+**用户原意 / 摘录**  
+- **切换打开文档**，**Text mode** 仍显示不完整；**对节点编辑一次**后可显示全画布，但**仍滚动不了**。
+
+**Assistant（实现前）**  
+- 推断：**`loading`** 结束首帧 **`decoViewport`/`ResizeObserver`** 与 **`rAF` 双帧**仍可能早于 flex 最终高度；**滚轮**仅在 **`textarea` 的 React `onWheel`** 上，**`preventDefault`** 在部分环境下对 **passive** 监听器无效 → **无法驱动** **`.mindmap-text-scroll`**。拟：**`useLayoutEffect`** 在 **`!loading`** 时跑、依赖增加 **`loading`/`mindMap?.id`**、**第三帧 `rAF` 再 `sync`**；在 **`.mindmap-text-scroll`** 上 **`addEventListener('wheel', …, { passive: false })`** 统一 **`scrollTop/Left`**，去掉 **`textarea onWheel`**；**`id` 变化**时 **`scrollTop/Left` 归零**。
+
+**Assistant（实现后）**  
+- 已按上改 **`MindMapEditorPage.tsx`**。验证：**`npx tsc --noEmit`**（**`apps/web`**）。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（Web：`localhost:5173` 打不开 / HTTP 404）
+
+**用户原意 / 摘录**  
+- 测试服务器 **`http://localhost:5173/`** 打不开：**This localhost page can’t be found** / **HTTP ERROR 404**。
+
+**Assistant（实现前）**  
+- **`apps/web`** 根目录**缺少 Vite 入口 `index.html`**（`dist/index.html` 仅为构建产物），**`vite dev`** 虽可能打印 **ready**，但 **`/`** 无 HTML 可返回 → **404**。拟在 **`apps/web/index.html`** 增加标准壳：**`#root`** + **`/src/main.tsx`** 模块脚本。
+
+**Assistant（实现后）**  
+- 已新增 **`apps/web/index.html`**。验证：本地 **`curl -sI http://127.0.0.1:5173/`** 需在用户机执行；逻辑上 Vite 以项目根 **`index.html`** 为入口。请 **`npm run dev`** 后重开 **`http://localhost:5173/`**（根路径会由路由 **`/` → `/signin`**）。
+
+**关联**  
+- `apps/web/index.html`
+
+---
+
+### 2026-04-21（Mind map Text：新开仍不全 + 超出仍滚不动 — 第二轮）
+
+**用户原意 / 摘录**  
+- **打开新文件显示不完整**、**超出画布也滚动不了**的问题**仍然在**。
+
+**Assistant（实现前）**  
+- 视口仍用 **`ta.clientWidth/Height`** 会与 **`inner` 同环**；**`minWidth:100%`** 与 **`width:sw`** 组合在部分布局下异常；**`overflow:hidden` 的 textarea** 上 **滚轮**常被消费导致**外层不滚**；**Tab** 用 **`measureText('\t')`** 偏窄。拟：**vw/vh** 取自 **`textScrollRef` + `textEditorContainerRef`**；**行宽**用 **`line.replace(/\t, TEXT_TAB_UNIT)`**；**`geoMinH`** 多加 **`rowPx`**；**`textarea onWheel`** 写 **`scrollHost.scrollTop/Left`**（**`deltaMode`**）；**`ResizeObserver`** 观察 **container**；**`useLayoutEffect`** 加 **`id`** 与 **双 `rAF`**；去掉 **`minWidth:100%`**；**`.mindmap-text-scroll`** **`touch-action: pan-x pan-y`**。
+
+**Assistant（实现后）**  
+- 已按上实现。验证：**`npm run typecheck`**。
+
+**关联**  
+- `MindMapEditorPage.tsx`、`aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-21（Mind map Text：外层滚后画布拖不动 + 新开文件显示不全）
+
+**用户原意 / 摘录**  
+- 装饰与文本已绑定，但**画布移动不了**；**新打开文件**时 **Text 模式显示也不完整**。
+
+**Assistant（实现前）**  
+- **`textarea`** 改为 **`overflow:hidden`** 后 **`scrollWidth`/`scrollHeight`** 在浏览器中常**等于 client 尺寸**，**`decoViewport` sw/sh** 被压小，**内层画布 ≤ 视口** → **无滚动条**；首帧 **`clientWidth`** 为 0 时更明显。拟：**sw/sh** 改为 **`measureText` 最长行宽 + padding** 与 **`padT+padB+行数×rowPx`**，并与 **`max(client, scrollHost.client)`** 取大；**不再依赖** **`ta.scrollWidth/scrollHeight`**；**`ResizeObserver`** 同时 **`observe(textScrollRef)`**；**`rAF`** 再 **`sync`** 一拍兜底。
+
+**Assistant（实现后）**  
+- 已按上改 **`syncTextDecoFromTextarea`** 与 **`useLayoutEffect`**。验证：**`npm run typecheck`**。
+
+**关联**  
+- `MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（Mind map Text：装饰层与文本滚动仍滞后 → 外层统一滚动）
+
+**用户原意 / 摘录**  
+- 装饰层需要与**文本画布完全绑定**一起滚动，**现在仍是滞后的**。
+
+**Assistant（实现前）**  
+- 原方案：**textarea `overflow:auto` 内滚** + 装饰 **`translate3d(-scrollLeft,-scrollTop)`**（CSS 变量），与文字**不同合成层**，易**一帧滞后**。拟改为**唯一滚动条**在 **`.mindmap-text-scroll`**：**内层 `mindmap-text-inner`** 宽高 = **`decoViewport` sw/sh**，**textarea** **`position:absolute; inset:0; overflow:hidden`** 铺满内层，**装饰**同层 **`absolute`**，**去掉** **`applyTextDecoScrollVars`**、**scroll 监听**、**pan transform`**。
+
+**Assistant（实现后）**  
+- 已按上改 DOM/CSS；**`mindmap-text-editor--scroll-canvas`** 覆盖 **`overflow`**。验证：**`npm run typecheck`**。
+
+**关联**  
+- `MindMapEditorPage.tsx`、`aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-21（Mind map Text：根右移 8px 后各级仍保持 4 空格间距）
+
+**用户原意 / 摘录**  
+- 在**根节点已右移 8px** 的前提下，**继续保持**各级水平间距均为**四空格宽度**（**`stepPx`**）。
+
+**Assistant（实现前）**  
+- 子级仍用 **`padL+(d−½)×step`**，根用 **`rootCxBase+8`** 后，**根到一级**的间距不再恒为 **`stepPx`**。拟以 **`rootCx`** 为锚：**`depth≥1` → `rootCx + depth×stepPx`**；**`depth≤0`** 仍为 **`padL+½×step`**；**L 线**父 **`pcx`** 同式；**`textDecoDotCx`** 改为 **`textDecoDotCxFromRoot`**。
+
+**Assistant（实现后）**  
+- 已按上实现。验证：**`npm run typecheck`**。
+
+**关联**  
+- `MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（Mind map Text：根节点圆点右移 8px 靠近文字）
+
+**用户原意 / 摘录**  
+- **根节点**圆点位置**右移 8px**，更靠近文字一点。
+
+**Assistant（实现前）**  
+- 在 **`rootCxBase = min(rootCxFromText, rootCxGrid)`** 基础上增加常量 **`TEXT_DECO_ROOT_NUDGE_RIGHT = 8`**，**`rootCx = max(dotMin, min(rootCxFromText+8, rootCxBase+8))`**，避免越过原 **`rootCxFromText`** 上界过多。
+
+**Assistant（实现后）**  
+- 已增加 **`TEXT_DECO_ROOT_NUDGE_RIGHT`** 与上述计算。验证：**`npm run typecheck`**。
+
+**关联**  
+- `MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（Mind map Text：连线/间距不等距 + 滚动圆点与线不同步）
+
+**用户原意 / 摘录**  
+- 据图：**各层水平间距**应等距（**4 空格宽 `stepPx`**），但图上**不等距**；**画布滚动**时**圆点与连线移动不同步**。
+
+**Assistant（实现前）**  
+- **不等距根因**：此前 **`depth===1`** 用 **`padL+step`**，**`depth≥2`** 用 **`padL+(d−0.5)×step`**，故 **1→2 级**间距仅 **0.5×step**，**2→3** 为 **1×step**；**根点**用 **`rootContentX−GAP`**，未与 **`(d−½)×step`** 网格对齐。**滚动**：**`--mm-text-deco-*`** 写在**外层 container**，与 **textarea** 不同盒；仅靠 React **`onScroll`** 在部分环境可能丢帧。拟：**①** 统一 **`textDecoDotCx`**：`d≥1` 一律 **`padL+(d−0.5)×step`**；**根**：**`min(rootContentX−GAP, (padL+0.5×step)−step)`** 再 **`max(dotMin,…)`**；**②** **`textScrollRef`** 写在 **`.mindmap-text-scroll`** 上设 CSS 变量；**capture** 原生 **`scroll`**；**pan** 改 **`translate3d`**；去掉 **`will-change:transform`**；**③** **`geoMinH`** 多加 **`rowPx`** 缓冲。
+
+**Assistant（实现后）**  
+- 已按上实现并调整 **SCSS** 变量默认到 **`.mindmap-text-scroll`**。验证：**`npm run typecheck`**。
+
+**关联**  
+- `MindMapEditorPage.tsx`、`aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-21（Mind map Text：一级 section 圆点距根不足 4 空格宽）
+
+**用户原意 / 摘录**  
+- **Section 一级**节点圆点与**根节点**水平间距不足**四个空格**宽度，位置需**右移**一点。
+
+**Assistant（实现前）**  
+- 一级 **`depth === 1`** 圆点原为 **`padL + (1−0.5)×stepPx`**，与 **`rootCx ≈ padL − TEXT_DECO_ROOT_GAP`** 的间距约 **0.5×step + GAP**，小于 **一步 `stepPx`**（四空格宽）。拟抽出 **`textDecoDotCx`**：**depth≤0** 仍为 **`padL+0.5×step`**；**depth===1** 改为 **`padL+1×step`**；**depth≥2** 仍为 **`padL+(depth−0.5)×step`**；**L 线**父点 **`pcx`** 同函数。
+
+**Assistant（实现后）**  
+- 已增加 **`textDecoDotCx`** 并替换子点 **`cx`** 与非根父 **`pcx`**。验证：**`npm run typecheck`**。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（Mind map Text：装饰只显上半 + 不与画布滚动同步）
+
+**用户原意 / 摘录**  
+- 位置计算正确，但**只绘出了上半部分**；**也没有随画布同步滚动**（溢出滚动时）。
+
+**Assistant（实现前）**  
+- 怀疑 **`textarea.scrollHeight`** 小于按行数×行高推算的内容高，导致 **SVG `viewBox` 过矮**、下半被裁切；滚动用 **`setState(sl,st)`** 驱动 **`transform`** 可能**滞后或丢帧**，与 textarea 不同步。拟：**①** `sh = max(scrollHeight, padT+padB+行数×rowPx, clientHeight)`；**②** 滚动偏移写入容器 **CSS 变量** **`--mm-text-deco-sl/st`**，**`.mindmap-text-decoration-pan`** 用 **`translate(calc(-1*var(...)))`**，**`onScroll`** 仅更新变量、**不再**每帧 **`setDecoScroll`**；**③** 视口宽高单独 **`decoViewport`** state。
+
+**Assistant（实现后）**  
+- **`syncTextDecoFromTextarea`**：用 **`ta.value`** 行数算 **`geoMinH`**，**`setDecoViewport({ sw, sh })`**；**`applyTextDecoScrollVars(ta)`** 写 **`--mm-text-deco-sl/st`**。**`useLayoutEffect`** 仅 **ResizeObserver + sync**，去掉 **`addEventListener('scroll')`**；**textarea `onScroll`** 调 **`applyTextDecoScrollVars`**。**SCSS**：容器默认 **`--mm-text-deco-sl/st: 0px`**；**pan** 使用 **CSS `transform`**；**`.mindmap-text-decoration-svg`** **`overflow: visible`**。验证：**`npm run typecheck`**。
+
+**关联**  
+- `MindMapEditorPage.tsx`、`aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-21（Mind map Text：装饰层坐标、L 线与滚动同步）
+
+**用户原意 / 摘录**  
+- 优化装饰层：**首行**圆点按首行位置、文本行左端留间距并与文字垂直对齐；**每行**圆点垂直位置由行高/行距推算；**水平**按每行 depth、以 **4 个空格宽度**为步长；**父–子**圆点 **L 形**连线；装饰层**固定在画布上**，随 **textarea** 横向/纵向滚动（溢出滚动条时）一致移动。
+
+**Assistant（实现前）**  
+- 续作：对齐 **`aimlink-web-mindmap-editor.scss`** 与 **`mindmap-text-scroll` / `mindmap-text-decoration-pan` / `mindmap-text-indent-guide`** DOM；统一 Text 区 **16px** 与 **`overflow: auto`**；核对 **`syncTextDecoFromTextarea`** 与 **`textDecorationSvg`**；修正 **`<use>`** 误用 **`cx−4`** 导致圆心与 **L** 路径端点错位。
+
+**Assistant（实现后）**  
+- **SCSS**：**`.mindmap-text-scroll`** 为 **`flex:1; min-height:0; position:relative`**；**`.mindmap-text-decoration`** **`inset:0`**、内层 **`translate(-scrollLeft,-scrollTop)`** 与 **textarea** 滚动面同宽同高；缩进竖线迁至 **`.mindmap-text-indent-guide`**。**TSX**：**`<use x={cx} y={cy}>`** 与 **`path`** 终点对齐。验证：**`npm run typecheck`**（仓库根）通过。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`、`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（Mind map Text：行首 4 步进缩进 + 仅 # 触发日期）
+
+**用户原意 / 摘录**  
+- 每行行首空格在用户增加 Tab 或 Space 时**补齐为一次增加 4 个空格**；删除空格时**一次删除 4 个**（对齐 4 步进）。  
+- **只保留**文本里输入 **`#`** 时触发时间选择器（去掉 **`@`** 成员选单等）。
+
+**Assistant（实现前）**  
+- Tab/Shift+Tab 整行首增删 **`    `**；**Space** 在行首仍走浏览器默认单空格；**Backspace** 单字符删；**onChange** 同时跑 **`findMentionAnchor`** 与 **`findDateAnchor`**。
+
+**Assistant（实现后）**  
+- 抽出 **`lineMetaAtAbs` / `lineLeadingEndCol` / `insertIndentStepAt` / `backspaceLeadingChunk` / `deleteForwardLeadingChunk`**：`Space` 在「行首空白段」内（含边界）与 **`Tab`** 一样一次插入 **`TEXT_TAB_UNIT`**；**无行首空白**时 **Space** 仍输入普通单空格；**Tab** 在正文前仍整行首加一级。**Backspace / Delete** 在行首空白内按 **空格=1、Tab=4** 单位一次最多删 **4** 单位。**Shift+Tab** 保持每行首删一级。**Text** 的 **`onChange`** 仅 **`findDateAnchor` + `setTextDatePick`**；移除 **`textMention`** 状态、**`useEffect`**、**`onKeyDown`** 分支与 **@ 下拉 DOM**。**`KeyboardEvent.isComposing`** 经 **`e.nativeEvent`** 读取。验证：**`npm run typecheck -w @aimlink/web`**。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（Mind map Text：左侧留白给装饰层）
+
+**用户原意 / 摘录**  
+- 文本区的左端增加留白，给装饰层保留合适的空间。
+
+**Assistant（实现前）**  
+- **textarea** 与 **`.mindmap-text-decoration`** 均为 **`padding: 1.5rem`**，树形圆点/L 线贴近容器左缘；**`::before`** 缩进竖线 **`left: 1.5rem`** 需与内容左缘一致。
+
+**Assistant（实现后）**  
+- 在 **`.mindmap-text-editor-container`** 定义 **`--mm-text-pad-left: calc(1.5rem + 1.25rem)`**（相对原左侧多加 **1.25rem** 装饰带），**`--mm-text-pad-y` / `--mm-text-pad-right`** 维持 **1.5rem**；**`.mindmap-text-editor`** 与 **`.mindmap-text-decoration`** 改用该 padding；**`::before`** 的 **`left`/`width`** 改为依赖 **`var(--mm-text-pad-left)`**。顺带统一 Text 区 **`font-size` 16px**（与装饰层一致）。验证：未跑 typecheck（仅 SCSS）。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-21（Mind map Text：空格仍不够宽 → 等宽字体）
+
+**用户原意 / 摘录**  
+- 这个字体的空格宽度仍不够。
+
+**Assistant（实现前）**  
+- Verdana 等比例字体下 **U+0020** 仍窄于「一格」；要再加大缩进视觉，最稳的是 **等宽栈**（空格占满与字母相同的 cell），与现有 **`measureText('    ')`** 装饰测量一致。
+
+**Assistant（实现后）**  
+- **`.mindmap-text-editor` / `.mindmap-text-decoration`** 改为 **`ui-monospace` + SFMono / Cascadia / Menlo / Consolas** 等；**`letter-spacing: normal`**；正文与装饰统一 **16px**。**`textPaintMetrics`** 初始 `fontCss` 同步等宽栈。验证：**`npm run typecheck -w @aimlink/web`**。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`、`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（Mind map Text：正文字号加大一号）
+
+**用户原意 / 摘录**  
+- 文本字号加大一号。
+
+**Assistant（实现前）**  
+- Text 模式 **`.mindmap-text-editor` / `.mindmap-text-decoration`** 为 **14px**；**`textPaintMetrics`** 初始回退与 **`parseFloat(cs.fontSize) || 14`** 需与 CSS 同步。
+
+**Assistant（实现后）**  
+- 正文字号 **14px → 16px**（常见字阶上一级）；装饰层同步 **16px**；TS 初始 **`fontCss`/`stepPx`/`rowPx`** 与 **`|| 16`** 回退已对齐。验证：未跑 typecheck（仅样式与常量）。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`、`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-21（Mind map Text：更宽英文字体加大 4 空格视觉缩进）
+
+**用户原意 / 摘录**  
+- 更换字符宽度更宽的英文字体，以实现 4 个空格的视觉缩进加大。
+
+**Assistant（实现前）**  
+- Text 模式使用系统 UI 栈（Segoe UI / Roboto 等），拉丁字形偏窄，四个空格横向占位相对小；拟仅改 **`aimlink-web-mindmap-editor.scss`** 中 **`.mindmap-text-editor`** 与 **`.mindmap-text-decoration`** 的 **`font-family`**，优先 **Verdana / Tahoma / DejaVu Sans** 等宽拉丁字体，**`useLayoutEffect` 测量仍来自 textarea 计算样式**，无需改 TS。
+
+**Assistant（实现后）**  
+- 已改为上述字体栈并加简短注释；装饰层同步 `font-family` 以免与编辑器字阶漂移。验证：未单独跑 typecheck（仅 SCSS）。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-04-21（Mind map Text：4 空格一级 + 根锚装饰层）
+
+**用户原意 / 摘录**  
+- 行首以 **4 个空格** 为一级增减（4 空格 = 下一级）；须与**当前选定字体**比对测量。  
+- 以**根节点**为定位基准推算各行节点位置，绘制**圆点 + 连线**装饰层。
+
+**Assistant（实现前）**  
+- 代码仍为 **2 空格一级** + 固定 `fontSize`/等宽假设的装饰坐标；**`MindMapEditorPage`** 内重复实现 **`treeToText`/`textToTree`**。拟：**单一来源**改为 **`mind-map-document.ts`**（4 空格 / tab=4 单位）；**Tab** 插入 `    `、**Shift+Tab** 按行首最多删 4 空格或 1 tab，并支持多行选区；装饰层用 **`getComputedStyle(textarea)`** 拼 **`CanvasRenderingContext2D.font`**，测量行前空白与 **`'    '`** 步长、行高；根行测宽作横锚；容器写 **`--mm-text-indent-step`** 对齐 SCSS 竖向参考线。
+
+**Assistant（实现后）**  
+- 已导出 **`outlineLeadingWhitespace` / `outlineIndentLevel`**；**`treeToText`/`textToTree`** 与注释改为 **4 空格一级**；编辑器删除重复实现并改为导入；**`useLayoutEffect`** 同步测量与 CSS 变量；**SVG** 含根行弱显圆点、子行按测量 **`cx`** 与 **`outlineIndentLevel`** 父链绘制 **L 形路径**；**`ProjectMapDraftEditorPage`** 与 **`apps/web/README.md`** 文案同步。验证：**`npm run typecheck -w @aimlink/web`**。已知：历史文档若以 **2 空格** 保存，重解析层级可能与旧版不一致，需用户自行调整或迁移。
+
+**关联**  
+- `apps/web/src/lib/mind-map-document.ts`、`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`、`apps/web/src/pages/ProjectMapDraftEditorPage.tsx`、`apps/web/README.md`
+
+---
+
 ### 2026-04-21（Mind map：切换文件数据串台 / 未按文件刷新视图）
 
 **用户原意 / 摘录**  

@@ -1,7 +1,7 @@
 /**
  * Mind map payload stored in `workspace_project_maps.mind_map_document` (jsonb).
  * Tree shape matches the standalone Project-map editor export (array of MindTreeNode).
- * Outline (indent text) rules match Project-map "Text" mode: 2 spaces = one child level.
+ * Outline (indent text) rules: **4 leading spaces** (or tab = 4 space-width units) = one child level (Work Map Text mode).
  */
 
 export type MindTreeNode = {
@@ -102,6 +102,31 @@ export function applyRowTitleToDocumentTitle(doc: MindMapDocumentV1, rowTitle: s
   return { ...doc, tree };
 }
 
+/** Leading spaces / tabs before first content character (Text / outline). */
+export function outlineLeadingWhitespace(line: string): string {
+  let j = 0;
+  for (; j < line.length; j++) {
+    const c = line[j];
+    if (c !== ' ' && c !== '\t') break;
+  }
+  return line.slice(0, j);
+}
+
+/**
+ * Outline depth from leading whitespace: **4 spaces** (or tab = 4 space units) = one level.
+ * First line of document uses root semantics elsewhere; this only measures the prefix.
+ */
+export function outlineIndentLevel(line: string): number {
+  let units = 0;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === ' ') units++;
+    else if (c === '\t') units += 4;
+    else break;
+  }
+  return Math.floor(units / 4);
+}
+
 /** Serialize tree as indented text (Project-map Text mode). */
 export function treeToText(tree: MindTreeNode[]): string {
   const root = tree.find((n) => !n.parentId);
@@ -111,7 +136,7 @@ export function treeToText(tree: MindTreeNode[]): string {
     const node = tree.find((n) => n.id === id);
     if (!node) return [];
     const lines: string[] = [];
-    const indentStr = '  '.repeat(indent);
+    const indentStr = '    '.repeat(indent);
     lines.push(indentStr + node.label);
     const children = tree.filter((n) => n.parentId === id);
     for (const child of children) {
@@ -130,7 +155,7 @@ export function treeToText(tree: MindTreeNode[]): string {
 }
 
 /**
- * Parse indented text into a tree. First line = root label; each 2 spaces = one depth level.
+ * Parse indented text into a tree. First line = root label; each **4 spaces** (tab = 4 units) = one depth level.
  * (Ported from Project-map `MindMapEditor` `textToTree`.)
  */
 export function textToTree(text: string, rootId: string = ROOT_ID): MindTreeNode[] {
@@ -140,22 +165,12 @@ export function textToTree(text: string, rootId: string = ROOT_ID): MindTreeNode
   nodes.push({ id: rootId, label: rootLabel, parentId: null, collapsed: false });
   if (lines.length <= 1) return nodes;
 
-  const parseIndent = (line: string): number => {
-    let indent = 0;
-    for (let i = 0; i < line.length; i++) {
-      if (line[i] === ' ') indent++;
-      else if (line[i] === '\t') indent += 2;
-      else break;
-    }
-    return Math.floor(indent / 2);
-  };
-
   const stack: Array<{ id: string; indentLevel: number }> = [{ id: rootId, indentLevel: -1 }];
   let nextId = 1000;
 
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i]!;
-    const indent = parseIndent(line);
+    const indent = outlineIndentLevel(line);
     const label = line.trim();
     if (!label && indent === 0) continue;
 
