@@ -65,23 +65,23 @@ export const AppNavHeader = memo(function AppNavHeader({
   const [searchQ, setSearchQ] = useState('');
 
   return (
-    <header className="ant4-app-chrome-header">
-      <div className="ant4-header">
-        <div className="ant4-header-left">
-          <Link to="/app/todo" className="ant4-header-left-brand" aria-label="aim.link home">
-            <img src={AIMLINK_LOGO_LIGHT_ON_DARK} alt="" className="ant4-header-left-brand-logo" />
+    <header className="aimlink-app-chrome-header">
+      <div className="aimlink-header">
+        <div className="aimlink-header-left">
+          <Link to="/app/todo" className="aimlink-header-left-brand" aria-label="aim.link home">
+            <img src={AIMLINK_LOGO_LIGHT_ON_DARK} alt="" className="aimlink-header-left-brand-logo" />
           </Link>
         </div>
-        <nav className="ant4-header-nav" aria-label="Main">
+        <nav className="aimlink-header-nav" aria-label="Main">
           {effectiveTodoNavEnabled(featureNav) ? (
             <NavLink
               to="/app/todo"
               className={({ isActive }) =>
-                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+                `aimlink-header-nav-menu${isActive ? ' aimlink-header-nav-menu-act' : ''}`
               }
             >
-              <span className="ant4-header-nav-menu-child">
-                <CheckSquareOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+              <span className="aimlink-header-nav-menu-child">
+                <CheckSquareOutlined className="aimlink-header-nav-menu-icon" aria-hidden />
                 Todo
               </span>
             </NavLink>
@@ -90,11 +90,11 @@ export const AppNavHeader = memo(function AppNavHeader({
             <NavLink
               to="/app/work-map"
               className={({ isActive }) =>
-                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+                `aimlink-header-nav-menu${isActive ? ' aimlink-header-nav-menu-act' : ''}`
               }
             >
-              <span className="ant4-header-nav-menu-child">
-                <ApartmentOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+              <span className="aimlink-header-nav-menu-child">
+                <ApartmentOutlined className="aimlink-header-nav-menu-icon" aria-hidden />
                 Work Map
               </span>
             </NavLink>
@@ -103,12 +103,12 @@ export const AppNavHeader = memo(function AppNavHeader({
             <NavLink
               to="/app/projects"
               className={({ isActive }) =>
-                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+                `aimlink-header-nav-menu${isActive ? ' aimlink-header-nav-menu-act' : ''}`
               }
               end={false}
             >
-              <span className="ant4-header-nav-menu-child">
-                <ProjectOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+              <span className="aimlink-header-nav-menu-child">
+                <ProjectOutlined className="aimlink-header-nav-menu-icon" aria-hidden />
                 Project
               </span>
             </NavLink>
@@ -117,23 +117,23 @@ export const AppNavHeader = memo(function AppNavHeader({
             <NavLink
               to="/app/activity"
               className={({ isActive }) =>
-                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
+                `aimlink-header-nav-menu${isActive ? ' aimlink-header-nav-menu-act' : ''}`
               }
             >
-              <span className="ant4-header-nav-menu-child">
-                <LineChartOutlined className="ant4-header-nav-menu-icon" aria-hidden />
+              <span className="aimlink-header-nav-menu-child">
+                <LineChartOutlined className="aimlink-header-nav-menu-icon" aria-hidden />
                 Timeline
               </span>
             </NavLink>
           ) : null}
         </nav>
-        <div className="ant4-header-right">
+        <div className="aimlink-header-right">
           <Input
             allowClear
             size="small"
             placeholder="Search…"
             prefix={<SearchOutlined />}
-            className="ant4-header-search"
+            className="aimlink-header-search"
             style={{ width: 160 }}
             value={searchQ}
             onChange={(e) => setSearchQ(e.target.value)}
@@ -144,7 +144,7 @@ export const AppNavHeader = memo(function AppNavHeader({
           />
           <button
             type="button"
-            className="ant4-header-icon-btn"
+            className="aimlink-header-icon-btn"
             aria-label="Help"
             onClick={() => window.open(HELP_URL, '_blank', 'noopener,noreferrer')}
           >
@@ -152,7 +152,7 @@ export const AppNavHeader = memo(function AppNavHeader({
           </button>
           <button
             type="button"
-            className="ant4-header-icon-btn"
+            className="aimlink-header-icon-btn"
             aria-label="Settings"
             onClick={() => navigate('/app/settings/team')}
           >
@@ -189,7 +189,7 @@ export const AppNavHeader = memo(function AppNavHeader({
             }
             placement="bottomRight"
           >
-            <button type="button" className="ant4-header-icon-btn" aria-label="Messages">
+            <button type="button" className="aimlink-header-icon-btn" aria-label="Messages">
               <Badge count={unreadAlerts} overflowCount={99} size="small">
                 <BellOutlined style={{ fontSize: 18 }} />
               </Badge>
@@ -248,12 +248,12 @@ export const AppNavHeader = memo(function AppNavHeader({
             placement="bottomRight"
             trigger={['click']}
           >
-            <button type="button" className="ant4-header-user" aria-label="Account menu">
-              <div className="ant4-header-user-avatar" aria-hidden>
+            <button type="button" className="aimlink-header-user" aria-label="Account menu">
+              <div className="aimlink-header-user-avatar" aria-hidden>
                 {(session.user.email ?? session.user.id).charAt(0).toUpperCase()}
               </div>
-              <div className="ant4-header-user-info">
-                <div className="ant4-header-user-name ant4-ellipsis">
+              <div className="aimlink-header-user-info">
+                <div className="aimlink-header-user-name aimlink-ellipsis">
                   {session.user.email ?? session.user.id}
                 </div>
               </div>

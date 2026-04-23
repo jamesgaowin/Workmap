@@ -131,9 +131,9 @@ export function SearchPage() {
   }, [workspaceId, q0]);
 
   return (
-    <div className="ant4-search-workspace">
-      <div className="ant4-search-workspace__head">
-        <h1 className="ant4-search-workspace__title">Search</h1>
+    <div className="aimlink-search-workspace">
+      <div className="aimlink-search-workspace__head">
+        <h1 className="aimlink-search-workspace__title">Search</h1>
         <Input.Search
           size="middle"
           enterButton={<SearchOutlined />}
@@ -142,23 +142,23 @@ export function SearchPage() {
           onChange={(e) => setQ(e.target.value)}
           onSearch={(v) => void run(v)}
           loading={busy}
-          className="ant4-search-workspace__input"
+          className="aimlink-search-workspace__input"
           allowClear
         />
       </div>
-      <div className="ant4-search-workspace__columns">
-        <section className="ant4-search-panel">
-          <div className="ant4-search-panel__head">Projects</div>
-          <div className="ant4-search-panel__body">
+      <div className="aimlink-search-workspace__columns">
+        <section className="aimlink-search-panel">
+          <div className="aimlink-search-panel__head">Projects</div>
+          <div className="aimlink-search-panel__body">
             {projects.length === 0 ? (
-              <div className="ant4-search-panel__empty">
+              <div className="aimlink-search-panel__empty">
                 {q.trim() ? 'No matching projects.' : 'Type a keyword, then press Enter or click the search icon.'}
               </div>
             ) : (
-              <ul className="ant4-search-result-list">
+              <ul className="aimlink-search-result-list">
                 {projects.map((p) => (
-                  <li key={p.id} className="ant4-search-result-row">
-                    <Link to={`/app/projects/${p.id}`} className="ant4-search-result-row__title">
+                  <li key={p.id} className="aimlink-search-result-row">
+                    <Link to={`/app/projects/${p.id}`} className="aimlink-search-result-row__title">
                       {p.title}
                     </Link>
                   </li>
@@ -167,21 +167,21 @@ export function SearchPage() {
             )}
           </div>
         </section>
-        <section className="ant4-search-panel">
-          <div className="ant4-search-panel__head">Tasks</div>
-          <div className="ant4-search-panel__body">
+        <section className="aimlink-search-panel">
+          <div className="aimlink-search-panel__head">Tasks</div>
+          <div className="aimlink-search-panel__body">
             {tasks.length === 0 ? (
-              <div className="ant4-search-panel__empty">
+              <div className="aimlink-search-panel__empty">
                 {q.trim() ? 'No matching tasks.' : 'Type a keyword, then press Enter or click the search icon.'}
               </div>
             ) : (
-              <ul className="ant4-search-result-list">
+              <ul className="aimlink-search-result-list">
                 {tasks.map((t) => (
-                  <li key={t.id} className="ant4-search-result-row">
-                    <Link to={`/app/projects/${t.project_id}`} className="ant4-search-result-row__title">
+                  <li key={t.id} className="aimlink-search-result-row">
+                    <Link to={`/app/projects/${t.project_id}`} className="aimlink-search-result-row__title">
                       {t.headline}
                     </Link>
-                    <div className="ant4-search-result-row__meta">
+                    <div className="aimlink-search-result-row__meta">
                       <Text type="secondary">
                         Project:{' '}
                         {t.projects?.title ? (

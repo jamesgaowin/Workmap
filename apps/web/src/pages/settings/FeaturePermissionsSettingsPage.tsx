@@ -78,7 +78,7 @@ export function FeaturePermissionsSettingsPage() {
 
   if (!isAdmin) {
     return (
-      <div className="aimlink-web-page ant4-settings-page">
+      <div className="aimlink-web-page aimlink-settings-page">
         <h1>Feature permissions</h1>
         <Paragraph type="secondary">Only workspace owners and admins can change these switches.</Paragraph>
       </div>
@@ -86,7 +86,7 @@ export function FeaturePermissionsSettingsPage() {
   }
 
   return (
-    <div className="aimlink-web-page ant4-settings-page">
+    <div className="aimlink-web-page aimlink-settings-page">
       <h1>Feature permissions</h1>
       <Paragraph type="secondary">
         Toggle primary navigation modules for all members in this workspace. Disabled areas redirect to the first

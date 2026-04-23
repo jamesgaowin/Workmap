@@ -13,7 +13,7 @@ import {
 
 /**
  * Static left rail matching the archived Aim.link desktop app `pages/project/index.jsx` (LeftDrawer + SideMenu + Archived row).
- * Collapse control: `left.drawer/index.scss` (`.ant4-drawer-collapse`).
+ * Collapse control: `left.drawer/index.scss` (`.aimlink-drawer-collapse`).
  * Sidebar rows: `components/common/side.menu/index.scss`.
  */
 export type ProjectMenuKey = 'participating' | 'owned' | 'managed' | 'starred' | 'all' | 'archived';
@@ -29,11 +29,11 @@ export type ProjectLeftRailProps = {
 };
 
 const ITEMS: { key: Exclude<ProjectMenuKey, 'archived'>; title: string; icon: ReactNode }[] = [
-  { key: 'participating', title: 'Participating', icon: <TeamOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'owned', title: 'Owned', icon: <UserOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'managed', title: 'Managed', icon: <FolderOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'starred', title: 'Starred', icon: <StarOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'all', title: 'All Projects', icon: <AppstoreOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'participating', title: 'Participating', icon: <TeamOutlined className="aimlink-sidebar-menu-icon" /> },
+  { key: 'owned', title: 'Owned', icon: <UserOutlined className="aimlink-sidebar-menu-icon" /> },
+  { key: 'managed', title: 'Managed', icon: <FolderOutlined className="aimlink-sidebar-menu-icon" /> },
+  { key: 'starred', title: 'Starred', icon: <StarOutlined className="aimlink-sidebar-menu-icon" /> },
+  { key: 'all', title: 'All Projects', icon: <AppstoreOutlined className="aimlink-sidebar-menu-icon" /> },
 ];
 
 export function ProjectLeftRail({
@@ -46,20 +46,20 @@ export function ProjectLeftRail({
   newProjectDisabled,
 }: ProjectLeftRailProps) {
   return (
-    <div className={cn('ant4-drawer', 'ant4-drawer-static', !open && 'ant4-drawer-hidden')}>
+    <div className={cn('aimlink-drawer', 'aimlink-drawer-static', !open && 'aimlink-drawer-hidden')}>
       <button
         type="button"
-        className="ant4-drawer-collapse"
+        className="aimlink-drawer-collapse"
         onClick={onToggleOpen}
         title={open ? 'Collapse sidebar' : 'Expand sidebar'}
         aria-expanded={open}
       >
-        <span className="ant4-drawer-collapse-icon" aria-hidden>
+        <span className="aimlink-drawer-collapse-icon" aria-hidden>
           ‹
         </span>
       </button>
-      <div className="ant4-drawer-static-panel">
-        <div className="ant4-project-left">
+      <div className="aimlink-drawer-static-panel">
+        <div className="aimlink-project-left">
           <div className="aimlink-sidebar-hero">
             <button
               type="button"
@@ -77,15 +77,15 @@ export function ProjectLeftRail({
               <span>New Project</span>
             </button>
           </div>
-          <nav className="ant4-sidebar" aria-label="Project views">
-            <ul className="ant4-sidebar-wrapper">
+          <nav className="aimlink-sidebar" aria-label="Project views">
+            <ul className="aimlink-sidebar-wrapper">
               {ITEMS.map((item) => (
                 <li
                   key={item.key}
-                  className={cn('ant4-sidebar-menu', selected === item.key && 'ant4-sidebar-menu-selected')}
+                  className={cn('aimlink-sidebar-menu', selected === item.key && 'aimlink-sidebar-menu-selected')}
                 >
                   <div
-                    className="ant4-sidebar-menu-wrapper"
+                    className="aimlink-sidebar-menu-wrapper"
                     role="button"
                     tabIndex={0}
                     onClick={() => onSelect(item.key)}
@@ -97,20 +97,20 @@ export function ProjectLeftRail({
                     }}
                   >
                     {item.icon}
-                    <div className="ant4-sidebar-menu-title ant4-ellipsis">{item.title}</div>
+                    <div className="aimlink-sidebar-menu-title aimlink-ellipsis">{item.title}</div>
                   </div>
                 </li>
               ))}
             </ul>
-            <div className="ant4-sidebar-wrapper">
+            <div className="aimlink-sidebar-wrapper">
               <div
                 className={cn(
-                  'ant4-sidebar-menu',
-                  selected === 'archived' && 'ant4-sidebar-menu-selected',
+                  'aimlink-sidebar-menu',
+                  selected === 'archived' && 'aimlink-sidebar-menu-selected',
                 )}
               >
                 <div
-                  className="ant4-sidebar-menu-wrapper"
+                  className="aimlink-sidebar-menu-wrapper"
                   role="button"
                   tabIndex={0}
                   onClick={() => onSelect('archived')}
@@ -121,9 +121,9 @@ export function ProjectLeftRail({
                     }
                   }}
                 >
-                  <FolderOpenOutlined className="ant4-sidebar-menu-icon" />
-                  <div className="ant4-sidebar-menu-title ant4-ellipsis">Archived Projects</div>
-                  <div className="ant4-sidebar-menu-txt ant4-sidebar-menu-badge">
+                  <FolderOpenOutlined className="aimlink-sidebar-menu-icon" />
+                  <div className="aimlink-sidebar-menu-title aimlink-ellipsis">Archived Projects</div>
+                  <div className="aimlink-sidebar-menu-txt aimlink-sidebar-menu-badge">
                     {formatSidebarCount(archivedCount)}
                   </div>
                 </div>

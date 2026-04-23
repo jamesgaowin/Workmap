@@ -1,6 +1,6 @@
 # App chrome (`app-chrome`)
 
-React components that keep **`ant4-*`** layout class names aligned with the archived Aim.link desktop app, so **`aimlink-web-*.scss`** can port styles with minimal rewrites.
+React components that keep **`aimlink-*`** layout class names aligned with the archived Aim.link desktop app, so **`aimlink-web-*.scss`** can port styles with minimal rewrites.
 
 ## Layout roles
 

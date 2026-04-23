@@ -1,7 +1,7 @@
 // Project detail task area — structural parity with the archived Aim.link desktop task shell
-// `pages/project.details/taskAndFile/index.scss` (.ant4-project-details-task-*)
+// `pages/project.details/taskAndFile/index.scss` (.aimlink-project-details-task-*)
 
-.ant4-pc .ant4-project-details-task-container {
+.aimlink-pc .aimlink-project-details-task-container {
   display: flex;
   width: 100%;
   min-height: 0;
@@ -14,7 +14,7 @@
   overflow: hidden;
 }
 
-.ant4-pc .ant4-project-details-task-left {
+.aimlink-pc .aimlink-project-details-task-left {
   --task-inv-width: 240px;
   width: var(--task-inv-width);
   flex: 0 0 var(--task-inv-width);
@@ -27,7 +27,7 @@
   z-index: 1;
 }
 
-.ant4-pc .ant4-project-details-task-left-title {
+.aimlink-pc .aimlink-project-details-task-left-title {
   padding: var(--padding-lg) var(--padding-md);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
@@ -36,7 +36,7 @@
   flex-shrink: 0;
 }
 
-.ant4-pc .ant4-project-details-task-invlist {
+.aimlink-pc .aimlink-project-details-task-invlist {
   margin: 0;
   padding: var(--padding-xs) 0;
   list-style: none;
@@ -45,7 +45,7 @@
   min-height: 0;
 }
 
-.ant4-pc .ant4-project-details-task-invrow {
+.aimlink-pc .aimlink-project-details-task-invrow {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -70,7 +70,7 @@
   }
 }
 
-.ant4-pc .ant4-project-details-task-invrow-title {
+.aimlink-pc .aimlink-project-details-task-invrow-title {
   flex: 1;
   min-width: 0;
   font-size: var(--font-size-xs);
@@ -79,14 +79,14 @@
   white-space: nowrap;
 }
 
-.ant4-pc .ant4-project-details-task-invrow-count {
+.aimlink-pc .aimlink-project-details-task-invrow-count {
   flex-shrink: 0;
   font-size: calc(var(--font-size-xs) - 1px);
   color: var(--text-secondary-color);
   font-variant-numeric: tabular-nums;
 }
 
-.ant4-pc .ant4-project-details-task-right {
+.aimlink-pc .aimlink-project-details-task-right {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -94,17 +94,17 @@
   min-height: 320px;
 }
 
-.ant4-pc .ant4-project-details-task-toolbar-wrap {
+.aimlink-pc .aimlink-project-details-task-toolbar-wrap {
   flex-shrink: 0;
   border-bottom: 1px solid var(--color-G20);
   background: var(--color-G0);
 }
 
-.ant4-pc .ant4-project-details-task-toolbar-wrap--operate-only .ant4-project-details-task-operate {
+.aimlink-pc .aimlink-project-details-task-toolbar-wrap--operate-only .aimlink-project-details-task-operate {
   border-top: none;
 }
 
-.ant4-pc .ant4-project-details-task-toolbar {
+.aimlink-pc .aimlink-project-details-task-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -114,7 +114,7 @@
   flex-shrink: 0;
 }
 
-.ant4-pc .ant4-project-details-task-operate {
+.aimlink-pc .aimlink-project-details-task-operate {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -125,14 +125,14 @@
   background: var(--color-G10);
 }
 
-.ant4-pc .ant4-project-details-task-operate-left {
+.aimlink-pc .aimlink-project-details-task-operate-left {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
 }
 
-.ant4-pc .ant4-project-details-task-operate-right {
+.aimlink-pc .aimlink-project-details-task-operate-right {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -140,18 +140,18 @@
   margin-left: auto;
 }
 
-.ant4-pc .ant4-project-details-task-operate-btn.ant-btn {
+.aimlink-pc .aimlink-project-details-task-operate-btn.ant-btn {
   height: 26px;
   padding: 0 8px;
   font-size: var(--font-size-xs);
   color: var(--text-secondary-color);
 }
 
-.ant4-pc .ant4-project-details-task-operate-btn.ant-btn .anticon {
+.aimlink-pc .aimlink-project-details-task-operate-btn.ant-btn .anticon {
   font-size: var(--font-size-xs);
 }
 
-.ant4-pc .ant4-project-details-task-operate-view {
+.aimlink-pc .aimlink-project-details-task-operate-view {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -159,13 +159,13 @@
   color: var(--text-secondary-color);
 }
 
-.ant4-pc .ant4-project-details-task-operate-view-icon {
+.aimlink-pc .aimlink-project-details-task-operate-view-icon {
   font-size: calc(var(--font-size-xs) + 1px);
   color: var(--text-tertiary-color);
 }
 
 
-.ant4-pc .ant4-project-details-task-search.ant-input-affix-wrapper {
+.aimlink-pc .aimlink-project-details-task-search.ant-input-affix-wrapper {
   flex: 1;
   min-width: 160px;
   max-width: 320px;
@@ -173,44 +173,44 @@
   font-size: var(--font-size-xs);
 }
 
-.ant4-pc .ant4-project-details-task-toolbar-right {
+.aimlink-pc .aimlink-project-details-task-toolbar-right {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: var(--padding-xs);
 }
 
-.ant4-pc .ant4-project-details-task-right-content {
+.aimlink-pc .aimlink-project-details-task-right-content {
   flex: 1;
   min-height: 0;
   overflow: auto;
   padding: var(--padding-md) var(--padding-lg);
 }
 
-.ant4-pc .ant4-project-details-task-right-content .ant4-project-tasklist-card .ant-card-body {
+.aimlink-pc .aimlink-project-details-task-right-content .aimlink-project-tasklist-card .ant-card-body {
   padding: 0;
 }
 
-.ant4-pc .ant4-project-details-standalone-tabs .ant4-project-tasklist-card .ant-card-body {
+.aimlink-pc .aimlink-project-details-standalone-tabs .aimlink-project-tasklist-card .ant-card-body {
   padding: 0;
 }
 
-.ant4-pc .ant4-project-details-standalone-tabs {
+.aimlink-pc .aimlink-project-details-standalone-tabs {
   margin-top: var(--margin-sm);
   min-height: 0;
 }
 
-.ant4-pc .ant4-project-details-standalone-tabs .ant-tabs-content {
+.aimlink-pc .aimlink-project-details-standalone-tabs .ant-tabs-content {
   padding-top: 0;
 }
 
 /* PD-201: narrow viewports — stack list rail above content (padding matches aimlink-web-page @1023px). */
 @media (max-width: 1023px) {
-  .ant4-pc .ant4-project-details-task-container {
+  .aimlink-pc .aimlink-project-details-task-container {
     flex-direction: column;
   }
 
-  .ant4-pc .ant4-project-details-task-left {
+  .aimlink-pc .aimlink-project-details-task-left {
     width: 100%;
     flex: 0 0 auto;
     max-height: min(240px, 40vh);

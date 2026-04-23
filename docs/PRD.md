@@ -109,6 +109,8 @@
 
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
+| 2026-04-23 | **REQ-ENG-001 / REQ-WEB-UI-002**：`apps/web/src` 全量将 `ant4-` 迁移为 `aimlink-`；同时修复 Work Map 左栏样式回归（抽屉/侧栏 class 对齐） | `PROMPTS-LOG.md` 2026-04-23（全仓 ant4 代号迁移 + Work Map 左栏修复） |
+| 2026-04-23 | **REQ-WEB-UI-002**：Work Map 模块去除 `ant4-*` 前缀，统一为 `aimlink-*`（`WorkMapPage.tsx` + `aimlink-web-work-map-port.scss`） | `PROMPTS-LOG.md` 2026-04-23（Work Map 模块 ant4 前缀替换） |
 | 2026-04-22 | **REQ-WEB-AI-001**：深化 Gemini WBS 提示词 — **@** 指派人、**#** 起止/截止（对齐编辑器日期 token）、更深 WBS；**`WorkMapPage`** 拉 **`getWorkspaceMembersForMindMap`** 传入可 @ 的无空格姓名 | `PROMPTS-LOG.md` 2026-04-22（WBS 提示词 @ # 与深度） |
 | 2026-04-22 | **REQ-WEB-AI-001**：Work Map WBS 模型顺序对齐 **Vouchap** `gemini-helper`（**1.5-flash** 优先、长文 **2.5-pro**、Flash 尾链 + 失败自动换模；**2.5-flash** 先于 **2.0-flash**）；**`VITE_GEMINI_MODEL`** 为单模覆盖 | `PROMPTS-LOG.md` 2026-04-22（对齐 Vouchap 选 Work Map 拆解模型） |
 | 2026-04-22 | 新增 **REQ-WEB-AI-001**：Work Map Chat composer → **Gemini** JSON WBS → **`mind_map_document`** + **`mind_maps.name`**；**`vite.config`** 合并 Gemini 环境变量；**`gemini-work-map-wbs.ts`** + **`WorkMapPage`** 接入 | `PROMPTS-LOG.md` 2026-04-22（Work Map Chat：Gemini WBS → `mind_map_document` + `name`） |

@@ -14,36 +14,36 @@ export type MessagesLeftRailProps = {
 };
 
 const ITEMS: { key: MessagesNavKey; title: string; icon: ReactNode }[] = [
-  { key: 'unread', title: 'Unread', icon: <BellOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'atme', title: 'Mentions', icon: <MessageOutlined className="ant4-sidebar-menu-icon" /> },
-  { key: 'all', title: 'All messages', icon: <UnorderedListOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'unread', title: 'Unread', icon: <BellOutlined className="aimlink-sidebar-menu-icon" /> },
+  { key: 'atme', title: 'Mentions', icon: <MessageOutlined className="aimlink-sidebar-menu-icon" /> },
+  { key: 'all', title: 'All messages', icon: <UnorderedListOutlined className="aimlink-sidebar-menu-icon" /> },
 ];
 
 export function MessagesLeftRail({ open, onToggleOpen, selected, onSelect, counts }: MessagesLeftRailProps) {
   return (
-    <div className={cn('ant4-drawer', 'ant4-drawer-static', !open && 'ant4-drawer-hidden')}>
+    <div className={cn('aimlink-drawer', 'aimlink-drawer-static', !open && 'aimlink-drawer-hidden')}>
       <button
         type="button"
-        className="ant4-drawer-collapse"
+        className="aimlink-drawer-collapse"
         onClick={onToggleOpen}
         title={open ? 'Collapse sidebar' : 'Expand sidebar'}
         aria-expanded={open}
       >
-        <span className="ant4-drawer-collapse-icon" aria-hidden>
+        <span className="aimlink-drawer-collapse-icon" aria-hidden>
           ‹
         </span>
       </button>
-      <div className="ant4-drawer-static-panel">
-        <div className="ant4-project-left">
-          <nav className="ant4-sidebar" aria-label="Message views">
-            <ul className="ant4-sidebar-wrapper">
+      <div className="aimlink-drawer-static-panel">
+        <div className="aimlink-project-left">
+          <nav className="aimlink-sidebar" aria-label="Message views">
+            <ul className="aimlink-sidebar-wrapper">
               {ITEMS.map((item) => (
                 <li
                   key={item.key}
-                  className={cn('ant4-sidebar-menu', selected === item.key && 'ant4-sidebar-menu-selected')}
+                  className={cn('aimlink-sidebar-menu', selected === item.key && 'aimlink-sidebar-menu-selected')}
                 >
                   <div
-                    className="ant4-sidebar-menu-wrapper"
+                    className="aimlink-sidebar-menu-wrapper"
                     role="button"
                     tabIndex={0}
                     onClick={() => onSelect(item.key)}
@@ -55,8 +55,8 @@ export function MessagesLeftRail({ open, onToggleOpen, selected, onSelect, count
                     }}
                   >
                     {item.icon}
-                    <div className="ant4-sidebar-menu-title ant4-ellipsis">{item.title}</div>
-                    <div className="ant4-sidebar-menu-txt ant4-sidebar-menu-badge">
+                    <div className="aimlink-sidebar-menu-title aimlink-ellipsis">{item.title}</div>
+                    <div className="aimlink-sidebar-menu-txt aimlink-sidebar-menu-badge">
                       {formatSidebarCount(counts[item.key])}
                     </div>
                   </div>

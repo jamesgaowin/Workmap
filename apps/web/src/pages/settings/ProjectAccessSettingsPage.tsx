@@ -55,7 +55,7 @@ export function ProjectAccessSettingsPage() {
   }, [load]);
 
   return (
-    <div className="aimlink-web-page ant4-settings-page">
+    <div className="aimlink-web-page aimlink-settings-page">
       <h1>Project access</h1>
       <Text type="secondary">
         Each project&apos;s participants and roles are managed from the project detail page. Use this list to jump

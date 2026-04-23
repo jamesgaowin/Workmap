@@ -6,8 +6,8 @@
   overflow: auto;
   min-width: 978px;
   /*
-   * Sign-in lives outside `.ant4-pc`, so we redefine the same `--font-size-*` / `--line-height-*` tokens as
-   * `aimlink-web-theme-scope.scss`, but keep `--aimlink-ui-scale` at 1 always. Logged-in `.ant4-pc` may use 1.25
+   * Sign-in lives outside `.aimlink-pc`, so we redefine the same `--font-size-*` / `--line-height-*` tokens as
+   * `aimlink-web-theme-scope.scss`, but keep `--aimlink-ui-scale` at 1 always. Logged-in `.aimlink-pc` may use 1.25
    * on large viewports; `/signin` stays at the pre-1.25 visual size.
    */
   --aimlink-ui-scale: 1;

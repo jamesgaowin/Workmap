@@ -60,7 +60,7 @@ export function AdministratorsSettingsPage() {
   };
 
   return (
-    <div className="aimlink-web-page ant4-settings-page">
+    <div className="aimlink-web-page aimlink-settings-page">
       <h1>Administrators</h1>
       <Paragraph type="secondary">
         Dedicated admin assignment view (legacy style split from member permissions): owners and admins can grant or

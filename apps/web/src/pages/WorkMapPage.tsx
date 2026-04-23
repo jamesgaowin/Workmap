@@ -417,9 +417,9 @@ export function WorkMapPage() {
   const renderCreateRow = (depth: number): JSX.Element | null => {
     if (!pendingCreate) return null;
     return (
-      <li key={`create-${pendingCreate.kind}-${pendingCreate.parentId ?? 'root'}`} className="ant4-sidebar-menu aimlink-sidebar-menu work-map-tree__menu">
-        <div className="ant4-sidebar-menu-wrapper aimlink-sidebar-menu-wrapper work-map-tree__row-edit" style={{ paddingLeft: `${16 + depth * 16}px` }}>
-          {pendingCreate.kind === 'folder' ? <img src={folderClosedIcon} alt="" className="ant4-sidebar-menu-icon aimlink-sidebar-menu-icon work-map-icon-img" /> : <img src={mapFileIcon} alt="" className="ant4-sidebar-menu-icon aimlink-sidebar-menu-icon work-map-icon-img" />}
+      <li key={`create-${pendingCreate.kind}-${pendingCreate.parentId ?? 'root'}`} className="aimlink-sidebar-menu work-map-tree__menu">
+        <div className="aimlink-sidebar-menu-wrapper work-map-tree__row-edit" style={{ paddingLeft: `${16 + depth * 16}px` }}>
+          {pendingCreate.kind === 'folder' ? <img src={folderClosedIcon} alt="" className="aimlink-sidebar-menu-icon work-map-icon-img" /> : <img src={mapFileIcon} alt="" className="aimlink-sidebar-menu-icon work-map-icon-img" />}
           <input
             className="work-map-tree__input"
             placeholder={pendingCreate.kind === 'folder' ? 'Folder name' : 'Mind map name'}
@@ -454,8 +454,8 @@ export function WorkMapPage() {
         const isRenaming = !inRecycleBin && pendingRename?.id === child.id && pendingRename.kind === 'map';
         const isMenuOpen = !inRecycleBin && rowMenuId === `map-${child.id}`;
         rows.push(
-          <li key={`map-${child.id}`} className={`aimlink-sidebar-menu work-map-tree__menu work-map-tree__menu--map${selectedMapId === child.id ? ' ant4-sidebar-menu-selected aimlink-sidebar-menu-selected' : ''}`}>
-            <div className="ant4-sidebar-menu-wrapper aimlink-sidebar-menu-wrapper" style={{ paddingLeft: `${16 + depth * 16}px` }}>
+          <li key={`map-${child.id}`} className={`aimlink-sidebar-menu work-map-tree__menu work-map-tree__menu--map${selectedMapId === child.id ? ' aimlink-sidebar-menu-selected' : ''}`}>
+            <div className="aimlink-sidebar-menu-wrapper" style={{ paddingLeft: `${16 + depth * 16}px` }}>
               <button
                 type="button"
                 className="work-map-tree__main-hit"
@@ -465,7 +465,7 @@ export function WorkMapPage() {
                   setSelectedMapName(child.name);
                 }}
               >
-                <img src={mapFileIcon} alt="" className="ant4-sidebar-menu-icon aimlink-sidebar-menu-icon work-map-icon-img" />
+                <img src={mapFileIcon} alt="" className="aimlink-sidebar-menu-icon work-map-icon-img" />
                 {isRenaming ? (
                   <input
                     className="work-map-tree__input"
@@ -478,7 +478,7 @@ export function WorkMapPage() {
                     autoFocus
                   />
                 ) : (
-                  <div className="ant4-sidebar-menu-title ant4-ellipsis aimlink-sidebar-menu-title aimlink-ellipsis">{child.name}</div>
+                  <div className="aimlink-sidebar-menu-title aimlink-ellipsis aimlink-sidebar-menu-title aimlink-ellipsis">{child.name}</div>
                 )}
               </button>
               <div className="work-map-tree__ops">
@@ -536,14 +536,14 @@ export function WorkMapPage() {
       const isRenaming = !inRecycleBin && pendingRename?.id === child.id && pendingRename.kind === 'folder';
       const isMenuOpen = !inRecycleBin && rowMenuId === `folder-${child.id}`;
       rows.push(
-        <li key={`folder-${child.id}`} className={`aimlink-sidebar-menu work-map-tree__menu work-map-tree__menu--folder${activeFolderId === child.id ? ' ant4-sidebar-menu-selected aimlink-sidebar-menu-selected' : ''}`}>
-          <div className="ant4-sidebar-menu-wrapper aimlink-sidebar-menu-wrapper" style={{ paddingLeft: `${16 + depth * 16}px` }}>
+        <li key={`folder-${child.id}`} className={`aimlink-sidebar-menu work-map-tree__menu work-map-tree__menu--folder${activeFolderId === child.id ? ' aimlink-sidebar-menu-selected' : ''}`}>
+          <div className="aimlink-sidebar-menu-wrapper" style={{ paddingLeft: `${16 + depth * 16}px` }}>
             <button
               type="button"
               className="work-map-tree__main-hit"
               onClick={() => { if (child.id) toggleFolder(child.id); setActiveFolderId(child.id); }}
             >
-              {isOpen ? <img src={folderOpenIcon} alt="" className="ant4-sidebar-menu-icon aimlink-sidebar-menu-icon work-map-icon-img" /> : <img src={folderClosedIcon} alt="" className="ant4-sidebar-menu-icon aimlink-sidebar-menu-icon work-map-icon-img" />}
+              {isOpen ? <img src={folderOpenIcon} alt="" className="aimlink-sidebar-menu-icon work-map-icon-img" /> : <img src={folderClosedIcon} alt="" className="aimlink-sidebar-menu-icon work-map-icon-img" />}
               {isRenaming ? (
                 <input
                   className="work-map-tree__input"
@@ -556,7 +556,7 @@ export function WorkMapPage() {
                   autoFocus
                 />
               ) : (
-                <div className="ant4-sidebar-menu-title ant4-ellipsis aimlink-sidebar-menu-title aimlink-ellipsis">{child.name}</div>
+                <div className="aimlink-sidebar-menu-title aimlink-ellipsis aimlink-sidebar-menu-title aimlink-ellipsis">{child.name}</div>
               )}
             </button>
             <div className="work-map-tree__ops">
@@ -611,7 +611,7 @@ export function WorkMapPage() {
   };
 
   return (
-    <div className="ant4-task aimlink-task work-map-page" aria-busy={workmapLoading}>
+    <div className="aimlink-task work-map-page" aria-busy={workmapLoading}>
             {workmapSchemaHint ? (
         <div className="work-map-error">
           <strong>Schema setup:</strong> {workmapSchemaHint}
@@ -627,20 +627,20 @@ export function WorkMapPage() {
       ) : null}
 
       <div className="work-map-split">
-        <div className={`ant4-drawer ant4-drawer-static aimlink-drawer aimlink-drawer-static work-map-drawer ${!drawerOpen ? 'ant4-drawer-hidden aimlink-drawer-hidden' : ''}`}>
+        <div className={`aimlink-drawer-static work-map-drawer ${!drawerOpen ? 'aimlink-drawer-hidden' : ''}`}>
           <button
             type="button"
-            className="ant4-drawer-collapse aimlink-drawer-collapse"
+            className="aimlink-drawer-collapse"
             onClick={() => setDrawerOpen((v) => !v)}
             title={drawerOpen ? 'Collapse sidebar' : 'Expand sidebar'}
             aria-expanded={drawerOpen}
           >
-            <span className="ant4-drawer-collapse-icon aimlink-drawer-collapse-icon" aria-hidden>
+            <span className="aimlink-drawer-collapse-icon" aria-hidden>
               ‹
             </span>
           </button>
-          <div className="ant4-drawer-static-panel aimlink-drawer-static-panel">
-            <div className="ant4-project-left aimlink-project-left">
+          <div className="aimlink-drawer-static-panel">
+            <div className="aimlink-project-left">
               <div className="aimlink-sidebar-hero">
                 <button
                   type="button"
@@ -650,10 +650,10 @@ export function WorkMapPage() {
                   onClick={() => goToChatHome()}
                 >
                   <PlusOutlined />
-                  <span>Work Map</span>
+                  <span>AI Work Map</span>
                 </button>
               </div>
-              <nav className="ant4-sidebar aimlink-sidebar work-map-sidebar" aria-label="Work Map folders">
+              <nav className="aimlink-sidebar work-map-sidebar" aria-label="Work Map folders">
                 <div className="work-map-sidebar__history">
                   <div className="work-map-history-head">
                     <span className="work-map-section-title work-map-history-head__title">History</span>
@@ -678,7 +678,7 @@ export function WorkMapPage() {
                       </button>
                     </div>
                   </div>
-                  <ul className="ant4-sidebar-wrapper aimlink-sidebar-wrapper work-map-tree">{renderChildren(treeRoot.children, 0, null)}</ul>
+                  <ul className="aimlink-sidebar-wrapper work-map-tree">{renderChildren(treeRoot.children, 0, null)}</ul>
                 </div>
                 <div className={`work-map-sidebar__actions${recycleOpen ? ' is-recycle-open' : ''}`}>
                   <div ref={recyclePanelRef} className={`work-map-recycle-panel${recycleOpen ? ' is-open' : ''}`}>

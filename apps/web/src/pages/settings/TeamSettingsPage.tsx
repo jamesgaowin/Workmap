@@ -36,7 +36,7 @@ export function TeamSettingsPage() {
   };
 
   return (
-    <div className="aimlink-web-page ant4-settings-page">
+    <div className="aimlink-web-page aimlink-settings-page">
       <h1>Team profile</h1>
       <Card loading={loading} className="mt-4 max-w-xl">
         <Form form={form} layout="vertical">

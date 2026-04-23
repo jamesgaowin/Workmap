@@ -73,7 +73,7 @@ export function TagsSettingsPage() {
   };
 
   return (
-    <div className="aimlink-web-page ant4-settings-page">
+    <div className="aimlink-web-page aimlink-settings-page">
       <h1>Tags</h1>
       <Paragraph type="secondary">Project tags and task tags for classification (retained settings scope).</Paragraph>
       <Radio.Group

@@ -338,7 +338,7 @@ export function AppLayout() {
   if (loadError || !workspaceId) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-neutral-100 px-4">
-        <p className="ant4-app-boot-error max-w-md text-center text-sm">
+        <p className="aimlink-app-boot-error max-w-md text-center text-sm">
           {loadError ?? 'Workspace unavailable.'}
         </p>
         <button
@@ -356,7 +356,7 @@ export function AppLayout() {
     <ConfigProvider locale={enUS}>
       <WorkspaceProvider value={workspaceContextValue!}>
         <TaskDrawerProvider>
-          <div className="aimlink-pc ant4-pc aimlink-web-app-chrome">
+          <div className="aimlink-pc aimlink-web-app-chrome">
             <a href="#main-content" className="aimlink-web-skip-to-content">
               Skip to content
             </a>

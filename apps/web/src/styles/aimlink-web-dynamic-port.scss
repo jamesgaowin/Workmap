@@ -1,13 +1,13 @@
 // Ported from legacy Aim.link desktop Web tree/src/pages/dynamic/index.scss
 
-.ant4-pc .aimlink-web-app-shell-main > .ant4-dynamic-tab-main {
+.aimlink-pc .aimlink-web-app-shell-main > .aimlink-dynamic-tab-main {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
-.ant4-dynamic-tab-main {
+.aimlink-dynamic-tab-main {
   min-height: 100%;
 
   .ant-tabs-nav {
@@ -26,12 +26,12 @@
 }
 
 // Activity / Timeline tab — compact workspace list (v2)
-.ant4-activity-workspace {
+.aimlink-activity-workspace {
   padding: 0 16px 16px;
   min-height: 0;
 }
 
-.ant4-activity-workspace__toolbar {
+.aimlink-activity-workspace__toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -42,44 +42,44 @@
   margin-bottom: 0;
 }
 
-.ant4-activity-workspace__hint {
+.aimlink-activity-workspace__hint {
   font-size: var(--font-size-xs);
   line-height: 18px;
   flex: 1;
   min-width: 160px;
 }
 
-.ant4-activity-workspace__select {
+.aimlink-activity-workspace__select {
   min-width: 200px;
   max-width: 320px;
 }
 
-.ant4-activity-workspace__select .ant-select-selector {
+.aimlink-activity-workspace__select .ant-select-selector {
   height: 26px !important;
   font-size: var(--font-size-xs);
 }
 
-.ant4-activity-workspace__empty {
+.aimlink-activity-workspace__empty {
   padding: 32px 8px;
   text-align: center;
   font-size: var(--font-size-xs);
   color: var(--text-secondary-color, rgba(0, 0, 0, 0.45));
 }
 
-.ant4-activity-select-empty {
+.aimlink-activity-select-empty {
   display: block;
   padding: 8px 12px;
   font-size: var(--font-size-xs);
   color: var(--text-secondary-color, rgba(0, 0, 0, 0.45));
 }
 
-.ant4-activity-feed {
+.aimlink-activity-feed {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.ant4-activity-feed__row {
+.aimlink-activity-feed__row {
   border-bottom: 1px solid var(--color-G20, #f0f0f0);
   padding: 10px 4px;
   transition: background-color 0.12s ease;
@@ -89,7 +89,7 @@
   }
 }
 
-.ant4-activity-feed__title {
+.aimlink-activity-feed__title {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -97,31 +97,31 @@
   margin-bottom: 2px;
 }
 
-.ant4-activity-feed__code {
+.aimlink-activity-feed__code {
   font-size: calc(var(--font-size-xs) + 1px);
   font-weight: 500;
   color: var(--text-color, #333);
 }
 
-.ant4-activity-feed__actor {
+.aimlink-activity-feed__actor {
   font-size: var(--font-size-xs);
   color: var(--text-secondary-color, #666);
 }
 
-.ant4-activity-feed__summary {
+.aimlink-activity-feed__summary {
   font-size: var(--font-size-xs);
   line-height: 18px;
   color: var(--text-color, #333);
 }
 
-.ant4-activity-feed__meta {
+.aimlink-activity-feed__meta {
   margin-top: 4px;
   font-size: calc(var(--font-size-xs) - 1px);
   line-height: 16px;
   color: var(--text-tertiary-color, #999);
 }
 
-.ant4-pc .ant4-activity-open-task.ant-btn-link {
+.aimlink-pc .aimlink-activity-open-task.ant-btn-link {
   height: auto;
   padding: 0 2px;
   margin: 0;

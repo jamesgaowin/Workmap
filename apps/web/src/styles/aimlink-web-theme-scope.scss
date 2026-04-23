@@ -1,8 +1,8 @@
-// Ported from legacy Aim.link desktop `theme.scss` — design tokens (scoped under `.ant4-pc`).
-// Baseline typography matches legacy `theme.scss`. On large viewports, `.ant4-pc` uses `--aimlink-ui-scale` 1 → 1.25 (~125% browser-zoom feel). `/signin` (`aimlink-auth-shell` in `login-new-shell.scss`) keeps scale fixed at 1.
+// Ported from legacy Aim.link desktop `theme.scss` — design tokens (scoped under `.aimlink-pc`).
+// Baseline typography matches legacy `theme.scss`. On large viewports, `.aimlink-pc` uses `--aimlink-ui-scale` 1 → 1.25 (~125% browser-zoom feel). `/signin` (`aimlink-auth-shell` in `login-new-shell.scss`) keeps scale fixed at 1.
 
 /* 默认主题 - 基础 */
-.ant4-pc {
+.aimlink-pc {
   // 灰色系 - 文字等
   --color-G0: #ffffff;
   --color-G10: #f7f7f7;
@@ -49,7 +49,7 @@
   --color-T30: #66b6f5;
 }
 
-.ant4-pc {
+.aimlink-pc {
   /* ~125% browser-zoom feel at 100% zoom on 1920×1080-class desktops (product tuning). */
   --aimlink-ui-scale: 1;
   @media (min-width: 1920px) and (min-height: 700px) {
@@ -147,7 +147,7 @@
     0px 6px 16px -8px rgba(0, 0, 0, 0.08);
 }
 
-.ant4-pc {
+.aimlink-pc {
   --color-qbrw: #2253C5;
   --color-qbrw-opa: rgba(34, 83, 197, 0.15);
   --color-wks: #88ad8e;
@@ -168,7 +168,7 @@
   --color-yyq-opa: rgba(246, 49, 59, 0.15);
 }
 
-.ant4-ellipsis {
+.aimlink-ellipsis {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

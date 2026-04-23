@@ -110,7 +110,7 @@ const PROJECT_TASK_QUICK_PLACEHOLDER = 'Task title — press Enter to add to the
 
 /** Mount overlays inside project detail so z-index stacks under global Modal (PD-236). */
 function getProjectDetailPopupContainer(triggerNode: HTMLElement): HTMLElement {
-  return triggerNode.closest('.ant4-project-detail') ?? document.body;
+  return triggerNode.closest('.aimlink-project-detail') ?? document.body;
 }
 
 /** Max height (px) of antd Select dropdown list body — many lists scroll inside (PD-239). */
@@ -803,7 +803,7 @@ export function ProjectDetailPage() {
           <Tooltip title={h}>
             <Button
               type="link"
-              className="px-0 ant4-project-detail-table-title-link"
+              className="px-0 aimlink-project-detail-table-title-link"
               onMouseDown={(e) => {
                 if (e.button !== 0) return;
                 blurQuickTaskInput();
@@ -897,7 +897,7 @@ export function ProjectDetailPage() {
   if (pageLoading) {
     return (
       <div
-        className="aimlink-web-page ant4-project-detail ant4-project-detail--loading"
+        className="aimlink-web-page aimlink-project-detail--loading"
         aria-busy="true"
         aria-live="polite"
       >
@@ -908,14 +908,14 @@ export function ProjectDetailPage() {
 
   if (notFound) {
     return (
-      <div className="aimlink-web-page ant4-project-detail ant4-project-detail--denied">
+      <div className="aimlink-web-page aimlink-project-detail--denied">
         <Text type="danger">
           {notFoundKind === 'wrong_workspace'
             ? 'This project belongs to another workspace. Switch workspace in the header, then open the project again.'
             : 'Project not found, or you do not have access.'}
         </Text>
         <div className="mt-4">
-          <Link to="/app/projects" className="aimlink-web-page-head__back ant4-project-detail-back-link">
+          <Link to="/app/projects" className="aimlink-web-page-head__back aimlink-project-detail-back-link">
             ← Back to projects
           </Link>
         </div>
@@ -926,17 +926,17 @@ export function ProjectDetailPage() {
   const showTaskShell = detailTab === 'list' || detailTab === 'table' || detailTab === 'board';
 
   const taskSidebar = showTaskShell ? (
-    <aside className="ant4-project-details-task-left" aria-label="Task lists">
-      <div className="ant4-project-details-task-left-title">Task lists</div>
-      <ul className="ant4-project-details-task-invlist">
+    <aside className="aimlink-project-details-task-left" aria-label="Task lists">
+      <div className="aimlink-project-details-task-left-title">Task lists</div>
+      <ul className="aimlink-project-details-task-invlist">
         <li>
           <button
             type="button"
-            className={cn('ant4-project-details-task-invrow', listFilter === 'all' && 'is-selected')}
+            className={cn('aimlink-project-details-task-invrow', listFilter === 'all' && 'is-selected')}
             onClick={() => setListFilter('all')}
           >
-            <span className="ant4-project-details-task-invrow-title">All tasks</span>
-            <span className="ant4-project-details-task-invrow-count">
+            <span className="aimlink-project-details-task-invrow-title">All tasks</span>
+            <span className="aimlink-project-details-task-invrow-count">
               {allTaskStats.done}/{allTaskStats.total}
             </span>
           </button>
@@ -947,11 +947,11 @@ export function ProjectDetailPage() {
             <li key={l.id}>
               <button
                 type="button"
-                className={cn('ant4-project-details-task-invrow', listFilter === l.id && 'is-selected')}
+                className={cn('aimlink-project-details-task-invrow', listFilter === l.id && 'is-selected')}
                 onClick={() => setListFilter(l.id)}
               >
-                <span className="ant4-project-details-task-invrow-title">{l.title}</span>
-                <span className="ant4-project-details-task-invrow-count">
+                <span className="aimlink-project-details-task-invrow-title">{l.title}</span>
+                <span className="aimlink-project-details-task-invrow-count">
                   {st.done}/{st.total}
                 </span>
               </button>
@@ -976,11 +976,11 @@ export function ProjectDetailPage() {
               : 'Files';
 
   const projectTaskControlBar = showTaskShell ? (
-    <div className="ant4-project-detail-control" role="toolbar" aria-label="Task list actions">
-      <span className="ant4-project-detail-control__list-label">List:</span>
+    <div className="aimlink-project-detail-control" role="toolbar" aria-label="Task list actions">
+      <span className="aimlink-project-detail-control__list-label">List:</span>
       <Select
         size="small"
-        className="ant4-project-detail-control__select"
+        className="aimlink-project-detail-control__select"
         value={listFilter === 'all' ? 'all' : listFilter}
         options={listSelectOptions}
         onChange={(v) => setListFilter(v === 'all' ? 'all' : (v as string))}
@@ -1012,7 +1012,7 @@ export function ProjectDetailPage() {
             placeholder="Search tasks…"
             value={taskSearch}
             onChange={(e) => setTaskSearch(e.target.value)}
-            className="ant4-project-detail-control__search-popover-input"
+            className="aimlink-project-detail-control__search-popover-input"
             aria-label="Search task titles in current list"
           />
         }
@@ -1022,11 +1022,11 @@ export function ProjectDetailPage() {
         </Button>
       </Popover>
       <Tooltip title="Coming soon — filter tasks in the current list">
-        <span className="ant4-project-detail-control__tooltip-wrap">
+        <span className="aimlink-project-detail-control__tooltip-wrap">
           <Button
             size="small"
             type="default"
-            className="ant4-project-detail-control__filter-soon"
+            className="aimlink-project-detail-control__filter-soon"
             aria-disabled
             aria-label="Filter tasks (coming soon)"
             onClick={() => message.info('Filter is coming soon.')}
@@ -1060,13 +1060,13 @@ export function ProjectDetailPage() {
   ) : null;
 
   const taskToolbar = showTaskShell ? (
-    <div className="ant4-project-details-task-toolbar-wrap ant4-project-details-task-toolbar-wrap--operate-only">
-      <div className="ant4-project-details-task-operate" role="toolbar" aria-label="Task view options">
-        <div className="ant4-project-details-task-operate-left">
+    <div className="aimlink-project-details-task-toolbar-wrap--operate-only">
+      <div className="aimlink-project-details-task-operate" role="toolbar" aria-label="Task view options">
+        <div className="aimlink-project-details-task-operate-left">
           <Button
             size="small"
             type="text"
-            className="ant4-project-details-task-operate-btn"
+            className="aimlink-project-details-task-operate-btn"
             icon={<SortAscendingOutlined aria-hidden />}
             disabled
             title="Coming soon — sort order and multi-column sorting"
@@ -1076,7 +1076,7 @@ export function ProjectDetailPage() {
           <Button
             size="small"
             type="text"
-            className="ant4-project-details-task-operate-btn"
+            className="aimlink-project-details-task-operate-btn"
             icon={<GroupOutlined aria-hidden />}
             disabled
             title="Coming soon — group by assignee, due date, or state"
@@ -1084,15 +1084,15 @@ export function ProjectDetailPage() {
             No grouping
           </Button>
         </div>
-        <div className="ant4-project-details-task-operate-right">
-          <span className="ant4-project-details-task-operate-view">
-            <TableOutlined className="ant4-project-details-task-operate-view-icon" aria-hidden />
+        <div className="aimlink-project-details-task-operate-right">
+          <span className="aimlink-project-details-task-operate-view">
+            <TableOutlined className="aimlink-project-details-task-operate-view-icon" aria-hidden />
             <span>{taskOperateViewLabel}</span>
           </span>
           <Button
             size="small"
             type="text"
-            className="ant4-project-details-task-operate-btn"
+            className="aimlink-project-details-task-operate-btn"
             disabled
             title="Coming soon — save filters and layout as a personal view"
           >
@@ -1105,13 +1105,13 @@ export function ProjectDetailPage() {
 
   const overviewSections = (
     <>
-      <section className="aimlink-web-card-section ant4-project-detail-overview ant4-project-detail-overview--lead">
-        <h2 className="ant4-section-title">Project lead</h2>
+      <section className="aimlink-web-card-section aimlink-project-detail-overview--lead">
+        <h2 className="aimlink-section-title">Project lead</h2>
         <Space wrap>
           <Select
             allowClear
             placeholder="Unassigned"
-            className="ant4-project-detail-lead-select"
+            className="aimlink-project-detail-lead-select"
             style={{ minWidth: 260 }}
             value={primaryResponsible ?? undefined}
             options={participantOptions}
@@ -1123,10 +1123,10 @@ export function ProjectDetailPage() {
         </Space>
       </section>
 
-      <section className="aimlink-web-card-section ant4-project-detail-overview ant4-project-detail-overview--participants">
+      <section className="aimlink-web-card-section aimlink-project-detail-overview--participants">
         <div className="aimlink-web-card-section__toolbar">
           <div>
-            <h2 className="ant4-section-title">Participants</h2>
+            <h2 className="aimlink-section-title">Participants</h2>
           </div>
           <Button
             type="primary"
@@ -1167,18 +1167,18 @@ export function ProjectDetailPage() {
   const detailTabs = (
     <Tabs activeKey={detailTab} onChange={(k) => setDetailTabSynced(k as ProjectDetailTab)}>
         <TabPane tab="Overview" key="overview">
-          <div className="ant4-project-detail-overview-tab">
+          <div className="aimlink-project-detail-overview-tab">
             {projectSummary ? (
-              <Card size="small" className="ant4-project-detail-overview-summary-card">
-                <Text type="secondary" className="ant4-project-detail-overview-summary-label">
+              <Card size="small" className="aimlink-project-detail-overview-summary-card">
+                <Text type="secondary" className="aimlink-project-detail-overview-summary-label">
                   Summary
                 </Text>
-                <p className="ant4-project-detail-overview-summary-body">{projectSummary}</p>
+                <p className="aimlink-project-detail-overview-summary-body">{projectSummary}</p>
               </Card>
             ) : null}
             {overviewSections}
             {projectId && projWorkspaceId ? (
-              <section className="aimlink-web-card-section ant4-project-detail-overview ant4-project-detail-overview--custom-fields">
+              <section className="aimlink-web-card-section aimlink-project-detail-overview--custom-fields">
                 <WorkspaceCustomFieldsPanel
                   workspaceId={projWorkspaceId}
                   hostRecordId={projectId}
@@ -1191,14 +1191,14 @@ export function ProjectDetailPage() {
           </div>
         </TabPane>
         <TabPane tab="List view" key="list">
-          <Card size="small" className="ant4-project-tasklist-card">
+          <Card size="small" className="aimlink-project-tasklist-card">
             {!blueprintReady ? (
               <Text type="warning">No task blueprint linked.</Text>
             ) : (
               <>
                 <Input
                   ref={quickTaskInputRef}
-                  className="ant4-project-tasklist-quick"
+                  className="aimlink-project-tasklist-quick"
                   placeholder={PROJECT_TASK_QUICK_PLACEHOLDER}
                   value={quickHeadline}
                   onChange={(e) => setQuickHeadline(e.target.value)}
@@ -1208,19 +1208,19 @@ export function ProjectDetailPage() {
                   aria-label="Quick add task to the current list"
                   suffix={quickSubmitting ? <Spin size="small" /> : undefined}
                 />
-                <div className="ant4-project-tasklist-head">
-                  <span className="ant4-project-tasklist-head__muted" aria-hidden>
+                <div className="aimlink-project-tasklist-head">
+                  <span className="aimlink-project-tasklist-head__muted" aria-hidden>
                     #
                   </span>
                   <span>Task title</span>
                   <span>Executor</span>
                   <span>Reviewer</span>
                   <span>Deadline</span>
-                  <span className="ant4-project-tasklist-head__actions" aria-hidden />
+                  <span className="aimlink-project-tasklist-head__actions" aria-hidden />
                 </div>
-                <ul className="ant4-project-tasklist">
+                <ul className="aimlink-project-tasklist">
                   {listViewRows.length === 0 ? (
-                    <li className="ant4-project-tasklist-empty">
+                    <li className="aimlink-project-tasklist-empty">
                       <Text type="secondary">No tasks in this list.</Text>
                     </li>
                   ) : (
@@ -1228,14 +1228,14 @@ export function ProjectDetailPage() {
                       <li
                         key={t.id}
                         style={{ marginLeft: depth * 16 }}
-                        className="ant4-project-tasklist-row"
+                        className="aimlink-project-tasklist-row"
                       >
-                        <div className="ant4-project-tasklist-row-index">{idx + 1}</div>
-                        <div className="ant4-project-tasklist-row-main">
+                        <div className="aimlink-project-tasklist-row-index">{idx + 1}</div>
+                        <div className="aimlink-project-tasklist-row-main">
                           <Tooltip title={t.headline}>
                             <Button
                               type="link"
-                              className="ant4-project-tasklist-row-title"
+                              className="aimlink-project-tasklist-row-title"
                               onMouseDown={(e) => {
                                 if (e.button !== 0) return;
                                 blurQuickTaskInput();
@@ -1245,30 +1245,30 @@ export function ProjectDetailPage() {
                               {t.headline}
                             </Button>
                           </Tooltip>
-                          <div className="ant4-project-tasklist-row-meta">
-                            <Tag className="m-0 ant4-project-tasklist-tag">{canonicalPhaseLabel(t.canonical_phase)}</Tag>
+                          <div className="aimlink-project-tasklist-row-meta">
+                            <Tag className="m-0 aimlink-project-tasklist-tag">{canonicalPhaseLabel(t.canonical_phase)}</Tag>
                             {t.workflow_state_id ? (
-                              <span className="ant4-project-tasklist-tag ant4-project-tasklist-tag--state">
+                              <span className="aimlink-project-tasklist-tag--state">
                                 {stateLabels.get(t.workflow_state_id) ?? 'State'}
                               </span>
                             ) : null}
                             {formatOverdue(t.due_on) ? (
-                              <span className="ant4-project-tasklist-tag ant4-project-tasklist-tag--overdue">
+                              <span className="aimlink-project-tasklist-tag--overdue">
                                 {formatOverdue(t.due_on)}
                               </span>
                             ) : null}
                           </div>
                         </div>
-                        <div className="ant4-project-tasklist-row-cell ant4-project-tasklist-row-cell--assignee ant4-ellipsis">
+                        <div className="aimlink-project-tasklist-row-cell--assignee aimlink-ellipsis">
                           {t.assignee_user_id ? displayName(profileMap, t.assignee_user_id) : '—'}
                         </div>
-                        <div className="ant4-project-tasklist-row-cell ant4-project-tasklist-row-cell--confirmer ant4-ellipsis">
+                        <div className="aimlink-project-tasklist-row-cell--confirmer aimlink-ellipsis">
                           {t.confirmer_user_id ? displayName(profileMap, t.confirmer_user_id) : '—'}
                         </div>
-                        <div className="ant4-project-tasklist-row-cell ant4-project-tasklist-row-cell--due">
+                        <div className="aimlink-project-tasklist-row-cell--due">
                           {formatDueCell(t.due_on)}
                         </div>
-                        <div className="ant4-project-tasklist-row-actions">
+                        <div className="aimlink-project-tasklist-row-actions">
                           <Dropdown
                             overlay={taskRowMoreMenu}
                             trigger={['click']}
@@ -1277,7 +1277,7 @@ export function ProjectDetailPage() {
                           >
                             <Button
                               type="text"
-                              className="ant4-project-tasklist-row-trail"
+                              className="aimlink-project-tasklist-row-trail"
                               icon={<MoreOutlined />}
                               aria-label="More actions for this task"
                               onClick={(e) => e.stopPropagation()}
@@ -1285,7 +1285,7 @@ export function ProjectDetailPage() {
                           </Dropdown>
                           <Button
                             type="text"
-                            className="ant4-project-tasklist-row-trail"
+                            className="aimlink-project-tasklist-row-trail"
                             icon={<CaretRightOutlined />}
                             aria-label="Open task"
                             onMouseDown={(e) => {
@@ -1305,7 +1305,7 @@ export function ProjectDetailPage() {
         </TabPane>
         <TabPane tab="Table view" key="table">
           <Table<TaskRow>
-            className="ant4-project-detail-table"
+            className="aimlink-project-detail-table"
             rowKey="id"
             dataSource={filteredTasksForView}
             pagination={false}
@@ -1314,31 +1314,31 @@ export function ProjectDetailPage() {
           />
         </TabPane>
         <TabPane tab="Board view" key="board">
-          <div className="ant4-project-detail-kanban-track">
+          <div className="aimlink-project-detail-kanban-track">
             {stateOrder.length === 0 ? (
-              <Text type="secondary" className="ant4-project-detail-kanban-empty ant4-project-detail-kanban-empty--full">
+              <Text type="secondary" className="aimlink-project-detail-kanban-empty--full">
                 No workflow states for this project.
               </Text>
             ) : (
               stateOrder.map((sid) => {
                 const colTasks = filteredTasksForView.filter((t) => t.workflow_state_id === sid);
                 return (
-                  <div key={sid} className="ant4-project-detail-kanban-col">
+                  <div key={sid} className="aimlink-project-detail-kanban-col">
                     <Card
                       title={stateLabels.get(sid) ?? sid}
                       size="small"
-                      className="ant4-project-detail-kanban-card"
+                      className="aimlink-project-detail-kanban-card"
                     >
                       <div className="flex flex-col gap-2">
                         {colTasks.length === 0 ? (
-                          <div className="ant4-project-detail-kanban-empty">No tasks</div>
+                          <div className="aimlink-project-detail-kanban-empty">No tasks</div>
                         ) : (
                           colTasks.map((t) => (
                             <Button
                               key={t.id}
                               block
                               type="default"
-                              className="ant4-project-detail-kanban-item"
+                              className="aimlink-project-detail-kanban-item"
                               onMouseDown={(e) => {
                                 if (e.button !== 0) return;
                                 blurQuickTaskInput();
@@ -1361,7 +1361,7 @@ export function ProjectDetailPage() {
           </div>
         </TabPane>
         <TabPane tab="Files" key="files">
-          <Card size="small" className="ant4-project-detail-files-card">
+          <Card size="small" className="aimlink-project-detail-files-card">
             <input
               ref={fileInputRef}
               type="file"
@@ -1380,11 +1380,11 @@ export function ProjectDetailPage() {
             {files.length === 0 ? (
               <Text type="secondary">No project files yet.</Text>
             ) : (
-              <ul className="ant4-project-detail-files-list">
+              <ul className="aimlink-project-detail-files-list">
                 {files.map((f) => (
-                  <li key={f.id} className="ant4-project-detail-files-row">
-                    <span className="ant4-project-detail-files-row__name">
-                      <FileOutlined className="ant4-project-detail-files-row__icon" aria-hidden />
+                  <li key={f.id} className="aimlink-project-detail-files-row">
+                    <span className="aimlink-project-detail-files-row__name">
+                      <FileOutlined className="aimlink-project-detail-files-row__icon" aria-hidden />
                       <Text strong>{f.filename}</Text>
                       {f.caption ? (
                         <Text type="secondary" className="ml-2">
@@ -1392,7 +1392,7 @@ export function ProjectDetailPage() {
                         </Text>
                       ) : null}
                     </span>
-                    <Space className="ant4-project-detail-files-row-actions">
+                    <Space className="aimlink-project-detail-files-row-actions">
                       <Button
                         size="small"
                         disabled={!f.objectPath}
@@ -1415,12 +1415,12 @@ export function ProjectDetailPage() {
           </Card>
         </TabPane>
         <TabPane tab="Mind map & outline" key="mind">
-          <Card size="small" className="ant4-project-detail-mind-card">
+          <Card size="small" className="aimlink-project-detail-mind-card">
             {mindTreeData.length === 0 ? (
               <Text type="secondary">No root tasks in this filter.</Text>
             ) : (
               <Tree
-                className="ant4-project-detail-mind-tree"
+                className="aimlink-project-detail-mind-tree"
                 showLine
                 defaultExpandAll
                 treeData={mindTreeData}
@@ -1437,9 +1437,9 @@ export function ProjectDetailPage() {
   );
 
   return (
-    <div className="aimlink-web-page ant4-project-detail">
+    <div className="aimlink-web-page aimlink-project-detail">
       <div className="aimlink-web-page-head">
-        <Link to="/app/projects" className="aimlink-web-page-head__back ant4-project-detail-back-link">
+        <Link to="/app/projects" className="aimlink-web-page-head__back aimlink-project-detail-back-link">
           ← Projects
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1450,7 +1450,7 @@ export function ProjectDetailPage() {
           <Button
             type="default"
             size="small"
-            className="ant4-project-detail-settings-btn"
+            className="aimlink-project-detail-settings-btn"
             aria-label="Project settings"
             onClick={() => {
               settingsForm.setFieldsValue({
@@ -1469,10 +1469,10 @@ export function ProjectDetailPage() {
 
       {projectTaskControlBar}
 
-      <div className="ant4-project-detail-subnav ant4-project-detail-subnav--scroll" role="tablist" aria-label="Project views">
+      <div className="aimlink-project-detail-subnav--scroll" role="tablist" aria-label="Project views">
         <button
           type="button"
-          className="ant4-project-detail-subnav__item ant4-disabled"
+          className="aimlink-project-detail-subnav__item aimlink-disabled"
           disabled
           title="Coming soon — WBS map"
         >
@@ -1480,7 +1480,7 @@ export function ProjectDetailPage() {
         </button>
         <button
           type="button"
-          className="ant4-project-detail-subnav__item ant4-disabled"
+          className="aimlink-project-detail-subnav__item aimlink-disabled"
           disabled
           title="Coming soon — Gantt"
         >
@@ -1488,7 +1488,7 @@ export function ProjectDetailPage() {
         </button>
         <button
           type="button"
-          className="ant4-project-detail-subnav__item ant4-disabled"
+          className="aimlink-project-detail-subnav__item aimlink-disabled"
           disabled
           title="Coming soon — Process map"
         >
@@ -1499,7 +1499,7 @@ export function ProjectDetailPage() {
           role="tab"
           aria-selected={detailTab === 'table'}
           aria-current={detailTab === 'table' ? 'page' : undefined}
-          className={`ant4-project-detail-subnav__item${detailTab === 'table' ? ' is-active' : ''}`}
+          className={`aimlink-project-detail-subnav__item${detailTab === 'table' ? ' is-active' : ''}`}
           onClick={() => setDetailTabSynced('table')}
         >
           Table
@@ -1509,7 +1509,7 @@ export function ProjectDetailPage() {
           role="tab"
           aria-selected={detailTab === 'board'}
           aria-current={detailTab === 'board' ? 'page' : undefined}
-          className={`ant4-project-detail-subnav__item${detailTab === 'board' ? ' is-active' : ''}`}
+          className={`aimlink-project-detail-subnav__item${detailTab === 'board' ? ' is-active' : ''}`}
           onClick={() => setDetailTabSynced('board')}
         >
           Kanban
@@ -1519,7 +1519,7 @@ export function ProjectDetailPage() {
           role="tab"
           aria-selected={detailTab === 'list'}
           aria-current={detailTab === 'list' ? 'page' : undefined}
-          className={`ant4-project-detail-subnav__item${detailTab === 'list' ? ' is-active' : ''}`}
+          className={`aimlink-project-detail-subnav__item${detailTab === 'list' ? ' is-active' : ''}`}
           onClick={() => setDetailTabSynced('list')}
         >
           Task list
@@ -1529,7 +1529,7 @@ export function ProjectDetailPage() {
           role="tab"
           aria-selected={detailTab === 'overview'}
           aria-current={detailTab === 'overview' ? 'page' : undefined}
-          className={`ant4-project-detail-subnav__item${detailTab === 'overview' ? ' is-active' : ''}`}
+          className={`aimlink-project-detail-subnav__item${detailTab === 'overview' ? ' is-active' : ''}`}
           onClick={() => setDetailTabSynced('overview')}
         >
           Overview
@@ -1539,7 +1539,7 @@ export function ProjectDetailPage() {
           role="tab"
           aria-selected={detailTab === 'mind'}
           aria-current={detailTab === 'mind' ? 'page' : undefined}
-          className={`ant4-project-detail-subnav__item${detailTab === 'mind' ? ' is-active' : ''}`}
+          className={`aimlink-project-detail-subnav__item${detailTab === 'mind' ? ' is-active' : ''}`}
           onClick={() => setDetailTabSynced('mind')}
         >
           Mind map
@@ -1549,7 +1549,7 @@ export function ProjectDetailPage() {
           role="tab"
           aria-selected={detailTab === 'files'}
           aria-current={detailTab === 'files' ? 'page' : undefined}
-          className={`ant4-project-detail-subnav__item${detailTab === 'files' ? ' is-active' : ''}`}
+          className={`aimlink-project-detail-subnav__item${detailTab === 'files' ? ' is-active' : ''}`}
           onClick={() => setDetailTabSynced('files')}
         >
           Files
@@ -1557,17 +1557,17 @@ export function ProjectDetailPage() {
       </div>
 
       {showTaskShell ? (
-        <div className="ant4-project-details-task-container">
+        <div className="aimlink-project-details-task-container">
           {taskSidebar}
-          <div className="ant4-project-details-task-right">
+          <div className="aimlink-project-details-task-right">
             {taskToolbar}
-            <div ref={taskRightContentRef} className="ant4-project-details-task-right-content">
+            <div ref={taskRightContentRef} className="aimlink-project-details-task-right-content">
               {detailTabs}
             </div>
           </div>
         </div>
       ) : (
-        <div ref={standaloneTabsRef} className="ant4-project-details-standalone-tabs">
+        <div ref={standaloneTabsRef} className="aimlink-project-details-standalone-tabs">
           {detailTabs}
         </div>
       )}

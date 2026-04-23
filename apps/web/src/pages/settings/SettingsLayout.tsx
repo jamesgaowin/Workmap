@@ -24,18 +24,18 @@ const items = [
 export function SettingsLayout() {
   const loc = useLocation();
   return (
-    <Layout className="ant4-setting">
-      <Sider width={240} className="ant4-setting-left" theme="light">
+    <Layout className="aimlink-setting">
+      <Sider width={240} className="aimlink-setting-left" theme="light">
         <Menu
           mode="inline"
           selectedKeys={[loc.pathname]}
           items={items}
-          className="ant4-setting-menu"
+          className="aimlink-setting-menu"
           style={{ height: '100%' }}
         />
       </Sider>
-      <Content className="ant4-setting-main">
-        <div className="ant4-setting-page-shell">
+      <Content className="aimlink-setting-main">
+        <div className="aimlink-setting-page-shell">
           <Outlet />
         </div>
       </Content>

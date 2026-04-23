@@ -5,6 +5,32 @@
 
 ---
 
+### 2026-04-23（全仓 ant4 代号迁移 + Work Map 左栏修复）
+
+**用户原意 / 摘录**  
+- Work Map 左侧栏被改坏需核查修复；并要求整个 aim.link-v2 完整替换 `ant4` 等原项目代号。
+
+**Assistant（实现后）**  
+- 已修复 Work Map 左栏：`WorkMapPage` 与壳层样式对齐，恢复抽屉/侧栏结构类命名一致性。  
+- 已在 **`apps/web/src`** 范围完成 `ant4-` 前缀全量迁移为 `aimlink-`（37 个文件）；并清理了重复 class token。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过，`ReadLints` 无新增错误。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`、`apps/web/src/styles/aimlink-web-app-shell.scss`、`apps/web/src/styles/aimlink-web-work-map-port.scss`
+
+### 2026-04-23（Work Map 模块 ant4 前缀替换）
+
+**用户原意 / 摘录**  
+- 代码里还有大量 `ant4`，应全面替换成 `aimlink`。
+
+**Assistant（实现后）**  
+- 已先完成 **Work Map 模块**（`WorkMapPage.tsx` + `aimlink-web-work-map-port.scss`）的 `ant4-*` 前缀替换为 `aimlink-*`，并确认该模块无 `ant4-` 残留。  
+- 全仓 `apps/web/src` 其余模块（Task / Project / Settings 等）仍有历史 `ant4-*`，需继续分批迁移。  
+- 验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`、`apps/web/src/styles/aimlink-web-work-map-port.scss`
+
 ### 2026-04-22（Work Map WBS 提示词：@ 指派人、# 日期、更深具化）
 
 **用户原意 / 摘录**  

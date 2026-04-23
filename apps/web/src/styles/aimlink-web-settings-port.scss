@@ -1,11 +1,11 @@
-.ant4-pc .ant4-setting {
+.aimlink-pc .aimlink-setting {
   display: flex;
   min-height: 100%;
   flex: 1;
   background: var(--color-G0);
 }
 
-.ant4-pc .ant4-setting-left {
+.aimlink-pc .aimlink-setting-left {
   width: 240px;
   flex-shrink: 0;
   border-right: 1px solid var(--color-G40);
@@ -13,19 +13,19 @@
   padding: var(--padding-xl) 0;
 }
 
-.ant4-pc .ant4-setting-menu.ant-menu {
+.aimlink-pc .aimlink-setting-menu.ant-menu {
   border-right: none;
   background: transparent;
 }
 
-.ant4-pc .ant4-setting-menu .ant-menu-item {
+.aimlink-pc .aimlink-setting-menu .ant-menu-item {
   margin: 0;
   height: 40px;
   line-height: 40px;
   border-radius: 0;
 }
 
-.ant4-pc .ant4-setting-main {
+.aimlink-pc .aimlink-setting-main {
   flex: 1;
   min-width: 0;
   padding: var(--padding-xl) var(--padding-xxl);
@@ -33,21 +33,21 @@
   background: var(--color-G0);
 }
 
-.ant4-pc .ant4-setting-page-shell {
+.aimlink-pc .aimlink-setting-page-shell {
   min-height: calc(100vh - 120px);
 }
 
-.ant4-pc .ant4-settings-page {
+.aimlink-pc .aimlink-settings-page {
   max-width: 100%;
 }
 
-.ant4-pc .ant4-settings-page h1 {
+.aimlink-pc .aimlink-settings-page h1 {
   margin: 0;
   font-size: var(--font-size-xxl);
   color: var(--text-color);
   font-weight: var(--font-weight-medium);
 }
 
-.ant4-pc .ant4-settings-page .ant-typography {
+.aimlink-pc .aimlink-settings-page .ant-typography {
   margin-top: var(--margin-sm);
 }

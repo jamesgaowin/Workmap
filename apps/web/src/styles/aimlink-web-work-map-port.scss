@@ -359,9 +359,9 @@
 }
 
 /* Main file tree + Recycle Bin list: same title size (DOM: trash rows sit under ul.work-map-trash-list, not ul.work-map-tree). */
-.aimlink-pc .work-map-sidebar .work-map-tree .ant4-sidebar-menu-title,
 .aimlink-pc .work-map-sidebar .work-map-tree .aimlink-sidebar-menu-title,
-.aimlink-pc .work-map-sidebar .work-map-trash-list .ant4-sidebar-menu-title,
+.aimlink-pc .work-map-sidebar .work-map-tree .aimlink-sidebar-menu-title,
+.aimlink-pc .work-map-sidebar .work-map-trash-list .aimlink-sidebar-menu-title,
 .aimlink-pc .work-map-sidebar .work-map-trash-list .aimlink-sidebar-menu-title {
   font-size: 13px;
   line-height: 1.35;

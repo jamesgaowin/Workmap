@@ -1,12 +1,12 @@
 // Cross-page polish aligned with desktop web shell tokens (import after aimlink-web-theme-scope.scss).
 
-.ant4-pc {
+.aimlink-pc {
   /* --- Focus: replace harsh default outline in chrome --- */
   a:focus-visible,
   button:focus-visible,
-  .ant4-header-nav-menu:focus-visible,
-  .ant4-drawer-collapse:focus-visible,
-  .ant4-sidebar-menu-wrapper:focus-visible,
+  .aimlink-header-nav-menu:focus-visible,
+  .aimlink-drawer-collapse:focus-visible,
+  .aimlink-sidebar-menu-wrapper:focus-visible,
   .ant-input-affix-wrapper-focused {
     outline: 2px solid var(--primary-color);
     outline-offset: 1px;
@@ -18,12 +18,12 @@
   }
 
   /* --- Links in main content --- */
-  .aimlink-web-app-shell-main a:not(.ant-btn):not(.ant4-header-left-brand),
-  .ant4-search-result-row__title {
+  .aimlink-web-app-shell-main a:not(.ant-btn):not(.aimlink-header-left-brand),
+  .aimlink-search-result-row__title {
     color: var(--primary-color);
   }
 
-  .aimlink-web-app-shell-main a:not(.ant-btn):not(.ant4-header-left-brand):hover {
+  .aimlink-web-app-shell-main a:not(.ant-btn):not(.aimlink-header-left-brand):hover {
     text-decoration: underline;
   }
 
@@ -88,7 +88,7 @@
     color: var(--color-R80);
   }
 
-  .ant4-app-boot-error {
+  .aimlink-app-boot-error {
     color: var(--color-R70);
   }
 }
@@ -116,8 +116,8 @@
 }
 
 /* Section titles in detail pages */
-.ant4-pc .ant4-section-title,
-.ant4-project-detail-overview > h2,
+.aimlink-pc .aimlink-section-title,
+.aimlink-project-detail-overview > h2,
 .aimlink-web-card-section__toolbar h2 {
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-medium);

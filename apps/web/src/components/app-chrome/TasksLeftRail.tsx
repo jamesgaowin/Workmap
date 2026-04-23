@@ -36,48 +36,48 @@ const MY_TODO_CHILDREN: { key: TasksMenuKey; title: string; icon: ReactNode }[] 
   {
     key: 'pendingExecute',
     title: 'Pending Execute',
-    icon: <ProfileOutlined className="ant4-sidebar-menu-icon" />,
+    icon: <ProfileOutlined className="aimlink-sidebar-menu-icon" />,
   },
   {
     key: 'pendingReview',
     title: 'Pending Review',
-    icon: <AuditOutlined className="ant4-sidebar-menu-icon" />,
+    icon: <AuditOutlined className="aimlink-sidebar-menu-icon" />,
   },
   {
     key: 'pendingAssign',
     title: 'Pending Assign',
-    icon: <UserSwitchOutlined className="ant4-sidebar-menu-icon" />,
+    icon: <UserSwitchOutlined className="aimlink-sidebar-menu-icon" />,
   },
 ];
 
 const OTHER_ITEMS: { key: TasksMenuKey; title: string; icon: ReactNode }[] = [
-  { key: 'all', title: 'All Tasks', icon: <AppstoreOutlined className="ant4-sidebar-menu-icon" /> },
+  { key: 'all', title: 'All Tasks', icon: <AppstoreOutlined className="aimlink-sidebar-menu-icon" /> },
   {
     key: 'createdToday',
     title: 'Created Today',
-    icon: <ClockCircleOutlined className="ant4-sidebar-menu-icon" />,
+    icon: <ClockCircleOutlined className="aimlink-sidebar-menu-icon" />,
   },
   {
     key: 'completedToday',
     title: 'Completed Today',
-    icon: <CheckSquareOutlined className="ant4-sidebar-menu-icon" />,
+    icon: <CheckSquareOutlined className="aimlink-sidebar-menu-icon" />,
   },
   {
     key: 'overdue',
     title: 'Overdue Tasks',
-    icon: <ClockCircleOutlined className="ant4-sidebar-menu-icon" />,
+    icon: <ClockCircleOutlined className="aimlink-sidebar-menu-icon" />,
   },
   {
     key: 'assignmentRecord',
     title: 'Assignment Record',
-    icon: <CheckSquareOutlined className="ant4-sidebar-menu-icon" />,
+    icon: <CheckSquareOutlined className="aimlink-sidebar-menu-icon" />,
   },
 ];
 
 function countSlot(key: TasksMenuKey, counts: Partial<Record<TasksMenuKey, number>> | undefined) {
   const n = counts?.[key];
   if (typeof n !== 'number') return null;
-  return <div className="ant4-sidebar-menu-txt">{n}</div>;
+  return <div className="aimlink-sidebar-menu-txt">{n}</div>;
 }
 
 export function TasksLeftRail({ open, onToggleOpen, selected, onSelect, onNewTask, counts }: TasksLeftRailProps) {
@@ -87,13 +87,13 @@ export function TasksLeftRail({ open, onToggleOpen, selected, onSelect, onNewTas
     <li
       key={key}
       className={cn(
-        'ant4-sidebar-menu',
-        selected === key && 'ant4-sidebar-menu-selected',
+        'aimlink-sidebar-menu',
+        selected === key && 'aimlink-sidebar-menu-selected',
         opts?.nested && 'aimlink-task-sidebar-menu--nested',
       )}
     >
       <div
-        className="ant4-sidebar-menu-wrapper"
+        className="aimlink-sidebar-menu-wrapper"
         role="button"
         tabIndex={0}
         onClick={() => onSelect(key)}
@@ -105,27 +105,27 @@ export function TasksLeftRail({ open, onToggleOpen, selected, onSelect, onNewTas
         }}
       >
         {icon}
-        <div className="ant4-sidebar-menu-title ant4-ellipsis">{title}</div>
+        <div className="aimlink-sidebar-menu-title aimlink-ellipsis">{title}</div>
         {countSlot(key, counts)}
       </div>
     </li>
   );
 
   return (
-    <div className={cn('ant4-drawer', 'ant4-drawer-static', !open && 'ant4-drawer-hidden')}>
+    <div className={cn('aimlink-drawer', 'aimlink-drawer-static', !open && 'aimlink-drawer-hidden')}>
       <button
         type="button"
-        className="ant4-drawer-collapse"
+        className="aimlink-drawer-collapse"
         onClick={onToggleOpen}
         title={open ? 'Collapse navigation' : 'Expand navigation'}
         aria-expanded={open}
       >
-        <span className="ant4-drawer-collapse-icon" aria-hidden>
+        <span className="aimlink-drawer-collapse-icon" aria-hidden>
           ‹
         </span>
       </button>
-      <div className="ant4-drawer-static-panel">
-        <div className="ant4-project-left">
+      <div className="aimlink-drawer-static-panel">
+        <div className="aimlink-project-left">
           <div className="aimlink-sidebar-hero">
             <button
               type="button"
@@ -138,13 +138,13 @@ export function TasksLeftRail({ open, onToggleOpen, selected, onSelect, onNewTas
               <span>New Task</span>
             </button>
           </div>
-          <nav className="ant4-sidebar" aria-label="Todo views">
-            <ul className="ant4-sidebar-wrapper">
+          <nav className="aimlink-sidebar" aria-label="Todo views">
+            <ul className="aimlink-sidebar-wrapper">
               <li
                 className={cn(
-                  'ant4-sidebar-menu',
+                  'aimlink-sidebar-menu',
                   'aimlink-task-sidebar-my-todo-block',
-                  selected === 'mine' && 'ant4-sidebar-menu-selected',
+                  selected === 'mine' && 'aimlink-sidebar-menu-selected',
                 )}
               >
                 <div className="aimlink-task-sidebar-my-todo-head">
@@ -160,7 +160,7 @@ export function TasksLeftRail({ open, onToggleOpen, selected, onSelect, onNewTas
                     </span>
                   </button>
                   <div
-                    className="ant4-sidebar-menu-wrapper aimlink-task-sidebar-my-todo-root"
+                    className="aimlink-sidebar-menu-wrapper aimlink-task-sidebar-my-todo-root"
                     role="button"
                     tabIndex={0}
                     onClick={() => onSelect('mine')}
@@ -171,8 +171,8 @@ export function TasksLeftRail({ open, onToggleOpen, selected, onSelect, onNewTas
                       }
                     }}
                   >
-                    <UserOutlined className="ant4-sidebar-menu-icon" />
-                    <div className="ant4-sidebar-menu-title ant4-ellipsis">My Todo</div>
+                    <UserOutlined className="aimlink-sidebar-menu-icon" />
+                    <div className="aimlink-sidebar-menu-title aimlink-ellipsis">My Todo</div>
                     {countSlot('mine', counts)}
                   </div>
                 </div>

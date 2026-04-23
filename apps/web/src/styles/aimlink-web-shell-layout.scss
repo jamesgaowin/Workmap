@@ -24,7 +24,7 @@ $aimlink-web-bg-hover: #fafafa;
   overflow: hidden;
 }
 
-/** Fills main column; children (e.g. `.ant4-project`) use `.ant4-pc` layout tokens from `aimlink-web-theme-scope.scss`. */
+/** Fills main column; children (e.g. `.aimlink-project`) use `.aimlink-pc` layout tokens from `aimlink-web-theme-scope.scss`. */
 .aimlink-web-app-shell-main {
   flex: 1;
   min-height: 0;
@@ -127,7 +127,7 @@ $aimlink-web-bg-hover: #fafafa;
 }
 
 // --- Search workspace (full-width, desktop web shell-style two columns) ---
-.ant4-pc .ant4-search-workspace {
+.aimlink-pc .aimlink-search-workspace {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -136,7 +136,7 @@ $aimlink-web-bg-hover: #fafafa;
   overflow: auto;
 }
 
-.ant4-search-workspace__head {
+.aimlink-search-workspace__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -146,20 +146,20 @@ $aimlink-web-bg-hover: #fafafa;
   border-bottom: 1px solid $aimlink-web-border;
 }
 
-.ant4-search-workspace__title {
+.aimlink-search-workspace__title {
   margin: 0;
   font-size: calc(var(--font-size-xl) + 2px);
   font-weight: 500;
   color: $aimlink-web-text;
 }
 
-.ant4-search-workspace__input {
+.aimlink-search-workspace__input {
   flex: 1;
   min-width: 220px;
   max-width: 520px;
 }
 
-.ant4-search-workspace__columns {
+.aimlink-search-workspace__columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
@@ -167,12 +167,12 @@ $aimlink-web-bg-hover: #fafafa;
 }
 
 @media (max-width: 900px) {
-  .ant4-search-workspace__columns {
+  .aimlink-search-workspace__columns {
     grid-template-columns: 1fr;
   }
 }
 
-.ant4-search-panel {
+.aimlink-search-panel {
   border: 1px solid $aimlink-web-border;
   border-radius: 2px;
   background: $aimlink-web-bg-panel;
@@ -181,7 +181,7 @@ $aimlink-web-bg-hover: #fafafa;
   flex-direction: column;
 }
 
-.ant4-search-panel__head {
+.aimlink-search-panel__head {
   padding: 8px 12px;
   font-size: calc(var(--font-size-xs) + 1px);
   font-weight: 500;
@@ -190,25 +190,25 @@ $aimlink-web-bg-hover: #fafafa;
   background: $aimlink-web-bg-hover;
 }
 
-.ant4-search-panel__body {
+.aimlink-search-panel__body {
   flex: 1;
   min-height: 0;
 }
 
-.ant4-search-panel__empty {
+.aimlink-search-panel__empty {
   padding: 24px 12px;
   font-size: var(--font-size-xs);
   color: $aimlink-web-text-secondary;
   text-align: center;
 }
 
-.ant4-search-result-list {
+.aimlink-search-result-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.ant4-search-result-row {
+.aimlink-search-result-row {
   border-bottom: 1px solid $aimlink-web-border;
   padding: 8px 12px;
   transition: background-color 0.12s ease;
@@ -222,7 +222,7 @@ $aimlink-web-bg-hover: #fafafa;
   }
 }
 
-.ant4-search-result-row__title {
+.aimlink-search-result-row__title {
   display: block;
   font-size: calc(var(--font-size-xs) + 1px);
   font-weight: 500;
@@ -235,19 +235,19 @@ $aimlink-web-bg-hover: #fafafa;
   }
 }
 
-.ant4-search-result-row__meta {
+.aimlink-search-result-row__meta {
   margin-top: 4px;
   font-size: calc(var(--font-size-xs) - 1px);
   line-height: 16px;
 }
 
 // --- Work Map (work-map route) compact workspace ---
-.ant4-work-map-page {
+.aimlink-work-map-page {
   max-width: none;
   padding: 12px 24px 24px;
 }
 
-.ant4-work-map-page__head {
+.aimlink-work-map-page__head {
   margin-bottom: 10px;
 
   h1 {
@@ -258,17 +258,17 @@ $aimlink-web-bg-hover: #fafafa;
   }
 }
 
-.ant4-work-map-page__spin {
+.aimlink-work-map-page__spin {
   display: block;
 }
 
-.ant4-work-map-collapse .ant-collapse-item > .ant-collapse-header {
+.aimlink-work-map-collapse .ant-collapse-item > .ant-collapse-header {
   padding: 10px 12px;
   font-size: calc(var(--font-size-xs) + 1px);
   font-weight: 500;
 }
 
-.ant4-work-map-list-card.ant-card {
+.aimlink-work-map-list-card.ant-card {
   margin-bottom: 8px;
 
   .ant-card-head {
@@ -286,33 +286,33 @@ $aimlink-web-bg-hover: #fafafa;
   }
 }
 
-.ant4-map-project-open {
+.aimlink-map-project-open {
   font-size: var(--font-size-xs);
   font-weight: 400;
   margin-left: 4px;
 }
 
-.ant4-work-map-tree.ant-tree {
+.aimlink-work-map-tree.ant-tree {
   font-size: var(--font-size-xs);
 }
 
-.ant4-work-map-tree .ant-tree-indent-unit {
+.aimlink-work-map-tree .ant-tree-indent-unit {
   width: 16px;
 }
 
 @media (max-width: 1023px) {
-  .ant4-pc .aimlink-web-page {
+  .aimlink-pc .aimlink-web-page {
     max-width: none;
     margin: 0;
     padding-left: 12px;
     padding-right: 12px;
   }
 
-  .ant4-pc .ant4-project-detail {
+  .aimlink-pc .aimlink-project-detail {
     padding: 12px 12px 20px;
   }
 
-  .ant4-pc .ant4-work-map-page {
+  .aimlink-pc .aimlink-work-map-page {
     padding: 12px 12px 20px;
   }
 }

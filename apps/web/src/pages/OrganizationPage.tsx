@@ -130,7 +130,7 @@ export function OrganizationPage() {
 
   return (
     <ConfigProvider locale={enUS}>
-      <div className="ant4-pc flex min-h-screen flex-col bg-white md:flex-row">
+      <div className="aimlink-pc flex min-h-screen flex-col bg-white md:flex-row">
         <div className="flex min-h-0 flex-1 flex-col px-8 pb-10 pt-8 md:max-w-[560px] md:px-14 md:pt-12">
           <header className="mb-10 flex items-center gap-3">
             <img

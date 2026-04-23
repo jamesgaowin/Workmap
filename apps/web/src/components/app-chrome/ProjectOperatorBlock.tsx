@@ -12,7 +12,7 @@ import cn from 'classnames';
 export type ProjectViewMode = 'list' | 'table' | 'card';
 
 /**
- * Matches the archived Aim.link desktop app `pages/project/operate.bar/index.jsx` (ant4-operator header + ant4-operator-bar).
+ * Matches the archived Aim.link desktop app `pages/project/operate.bar/index.jsx` (aimlink-operator header + aimlink-operator-bar).
  */
 export type ProjectOperatorBlockProps = {
   title: string;
@@ -43,14 +43,14 @@ export function ProjectOperatorBlock({
   );
 
   return (
-    <div className="ant4-operator">
-      <div className="ant4-operator-header">
-        <div className="ant4-operator-title">{title}</div>
+    <div className="aimlink-operator">
+      <div className="aimlink-operator-header">
+        <div className="aimlink-operator-title">{title}</div>
       </div>
-      <div className="ant4-operator-bar">
-        <div className="ant4-operator-bar-left">
+      <div className="aimlink-operator-bar">
+        <div className="aimlink-operator-bar-left">
           <div
-            className={cn('ant4-operator-bar-item', !onViewModeChange && 'ant4-disabled')}
+            className={cn('aimlink-operator-bar-item', !onViewModeChange && 'aimlink-disabled')}
             role="presentation"
             title={onViewModeChange ? 'Sort by last update' : 'Sort (coming soon)'}
           >
@@ -58,7 +58,7 @@ export function ProjectOperatorBlock({
             <span>Last Update</span>
           </div>
 
-          <div className="ant4-operator-bar-item ant4-disabled" title="Grouping (coming soon)" role="presentation">
+          <div className="aimlink-operator-bar-item aimlink-disabled" title="Grouping (coming soon)" role="presentation">
             <GroupOutlined aria-hidden />
             <span>No Grouping</span>
           </div>
@@ -66,7 +66,7 @@ export function ProjectOperatorBlock({
           {onViewModeChange ? (
             <Dropdown overlay={viewMenu} trigger={['click']}>
               <div
-                className="ant4-operator-bar-item cursor-pointer"
+                className="aimlink-operator-bar-item cursor-pointer"
                 role="button"
                 tabIndex={0}
                 title="Switch list / table / card view"
@@ -83,18 +83,18 @@ export function ProjectOperatorBlock({
               </div>
             </Dropdown>
           ) : (
-            <div className="ant4-operator-bar-item ant4-disabled" title="View mode (coming soon)">
+            <div className="aimlink-operator-bar-item aimlink-disabled" title="View mode (coming soon)">
               <TableOutlined />
               <span>List</span>
             </div>
           )}
-          <div className="ant4-operator-bar-item ant4-disabled" title="Save current view (coming soon)">
+          <div className="aimlink-operator-bar-item aimlink-disabled" title="Save current view (coming soon)">
             <span>Save View</span>
           </div>
         </div>
-        <div className="ant4-operator-bar-right">
+        <div className="aimlink-operator-bar-right">
           {onSearchTextChange ? (
-            <div className="ant4-operator-bar-item ant4-operator-bar-item--search" style={{ minWidth: 200 }}>
+            <div className="aimlink-operator-bar-item--search" style={{ minWidth: 200 }}>
               <SearchOutlined aria-hidden />
               <Input
                 allowClear
@@ -108,16 +108,16 @@ export function ProjectOperatorBlock({
               />
             </div>
           ) : (
-            <div className="ant4-operator-bar-item ant4-disabled" title="Search (coming soon)">
+            <div className="aimlink-operator-bar-item aimlink-disabled" title="Search (coming soon)">
               <SearchOutlined />
               <span>Search</span>
             </div>
           )}
-          <div className="ant4-operator-bar-item ant4-disabled" title="Filter (coming soon)">
+          <div className="aimlink-operator-bar-item aimlink-disabled" title="Filter (coming soon)">
             <FilterOutlined />
             <span>Filter</span>
           </div>
-          <div className="ant4-operator-bar-item ant4-disabled" title="More (coming soon)">
+          <div className="aimlink-operator-bar-item aimlink-disabled" title="More (coming soon)">
             <span>More</span>
             <DownOutlined />
           </div>

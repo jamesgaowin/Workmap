@@ -283,7 +283,7 @@ export function ProjectListPage() {
   const projectInitial = (title: string) => title.trim().charAt(0).toUpperCase() || 'P';
 
   return (
-    <div className="ant4-project">
+    <div className="aimlink-project">
       <ProjectLeftRail
         open={drawerOpen}
         onToggleOpen={() => setDrawerOpen((v) => !v)}
@@ -293,8 +293,8 @@ export function ProjectListPage() {
         onNewProject={() => setModalOpen(true)}
         newProjectDisabled={menuKey === 'archived'}
       />
-      <div className="ant4-project-wrapper">
-        <div className="ant4-project-filter">
+      <div className="aimlink-project-wrapper">
+        <div className="aimlink-project-filter">
           <ProjectOperatorBlock
             title={sectionTitle}
             searchText={searchText}
@@ -304,11 +304,11 @@ export function ProjectListPage() {
           />
         </div>
 
-        <div className="ant4-project-list">
-          <Spin spinning={loading} wrapperClassName="ant4-project-list-spin">
-            <div className="ant4-project-list-wrapper">
+        <div className="aimlink-project-list">
+          <Spin spinning={loading} wrapperClassName="aimlink-project-list-spin">
+            <div className="aimlink-project-list-wrapper">
               {displayRows.length === 0 && !loading ? (
-                <div className="ant4-project-list-empty">
+                <div className="aimlink-project-list-empty">
                   {menuKey === 'archived'
                     ? 'No archived projects.'
                     : searchText.trim()
@@ -358,7 +358,7 @@ export function ProjectListPage() {
                         <Button
                           type="text"
                           size="small"
-                          className="ant4-project-card-settings"
+                          className="aimlink-project-card-settings"
                           icon={<SettingOutlined />}
                           aria-label="Project settings"
                           onClick={(e) => openQuickSettings(r, e)}
@@ -387,25 +387,25 @@ export function ProjectListPage() {
                   />
                 </div>
               ) : viewMode === 'card' ? (
-                <div className="ant4-project-card-grid">
+                <div className="aimlink-project-card-grid">
                   {displayRows.map((r) => (
-                    <div key={r.id} className="ant4-project-card-item">
+                    <div key={r.id} className="aimlink-project-card-item">
                       <button
                         type="button"
-                        className="ant4-project-card-item__main"
+                        className="aimlink-project-card-item__main"
                         onClick={() => navigate(`/app/projects/${r.id}`)}
                       >
-                        <div className="ant4-project-card-item__title ant4-ellipsis">{r.title}</div>
-                        <div className="ant4-project-card-item__summary ant4-ellipsis">
+                        <div className="aimlink-project-card-item__title aimlink-ellipsis">{r.title}</div>
+                        <div className="aimlink-project-card-item__summary aimlink-ellipsis">
                           {r.summary?.trim() ? r.summary : '—'}
                         </div>
-                        <div className="ant4-project-card-item__time">{new Date(r.created_at).toLocaleString()}</div>
+                        <div className="aimlink-project-card-item__time">{new Date(r.created_at).toLocaleString()}</div>
                       </button>
-                      <div className="ant4-project-card-item__tools">
+                      <div className="aimlink-project-card-item__tools">
                         <Button
                           type="text"
                           size="small"
-                          className="ant4-project-card-settings"
+                          className="aimlink-project-card-settings"
                           icon={<SettingOutlined />}
                           aria-label="Project settings"
                           onClick={(e) => openQuickSettings(r, e)}
@@ -416,16 +416,16 @@ export function ProjectListPage() {
                 </div>
               ) : (
                 <>
-                  <div className="ant4-project-list-head">
+                  <div className="aimlink-project-list-head">
                     <span>Project</span>
                     <span>Status</span>
                     <span>Progress</span>
                   </div>
                   {displayRows.map((r) => (
-                    <div key={r.id} className="ant4-project-list-item">
+                    <div key={r.id} className="aimlink-project-list-item">
                     <div className="flex w-full items-stretch">
                       <div
-                        className="ant4-project-list-item__wrapper min-w-0 flex-1"
+                        className="aimlink-project-list-item__wrapper min-w-0 flex-1"
                         role="button"
                         tabIndex={0}
                         onClick={() => navigate(`/app/projects/${r.id}`)}
@@ -436,28 +436,28 @@ export function ProjectListPage() {
                           }
                         }}
                       >
-                        <div className="ant4-project-list-item__avatar" aria-hidden>
+                        <div className="aimlink-project-list-item__avatar" aria-hidden>
                           {projectInitial(r.title)}
                         </div>
-                        <div className="ant4-project-list-item__info">
-                          <div className="ant4-project-list-item__name ant4-ellipsis">{r.title}</div>
-                          <div className="ant4-project-list-item__extra">
+                        <div className="aimlink-project-list-item__info">
+                          <div className="aimlink-project-list-item__name aimlink-ellipsis">{r.title}</div>
+                          <div className="aimlink-project-list-item__extra">
                             <span>{r.summary?.trim() ? r.summary : '—'}</span>
                             <span>{new Date(r.created_at).toLocaleDateString()}</span>
                           </div>
                         </div>
-                        <div className="ant4-project-list-item__metrics">
-                          <div className="ant4-project-list-item__metric">
+                        <div className="aimlink-project-list-item__metrics">
+                          <div className="aimlink-project-list-item__metric">
                             <span>Overdue</span>
                             <strong>{projectStats.get(r.id)?.overdue ?? 0}</strong>
                           </div>
-                          <div className="ant4-project-list-item__metric">
+                          <div className="aimlink-project-list-item__metric">
                             <span>
                               {projectStats.get(r.id)?.completed ?? 0}/{projectStats.get(r.id)?.total ?? 0}
                             </span>
                             <strong>Completed/all</strong>
                           </div>
-                          <div className="ant4-project-list-item__progress">
+                          <div className="aimlink-project-list-item__progress">
                             <span
                               style={{
                                 width: `${
@@ -478,12 +478,12 @@ export function ProjectListPage() {
                         <Button
                           type="text"
                           size="small"
-                          className="ant4-project-card-settings"
+                          className="aimlink-project-card-settings"
                           icon={<SettingOutlined />}
                           aria-label="Project settings"
                           onClick={(e) => openQuickSettings(r, e)}
                         />
-                        <RightOutlined className="ant4-project-list-item__trail-icon" aria-hidden />
+                        <RightOutlined className="aimlink-project-list-item__trail-icon" aria-hidden />
                       </div>
                     </div>
                     </div>

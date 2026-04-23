@@ -1,12 +1,12 @@
 // Ported from legacy Aim.link desktop Web tree/src/pages/task/index.scss
 
-.ant4-pc .aimlink-web-app-shell-main > .ant4-task {
+.aimlink-pc .aimlink-web-app-shell-main > .aimlink-task {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
 }
 
-.ant4-task {
+.aimlink-task {
   width: 100%;
   height: 100%;
   display: flex;
@@ -114,7 +114,7 @@
   }
 }
 
-.ant4-task-bulk-bar {
+.aimlink-task-bulk-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -143,7 +143,7 @@
   }
 }
 
-.ant4-task-board {
+.aimlink-task-board {
   display: flex;
   flex-direction: row;
   gap: 12px;
@@ -152,13 +152,13 @@
   padding-bottom: var(--padding-md);
 }
 
-.ant4-task-board-column {
+.aimlink-task-board-column {
   flex: 0 0 272px;
   width: 272px;
   max-width: 272px;
 }
 
-.ant4-task-board-card {
+.aimlink-task-board-card {
   .ant-card-head {
     min-height: 36px;
     padding: 0 12px;
@@ -175,20 +175,20 @@
   }
 }
 
-.ant4-task-board-card-body {
+.aimlink-task-board-card-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-height: 24px;
 }
 
-.ant4-task-board-empty {
+.aimlink-task-board-empty {
   font-size: var(--font-size-xs);
   color: var(--text-secondary-color);
   padding: 4px 0;
 }
 
-.ant4-task-board-card-btn.ant-btn {
+.aimlink-task-board-card-btn.ant-btn {
   height: auto;
   min-height: 36px;
   padding: 6px 10px;
@@ -198,17 +198,17 @@
   text-align: left;
 }
 
-.ant4-task-timeview-empty {
+.aimlink-task-timeview-empty {
   font-size: var(--font-size-sm);
   color: var(--text-secondary-color);
   padding: 12px 8px;
 }
 
-.ant4-task-timeview-lane {
+.aimlink-task-timeview-lane {
   margin-bottom: var(--margin-xl);
 }
 
-.ant4-task-timeview-lane-title {
+.aimlink-task-timeview-lane-title {
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-medium);
   color: var(--color-G70);
@@ -218,24 +218,24 @@
   margin-bottom: var(--margin-md);
 }
 
-.ant4-task-timeview-lane-count {
+.aimlink-task-timeview-lane-count {
   font-weight: 400;
   color: var(--text-secondary-color);
 }
 
-.ant4-task-timeview-lane-empty {
+.aimlink-task-timeview-lane-empty {
   font-size: var(--font-size-xs);
   color: var(--text-secondary-color);
   padding: 6px 12px;
 }
 
-.ant4-task-timeview-lane-body {
+.aimlink-task-timeview-lane-body {
   display: flex;
   flex-direction: column;
   gap: var(--margin-sm);
 }
 
-.ant4-task-timeview-row {
+.aimlink-task-timeview-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -247,7 +247,7 @@
   background: var(--color-G0);
 }
 
-.ant4-task-timeview-row-meta {
+.aimlink-task-timeview-row-meta {
   display: flex;
   flex-wrap: wrap;
   gap: var(--margin-md);
@@ -256,7 +256,7 @@
 }
 
 // --- List view table: align with desktop web shell table density & typography ---
-.ant4-task-list {
+.aimlink-task-list {
   .ant-table {
     font-size: var(--font-size-sm);
     color: var(--text-color);
@@ -297,19 +297,19 @@
     font-weight: 500;
   }
 
-  .ant4-task-list-title-cell {
+  .aimlink-task-list-title-cell {
     display: flex;
     flex-direction: column;
     gap: 2px;
   }
 
-  .ant4-task-list-title-meta {
+  .aimlink-task-list-title-meta {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
   }
 
-  .ant4-task-list-chip {
+  .aimlink-task-list-chip {
     display: inline-flex;
     align-items: center;
     padding: 0 5px;
@@ -320,16 +320,16 @@
     background: #39ae4e;
   }
 
-  .ant4-task-list-chip--due {
+  .aimlink-task-list-chip--due {
     background: var(--color-R20);
     color: var(--color-R70);
   }
 
-  .ant4-task-timeview-row {
+  .aimlink-task-timeview-row {
     transition: background-color 0.15s ease, box-shadow 0.15s ease;
   }
 
-  .ant4-task-timeview-row:hover {
+  .aimlink-task-timeview-row:hover {
     background: var(--color-G10);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   }
@@ -368,7 +368,7 @@
     padding: 0 0 4px 0;
   }
 
-  .aimlink-task-sidebar-menu--nested .ant4-sidebar-menu-wrapper {
+  .aimlink-task-sidebar-menu--nested .aimlink-sidebar-menu-wrapper {
     padding-left: 12px;
   }
 }

@@ -97,7 +97,7 @@ export function KaPeopleSettingsPage() {
   };
 
   return (
-    <div className="aimlink-web-page ant4-settings-page">
+    <div className="aimlink-web-page aimlink-settings-page">
       <h1>KA people</h1>
       <Paragraph type="secondary">
         Assign workspace members to KA departments. This replicates legacy KA personnel management interactions with an
