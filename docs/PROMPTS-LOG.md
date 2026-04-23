@@ -5,6 +5,19 @@
 
 ---
 
+### 2026-04-23（Auto layout 拖拽排序后保持当前画布视口）
+
+**用户原意 / 摘录**  
+- Work Map 在 auto layout 模式下，拖动节点调整排序后不要重设画布；当前会恢复成该样式默认画布位置。
+
+**Assistant（实现后）**  
+- **根因**：`onNodeDragStop` 在完成同级重排后会额外 `setLayoutVersion`，触发“按 `layoutVersion` 自动调整 viewport”的 effect，导致拖拽后画布被重置到默认取景。  
+- **修复**：`MindMapEditorPage` 中拖拽结束后不再无条件 bump `layoutVersion`；依赖 `setTree` 触发 auto-layout 重排。仅当确有待处理的高度重排请求（`heightRelayoutRaf` 非空）时才补一次 `setLayoutVersion`。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；auto layout 下拖拽排序后视口保持在用户当前位置。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
 ### 2026-04-22（切换不同脑图：消除首帧视口延迟导致的「从左上角瞬移」）
 
 **用户原意 / 摘录**  

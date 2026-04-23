@@ -2064,17 +2064,15 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
 
     dragOrderRef.current = null;
 
-    if (layoutMode === 'auto') {
-      setLayoutVersion(v => v + 1); // re-layout with new order
-    }
-    
-    // 拖拽结束后，如果有待处理的高度变化，触发一次布局重算
+    // `setTree` 已触发 auto-layout 重排；这里不再 bump `layoutVersion`，
+    // 避免触发“按 layoutVersion 自动重设 viewport”的逻辑把当前画布位置重置。
+    // 拖拽结束后仅在确有待处理高度变化时再触发一次布局重算。
     requestAnimationFrame(() => {
       if (heightRelayoutRaf.current !== null) {
         cancelAnimationFrame(heightRelayoutRaf.current);
         heightRelayoutRaf.current = null;
+        setLayoutVersion(v => v + 1);
       }
-      setLayoutVersion(v => v + 1);
     });
   }, [layoutMode]);
 
