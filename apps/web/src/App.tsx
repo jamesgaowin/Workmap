@@ -1,5 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { ReactFlowProvider } from '@xyflow/react';
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { AppLayout } from '@/components/AppLayout';
 import { AuthCallbackPage } from '@/pages/AuthCallbackPage';
 import { ActivityPage } from '@/pages/ActivityPage';
@@ -10,7 +9,6 @@ import { ProjectDetailPage } from '@/pages/ProjectDetailPage';
 import { ProjectListPage } from '@/pages/ProjectListPage';
 import { WorkMapDraftEditorPage } from '@/pages/WorkMapDraftEditorPage';
 import { WorkMapPage } from '@/pages/WorkMapPage';
-import { MindMapEditorPage } from '@/pages/mind-map/MindMapEditorPage';
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { SearchPage } from '@/pages/SearchPage';
 import { SignInPage } from '@/pages/SignInPage';
@@ -25,6 +23,17 @@ import { SettingsLayout } from '@/pages/settings/SettingsLayout';
 import { TagsSettingsPage } from '@/pages/settings/TagsSettingsPage';
 import { TeamSettingsPage } from '@/pages/settings/TeamSettingsPage';
 import { ProjectAccessSettingsPage } from '@/pages/settings/ProjectAccessSettingsPage';
+
+const LEGACY_WORK_MAP_MIND_ROUTE_ID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function WorkMapMindMapRouteRedirect() {
+  const { id } = useParams<{ id: string }>();
+  if (id && LEGACY_WORK_MAP_MIND_ROUTE_ID_RE.test(id)) {
+    return <Navigate to={`/app/work-map?map=${encodeURIComponent(id)}`} replace />;
+  }
+  return <Navigate to="/app/work-map" replace />;
+}
 
 export function App() {
   return (
@@ -51,14 +60,7 @@ export function App() {
           <Route path="activity" element={<ActivityPage />} />
           <Route path="work-map" element={<WorkMapPage />} />
           <Route path="work-map/drafts/:draftId" element={<WorkMapDraftEditorPage />} />
-          <Route
-            path="work-map/mind/:id"
-            element={(
-              <ReactFlowProvider>
-                <MindMapEditorPage />
-              </ReactFlowProvider>
-            )}
-          />
+          <Route path="work-map/mind/:id" element={<WorkMapMindMapRouteRedirect />} />
           <Route path="search" element={<SearchPage />} />
           <Route path="messages" element={<MessagesPage />} />
           <Route path="settings" element={<SettingsLayout />}>

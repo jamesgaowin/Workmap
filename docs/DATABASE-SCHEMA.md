@@ -109,7 +109,7 @@ Web: `apps/web/src/lib/workmap.ts`, list + folders on **`/app/project-map`** tab
 
 | Table | Purpose |
 |-------|---------|
-| `activity_timeline_events` | Workspace feed of task/project/discussion actions (`action_code`, `summary`, `detail` jsonb) for the **Timeline** surface. After **`20260421100000_timeline_include_domain_task_updates.sql`**, **`task.updated`** **`detail`** may include **`prior_phase` / `next_phase`** (and workflow state ids). After **`20260421120000_timeline_task_soft_delete_events.sql`**, **`task.deleted`** / **`task.restored`** fire on **`work_tasks.deleted_at`** toggle. |
+| `activity_timeline_events` | Workspace feed of task/project/discussion actions (`action_code`, `summary`, `detail` jsonb) for the **Timeline** surface. After **`20260421100000_timeline_include_domain_task_updates.sql`**, **`task.updated`** **`detail`** may include **`prior_phase` / `next_phase`** (and workflow state ids). After **`20260421120000_timeline_task_soft_delete_events.sql`**, **`task.deleted`** / **`task.restored`** fire on **`work_tasks.deleted_at`** toggle. After **`20260422100000_timeline_workmap_mind_map_events.sql`**, **`workmap.mind_map.created`** / **`workmap.mind_map.renamed`** append from **`workmap.mind_maps`** with **`detail.mind_map_id`** / **`mind_map_name`** (and **`prior_name`** on rename). |
 
 ## Files
 

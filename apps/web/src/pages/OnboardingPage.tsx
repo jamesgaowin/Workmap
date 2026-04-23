@@ -72,7 +72,7 @@ export function OnboardingPage() {
             checked={checks.activity}
             onChange={(e) => setChecks((c) => ({ ...c, activity: e.target.checked }))}
           >
-            Activity aggregates operations across tasks and projects into a single timeline.
+            Timeline aggregates operations across tasks, projects, and mind maps in one workspace feed.
           </Checkbox>
         </Space>
       </Card>

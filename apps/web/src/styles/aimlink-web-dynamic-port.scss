@@ -1,10 +1,18 @@
 // Ported from legacy Aim.link desktop Web tree/src/pages/dynamic/index.scss
 
+// Tabbed "dynamic" shell (e.g. legacy-style pages): stack nav + content vertically.
 .aimlink-pc .aimlink-web-app-shell-main > .aimlink-dynamic-tab-main {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+// Timeline fills the main column; inner `.aimlink-timeline-page` is a horizontal split (filters | feed).
+.aimlink-pc .aimlink-web-app-shell-main > .aimlink-timeline-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
 }
 
 .aimlink-dynamic-tab-main {
@@ -23,6 +31,265 @@
     height: calc(100vh - 64px - 48px);
     overflow: auto;
   }
+}
+
+// --- Timeline (Activity) — left filters + day-grouped feed (not Work Map) ---
+.aimlink-timeline-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  overflow: hidden;
+  background: var(--color-G0, #fff);
+  /* Same rail width as `.aimlink-drawer-static` / `aimlink-web-app-shell.scss` */
+  --menu-width: calc(220px * var(--aimlink-ui-scale, 1));
+}
+
+.aimlink-timeline-filters {
+  width: var(--menu-width);
+  min-width: var(--menu-width);
+  max-width: var(--menu-width);
+  flex-shrink: 0;
+  border-right: 1px solid var(--color-G20, #f0f0f0);
+  background: var(--color-G10, #fafafa);
+  padding: 14px 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.aimlink-timeline-filters__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-color, #333);
+  letter-spacing: 0.02em;
+}
+
+.aimlink-timeline-filters__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aimlink-timeline-filters__label {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary-color, #666);
+}
+
+.aimlink-timeline-filters__dates {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aimlink-timeline-filters__date {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--color-G30, #d9d9d9);
+  border-radius: 6px;
+  font-size: var(--font-size-xs);
+  background: var(--color-G0, #fff);
+  color: var(--text-color, #333);
+}
+
+.aimlink-timeline-filters__select {
+  width: 100%;
+}
+
+.aimlink-timeline-filters__select .ant-select-selector {
+  min-height: 30px !important;
+  font-size: var(--font-size-xs);
+}
+
+.aimlink-timeline-filters__clear {
+  margin-top: 4px;
+}
+
+.aimlink-timeline-filters__hint {
+  font-size: calc(var(--font-size-xs) - 1px);
+  line-height: 1.45;
+  margin-top: auto;
+}
+
+.aimlink-timeline-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px 24px;
+}
+
+.aimlink-timeline-empty {
+  padding: 48px 16px;
+  text-align: center;
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary-color, rgba(0, 0, 0, 0.45));
+}
+
+.aimlink-timeline-days {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.aimlink-timeline-day__heading {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-color, #1e293b);
+  border-bottom: 1px solid var(--color-G20, #f0f0f0);
+  padding-bottom: 8px;
+}
+
+.aimlink-timeline-day__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  position: relative;
+}
+
+.aimlink-timeline-day__list::before {
+  content: '';
+  position: absolute;
+  left: 52px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--color-G20, #e5e7eb);
+}
+
+.aimlink-timeline-item {
+  display: grid;
+  grid-template-columns: 48px 12px 1fr;
+  column-gap: 8px;
+  align-items: start;
+  padding: 10px 0 14px;
+  border-bottom: 1px solid var(--color-G20, #f3f4f6);
+}
+
+.aimlink-timeline-item:last-child {
+  border-bottom: none;
+}
+
+.aimlink-timeline-item__time {
+  font-size: calc(var(--font-size-xs) - 1px);
+  color: var(--text-tertiary-color, #94a3b8);
+  text-align: right;
+  padding-top: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.aimlink-timeline-item__rail {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-top: 12px;
+  justify-self: center;
+  background: var(--color-G0, #fff);
+  border: 2px solid var(--primary-color, #4f46e5);
+  z-index: 1;
+}
+
+.aimlink-timeline-item__body {
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.aimlink-timeline-item__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.aimlink-timeline-item__avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #e0e7ff;
+  color: #4338ca;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.aimlink-timeline-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.aimlink-timeline-item__actor {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-color, #0f172a);
+}
+
+.aimlink-timeline-item__action {
+  font-size: calc(var(--font-size-xs) - 1px);
+  color: var(--text-secondary-color, #64748b);
+}
+
+.aimlink-timeline-item__summary {
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  color: var(--text-color, #334155);
+  margin-bottom: 2px;
+}
+
+.aimlink-timeline-item__detail {
+  font-size: calc(var(--font-size-xs) - 1px);
+  line-height: 1.45;
+  color: var(--text-secondary-color, #64748b);
+  margin-bottom: 6px;
+}
+
+.aimlink-timeline-item__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.aimlink-timeline-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 10px;
+  border-radius: 6px;
+  font-size: calc(var(--font-size-xs) - 1px);
+  line-height: 1.4;
+  background: var(--color-G10, #f1f5f9);
+  border: 1px solid var(--color-G30, #e2e8f0);
+  color: var(--text-color, #334155);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aimlink-timeline-chip:hover {
+  border-color: var(--primary-color, #818cf8);
+  color: var(--primary-color, #4338ca);
+}
+
+.aimlink-timeline-chip--button {
+  cursor: pointer;
+  font: inherit;
+  appearance: none;
+}
+
+.aimlink-timeline-chip--map {
+  background: #eef2ff;
+  border-color: #c7d2fe;
 }
 
 // Activity / Timeline tab — compact workspace list (v2)

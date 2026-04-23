@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Check, Copy, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react';
 import {
   DownOutlined,
@@ -48,6 +49,50 @@ type PendingCreate = {
 
 const RECYCLE_BIN_INTERNAL_NAME = '__system_recycle_bin__';
 
+const MIND_MAP_QUERY_UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isValidMindMapQueryParam(raw: string | null): raw is string {
+  const t = raw?.trim();
+  return !!t && MIND_MAP_QUERY_UUID_RE.test(t);
+}
+
+type MindMapDeepLinkPlacement = {
+  name: string;
+  parentFolderId: string | null;
+  folderChainToExpand: string[];
+  inRecycle: boolean;
+};
+
+function findMindMapPlacementInWorkmapTree(
+  tree: FolderTreeNode,
+  recycleBin: FolderTreeNode | null,
+  mapId: string,
+): MindMapDeepLinkPlacement | null {
+  const visit = (
+    node: FolderTreeNode,
+    parentFolderId: string | null,
+    chain: string[],
+    inRecycle: boolean,
+  ): MindMapDeepLinkPlacement | null => {
+    for (const child of node.children) {
+      if (child.kind === 'map' && child.id === mapId) {
+        return { name: child.name, parentFolderId, folderChainToExpand: chain, inRecycle };
+      }
+      if (child.kind === 'folder' && child.id) {
+        const hit = visit(child, child.id, [...chain, child.id], inRecycle);
+        if (hit) return hit;
+      }
+    }
+    return null;
+  };
+
+  const main = visit(tree, null, [], false);
+  if (main) return main;
+  if (!recycleBin?.id) return null;
+  return visit(recycleBin, recycleBin.id, [recycleBin.id], true);
+}
+
 export function WorkMapPage() {
   const { workspaceId, session } = useWorkspace();
   const [drawerOpen, setDrawerOpen] = useState(true);
@@ -57,7 +102,8 @@ export function WorkMapPage() {
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
   const [selectedMapId, setSelectedMapId] = useState<string | null>(null);
   const [selectedMapName, setSelectedMapName] = useState<string>('Work Map');
-  const [workmapLoading, setWorkmapLoading] = useState(false);
+  /** Initial `true` so `?map=` deep-link effect never runs against an empty tree before the first `loadWorkmap` completes (avoids false "not found" + stripped query). */
+  const [workmapLoading, setWorkmapLoading] = useState(true);
   const [workmapSchemaHint, setWorkmapSchemaHint] = useState<string | null>(null);
   const [recycleBinNode, setRecycleBinNode] = useState<FolderTreeNode | null>(null);
   const [pendingCreate, setPendingCreate] = useState<PendingCreate | null>(null);
@@ -68,6 +114,7 @@ export function WorkMapPage() {
   const [chatHomeDraft, setChatHomeDraft] = useState('');
   const [wbsGenerating, setWbsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const workmapCurrentFolderId = activeFolderId;
   const selectedMapIdRef = useRef<string | null>(null);
   const recycleOpenRef = useRef(false);
@@ -220,6 +267,64 @@ export function WorkMapPage() {
   useEffect(() => {
     void loadWorkmap();
   }, [loadWorkmap]);
+
+  useEffect(() => {
+    const raw = searchParams.get('map');
+    if (raw === null || raw === '') return;
+
+    if (!isValidMindMapQueryParam(raw)) {
+      message.warning('Invalid mind map link.');
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('map');
+          return next;
+        },
+        { replace: true },
+      );
+      return;
+    }
+
+    const mapId = raw.trim();
+    if (workmapLoading) return;
+
+    const placement = findMindMapPlacementInWorkmapTree(treeRoot, recycleBinNode, mapId);
+    if (!placement) {
+      message.warning('Mind map not found in this workspace.');
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('map');
+          return next;
+        },
+        { replace: true },
+      );
+      return;
+    }
+
+    setSelectedMapId(mapId);
+    setSelectedMapName(placement.name);
+    setExpandedFolderIds((prev) => {
+      const next = new Set(prev);
+      for (const id of placement.folderChainToExpand) next.add(id);
+      return next;
+    });
+    if (placement.inRecycle) {
+      setRecycleOpen(true);
+      setActiveFolderId(recycleBinNode?.id ?? null);
+    } else {
+      setActiveFolderId(placement.parentFolderId);
+    }
+
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('map');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [searchParams, treeRoot, recycleBinNode, workmapLoading, setSearchParams]);
 
   const submitChatHomeWbs = useCallback(async () => {
     const q = chatHomeDraft.trim();

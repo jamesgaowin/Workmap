@@ -5,6 +5,80 @@
 
 ---
 
+### 2026-04-22（`?map=` 深链误报「未找到」：首帧与 `loadWorkmap` 竞态）
+
+**用户原意 / 摘录**  
+- 截图：从 Timeline 进入后出现两条 **Mind map not found in this workspace.** 提示。
+
+**Assistant（实现后）**  
+- **根因**：**`workmapLoading`** 初始为 **`false`**，带 **`?map=`** 的 **`useEffect`** 与 **`loadWorkmap`** 同在首帧 commit 后执行；**`loadWorkmap` 内 `setWorkmapLoading(true)` 尚未刷到 DOM**，深链 effect 在**仍为空树**上判 **not found**，清掉 **`map`** 并 **`message.warning`**（**Strict Mode** 下 effect 重复 → **双提示**）。  
+- **修复**：**`workmapLoading`** 初始改为 **`true`**，保证首次解析 **`map`** 必在**至少一次** **`loadWorkmap`** 完成（**`finally`** 置 **`false`**）之后。  
+- **验证**：**`npx tsc --noEmit`**（`apps/web`）；从 Timeline 点脑图应能打开对应 map，无假阳性提示。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`
+
+### 2026-04-22（Timeline 脑图链接：进入完整 Work Map 壳层）
+
+**用户原意 / 摘录**  
+- 由 Timeline 记录中的链接跳转的 Work Map 显示不正常：没有左侧栏，画布也未正确显示。
+
+**Assistant（实现前）**  
+- **根因**：**`/app/work-map/mind/:id`** 仅渲染 **`MindMapEditorPage`**，缺少 **`WorkMapPage`** 的 **`work-map-split` / 侧栏 / 主区 flex 链**。  
+- **计划**：Timeline 链 **`/app/work-map?map=<uuid>`**；**`WorkMapPage`** 在树加载完成后解析 **`map`**，DFS 定位 **`kind: 'map'`** 节点，**`setSelectedMapId` / `setSelectedMapName`**，展开路径文件夹，回收站内则 **`setRecycleOpen(true)`**；**`replace`** 去掉 **`map`** 查询串；旧路由 **`work-map/mind/:id`** 改为 **`Navigate`** 到 **`?map=`**。
+
+**Assistant（实现后）**  
+- **`App.tsx`**：**`WorkMapMindMapRouteRedirect`** + 移除该路由上的裸 **`MindMapEditorPage` / `ReactFlowProvider`**。  
+- **`WorkMapPage.tsx`**：**`useSearchParams`** + **`findMindMapPlacementInWorkmapTree`** + **`useEffect`** 消费 **`map`**。  
+- **`ActivityPage.tsx`**：**Mind map** chip 的 **`to`** 改为 **`/app/work-map?map=...`**。  
+- **`docs/PRD.md`**：**REQ-WEB-TIMELINE-001** 与变更记录已更新。  
+- **验证**：**`cd apps/web && npx tsc --noEmit`** 通过；手动从 **`/app/activity`** 点脑图 chip 应出现侧栏与画布。
+
+**关联**  
+- `apps/web/src/App.tsx`、`apps/web/src/pages/WorkMapPage.tsx`、`apps/web/src/pages/ActivityPage.tsx`、`docs/PRD.md`
+
+### 2026-04-22（Timeline 左侧栏宽度与全局左轨统一）
+
+**用户原意 / 摘录**  
+- 左侧栏应按规范统一的宽度。
+
+**Assistant（实现后）**  
+- **`aimlink-web-dynamic-port.scss`**：**`.aimlink-timeline-page`** 定义 **`--menu-width: calc(220px * var(--aimlink-ui-scale, 1))`**（与 **`aimlink-web-app-shell.scss`** 中 **`.aimlink-drawer-static`** 一致）；**`.aimlink-timeline-filters`** 使用 **`width/min-width/max-width: var(--menu-width)`**，去掉原 **`260px`** 与 **`max-width: 40vw`**。  
+- **`docs/PRD.md`**：**REQ-WEB-TIMELINE-001** 描述与变更记录已补充。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-dynamic-port.scss`、`docs/PRD.md`
+
+### 2026-04-22（Timeline 主区被挤到下方：flex-direction 覆盖修复）
+
+**用户原意 / 摘录**  
+- 主显示区被放在页面下部了，布局不对。
+
+**Assistant（实现后）**  
+- **根因**：**`.aimlink-pc .aimlink-web-app-shell-main > .aimlink-timeline-page`** 与 **`.aimlink-dynamic-tab-main`** 共用 **`flex-direction: column`**，选择器更具体，覆盖了 **`.aimlink-timeline-page`** 的横向 **`row`**，侧栏与主区被纵向堆叠。  
+- **修复**：壳层仅对 **`.aimlink-dynamic-tab-main`** 使用 **`column`**；对 **`> .aimlink-timeline-page`** 仅保留 **`flex:1` / `min-height:0` / `min-width:0`**，横向分栏仍由 **`.aimlink-timeline-page`** 自身 **`flex-direction: row`** 控制。  
+- **验证**：刷新 **`/app/activity`**，主区应与左侧筛选栏同一行且占满剩余宽度。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-dynamic-port.scss`
+
+### 2026-04-22（Timeline 模块独立：左栏筛选 + 按日分组 + 关联跳转）
+
+**用户原意 / 摘录**  
+- Timeline 不应直接套一套 Work Map 模块；Timeline 是用户在本系统中所有操作的流水账。  
+- 交互上增加左侧栏放筛选；主区按日期分组；记录中关联的 work map、project、task 保留链接可直接跳转。  
+- 附图参考原项目 timeline，可查阅代码参考。
+
+**Assistant（实现后）**  
+- **`ActivityPage`**：移除 **Tabs + 内嵌 `WorkMapPage`**，改为 **`aimlink-timeline-page`** 左右分栏（**`aimlink-timeline-filters`** + **`aimlink-timeline-main`**）；筛选：**日期起止**、**Project**、**Person**（`workspace_memberships` + profiles）、**Type**（`action_code`）；列表 **`activity_timeline_events`** 按**本地日**分组；每条展示时间轴节点、操作者、动作、摘要、**`detail`** 提示；**Project** 链 **`/app/projects/:id`**、**Task** 打开抽屉（标题 batch 拉 **`work_tasks.headline`**）、**Mind map** 链 **`/app/work-map?map=<mind_map_uuid>`**（名称 batch 拉 **`workmap.mind_maps`** 或 **`detail.mind_map_name`**；首版曾为 **`/app/work-map/mind/:id`**，已改为全壳深链）。  
+- **`activity-feed.ts`**：新增 **`workmap.mind_map.created` / `renamed`** 文案、**`timelineKnownActionFilterOptions`**、**`timelineMindMapRefFromDetail`**；rename 的 **`detail.prior_name`** 展示。  
+- **样式**：**`aimlink-web-dynamic-port.scss`** 增加 Timeline 布局与 chip；壳层 **`.aimlink-timeline-page`** 与 **`.aimlink-dynamic-tab-main`** 同高规则。  
+- **迁移 `20260422100000_timeline_workmap_mind_map_events.sql`**：`workmap.mind_maps` **INSERT/UPDATE(name)** 写入 **`activity_timeline_events`**（**`detail.mind_map_id` / `mind_map_name`**）。  
+- **验证**：`npx tsc --noEmit`（`apps/web`）通过。
+
+**关联**  
+- `apps/web/src/pages/ActivityPage.tsx`、`apps/web/src/lib/activity-feed.ts`、`apps/web/src/styles/aimlink-web-dynamic-port.scss`、`supabase/migrations/20260422100000_timeline_workmap_mind_map_events.sql`、`docs/PRD.md`（**REQ-WEB-TIMELINE-001**）、`docs/DATABASE-SCHEMA.md`
+
 ### 2026-04-23（全仓 ant4 代号迁移 + Work Map 左栏修复）
 
 **用户原意 / 摘录**  
