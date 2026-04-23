@@ -115,6 +115,8 @@
 
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
+| 2026-04-22 | **Mind map 编辑器**：切换不同脑图（**`key` remount**）时在 **`useLayoutEffect`** 同步自动取景，避免原 **250ms** 默认视口闪跳；**`mm-instant-pos`** 短时关闭节点位移动画 | `PROMPTS-LOG.md` 2026-04-22（切换脑图视口瞬移） |
+| 2026-04-22 | **Mind map 编辑器**：React Flow 内置右下角署名隐藏，在 **`mindmap-hint`** 底行右端保留 **`reactflow.dev`** 英文链（**`proOptions.hideAttribution`** + 自定义 **`mindmap-hint__rf-attribution`**） | `PROMPTS-LOG.md` 2026-04-22（React Flow 链到底行右端） |
 | 2026-04-22 | **REQ-WEB-TIMELINE-001** / **WorkMapPage**：**`?map=`** 深链与 **`loadWorkmap`** 首帧竞态修复（**`workmapLoading`** 初值 **`true`**，避免空树误报未找到） | `PROMPTS-LOG.md` 2026-04-22（`?map=` 误报未找到） |
 | 2026-04-22 | **REQ-WEB-TIMELINE-001**：Timeline 脑图深链改为 **`/app/work-map?map=`**；**`WorkMapPage`** 消费 **`map`** 查询串并 **`replace`** 清除；**`/app/work-map/mind/:id`** 仅作重定向 | `PROMPTS-LOG.md` 2026-04-22（Timeline → Work Map 深链布局修复） |
 | 2026-04-22 | **REQ-WEB-TIMELINE-001**：Timeline 左侧筛选栏宽度对齐全局左轨（**`220px × --aimlink-ui-scale`** / **`--menu-width`**），移除 **`260px` / `40vw`** | `PROMPTS-LOG.md` 2026-04-22（Timeline 左栏统一宽度） |

@@ -5,6 +5,32 @@
 
 ---
 
+### 2026-04-22（切换不同脑图：消除首帧视口延迟导致的「从左上角瞬移」）
+
+**用户原意 / 摘录**  
+- 切换不同脑图（新打开）时仍有从左上角到 auto 布局位置的瞬移；同一张脑图内切换样式已无此问题。
+
+**Assistant（实现后）**  
+- **根因**：**`WorkMapPage`** 上 **`MindMapEditorPage key={selectedMapId}`** 每次换图 remount，**`lastViewportAdjustRef`** 置空，原视口 effect 将首次调整当作 **`isFirstAdjust`** 并 **延迟 250ms**；此间 React Flow 为默认视口，根在 **(0,0)** 的世界坐标在屏上像挤在角上，延迟后 **`setViewport`** 产生「瞬移」。  
+- **修复**：**`MindMapEditorPage`** — 抽取 **`applyMindMapAutoViewport`**；加载完成后设 **`pendingInitialViewportMapIdRef`** 且 **`flushSync`** 后同步 **`rfNodesRef`**；**`useLayoutEffect`** 在首帧绘制前尽量应用视口（失败则 **rAF** 重试）；有 **`pending`** 时首次延迟改为 **0**；成功同步取景后对 **`.mindmap-flow-container`** 短时加 **`mm-instant-pos`** 去掉节点 **transform** 过渡；**`layoutMode === 'free'`** 不设 **`pending`**。  
+- **验证**：**`npx tsc --noEmit`**（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-22（脑图页：React Flow 署名链到底行右端）
+
+**用户原意 / 摘录**  
+- 脑图页面右下角的 React Flow 链接，放到底行的右端。
+
+**Assistant（实现后）**  
+- **`MindMapEditorPage`**：**`ReactFlow`** 增加 **`proOptions={{ hideAttribution: true }}`**；底栏 **`.mindmap-hint`** 拆为 **`mindmap-hint__body`** + 右侧 **`mindmap-hint__rf-attribution`**（**`https://reactflow.dev`**，`noopener noreferrer`），保持英文署名。  
+- **`aimlink-web-mindmap-editor.scss`**：**`.mindmap-hint`** 使用 **`justify-content: space-between`**；**`.react-flow__attribution`** **`display: none`** 兜底。  
+- **验证**：**`npx tsc --noEmit`**（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
 ### 2026-04-22（`?map=` 深链误报「未找到」：首帧与 `loadWorkmap` 竞态）
 
 **用户原意 / 摘录**  

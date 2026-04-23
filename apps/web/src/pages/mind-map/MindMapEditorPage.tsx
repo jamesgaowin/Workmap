@@ -1738,6 +1738,114 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
   // 仅在自动整理模式下，当 dir 或 layoutVersion 变化时移动画布到该模式下的根节点目标位置
   // 自由画布模式下完全不调整视口，让用户自由控制；逐级展开过程中也不调整，避免根节点抖动
   const lastViewportAdjustRef = useRef<{ dir: LayoutDir; layoutVersion: number } | null>(null);
+  /** Set when a mind map row finishes loading; cleared after first successful auto-viewport (useLayoutEffect or delayed effect). */
+  const pendingInitialViewportMapIdRef = useRef<string | null>(null);
+
+  const applyMindMapAutoViewport = useCallback(
+    (nodes: Node[], opts: { isFirstAdjust: boolean; layoutVersionForRef: number }): boolean => {
+      if (!reactFlowInstance.viewportInitialized) return false;
+      const container = containerRef.current?.querySelector<HTMLElement>('.react-flow__viewport');
+      if (!container) return false;
+
+      const currentRootNode = nodes.find((n) => {
+        const tNode = treeRef.current.find((t) => t.id === n.id);
+        return tNode && !tNode.parentId;
+      });
+      if (!currentRootNode || nodes.length === 0) return false;
+
+      const viewport = reactFlowInstance.getViewport();
+      const viewportW = container.clientWidth;
+      const viewportH = container.clientHeight;
+      const padding = 100;
+      const zoomRulerRight = 120;
+      const zoom = opts.isFirstAdjust ? 1.0 : viewport.zoom;
+      let viewportX: number;
+      let viewportY: number;
+
+      if (dir === 'LR') {
+        viewportX = padding;
+        viewportY = viewportH / 2;
+      } else if (dir === 'RL') {
+        viewportX = viewportW - padding - zoomRulerRight;
+        viewportY = viewportH / 2;
+      } else if (dir === 'TB') {
+        viewportX = viewportW / 2;
+        viewportY = padding;
+      } else if (dir === 'Text') {
+        const rootH = currentRootNode.height ?? (NODE_H[0] ?? 36);
+        const targetScreenX = viewportW / 2;
+        const targetScreenY = padding + rootH / 2;
+        const rootCenterX = 0;
+        const rootCenterY = 0;
+        viewportX = targetScreenX - rootCenterX * zoom;
+        viewportY = targetScreenY - rootCenterY * zoom;
+      } else {
+        viewportX = viewportW / 2;
+        viewportY = viewportH / 2;
+      }
+      reactFlowInstance.setViewport({ x: viewportX, y: viewportY, zoom }, { duration: 0 });
+      lastViewportAdjustRef.current = { dir, layoutVersion: opts.layoutVersionForRef };
+      rootTargetScreenPosRef.current = null;
+      return true;
+    },
+    [dir, reactFlowInstance],
+  );
+
+  /** New map open: apply framing before first paint so nodes are not shown under default viewport (then 250ms jump). */
+  useLayoutEffect(() => {
+    if (loading || !mindMap || layoutMode === 'free') return;
+    if (pendingInitialViewportMapIdRef.current !== mindMap.id) return;
+
+    let cancelled = false;
+    const tryApply = (): boolean => {
+      if (cancelled) return false;
+      return applyMindMapAutoViewport(rfNodesRef.current, {
+        isFirstAdjust: true,
+        layoutVersionForRef: layoutVersion,
+      });
+    };
+
+    const armInstantPosCleanup = (el: HTMLElement | null | undefined) => {
+      if (!el) return () => {};
+      el.classList.add('mm-instant-pos');
+      let id2 = 0;
+      const id1 = requestAnimationFrame(() => {
+        id2 = requestAnimationFrame(() => {
+          el.classList.remove('mm-instant-pos');
+        });
+      });
+      return () => {
+        cancelAnimationFrame(id1);
+        cancelAnimationFrame(id2);
+        el.classList.remove('mm-instant-pos');
+      };
+    };
+
+    if (tryApply()) {
+      pendingInitialViewportMapIdRef.current = null;
+      const flowEl = containerRef.current?.querySelector<HTMLElement>('.mindmap-flow-container');
+      return armInstantPosCleanup(flowEl);
+    }
+
+    let rafId = 0;
+    let n = 0;
+    const step = () => {
+      if (cancelled) return;
+      if (tryApply()) {
+        pendingInitialViewportMapIdRef.current = null;
+        return;
+      }
+      n += 1;
+      if (n > 16) return;
+      rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+  }, [loading, mindMap?.id, mindMap, layoutMode, layoutVersion, applyMindMapAutoViewport]);
+
   useEffect(() => {
     if (layoutMode === 'free') return;
     if (isExpandingRef.current) return;
@@ -1748,63 +1856,17 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
     if (!triggerChanged) return;
 
     const isFirstAdjust = lastViewportAdjustRef.current === null;
-    // 不依赖 rfNodes，避免布局更新时重复调度；在 timeout 内从 ref 读取最新节点
-    const delay = isFirstAdjust ? 250 : 120;
+    const delay =
+      isFirstAdjust && pendingInitialViewportMapIdRef.current ? 0 : isFirstAdjust ? 250 : 120;
     const timer = setTimeout(() => {
-      if (!reactFlowInstance.viewportInitialized) return;
-      const container = containerRef.current?.querySelector<HTMLElement>('.react-flow__viewport');
-      if (!container) return;
-
-      const nodes = rfNodesRef.current;
-      const currentRootNode = nodes.find(n => {
-        const tNode = treeRef.current.find(t => t.id === n.id);
-        return tNode && !tNode.parentId;
-      });
-      if (!currentRootNode || nodes.length === 0) return;
-
-      const viewport = reactFlowInstance.getViewport();
-      const viewportW = container.clientWidth;
-      const viewportH = container.clientHeight;
-      const padding = 100;
-      const zoomRulerRight = 120;
-
-      // 根节点固定在画布中心 (0, 0)，通过调整 viewport 让根节点出现在视窗合适位置
-      const zoom = isFirstAdjust ? 1.0 : viewport.zoom;
-      let viewportX: number;
-      let viewportY: number;
-      
-      if (dir === 'LR') {
-        // 左右模式：让画布中心偏右的位置位于视窗中心，使根节点（画布中心）位于视窗左侧
-        // 视窗中心 = viewportW/2，要让根节点（世界坐标 0,0）在屏幕 padding 位置
-        // screenX = viewportX + 0*zoom = viewportX，所以 viewportX = padding
-        viewportX = padding;
-        viewportY = viewportH / 2; // 垂直居中
-      } else if (dir === 'RL') {
-        // 右左模式：让画布中心偏左的位置位于视窗中心，使根节点位于视窗右侧
-        viewportX = viewportW - padding - zoomRulerRight;
-        viewportY = viewportH / 2;
-      } else if (dir === 'TB') {
-        // 上下模式：让画布中心偏下的位置位于视窗中心，使根节点位于视窗顶部
-        viewportX = viewportW / 2; // 水平居中
-        viewportY = padding;
-      } else if (dir === 'Text') {
-        // 文本模式：类似 TB，根节点中心在 (0,0)，让根节点顶部在视窗顶部
-        const rootH = currentRootNode.height ?? (NODE_H[0] ?? 36);
-        const targetScreenX = viewportW / 2;
-        const targetScreenY = padding + rootH / 2;
-        const rootCenterX = 0;
-        const rootCenterY = 0;
-        viewportX = targetScreenX - rootCenterX * zoom;
-        viewportY = targetScreenY - rootCenterY * zoom;
-      } else {
-        // 默认值（不应该到达这里）
-        viewportX = viewportW / 2;
-        viewportY = viewportH / 2;
+      const snapshotFirst = lastViewportAdjustRef.current === null;
+      if (!applyMindMapAutoViewport(rfNodesRef.current, {
+        isFirstAdjust: snapshotFirst,
+        layoutVersionForRef: layoutVersion,
+      })) {
+        return;
       }
-      reactFlowInstance.setViewport({ x: viewportX, y: viewportY, zoom }, { duration: 0 });
-      lastViewportAdjustRef.current = { dir, layoutVersion };
-      // 根节点固定在画布中心，不再需要记录目标屏幕位置
-      rootTargetScreenPosRef.current = null;
+      pendingInitialViewportMapIdRef.current = null;
 
       // 若本次是「先收起再移动」的布局切换，在画布到位后逐级展开并恢复用户展开/收起
       const transition = layoutTransitionRef.current;
@@ -1813,7 +1875,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
     }, delay);
 
     return () => clearTimeout(timer);
-  }, [dir, layoutVersion, layoutMode, reactFlowInstance, runExpandSequence]);
+  }, [dir, layoutVersion, layoutMode, reactFlowInstance, runExpandSequence, applyMindMapAutoViewport]);
 
   // Structural layout recompute（仅在自动整理模式下）
   useEffect(() => {
@@ -2019,6 +2081,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
   // Load mind map row + tree from `mind_map_document`; @mentions from workspace members.
   useEffect(() => {
     if (!id) {
+      pendingInitialViewportMapIdRef.current = null;
       setLoading(false);
       return;
     }
@@ -2070,34 +2133,40 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
           textContentSyncedRef.current = ttext;
           setTextContent(ttext);
           const { nodes: tn, edges: te } = computeLayout(nextTree, 'Text', getNodeH);
+          const mappedTextNodes = tn.map((n) => ({
+            ...n,
+            selected: n.id === rootId,
+            data: { ...n.data as NodeData, isEditing: false },
+          }));
           flushSync(() => {
-            setRfNodes(
-              tn.map((n) => ({
-                ...n,
-                selected: n.id === rootId,
-                data: { ...n.data as NodeData, isEditing: false },
-              })),
-            );
+            setRfNodes(mappedTextNodes);
             setRfEdges(te);
           });
+          rfNodesRef.current = mappedTextNodes;
         } else {
           const { nodes: newNodes, edges: freshEdges } = computeLayout(nextTree, resolvedDir, getNodeH);
+          const mappedMapNodes = newNodes.map((n) => ({
+            ...n,
+            selected: n.id === rootId,
+            data: { ...n.data as NodeData, isEditing: false },
+          }));
           flushSync(() => {
-            setRfNodes(
-              newNodes.map((n) => ({
-                ...n,
-                selected: n.id === rootId,
-                data: { ...n.data as NodeData, isEditing: false },
-              })),
-            );
+            setRfNodes(mappedMapNodes);
             setRfEdges(freshEdges);
           });
+          rfNodesRef.current = mappedMapNodes;
         }
 
+        if (resolvedLayout !== 'free') {
+          pendingInitialViewportMapIdRef.current = mm.id;
+        } else {
+          pendingInitialViewportMapIdRef.current = null;
+        }
         setLayoutVersion((v) => v + 1);
         setMindMap(mm);
       } catch (e) {
         console.error('getMindMapById failed:', e);
+        pendingInitialViewportMapIdRef.current = null;
         if (!cancelled) setMindMap(null);
       }
       if (workspaceId && !cancelled) {
@@ -2998,6 +3067,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
           nodes={rfNodes} edges={rfEdges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
+          proOptions={{ hideAttribution: true }}
           onNodesChange={handleNodesChange}
           onEdgesChange={onRfEdgesChange}
           onNodeClick={(e: ReactMouseEvent, n: Node) => {
@@ -3067,12 +3137,22 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
         </div>
       </div>
 
-      {/* Hint */}
+      {/* Hint + React Flow attribution (same row, link right-aligned) */}
       <div className="mindmap-hint">
-        Double-click / Space: edit · Enter: sibling · Tab: child · Delete · Arrows · Ctrl/Cmd+/: fold
-        <span className="mm-hint-sep">·</span>
-        <span className="mm-hint-tag">Task</span>
-        <kbd>@</kbd> person <kbd>#</kbd> due date
+        <div className="mindmap-hint__body">
+          Double-click / Space: edit · Enter: sibling · Tab: child · Delete · Arrows · Ctrl/Cmd+/: fold
+          <span className="mm-hint-sep">·</span>
+          <span className="mm-hint-tag">Task</span>
+          <kbd>@</kbd> person <kbd>#</kbd> due date
+        </div>
+        <a
+          className="mindmap-hint__rf-attribution"
+          href="https://reactflow.dev"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          React Flow
+        </a>
       </div>
 
       {/* Search modal */}
