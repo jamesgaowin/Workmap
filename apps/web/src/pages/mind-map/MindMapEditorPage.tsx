@@ -831,6 +831,7 @@ function MindNode({ id, data, selected }: NodeProps) {
   const [draft,       setDraft]       = useState(d.label);
   const [mention,     setMention]     = useState<{ start: number; query: string } | null>(null);
   const [datePick,    setDatePick]    = useState<boolean>(false);
+  const [datePickerFocused, setDatePickerFocused] = useState(false);
   const [dateAnchorStart, setDateAnchorStart] = useState<number | null>(null);
   const [mentionIdx,  setMentionIdx]  = useState(0);
   // Portal dropdown position (fixed, screen coords)
@@ -925,6 +926,7 @@ function MindNode({ id, data, selected }: NodeProps) {
     setMention(ma);
     setDatePick(plainTypingWhileDateOpen ? false : !!da);
     setDateAnchorStart(da ? da.start : null);
+    if (plainTypingWhileDateOpen || da) setDatePickerFocused(false);
     if (ma || da) updatePortalPos();
   };
 
@@ -990,6 +992,12 @@ function MindNode({ id, data, selected }: NodeProps) {
       return qi === q.length;
     });
   }, [mention]);
+  useEffect(() => {
+    setMentionIdx((idx) => {
+      if (filteredMembers.length <= 0) return 0;
+      return Math.min(Math.max(idx, 0), filteredMembers.length - 1);
+    });
+  }, [filteredMembers.length]);
 
   const labelTokens = useMemo(() => parseLabel(d.label, CB.members), [d.label, CB.members]);
 
@@ -1007,10 +1015,10 @@ function MindNode({ id, data, selected }: NodeProps) {
       {/* 内容区：flex:1，独立 overflow:hidden 防文字超出 */}
       <div className="mm-node__body">
       {d.isEditing ? (
-        <div className="mm-node__edit-wrap" onMouseDown={e => e.stopPropagation()}>
+        <div className="mm-node__edit-wrap nodrag" onMouseDown={e => e.stopPropagation()}>
           <textarea
             ref={inputRef}
-            className="mm-node__input"
+            className="mm-node__input nodrag nowheel"
             value={draft}
             rows={1}
             placeholder={isTask ? '@person  #due' : d.depth === 1 ? 'Section name' : 'Title'}
@@ -1032,12 +1040,18 @@ function MindNode({ id, data, selected }: NodeProps) {
               if (mention !== null) {
                 if (e.key === 'ArrowDown') {
                   e.preventDefault();
-                  setMentionIdx(i => Math.min(i + 1, filteredMembers.length - 1));
+                  setMentionIdx(i => {
+                    if (filteredMembers.length <= 0) return 0;
+                    return (i + 1 + filteredMembers.length) % filteredMembers.length;
+                  });
                   return;
                 }
                 if (e.key === 'ArrowUp') {
                   e.preventDefault();
-                  setMentionIdx(i => Math.max(i - 1, 0));
+                  setMentionIdx(i => {
+                    if (filteredMembers.length <= 0) return 0;
+                    return (i - 1 + filteredMembers.length) % filteredMembers.length;
+                  });
                   return;
                 }
                 if (e.key === 'Enter') {
@@ -1055,19 +1069,33 @@ function MindNode({ id, data, selected }: NodeProps) {
                 }
               }
 
-              if (datePick && e.key === 'Enter') {
-                e.preventDefault();
-                return;
-              }
-              if (
-                datePick
-                && e.key !== 'ArrowDown'
-                && e.key !== 'ArrowUp'
-                && e.key !== 'Enter'
-                && e.key !== 'Escape'
-              ) {
+              if (datePick) {
+                if (
+                  !datePickerFocused
+                  && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Enter')
+                ) {
+                  e.preventDefault();
+                  dateInputRef.current?.focus();
+                  return;
+                }
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                  e.preventDefault();
+                  return;
+                }
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  return;
+                }
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setDatePick(false);
+                  setDateAnchorStart(null);
+                  setDatePickerFocused(false);
+                  return;
+                }
                 setDatePick(false);
                 setDateAnchorStart(null);
+                setDatePickerFocused(false);
               }
 
               if (e.key === 'Escape') {
@@ -1082,7 +1110,6 @@ function MindNode({ id, data, selected }: NodeProps) {
                 commit();
               }
             }}
-            onClick={e => e.stopPropagation()}
           />
 
           {/* @mention portal dropdown */}
@@ -1107,15 +1134,21 @@ function MindNode({ id, data, selected }: NodeProps) {
               style={portalStyle}
               inputRef={dateInputRef}
               defaultValue={defaultDatetime()}
-              onInputFocus={clearBlurTimer}
+              onInputFocus={() => {
+                clearBlurTimer();
+                setDatePickerFocused(true);
+              }}
+              autoFocusInput={false}
               onConfirm={(value) => {
                 clearBlurTimer();
+                setDatePickerFocused(false);
                 insertDate(formatDatetimeForToken(value));
               }}
               onCancel={() => {
                 clearBlurTimer();
                 setDatePick(false);
                 setDateAnchorStart(null);
+                setDatePickerFocused(false);
                 requestAnimationFrame(() => inputRef.current?.focus());
               }}
             />,
@@ -1498,6 +1531,12 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
       return qi === q.length;
     });
   }, [textMention]);
+  useEffect(() => {
+    setTextMentionIdx((idx) => {
+      if (textFilteredMembers.length <= 0) return 0;
+      return Math.min(Math.max(idx, 0), textFilteredMembers.length - 1);
+    });
+  }, [textFilteredMembers.length]);
 
   // Text 模式：装饰 SVG 与 textarea scrollWidth/scrollHeight 同坐标系；圆点按 padding + 行距 + depth×stepPx；随滚动平移
   const textDecorationSvg = useMemo(() => {
@@ -2916,12 +2955,18 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
               if (textMention !== null) {
                 if (e.key === 'ArrowDown') {
                   e.preventDefault();
-                  setTextMentionIdx(i => Math.min(i + 1, textFilteredMembers.length - 1));
+                  setTextMentionIdx(i => {
+                    if (textFilteredMembers.length <= 0) return 0;
+                    return (i + 1 + textFilteredMembers.length) % textFilteredMembers.length;
+                  });
                   return;
                 }
                 if (e.key === 'ArrowUp') {
                   e.preventDefault();
-                  setTextMentionIdx(i => Math.max(i - 1, 0));
+                  setTextMentionIdx(i => {
+                    if (textFilteredMembers.length <= 0) return 0;
+                    return (i - 1 + textFilteredMembers.length) % textFilteredMembers.length;
+                  });
                   return;
                 }
                 if (e.key === 'Enter') {

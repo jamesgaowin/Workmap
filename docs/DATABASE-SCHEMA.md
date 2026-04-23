@@ -12,7 +12,7 @@ Or reset the Supabase project (dev) and run `supabase db push` from scratch (**a
 
 | Table | Purpose |
 |-------|---------|
-| `user_profiles` | One row per `auth.users`: `full_name`, `avatar_url`, `default_workspace_id`. |
+| `user_profiles` | One row per `auth.users`: `full_name`, `email`, `avatar_url`, `default_workspace_id`. |
 | `workspaces` | Tenant (company) root; `public_slug`, `preferences`, `created_by_user_id`. |
 | `workspace_memberships` | `(workspace_id, member_user_id)` with `access_role`: owner \| admin \| member \| guest; optional `external_sync` jsonb for directory / external system linkage. |
 

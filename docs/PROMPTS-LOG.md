@@ -5,6 +5,726 @@
 
 ---
 
+### 2026-04-23（节点编辑态鼠标可用性修复：禁拖拽抢占）
+
+**用户原意 / 摘录**  
+- 脑图节点在双击/Space 进入编辑后，鼠标点击经常无效；应像普通文本编辑可点击改焦点、选中/取消选择。
+
+**Assistant（实现后）**  
+- 根因收口为 ReactFlow 节点拖拽与 textarea 编辑态争抢鼠标事件。  
+- 修复：为编辑容器与 textarea 增加 `nodrag`（textarea 同时加 `nowheel`），让编辑态优先处理鼠标定位与文本选择，不再触发节点拖拽抢占。  
+- 去除 textarea 的 `onClick stopPropagation`，仅保留 `mousedown` 层级拦截，避免点击后续语义被过度拦截。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+### 2026-04-23（标题色未生效排查后强制收口）
+
+**用户原意 / 摘录**  
+- 参数似乎没有作用，标题仍过淡。
+
+**Assistant（实现后）**  
+- 排查发现 `.mm-dropdown-title` 在作用域内与全局存在两套定义，且一处仍使用 `var(--color-text-muted)`。  
+- 统一改为更可读的 `rgba(15, 23, 42, 0.58)`，并加 `!important` 防止被后续规则覆盖，确保实际生效。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（标题文字回调半档）
+
+**用户原意 / 摘录**  
+- 看起来太淡了一点。
+
+**Assistant（实现后）**  
+- 将 `.mm-dropdown-title` 颜色从 `rgba(15, 23, 42, 0.42)` 回调到 `rgba(15, 23, 42, 0.5)`，兼顾可读性与层级区分。  
+- 作用域内与全局 portal 规则同步更新。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（标题文字进一步淡化）
+
+**用户原意 / 摘录**  
+- 标题文字再淡一点，与选项区分。
+
+**Assistant（实现后）**  
+- `.mm-dropdown-title` 文本颜色进一步下调为 `rgba(15, 23, 42, 0.42)`（作用域内 + 全局 portal 两套规则同步），增强与选项区的层级差异。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（人员/时间选择器标题行淡化 + 底色）
+
+**用户原意 / 摘录**  
+- 人员选择器和时间选择器标题行：文字淡化一点，并加标题行底色。
+
+**Assistant（实现后）**  
+- 统一调整 `.mm-dropdown-title`（含作用域内与全局 portal 两套规则）：  
+  - 文案颜色由 `text-secondary` 下调为 `text-muted`；  
+  - 增加标题行底色 `rgba(15, 23, 42, 0.04)`；  
+  - 增加底部分隔线 `rgba(15, 23, 42, 0.08)`；  
+  - 标题行内边距调整为 `0.5rem 0.75rem` 以匹配新底色条高度。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（date-only 最终收口：保留逗号/冒号，仅隐藏时分am）
+
+**用户原意 / 摘录**  
+- 保留逗号和冒号；仅透明时、分、am 三段；白色遮罩尽量不用。
+
+**Assistant（实现后）**  
+- 移除白色尾遮罩 `.mm-date-tail-mask` 与对应组件渲染。  
+- 维持分段透明策略：仅透明 `hour/minute/ampm/meridiem` 字段；不透明 `text` 分隔符，因此逗号与冒号保留可见。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（保留年月日分隔符：仅隐藏日期后段）
+
+**用户原意 / 摘录**  
+- 年月日之间的分隔符保留。
+
+**Assistant（实现后）**  
+- `dateOnlyMode` 下不再透明 `::-webkit-datetime-edit-text`，恢复日期段分隔符（`-`）可见。  
+- 为继续隐藏日期后内容，新增尾部遮罩 `.mm-date-tail-mask`，从日期段后开始覆盖逗号/时间/am-pm 区域。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（date-only：日期后内容全透明）
+
+**用户原意 / 摘录**  
+- 日期之后内容全透明：逗号、冒号、时、分、am/pm。
+
+**Assistant（实现后）**  
+- 在 `dateOnlyMode` 下，将 `datetime-local` 的时间相关字段与分隔文本统一设为透明：`hour/minute/ampm/meridiem/text`。  
+- 对应生效结果：日期后的逗号、冒号、时分与 am/pm 均隐藏。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（去删除线 + 仅隐藏时间段，保留日期分隔符）
+
+**用户原意 / 摘录**  
+- 既然可透明，就不需要删除线；当前年月日的 `-` 也透明了，但 AM 还保留；询问各段是否可分别控制。
+
+**Assistant（实现后）**  
+- 移除 date-only 删除线覆盖层（组件不再渲染遮罩线）。  
+- 时间段透明化改为“仅控时间相关字段”：`hour / minute / ampm / meridiem`，不再透明 `::-webkit-datetime-edit-text`，因此日期 `-` 分隔符恢复可见。  
+- 为提升 Safari 命中率，补充 `::-webkit-datetime-edit-meridiem-field`，并增加 `-webkit-text-fill-color: transparent`。  
+- 兼容说明：分段控制主要是 WebKit 伪元素能力，跨内核可控粒度仍有差异。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（Safari date-only 态隐藏底层时间文本）
+
+**用户原意 / 摘录**  
+- Safari 仍显示 12 小时制，删除后出现 `12:00` 加删除线，视觉怪异。
+
+**Assistant（实现后）**  
+- 根因：纯线覆盖不遮挡底层文本；Safari 在 12h 渲染下底层时间显示为 `12:00`。  
+- 修复：在 `dateOnlyMode` 下将 `datetime-local` 的时间相关字段设为透明（`hour/minute/ampm/text`），仅保留日期可见；删除线继续作为状态提示。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（Safari 24 小时制收口：语言区域 + AM/PM 字段隐藏）
+
+**用户原意 / 摘录**  
+- Safari 上日期显示为 12 小时制，覆盖效果不好；希望固定 24 小时制。
+
+**Assistant（实现后）**  
+- `datetime-local` 输入增加 `lang="en-GB"`，优先引导浏览器按 24 小时制渲染。  
+- 样式层为 WebKit 增加：`-webkit-locale: "en-GB"`，并隐藏 `::-webkit-datetime-edit-ampm-field`，减少 12h AM/PM 字段对布局与覆盖效果的影响。  
+- 兼容说明：原生 `datetime-local` 仍受浏览器/系统区域实现影响，上述策略是当前最稳妥的强制手段。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（删除线细化：贴近字体笔画）
+
+**用户原意 / 摘录**  
+- 线条需略细，跟字体线条粗细接近。
+
+**Assistant（实现后）**  
+- 将 `mm-date-time-mask-line` 线宽从 `1.5px` 下调到 `1px`，使删除线更接近输入文本笔画粗细。  
+- 其余位置与交互保持不变。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（删除线位置微调：整体左移 1ch）
+
+**用户原意 / 摘录**  
+- 线条需左移一个字符距离。
+
+**Assistant（实现后）**  
+- 将 `mm-date-time-mask` 左锚从 `var(--mm-time-mask-left)` 调整为 `calc(var(--mm-time-mask-left) - 1ch)`，实现整条删除线左移一个字符宽度。  
+- 其余样式与交互保持不变。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（删除线纯线条化：无文字无底色）
+
+**用户原意 / 摘录**  
+- 删除线方案下，覆盖层不要文字和底色，只要单独一根线。
+
+**Assistant（实现后）**  
+- 将 date-only 覆盖层从“文字删除线”改为“纯线条覆盖”：遮罩节点仅保留空元素，样式使用 `border-top` 绘制单线。  
+- 移除覆盖层文字、字号、底色相关渲染，仅保留定位与线宽控制，降低视觉干扰。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（兼容优先：回退单层 `00:00` 删除线提示）
+
+**用户原意 / 摘录**  
+- 覆盖位置不对；若有浏览器兼容问题，删除线方案更保险，轻微不对齐可接受。
+
+**Assistant（实现后）**  
+- 回退到兼容优先方案：移除“时/分分段白底遮罩”，改为单层 `00:00` 覆盖并加删除线。  
+- 保留 date-only 语义与提交流程不变，仅调整视觉提示实现，降低原生 `datetime-local` 在不同浏览器下的错位概率。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（时/分分段覆盖，保留原冒号）
+
+**用户原意 / 摘录**  
+- 时和分分两段分别覆盖，原冒号留出来；并询问是否会因浏览器差异导致覆盖不完整。
+
+**Assistant（实现后）**  
+- 将 date-only 时间遮罩改为仅覆盖 `hour` 与 `minute` 两段，中间冒号不覆盖，保留原生冒号显示。  
+- 样式层移除分隔符遮罩节点，保留 `2ch : 1ch : 2ch` 网格，仅 `hour/minute` 单元使用白底遮挡。  
+- 兼容性说明：不同浏览器/系统对 `datetime-local` 原生排版（字距、内边距、图标占位）存在差异，仍可能出现轻微偏移；当前通过字符位网格、等宽数字与可调 `--mm-time-mask-left` 降低风险，必要时按浏览器微调该变量。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（覆盖层位置精调：固定列宽网格确保冒号对齐）
+
+**用户原意 / 摘录**  
+- 需精确调整位置，冒号对齐。
+
+**Assistant（实现后）**  
+- 将时间遮罩布局由 `inline-flex` 改为固定列宽网格：`2ch : 1ch : 2ch`，使 `hour : minute` 的冒号稳定居中。  
+- 引入可微调锚点变量 `--mm-time-mask-left`（默认 `calc(0.5rem + 12ch)`），便于后续按浏览器做亚像素级偏移。  
+- 保持白底遮罩与分段覆盖结构不变。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（覆盖层字号放大 + 两端白底补齐）
+
+**用户原意 / 摘录**  
+- 覆盖层字号需加大；当前两端没有覆盖全。
+
+**Assistant（实现后）**  
+- `mm-date-time-mask` 字号上调至 `0.875rem`，提升可读性与视觉一致性。  
+- 遮罩增加横向内边距 `padding: 0 0.18rem`，向左右外扩白底，覆盖时间文本两端残留。  
+- 保持现有分段覆盖结构与提交语义不变。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（`--:--` 分段覆盖：时/分独立层 + 白底完全遮挡）
+
+**用户原意 / 摘录**  
+- 时和分两段分别覆盖，覆盖层加白底色把原文完全盖住。
+
+**Assistant（实现后）**  
+- date-only 遮罩从单段文本改为三段结构：`hour(--)`、`sep(:)`、`minute(--)`，实现“时/分分段覆盖”。  
+- 遮罩容器与各子段统一加 `background: #fff`，覆盖层完整遮挡底层 `00:00` 原文。  
+- 保持原有 date-only 提交语义与交互不变。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（`--:--` 覆盖对齐：同字阶同字色 + 时间段位锚点）
+
+**用户原意 / 摘录**  
+- 覆盖使用一致字号字色，且位置计算准确。
+
+**Assistant（实现后）**  
+- `mm-date-time-mask` 字体参数改为与输入文本一致（继承同 `font-family/font-size/line-height`，`font-weight: 400`，`color: inherit`）。  
+- 覆盖定位改为时间段位锚点：`left: calc(0.5rem + 12ch)`，使 `--:--` 对齐到 `00:00` 原位而非靠右。  
+- `mm-date-input-wrap` 明确继承输入文本字阶与主色，确保遮罩文本视觉一致。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（删时分视觉简化：直接覆盖 `--:--`）
+
+**用户原意 / 摘录**  
+- 既然可以单独覆盖文字，就直接用 `--:--` 覆盖，不用精确字号重叠。
+
+**Assistant（实现后）**  
+- date-only 状态下，覆盖文本从 `00:00` 改为 `--:--`。  
+- 移除删除线方案，改为右侧简洁弱化文案覆盖，不再依赖精确字符位重叠。  
+- 保持提交语义不变：date-only 仍提交 `YYYY-MM-DD`。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（删除线覆盖位置校正：由右锚改为时间段位锚）
+
+**用户原意 / 摘录**  
+- 覆盖位置不对。
+
+**Assistant（实现后）**  
+- 将 `mm-date-time-mask` 从右侧锚点改为左侧字符位锚：`left: calc(0.5rem + 12ch)`，使覆盖落在日期后的时间段原位。  
+- 增加 `font-variant-numeric: tabular-nums`，降低不同数字字宽导致的横向漂移。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（覆盖层样式对齐：同字体同字号原位覆盖，去背景）
+
+**用户原意 / 摘录**  
+- 覆盖文字字体字号需一致、原位覆盖；不要整行背景色。
+
+**Assistant（实现后）**  
+- 调整 `mm-date-time-mask` 为输入框同款字形参数：`font-family/font-size/line-height` 继承，`font-weight: 400`，实现与原文本一致的原位覆盖。  
+- 覆盖层横向定位改为 `right: 0.5rem`，与输入内边距对齐，避免漂移。  
+- 移除覆盖层背景色，并将 `date-only` 输入背景恢复为默认输入背景（仅保留边框提示），避免整行着色。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（删时分视觉改为输入框内覆盖，不加第二行说明）
+
+**用户原意 / 摘录**  
+- 不要加另一行文字说明；删除时在 `00:00` 上加删除线，或覆盖 `00`。
+
+**Assistant（实现后）**  
+- 移除 date-only 的第二行提示文案。  
+- 在 date-only 状态下改为输入框内覆盖显示 `00:00`（带删除线），通过绝对定位 mask 覆盖时间区，避免额外占用行高。  
+- 保持提交语义不变：date-only 仍提交 `YYYY-MM-DD`。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（回归一体化 5 段选择器 + 删除时分视觉优化）
+
+**用户原意 / 摘录**  
+- 效果不行、跳不动；希望回到一体化 5 段选择器，并优化删除时分的视觉效果。
+
+**Assistant（实现后）**  
+- `DatePicker` 回归单一原生 `datetime-local` 输入（恢复一体化 5 段交互），移除 `date + time` 双输入桥接逻辑。  
+- 删除时分行为：在时间段按 `Backspace/Delete` 时进入 `dateOnlyMode`，保留日期并将提交语义设为仅日期（`YYYY-MM-DD`）。  
+- 视觉优化：`dateOnlyMode` 下输入框使用轻高亮样式，并在下方显示 `Time cleared: --:-- (submit as date only)` 提示，降低 `00:00` 误读。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（桥接顺序修正：去除焦点重置导致的年↔时误跳）
+
+**用户原意 / 摘录**  
+- 只能年-时相互跳，且不确定，有时跳不动。
+
+**Assistant（实现后）**  
+- 根因修正：`onFocus` 重置段位（date 回到 `year`、time 回到 `hour`）会破坏连续状态，导致“年↔时”误跳与不稳定。  
+- 调整为严格顺序状态机：  
+  - `date`（无光标 API）：`year -> month -> day`；仅在 `day` 再按 `→` 才跳到 `time(hour)`；  
+  - `time`（无光标 API）：`minute -> hour`（按 `←`）；仅 `hour` 再按 `←` 才跳回 `date(day)`。  
+- 保留有光标 API 浏览器下的精确边界桥接（`date` 末尾 `→`，`time` 起点 `←`）。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`
+
+### 2026-04-23（键盘段位状态机：连续桥接稳定化）
+
+**用户原意 / 摘录**  
+- 仍然不能连续跳，且无规律。
+
+**Assistant（实现后）**  
+- 将 `date/time` 的 `←/→` 桥接从“依赖浏览器光标可读”改为“确定性段位状态机”兜底：  
+  - `date`: `year -> month -> day`，仅 `day` 的下一次 `→` 才可跳到 `time`；  
+  - `time`: `hour -> minute`，仅 `hour` 的 `←` 才可跳回 `date(day)`。  
+- 在无 `selectionStart` 浏览器中，`←/→` 由组件接管并 `preventDefault`，避免原生实现差异导致随机跳转。  
+- 保留可读光标浏览器上的精确边界桥接逻辑（末尾 `→` / 起点 `←`）。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`
+
+### 2026-04-23（日期/时间桥接回稳：禁年段直跳 + 时段可回跳）
+
+**用户原意 / 摘录**  
+- 越做越乱：从年直接跳到时；从“时”不能跳回年月日；日历和时分没有一体打开。
+
+**Assistant（实现后）**  
+- 回滚“`type=date` 光标不可读即无条件桥接”的激进兜底，避免从年段直接跳时段。  
+- 新增无 `selectionStart` 场景下的段位兜底状态：  
+  - `date`: `year -> month -> day`，仅在推断到 `day` 才允许 `ArrowRight` 跳 `time`；  
+  - `time`: 仅在推断到 `hour` 才允许 `ArrowLeft` 跳回 `date`（并回落到 `day`）。  
+- 日历图标改为真实触发原生 picker：点击 `📅` 时聚焦 `date` 并调用 `showPicker()`（浏览器支持时），保证一体入口可用。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`
+
+### 2026-04-23（`type=date` 光标不可读场景的桥接兜底）
+
+**用户原意 / 摘录**  
+- 从“日”跳不到“时”。
+
+**Assistant（实现后）**  
+- 根因定位：部分浏览器对 `type=date` 返回 `selectionStart = null`，导致“仅日末尾跳转”的精确条件无法命中。  
+- 修复：`shouldBridgeDateToTime` 增加兜底分支——当光标位置不可读时，启用桥接以保证键盘可达（至少能从日期跳到时间）。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`
+
+### 2026-04-23（精确桥接 + 假一体单图标时间输入）
+
+**用户原意 / 摘录**  
+- 无条件桥接不可用：不能从年直接跳到时，需从日跳时、从时跳日。  
+- 日期与时间选择器要放在同一个图标入口中，同步出现（假一体）。
+
+**Assistant（实现后）**  
+- `DatePicker` 桥接改为精确触发：  
+  - `date` 输入仅在光标到末尾（日段后）按 `ArrowRight` 才跳到 `time`；  
+  - `time` 输入仅在光标到起点（时段前）按 `ArrowLeft` 才跳回 `date`。  
+- 视觉上做“假一体”控件：同一容器、统一边框、内部 `date | time` 分段，无独立 time 图标。  
+- 新增单一图标触发按钮（右侧 `📅`），点击聚焦日期输入，形成一个图标入口。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（键盘桥接修正：去除光标位置依赖）
+
+**用户原意 / 摘录**  
+- 键盘桥接没实现。
+
+**Assistant（实现后）**  
+- 发现 `type=date/time` 在不同浏览器下 `selectionStart` 不稳定，导致“按方向键不触发桥接”。  
+- 桥接规则改为无条件方向桥接：  
+  - `date` 输入按 `ArrowRight` 直接切到 `time`；  
+  - `time` 输入按 `ArrowLeft` 直接切回 `date`。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`
+
+### 2026-04-23（确认采用 A：恢复 date+time 双输入并补键盘桥接）
+
+**用户原意 / 摘录**  
+- 确认 A 方案效果更好（年月日与时分分开组件，同一行连续切换）。
+
+**Assistant（实现后）**  
+- `DatePicker` 恢复为同一行双输入：`date` + `time`。  
+- 保留关键交互：  
+  - 时分可空；  
+  - 删除 `time` 任一部分时，时和分同清；  
+  - `Enter`：有 time 提交 datetime，无 time 提交仅日期。  
+- 补充键盘桥接：  
+  - `date` 输入在最右侧按 `ArrowRight` 自动切到 `time`；  
+  - `time` 输入在最左侧按 `ArrowLeft` 自动回到 `date`。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`
+
+### 2026-04-23（回溯复原：移除时间覆盖层，恢复原生单输入可编辑）
+
+**用户原意 / 摘录**  
+- 覆盖层文本不对齐且无法二次修改；不应采用覆盖另一行文本方式，应回到原本 5 段显示优化路径。
+
+**Assistant（实现后）**  
+- 回退并移除 `mm-date-stack` / `mm-date-overlay` 覆盖层方案，恢复单一原生 `datetime-local` 输入的可持续编辑能力。  
+- 保留 date-only 提交语义：删除时分后进入 `dateOnlyMode`，`Enter` 提交仅日期。  
+- 删除分支显示恢复为原生可编辑值（`YYYY-MM-DDT00:00`）而非覆盖层渲染。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（`--:--` 显示叠层修复：单行覆盖显示）
+
+**用户原意 / 摘录**  
+- 删除时分后当前出现层叠两行文字显示问题。
+
+**Assistant（实现后）**  
+- `DatePicker` 增加 `mm-date-stack` 容器，`--:--` 显示改为绝对定位覆盖，避免与原生输入文本叠层。  
+- `date-only` 状态下隐藏底层原生文本（`color/-webkit-text-fill-color/caret` 透明），仅保留覆盖层单行显示。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（时间删除显示改为 `--:--`，移除额外说明文案）
+
+**用户原意 / 摘录**  
+- 不需要额外说明；删除时和分后显示不是 0，而是 `--:--` 更易理解。
+
+**Assistant（实现后）**  
+- 移除 date-only 说明文案。  
+- 删除时分后不再显示 `00:00`，改为在日期选择框位置显示 `YYYY-MM-DD, --:--`。  
+- 仍保留 date-only 提交语义：`Enter` 提交仅日期。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（时间删除后 00:00 歧义消解：date-only 显式标识）
+
+**用户原意 / 摘录**  
+- 当前删除“时”后显示 `00:00` 有歧义，不希望被理解为填了 0 点。
+
+**Assistant（实现后）**  
+- 保持 `datetime-local` 兼容策略（显示值 `T00:00`）不变，同时增加显式 `date-only` 视觉标识：  
+  - 输入框在 date-only 状态增加专用样式（边框/底色提示）；  
+  - 输入框下新增文案：`No time selected (date-only)`，明确语义为“无时分”。  
+- 提交逻辑不变：date-only 状态 `Enter` 仍提交仅日期。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（datetime-local 兼容修正：删时分后日期可见保留）
+
+**用户原意 / 摘录**  
+- 删除“时”仍会导致 5 段全清；应只清时分，年月日保留。
+
+**Assistant（实现后）**  
+- 识别到浏览器限制：`datetime-local` 不能持有纯日期值（仅 `YYYY-MM-DD` 会被判无效并清空显示）。  
+- 修正策略：删除时分后，将控件显示值写为 `YYYY-MM-DDT00:00` 以保留日期可见，同时开启 `dateOnlyMode`；`Enter` 时若处于 `dateOnlyMode`，按日期-only（`YYYY-MM-DD`）提交。  
+- 结果：删除时分后不再出现“5 段全清”视觉问题，且提交仍符合“无时分日期”。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`
+
+### 2026-04-23（时间删除行为再修正：输入框保留日期显示）
+
+**用户原意 / 摘录**  
+- 现在删“时”仍会导致 5 段全清；应只清时和分，年月日保留。
+
+**Assistant（实现后）**  
+- `DatePicker` 删除分支从“写空值”改为“写回 `datePart`”：  
+  - 删除时分时先提取日期并保存 fallback；  
+  - 然后把控件值设为仅日期（`YYYY-MM-DD`），保证年月日在输入框中保留可见。  
+- `Enter` 提交规则不变：若当前无时分，按日期-only 提交。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`
+
+### 2026-04-23（时间选择器删除回归二次修复：删除时分保留年月日）
+
+**用户原意 / 摘录**  
+- 现在可连续切换 5 个时间颗粒，但删除时分时年月日仍被清空。  
+- 明确需求：删时或分，时分同清，年月日保留；Enter 可提交无时分日期。
+
+**Assistant（实现后）**  
+- `DatePicker` 删除分支改为更稳健的日期提取：兼容编辑态下 `datetime-local` 可能返回 `YYYY-MM-DDTHH:mm` 或仅 `YYYY-MM-DD` 的情况。  
+- 命中删除键时：先提取并保存日期到 `dateOnlyFallback`，再清空控件值（清空时分）；`Enter` 在空值时提交 `dateOnlyFallback`（日期-only）。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`
+
+### 2026-04-23（时间选择器键盘流恢复：五段连续切换 + # 触发不抢焦点）
+
+**用户原意 / 摘录**  
+- 年月日时分 5 个需左右键可连续切换，同时支持时分为空（时和分一删同删）；当前仅键盘不能切换时分。  
+- 保持昨天约定：输入 `#` 后键盘焦点继续在 `#` 后，便于继续输入非时间内容。
+
+**Assistant（实现后）**  
+- `DatePicker` 恢复为单一 `datetime-local`，恢复原生 5 段键盘连续切换（年/月/日/时/分）。  
+- 保留“时分可空”规则：在 `datetime-local` 内按删除时，若存在时间段则时分同清，并保留 `dateOnlyFallback`；`Enter` 在值为空时可提交仅日期。  
+- `MindNode` 的 `#` 日期选择器交互补齐“延迟接管焦点”：  
+  - 输入 `#` 打开选择器时不自动抢焦点（`autoFocusInput=false`）；  
+  - 仅在 `Arrow` / `Enter` 时把焦点交给日期输入；  
+  - 继续普通输入会关闭选择器并保持在文本输入流。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`、`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+### 2026-04-23（时间选择器回归修复：删时分保留年月日并可日期-only确认）
+
+**用户原意 / 摘录**  
+- 昨天做好的效果坏了：时间选择器删除时/分应删除时分但保留年月日，并可确认仅年月日；现在一删就全空。
+
+**Assistant（实现后）**  
+- 回归根因：原单个 `datetime-local` 在 `Backspace/Delete` 时被直接清空 `value=''`，导致年月日也一起丢失。  
+- 修复为同一行双输入：`date` + `time`（time 可空）。  
+  - 删除 time 任一部分会清空整个 time；  
+  - date 保留；  
+  - Enter 提交规则：有 time 提交 `YYYY-MM-DDTHH:mm`，无 time 提交 `YYYY-MM-DD`。  
+- 样式：新增 `mm-date-row` 横向布局，保持选择器紧凑。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（名字与 email 间距再收紧）
+
+**用户原意 / 摘录**  
+- 名字与 email 的间距减小。
+
+**Assistant（实现后）**  
+- Mention 选择器中 `name · email` 分隔点两侧间距再次收紧：`0.25rem` → `0.125rem`。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（选中项 email 同步弱化 + 名字/邮箱间距收紧）
+
+**用户原意 / 摘录**  
+- 选中项的 email 字色也变浅；名字与 email 的间距更紧凑一点。
+
+**Assistant（实现后）**  
+- Mention 选择器中激活项的 email 颜色改为与非激活项一致的浅色（`#a1a9bb`），避免被激活态抬高对比度。  
+- `name · email` 之间分隔点两侧间距由 `0.375rem` 收紧至 `0.25rem`，整体更紧凑。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（人员选择器 email 进一步弱化）
+
+**用户原意 / 摘录**  
+- 进一步弱化 email，字色变浅，字号减小。
+
+**Assistant（实现后）**  
+- Mention 选项中的 email（`mm-mention-item-sub`）进一步弱化：字号由 `0.75rem` 调整为 `0.6875rem`，字色调整为更浅的 `#a1a9bb`。  
+- 仅调整 email 次信息视觉，不影响名字和当前选择标识。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（人员选择器改为同一行并增强激活底色）
+
+**用户原意 / 摘录**  
+- 名字、email、选择标识放在同一行，选择标识增加行底色更直观。
+
+**Assistant（实现后）**  
+- Mention 选项布局改为单行：`name · email · ✓` 同行展示，`✓` 固定在行尾。  
+- 激活态底色从通用浅灰提升为更明显的主色浅底（`rgba(95, 110, 234, 0.14)`），并保留左侧激活线，当前项识别更直观。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（人员选择器当前项标识与上下键可选中性强化）
+
+**用户原意 / 摘录**  
+- 人员选择器列表中仍没有“当前选择”标识，也无法用上下键在多个选项中确定选择。
+
+**Assistant（实现后）**  
+- `MentionPicker` 增加显式当前项标识：激活项显示右侧 `✓`，并补充 `role="listbox"` / `role="option"` 与 `aria-selected`。  
+- 激活态样式增强：左侧高亮线加粗（`inset 3px`），当前项可见性更强。  
+- 键盘导航改为循环选择：`ArrowUp/ArrowDown` 在节点编辑器与 Text 模式下都按候选数循环切换，避免边界停滞造成“看不出在切换”。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`、`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（人员选择器高亮丢失：激活索引越界修复）
+
+**用户原意 / 摘录**  
+- 人员选择器仍没有待选项高亮，多个选项时无法确定当前选择。
+
+**Assistant（实现后）**  
+- 修复 `MentionPicker` 激活索引稳定性：在组件内对 `activeIndex` 做 `0..members.length-1` 夹取，避免越界时全部项都不高亮。  
+- 在 `MindMapEditorPage`（节点编辑与 Text 模式）补充索引纠正 effect：当过滤结果长度变化时自动把 `mentionIdx` / `textMentionIdx` 夹回有效范围。  
+- 结果：打开选择器即有确定高亮项，方向键切换后高亮稳定可见。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`、`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+### 2026-04-23（为什么会出现 No email：成员邮箱链路缺失修复）
+
+**用户原意 / 摘录**  
+- 为什么会显示 No email？用 Gmail 登录也有 email。
+
+**Assistant（实现后）**  
+- **根因确认**：`getWorkspaceMembersForMindMap` 之前把 `email` 固定写成空字符串，因此选择器会误显示为无邮箱。  
+- **修复**：新增 `user_profiles.email` 数据链路并接入 Work Map 成员读取。  
+  - 新迁移：`20260423162000_user_profiles_email_backfill.sql`  
+  - 结构：`user_profiles` 新增 `email` 列，并从 `auth.users.email` 回填。  
+  - 同步：重写 `after_auth_user_ensure_profile()`，新用户建档时写入 `email`，冲突时更新 `email`。  
+  - 前端：`workmap.ts` 改为通过 `fetchProfilesIdentityMap` 返回真实 `name + email`；人员选择器次行仅在有邮箱时显示，不再显示 `No email` 文案。  
+- **验证**：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `supabase/migrations/20260423162000_user_profiles_email_backfill.sql`、`apps/web/src/lib/project-workflow.ts`、`apps/web/src/lib/workmap.ts`、`apps/web/src/components/mind-map/TokenPickers.tsx`、`docs/DATABASE-SCHEMA.md`
+
+### 2026-04-23（人员选择器账号语义修正：仅 email，不显示系统 id）
+
+**用户原意 / 摘录**  
+- 账号是指 email 等注册账号，不是系统 id。
+
+**Assistant（实现后）**  
+- `MentionPicker` 的次行账号展示改为严格 email 语义：`m.email` 存在则显示邮箱；缺失时显示 `No email`，不再回退到系统 `id`。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`
+
+### 2026-04-23（人员选择器：名字+账号展示与激活高亮）
+
+**用户原意 / 摘录**  
+- 人员选择器选项需显示名字+账号，突出名字弱化账号，不要名字缩写。  
+- 激活人员选择器时需高亮待选项，支持上下方向键切换选项。
+
+**Assistant（实现后）**  
+- `MentionPicker` 改为双行信息展示：主行 `name`（加粗突出），次行 `account`（弱化显示，优先 `email`，缺省回退 `id`），移除原圆形名字缩写头像。  
+- 激活项视觉加强：`mm-dropdown-item--active` 增加左侧强调线与更明显高亮；主行姓名在激活态使用主色。  
+- 键盘交互沿用现有逻辑：打开后默认有 active 选项，`ArrowUp/ArrowDown` 切换，`Enter` 确认。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/TokenPickers.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
 ### 2026-04-23（拖放改父节点：拖拽中目标节点高亮反馈）
 
 **用户原意 / 摘录**  

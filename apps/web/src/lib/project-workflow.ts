@@ -186,3 +186,21 @@ export async function fetchProfilesMap(userIds: string[]): Promise<Map<string, {
   }
   return map;
 }
+
+export async function fetchProfilesIdentityMap(
+  userIds: string[],
+): Promise<Map<string, { full_name: string | null; email: string | null }>> {
+  const uniq = [...new Set(userIds.filter(Boolean))];
+  const map = new Map<string, { full_name: string | null; email: string | null }>();
+  if (!uniq.length) return map;
+
+  const { data, error } = await supabase.from('user_profiles').select('id, full_name, email').in('id', uniq);
+  if (error) throw error;
+  for (const row of data ?? []) {
+    map.set(row.id, {
+      full_name: row.full_name,
+      email: typeof row.email === 'string' ? row.email.trim() || null : null,
+    });
+  }
+  return map;
+}

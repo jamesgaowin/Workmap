@@ -4,7 +4,7 @@
  */
 
 import type { MindMapDocumentV1 } from '@/lib/mind-map-document';
-import { fetchProfilesMap } from '@/lib/project-workflow';
+import { fetchProfilesIdentityMap } from '@/lib/project-workflow';
 import { supabase } from '@/lib/supabase';
 
 export type PermRole = 'view' | 'edit' | 'manage';
@@ -199,10 +199,10 @@ export async function getWorkspaceMembersForMindMap(workspaceId: string): Promis
   if (error || !rows?.length) return [];
 
   const ids = rows.map((r) => r.member_user_id as string);
-  const pmap = await fetchProfilesMap(ids);
+  const pmap = await fetchProfilesIdentityMap(ids);
   return ids.map((id) => ({
     id,
     name: pmap.get(id)?.full_name?.trim() || null,
-    email: '',
+    email: pmap.get(id)?.email?.trim() || '',
   }));
 }
