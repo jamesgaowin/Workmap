@@ -140,7 +140,7 @@ export function TaskCreateCenterModal({ open, onClose, onCreated }: TaskCreateCe
 
   return (
     <Modal
-      title="New task"
+      title="New Task"
       visible={open}
       onCancel={() => {
         form.resetFields();

@@ -3,6 +3,7 @@ import cn from 'classnames';
 import { formatSidebarCount } from '@/lib/format-count';
 import {
   AppstoreOutlined,
+  PlusOutlined,
   StarOutlined,
   FolderOpenOutlined,
   FolderOutlined,
@@ -23,6 +24,8 @@ export type ProjectLeftRailProps = {
   selected: ProjectMenuKey;
   onSelect: (key: ProjectMenuKey) => void;
   archivedCount: number;
+  onNewProject: () => void;
+  newProjectDisabled?: boolean;
 };
 
 const ITEMS: { key: Exclude<ProjectMenuKey, 'archived'>; title: string; icon: ReactNode }[] = [
@@ -39,6 +42,8 @@ export function ProjectLeftRail({
   selected,
   onSelect,
   archivedCount,
+  onNewProject,
+  newProjectDisabled,
 }: ProjectLeftRailProps) {
   return (
     <div className={cn('ant4-drawer', 'ant4-drawer-static', !open && 'ant4-drawer-hidden')}>
@@ -55,6 +60,23 @@ export function ProjectLeftRail({
       </button>
       <div className="ant4-drawer-static-panel">
         <div className="ant4-project-left">
+          <div className="aimlink-sidebar-hero">
+            <button
+              type="button"
+              className="aimlink-sidebar-hero-cta"
+              disabled={newProjectDisabled}
+              aria-label={newProjectDisabled ? 'New Project unavailable in archived view' : 'New Project'}
+              title={
+                newProjectDisabled
+                  ? 'Create is unavailable in archived view (structure placeholder).'
+                  : 'Create a new project'
+              }
+              onClick={onNewProject}
+            >
+              <PlusOutlined aria-hidden />
+              <span>New Project</span>
+            </button>
+          </div>
           <nav className="ant4-sidebar" aria-label="Project views">
             <ul className="ant4-sidebar-wrapper">
               {ITEMS.map((item) => (

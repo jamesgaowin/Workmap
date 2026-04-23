@@ -2,7 +2,6 @@ import {
   DownOutlined,
   FilterOutlined,
   GroupOutlined,
-  PlusOutlined,
   SearchOutlined,
   SortAscendingOutlined,
   TableOutlined,
@@ -17,8 +16,6 @@ export type ProjectViewMode = 'list' | 'table' | 'card';
  */
 export type ProjectOperatorBlockProps = {
   title: string;
-  onNewProject: () => void;
-  archivedView?: boolean;
   searchText?: string;
   onSearchTextChange?: (value: string) => void;
   viewMode?: ProjectViewMode;
@@ -27,8 +24,6 @@ export type ProjectOperatorBlockProps = {
 
 export function ProjectOperatorBlock({
   title,
-  onNewProject,
-  archivedView,
   searchText = '',
   onSearchTextChange,
   viewMode = 'list',
@@ -51,23 +46,6 @@ export function ProjectOperatorBlock({
     <div className="ant4-operator">
       <div className="ant4-operator-header">
         <div className="ant4-operator-title">{title}</div>
-        <div className="ant4-operator-create">
-          <button
-            type="button"
-            className={`ant4-operator-create-left${archivedView ? ' ant4-disabled' : ''}`}
-            disabled={archivedView}
-            aria-label={archivedView ? 'New project unavailable in archived view' : 'New project'}
-            title={
-              archivedView
-                ? 'Create is unavailable in archived view (structure placeholder).'
-                : 'Create a new project'
-            }
-            onClick={onNewProject}
-          >
-            <PlusOutlined />
-            <span>New project</span>
-          </button>
-        </div>
       </div>
       <div className="ant4-operator-bar">
         <div className="ant4-operator-bar-left">

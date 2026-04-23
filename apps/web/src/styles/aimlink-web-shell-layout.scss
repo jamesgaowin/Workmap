@@ -241,13 +241,13 @@ $aimlink-web-bg-hover: #fafafa;
   line-height: 16px;
 }
 
-// --- Work Map (project-map route) compact workspace ---
-.ant4-project-map-page {
+// --- Work Map (work-map route) compact workspace ---
+.ant4-work-map-page {
   max-width: none;
   padding: 12px 24px 24px;
 }
 
-.ant4-project-map-page__head {
+.ant4-work-map-page__head {
   margin-bottom: 10px;
 
   h1 {
@@ -258,17 +258,17 @@ $aimlink-web-bg-hover: #fafafa;
   }
 }
 
-.ant4-project-map-page__spin {
+.ant4-work-map-page__spin {
   display: block;
 }
 
-.ant4-project-map-collapse .ant-collapse-item > .ant-collapse-header {
+.ant4-work-map-collapse .ant-collapse-item > .ant-collapse-header {
   padding: 10px 12px;
   font-size: calc(var(--font-size-xs) + 1px);
   font-weight: 500;
 }
 
-.ant4-project-map-list-card.ant-card {
+.ant4-work-map-list-card.ant-card {
   margin-bottom: 8px;
 
   .ant-card-head {
@@ -292,11 +292,11 @@ $aimlink-web-bg-hover: #fafafa;
   margin-left: 4px;
 }
 
-.ant4-project-map-tree.ant-tree {
+.ant4-work-map-tree.ant-tree {
   font-size: var(--font-size-xs);
 }
 
-.ant4-project-map-tree .ant-tree-indent-unit {
+.ant4-work-map-tree .ant-tree-indent-unit {
   width: 16px;
 }
 
@@ -312,7 +312,7 @@ $aimlink-web-bg-hover: #fafafa;
     padding: 12px 12px 20px;
   }
 
-  .ant4-pc .ant4-project-map-page {
+  .ant4-pc .ant4-work-map-page {
     padding: 12px 12px 20px;
   }
 }

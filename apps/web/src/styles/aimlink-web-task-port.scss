@@ -333,4 +333,42 @@
     background: var(--color-G10);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   }
+
+  /* Todo left rail: **My Todo** group + nested pending rows */
+  .aimlink-task-sidebar-my-todo-head {
+    display: flex;
+    align-items: stretch;
+    min-height: 40px;
+  }
+
+  .aimlink-task-sidebar-my-todo-toggle {
+    flex: 0 0 28px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+    color: var(--text-color-secondary, #64748b);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .aimlink-task-sidebar-my-todo-toggle:hover {
+    color: var(--primary-color, #1890ff);
+  }
+
+  .aimlink-task-sidebar-my-todo-root {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .aimlink-task-sidebar-nested {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 4px 0;
+  }
+
+  .aimlink-task-sidebar-menu--nested .ant4-sidebar-menu-wrapper {
+    padding-left: 12px;
+  }
 }

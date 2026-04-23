@@ -13,12 +13,11 @@ import {
   ProjectOutlined,
   SearchOutlined,
   SettingOutlined,
-  UnorderedListOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
 import { Badge, Dropdown, Input, Menu } from 'antd';
 import type { WorkspaceSummary } from '@/context/WorkspaceContext';
-import type { V2FeatureNav } from '@/lib/workspace-preferences';
+import { effectiveTodoNavEnabled, type V2FeatureNav } from '@/lib/workspace-preferences';
 import { AIMLINK_LOGO_LIGHT_ON_DARK } from '@/lib/brand-logos';
 
 const HELP_URL = 'https://aim.link/guide/quick-start';
@@ -74,7 +73,7 @@ export const AppNavHeader = memo(function AppNavHeader({
           </Link>
         </div>
         <nav className="ant4-header-nav" aria-label="Main">
-          {featureNav.todo ? (
+          {effectiveTodoNavEnabled(featureNav) ? (
             <NavLink
               to="/app/todo"
               className={({ isActive }) =>
@@ -89,7 +88,7 @@ export const AppNavHeader = memo(function AppNavHeader({
           ) : null}
           {featureNav.projectMap ? (
             <NavLink
-              to="/app/project-map"
+              to="/app/work-map"
               className={({ isActive }) =>
                 `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
               }
@@ -111,19 +110,6 @@ export const AppNavHeader = memo(function AppNavHeader({
               <span className="ant4-header-nav-menu-child">
                 <ProjectOutlined className="ant4-header-nav-menu-icon" aria-hidden />
                 Project
-              </span>
-            </NavLink>
-          ) : null}
-          {featureNav.tasks ? (
-            <NavLink
-              to="/app/tasks"
-              className={({ isActive }) =>
-                `ant4-header-nav-menu${isActive ? ' ant4-header-nav-menu-act' : ''}`
-              }
-            >
-              <span className="ant4-header-nav-menu-child">
-                <UnorderedListOutlined className="ant4-header-nav-menu-icon" aria-hidden />
-                Task
               </span>
             </NavLink>
           ) : null}

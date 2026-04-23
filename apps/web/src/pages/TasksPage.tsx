@@ -21,6 +21,7 @@ type Row = {
   canonical_phase: string;
   assignee_user_id: string | null;
   confirmer_user_id: string | null;
+  created_by_user_id: string | null;
   workflow_state_id: string | null;
   due_on: string | null;
   created_at: string | null;
@@ -51,12 +52,18 @@ export function TasksPage() {
     let q = supabase
       .from('work_tasks')
       .select(
-        'id, headline, project_id, blueprint_id, canonical_phase, assignee_user_id, confirmer_user_id, workflow_state_id, due_on, created_at, updated_at, projects(title)',
+        'id, headline, project_id, blueprint_id, canonical_phase, assignee_user_id, confirmer_user_id, created_by_user_id, workflow_state_id, due_on, created_at, updated_at, projects(title)',
       )
       .eq('workspace_id', workspaceId)
       .is('deleted_at', null);
 
-    if (menuKey === 'mine') {
+    const mineFamily =
+      menuKey === 'mine' ||
+      menuKey === 'pendingExecute' ||
+      menuKey === 'pendingReview' ||
+      menuKey === 'pendingAssign';
+
+    if (mineFamily) {
       q = q.or(`assignee_user_id.eq.${uid},confirmer_user_id.eq.${uid},created_by_user_id.eq.${uid}`);
     }
 
@@ -78,6 +85,7 @@ export function TasksPage() {
         canonical_phase: String(r.canonical_phase ?? 'planning'),
         assignee_user_id: (r.assignee_user_id as string | null) ?? null,
         confirmer_user_id: (r.confirmer_user_id as string | null) ?? null,
+        created_by_user_id: (r.created_by_user_id as string | null) ?? null,
         workflow_state_id: (r.workflow_state_id as string | null) ?? null,
         due_on: (r.due_on as string | null) ?? null,
         created_at: (r.created_at as string | null) ?? null,
@@ -120,16 +128,34 @@ export function TasksPage() {
 
   const scopeDescription =
     menuKey === 'mine'
-      ? 'My tasks'
-      : menuKey === 'all'
-        ? 'All tasks in workspace'
-        : menuKey === 'createdToday'
-          ? 'Tasks created today'
-          : menuKey === 'completedToday'
-            ? 'Tasks completed today'
-            : menuKey === 'overdue'
-              ? 'Overdue tasks'
-              : 'Assignment record';
+      ? 'My Todo'
+      : menuKey === 'pendingExecute'
+        ? 'Pending execute (assigned to you)'
+        : menuKey === 'pendingReview'
+          ? 'Pending review (you are confirmer)'
+          : menuKey === 'pendingAssign'
+            ? 'Pending assign (you created, no assignee yet)'
+            : menuKey === 'all'
+              ? 'All tasks in workspace'
+              : menuKey === 'createdToday'
+                ? 'Tasks created today'
+                : menuKey === 'completedToday'
+                  ? 'Tasks completed today'
+                  : menuKey === 'overdue'
+                    ? 'Overdue tasks'
+                    : 'Assignment record';
+
+  const railCounts = useMemo(() => {
+    const mineKeys: TasksMenuKey[] = ['mine', 'pendingExecute', 'pendingReview', 'pendingAssign'];
+    if (!mineKeys.includes(menuKey)) return undefined;
+    const uid = session.user.id;
+    return {
+      mine: rows.length,
+      pendingExecute: rows.filter((r) => r.assignee_user_id === uid).length,
+      pendingReview: rows.filter((r) => r.confirmer_user_id === uid).length,
+      pendingAssign: rows.filter((r) => r.created_by_user_id === uid && !r.assignee_user_id).length,
+    };
+  }, [rows, menuKey, session.user.id]);
 
   const displayRows = useMemo(() => {
     const start = new Date();
@@ -137,8 +163,15 @@ export function TasksPage() {
     const end = new Date(start);
     end.setDate(end.getDate() + 1);
     const now = new Date();
+    const uid = session.user.id;
     let filtered = rows;
-    if (menuKey === 'createdToday') {
+    if (menuKey === 'pendingExecute') {
+      filtered = filtered.filter((r) => r.assignee_user_id === uid);
+    } else if (menuKey === 'pendingReview') {
+      filtered = filtered.filter((r) => r.confirmer_user_id === uid);
+    } else if (menuKey === 'pendingAssign') {
+      filtered = filtered.filter((r) => r.created_by_user_id === uid && !r.assignee_user_id);
+    } else if (menuKey === 'createdToday') {
       filtered = filtered.filter((r) => {
         if (!r.created_at) return false;
         const created = new Date(r.created_at);
@@ -167,7 +200,7 @@ export function TasksPage() {
       (r) =>
         r.headline.toLowerCase().includes(q) || (r.projects?.title ?? '').toLowerCase().includes(q),
     );
-  }, [rows, searchText, menuKey, stateLabels]);
+  }, [rows, searchText, menuKey, stateLabels, session.user.id]);
 
   useEffect(() => {
     setSelectedRowKeys([]);
@@ -297,6 +330,8 @@ export function TasksPage() {
         onToggleOpen={() => setDrawerOpen((v) => !v)}
         selected={menuKey}
         onSelect={setMenuKey}
+        onNewTask={() => setCreateOpen(true)}
+        counts={railCounts}
       />
       <div className="ant4-task-wrapper">
         <div className="ant4-task-filter">
@@ -306,7 +341,6 @@ export function TasksPage() {
             onViewModeChange={setViewMode}
             searchText={searchText}
             onSearchTextChange={setSearchText}
-            onNewTask={() => setCreateOpen(true)}
             onRefresh={() => void load()}
           />
         </div>

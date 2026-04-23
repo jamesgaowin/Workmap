@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, Form, Switch, Typography, message } from 'antd';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { supabase } from '@/lib/supabase';
-import { mergeWorkspaceFeatureNav, type V2FeatureNavKey } from '@/lib/workspace-preferences';
+import { effectiveTodoNavEnabled, mergeWorkspaceFeatureNav, type V2FeatureNavKey } from '@/lib/workspace-preferences';
 
 const { Paragraph } = Typography;
 
+/** `tasks` is merged into **Todo** in the shell; persisted in sync on save. */
 const SWITCHES: { key: V2FeatureNavKey; label: string }[] = [
-  { key: 'todo', label: 'To-do' },
-  { key: 'tasks', label: 'Tasks' },
+  { key: 'todo', label: 'Todo' },
   { key: 'projects', label: 'Projects' },
   { key: 'activity', label: 'Activity' },
   { key: 'projectMap', label: 'Work Map' },
@@ -36,7 +36,10 @@ export function FeaturePermissionsSettingsPage() {
   }, [checkAdmin]);
 
   useEffect(() => {
-    form.setFieldsValue(featureNav);
+    form.setFieldsValue({
+      ...featureNav,
+      todo: effectiveTodoNavEnabled(featureNav),
+    });
   }, [form, featureNav]);
 
   const onSave = async () => {
@@ -54,6 +57,9 @@ export function FeaturePermissionsSettingsPage() {
       SWITCHES.forEach(({ key }) => {
         patch[key] = v[key];
       });
+      if (v.todo !== undefined) {
+        patch.tasks = v.todo;
+      }
       const nextPrefs = mergeWorkspaceFeatureNav(ws?.preferences, patch);
       const { error: writeErr } = await supabase
         .from('workspaces')

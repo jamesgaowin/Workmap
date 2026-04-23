@@ -290,13 +290,13 @@ export function ProjectListPage() {
         selected={menuKey}
         onSelect={setMenuKey}
         archivedCount={archivedCount}
+        onNewProject={() => setModalOpen(true)}
+        newProjectDisabled={menuKey === 'archived'}
       />
       <div className="ant4-project-wrapper">
         <div className="ant4-project-filter">
           <ProjectOperatorBlock
             title={sectionTitle}
-            archivedView={menuKey === 'archived'}
-            onNewProject={() => setModalOpen(true)}
             searchText={searchText}
             onSearchTextChange={setSearchText}
             viewMode={viewMode}
@@ -530,7 +530,7 @@ export function ProjectListPage() {
       </Modal>
 
       <Modal
-        title="New project"
+        title="New Project"
         visible={modalOpen}
         onCancel={() => {
           setModalOpen(false);

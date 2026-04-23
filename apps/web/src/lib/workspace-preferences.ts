@@ -26,6 +26,11 @@ export function parseWorkspaceFeatureNav(rawPrefs: unknown): V2FeatureNav {
   return out;
 }
 
+/** Todo module in the shell merges legacy **Todo** + **Task** nav; either flag enables `/app/todo`. */
+export function effectiveTodoNavEnabled(fn: V2FeatureNav): boolean {
+  return fn.todo || fn.tasks;
+}
+
 /** Deep-merge feature toggles into existing `workspaces.preferences` JSON. */
 export function mergeWorkspaceFeatureNav(
   existingPrefs: unknown,

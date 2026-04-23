@@ -6,7 +6,7 @@ import { useWorkspace } from '@/context/WorkspaceContext';
 import { activityActionLabel, activityDetailHint } from '@/lib/activity-feed';
 import { fetchProfilesMap } from '@/lib/project-workflow';
 import { supabase } from '@/lib/supabase';
-import { ProjectMapPage } from '@/pages/ProjectMapPage';
+import { WorkMapPage } from '@/pages/WorkMapPage';
 
 const { TabPane } = Tabs;
 const { Text } = Typography;
@@ -172,7 +172,7 @@ export function ActivityPage() {
           </div>
         </TabPane>
         <TabPane tab="Work Map" key="2">
-          <ProjectMapPage />
+          <WorkMapPage />
         </TabPane>
       </Tabs>
     </div>

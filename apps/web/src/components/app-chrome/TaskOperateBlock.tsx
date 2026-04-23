@@ -1,7 +1,6 @@
 import {
   DownOutlined,
   FilterOutlined,
-  PlusOutlined,
   SearchOutlined,
   SortAscendingOutlined,
   TableOutlined,
@@ -17,7 +16,6 @@ export type TaskOperateBlockProps = {
   onViewModeChange: (mode: TaskCenterViewMode) => void;
   searchText: string;
   onSearchTextChange: (value: string) => void;
-  onNewTask: () => void;
   onRefresh: () => void;
 };
 
@@ -30,7 +28,6 @@ export function TaskOperateBlock({
   onViewModeChange,
   searchText,
   onSearchTextChange,
-  onNewTask,
   onRefresh,
 }: TaskOperateBlockProps) {
   const viewLabel = viewMode === 'board' ? 'Board' : viewMode === 'time' ? 'Time' : 'List';
@@ -50,17 +47,6 @@ export function TaskOperateBlock({
     <div className="ant4-operator">
       <div className="ant4-operator-header" title={scopeDescription}>
         <div className="ant4-operator-title">Tasks</div>
-        <div className="ant4-operator-create">
-          <button
-            type="button"
-            className="ant4-operator-create-left"
-            onClick={onNewTask}
-            aria-label="Create new task"
-          >
-            <PlusOutlined aria-hidden />
-            <span>New task</span>
-          </button>
-        </div>
       </div>
       <div className="ant4-operator-bar">
         <div className="ant4-operator-bar-left">

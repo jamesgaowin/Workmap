@@ -6,7 +6,8 @@ import {
   PlusOutlined,
   ArrowUpOutlined,
 } from '@ant-design/icons';
-import { message } from 'antd';
+import { message, Spin } from 'antd';
+import { generateWorkMapWbsFromGemini, getGeminiApiKeyFromEnv } from '@/lib/gemini-work-map-wbs';
 import { ReactFlowProvider } from '@xyflow/react';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { defaultMindMapDocument } from '@/lib/mind-map-document';
@@ -20,6 +21,7 @@ import {
   getFolders,
   getMindMapById,
   getMindMapsInFolder,
+  getWorkspaceMembersForMindMap,
   isWorkmapSchemaError,
   moveFolder,
   moveMindMap,
@@ -29,8 +31,8 @@ import {
 import folderClosedIcon from '@/assets/workmap-icons/folder-closed.svg';
 import folderOpenIcon from '@/assets/workmap-icons/folder-open.svg';
 import mapFileIcon from '@/assets/workmap-icons/mindmap-file.svg';
-import recycleFolderIcon from '@/assets/workmap-icons/recycle-folder.svg';
-
+import newFileIcon from '@/assets/workmap-icons/new-file.svg';
+import newFolderIcon from '@/assets/workmap-icons/new-folder.svg';
 type FolderTreeNode = {
   id: string | null;
   name: string;
@@ -46,7 +48,7 @@ type PendingCreate = {
 
 const RECYCLE_BIN_INTERNAL_NAME = '__system_recycle_bin__';
 
-export function ProjectMapPage() {
+export function WorkMapPage() {
   const { workspaceId, session } = useWorkspace();
   const [drawerOpen, setDrawerOpen] = useState(true);
 
@@ -64,13 +66,78 @@ export function ProjectMapPage() {
   const [submitting, setSubmitting] = useState(false);
   const [recycleOpen, setRecycleOpen] = useState(false);
   const [chatHomeDraft, setChatHomeDraft] = useState('');
+  const [wbsGenerating, setWbsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const workmapCurrentFolderId = activeFolderId;
   const selectedMapIdRef = useRef<string | null>(null);
+  const recycleOpenRef = useRef(false);
+  const recyclePanelRef = useRef<HTMLDivElement | null>(null);
+  const recycleIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     selectedMapIdRef.current = selectedMapId;
   }, [selectedMapId]);
+
+  useEffect(() => {
+    recycleOpenRef.current = recycleOpen;
+  }, [recycleOpen]);
+
+  const RECYCLE_IDLE_MS = 10_000;
+
+  const bumpRecycleIdleTimer = useCallback(() => {
+    if (recycleIdleTimerRef.current) {
+      clearTimeout(recycleIdleTimerRef.current);
+      recycleIdleTimerRef.current = null;
+    }
+    if (!recycleOpenRef.current) return;
+    recycleIdleTimerRef.current = setTimeout(() => {
+      recycleIdleTimerRef.current = null;
+      if (!recycleOpenRef.current) return;
+      setRecycleOpen(false);
+      setRowMenuId(null);
+      setPendingCreate(null);
+      setPendingRename(null);
+    }, RECYCLE_IDLE_MS);
+  }, []);
+
+  useEffect(() => {
+    if (!recycleOpen) {
+      if (recycleIdleTimerRef.current) {
+        clearTimeout(recycleIdleTimerRef.current);
+        recycleIdleTimerRef.current = null;
+      }
+      return;
+    }
+    bumpRecycleIdleTimer();
+    return () => {
+      if (recycleIdleTimerRef.current) {
+        clearTimeout(recycleIdleTimerRef.current);
+        recycleIdleTimerRef.current = null;
+      }
+    };
+  }, [recycleOpen, bumpRecycleIdleTimer]);
+
+  useEffect(() => {
+    if (!recycleOpen) return;
+    const onActivityInRecycle = (e: Event) => {
+      if (!recycleOpenRef.current) return;
+      const el = e.target;
+      if (!(el instanceof Node)) return;
+      if (!recyclePanelRef.current?.contains(el)) return;
+      bumpRecycleIdleTimer();
+    };
+    const opts = { capture: true } as AddEventListenerOptions;
+    window.addEventListener('mousedown', onActivityInRecycle, opts);
+    window.addEventListener('touchstart', onActivityInRecycle, opts);
+    window.addEventListener('keydown', onActivityInRecycle, opts);
+    window.addEventListener('wheel', onActivityInRecycle, opts);
+    return () => {
+      window.removeEventListener('mousedown', onActivityInRecycle, opts);
+      window.removeEventListener('touchstart', onActivityInRecycle, opts);
+      window.removeEventListener('keydown', onActivityInRecycle, opts);
+      window.removeEventListener('wheel', onActivityInRecycle, opts);
+    };
+  }, [recycleOpen, bumpRecycleIdleTimer]);
 
   const loadWorkmap = useCallback(async () => {
     setWorkmapLoading(true);
@@ -153,6 +220,38 @@ export function ProjectMapPage() {
   useEffect(() => {
     void loadWorkmap();
   }, [loadWorkmap]);
+
+  const submitChatHomeWbs = useCallback(async () => {
+    const q = chatHomeDraft.trim();
+    if (!q || wbsGenerating) return;
+    if (!getGeminiApiKeyFromEnv()) {
+      message.warning(
+        'Add a Gemini API key to apps/web/.env (VITE_GEMINI_API_KEY, EXPO_PUBLIC_GEMINI_API_KEY, or GEMINI_API_KEY), then restart the dev server.',
+      );
+      return;
+    }
+    setWbsGenerating(true);
+    setError(null);
+    try {
+      const memberRows = await getWorkspaceMembersForMindMap(workspaceId);
+      const memberMentionNames = memberRows
+        .map((r) => (r.name && r.name.trim() ? r.name.trim() : ''))
+        .filter(Boolean);
+      const { mapName, document } = await generateWorkMapWbsFromGemini(q, { memberMentionNames });
+      const row = await createMindMap(workspaceId, mapName, workmapCurrentFolderId, session.user.id, document);
+      setChatHomeDraft('');
+      setSelectedMapId(row.id);
+      setSelectedMapName(row.name?.trim() || mapName);
+      await loadWorkmap();
+      message.success('Mind map created from your brief.');
+    } catch (e) {
+      const msg = toErrorMessage(e, 'Could not generate mind map.');
+      setError(msg);
+      message.error(msg);
+    } finally {
+      setWbsGenerating(false);
+    }
+  }, [chatHomeDraft, wbsGenerating, workspaceId, workmapCurrentFolderId, session.user.id, loadWorkmap]);
 
   const submitPendingCreate = async () => {
     if (!pendingCreate || submitting) return;
@@ -289,6 +388,15 @@ export function ProjectMapPage() {
     setPendingCreate({ kind, parentId: workmapCurrentFolderId, value: '' });
   };
 
+  const goToChatHome = useCallback(() => {
+    setSelectedMapId(null);
+    setSelectedMapName('Work Map');
+    setRowMenuId(null);
+    setPendingCreate(null);
+    setPendingRename(null);
+    setRecycleOpen(false);
+  }, []);
+
   const recentMaps = useMemo(() => {
     const acc: FolderTreeNode[] = [];
     const walk = (node: FolderTreeNode) => {
@@ -309,11 +417,11 @@ export function ProjectMapPage() {
   const renderCreateRow = (depth: number): JSX.Element | null => {
     if (!pendingCreate) return null;
     return (
-      <li key={`create-${pendingCreate.kind}-${pendingCreate.parentId ?? 'root'}`} className="aimlink-sidebar-menu project-map-tree__menu">
-        <div className="aimlink-sidebar-menu-wrapper project-map-tree__row-edit" style={{ paddingLeft: `${16 + depth * 16}px` }}>
-          {pendingCreate.kind === 'folder' ? <img src={folderClosedIcon} alt="" className="aimlink-sidebar-menu-icon project-map-icon-img" /> : <img src={mapFileIcon} alt="" className="aimlink-sidebar-menu-icon project-map-icon-img" />}
+      <li key={`create-${pendingCreate.kind}-${pendingCreate.parentId ?? 'root'}`} className="ant4-sidebar-menu aimlink-sidebar-menu work-map-tree__menu">
+        <div className="ant4-sidebar-menu-wrapper aimlink-sidebar-menu-wrapper work-map-tree__row-edit" style={{ paddingLeft: `${16 + depth * 16}px` }}>
+          {pendingCreate.kind === 'folder' ? <img src={folderClosedIcon} alt="" className="ant4-sidebar-menu-icon aimlink-sidebar-menu-icon work-map-icon-img" /> : <img src={mapFileIcon} alt="" className="ant4-sidebar-menu-icon aimlink-sidebar-menu-icon work-map-icon-img" />}
           <input
-            className="project-map-tree__input"
+            className="work-map-tree__input"
             placeholder={pendingCreate.kind === 'folder' ? 'Folder name' : 'Mind map name'}
             value={pendingCreate.value}
             onChange={(e) => setPendingCreate((prev) => (prev ? { ...prev, value: e.target.value } : prev))}
@@ -323,8 +431,8 @@ export function ProjectMapPage() {
             }}
             autoFocus
           />
-          <button type="button" className="project-map-row-btn" onClick={() => void submitPendingCreate()} title="Confirm"><Check size={14} /></button>
-          <button type="button" className="project-map-row-btn" onClick={() => setPendingCreate(null)} title="Cancel"><X size={14} /></button>
+          <button type="button" className="work-map-row-btn" onClick={() => void submitPendingCreate()} title="Confirm"><Check size={14} /></button>
+          <button type="button" className="work-map-row-btn" onClick={() => setPendingCreate(null)} title="Cancel"><X size={14} /></button>
         </div>
       </li>
     );
@@ -346,21 +454,21 @@ export function ProjectMapPage() {
         const isRenaming = !inRecycleBin && pendingRename?.id === child.id && pendingRename.kind === 'map';
         const isMenuOpen = !inRecycleBin && rowMenuId === `map-${child.id}`;
         rows.push(
-          <li key={`map-${child.id}`} className={`aimlink-sidebar-menu project-map-tree__menu project-map-tree__menu--map${selectedMapId === child.id ? ' aimlink-sidebar-menu-selected' : ''}`}>
-            <div className="aimlink-sidebar-menu-wrapper" style={{ paddingLeft: `${16 + depth * 16}px` }}>
+          <li key={`map-${child.id}`} className={`aimlink-sidebar-menu work-map-tree__menu work-map-tree__menu--map${selectedMapId === child.id ? ' ant4-sidebar-menu-selected aimlink-sidebar-menu-selected' : ''}`}>
+            <div className="ant4-sidebar-menu-wrapper aimlink-sidebar-menu-wrapper" style={{ paddingLeft: `${16 + depth * 16}px` }}>
               <button
                 type="button"
-                className="project-map-tree__main-hit"
+                className="work-map-tree__main-hit"
                 onClick={() => {
                   if (!child.id) return;
                   setSelectedMapId(child.id);
                   setSelectedMapName(child.name);
                 }}
               >
-                <img src={mapFileIcon} alt="" className="aimlink-sidebar-menu-icon project-map-icon-img" />
+                <img src={mapFileIcon} alt="" className="ant4-sidebar-menu-icon aimlink-sidebar-menu-icon work-map-icon-img" />
                 {isRenaming ? (
                   <input
-                    className="project-map-tree__input"
+                    className="work-map-tree__input"
                     value={pendingRename.value}
                     onChange={(e) => setPendingRename((prev) => (prev ? { ...prev, value: e.target.value } : prev))}
                     onKeyDown={(e) => {
@@ -370,14 +478,14 @@ export function ProjectMapPage() {
                     autoFocus
                   />
                 ) : (
-                  <div className="aimlink-sidebar-menu-title aimlink-ellipsis">{child.name}</div>
+                  <div className="ant4-sidebar-menu-title ant4-ellipsis aimlink-sidebar-menu-title aimlink-ellipsis">{child.name}</div>
                 )}
               </button>
-              <div className="project-map-tree__ops">
+              <div className="work-map-tree__ops">
                 {inRecycleBin ? (
                   <button
                     type="button"
-                    className="project-map-row-btn danger"
+                    className="work-map-row-btn danger"
                     onClick={() => {
                       if (!child.id) return;
                       const mapId = child.id;
@@ -397,21 +505,21 @@ export function ProjectMapPage() {
                     }}
                     title="Delete permanently"
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={14} />
                   </button>
                 ) : isRenaming ? (
                   <>
-                    <button type="button" className="project-map-row-btn" onClick={() => void submitPendingRename()} title="Confirm"><Check size={14} /></button>
-                    <button type="button" className="project-map-row-btn" onClick={() => setPendingRename(null)} title="Cancel"><X size={14} /></button>
+                    <button type="button" className="work-map-row-btn" onClick={() => void submitPendingRename()} title="Confirm"><Check size={14} /></button>
+                    <button type="button" className="work-map-row-btn" onClick={() => setPendingRename(null)} title="Cancel"><X size={14} /></button>
                   </>
                 ) : (
                   <>
-                    <button type="button" className="project-map-row-btn" onClick={() => setRowMenuId(isMenuOpen ? null : `map-${child.id}`)} title="Actions"><MoreHorizontal size={14} /></button>
+                    <button type="button" className="work-map-row-btn" onClick={() => setRowMenuId(isMenuOpen ? null : `map-${child.id}`)} title="Actions"><MoreHorizontal size={14} /></button>
                     {isMenuOpen ? (
-                      <div className="project-map-row-menu">
+                      <div className="work-map-row-menu">
                         <button type="button" onClick={() => { if (child.id) setPendingRename({ id: child.id, kind: 'map', value: child.name }); setRowMenuId(null); }}><Pencil size={13} />Rename</button>
                         <button type="button" onClick={() => { if (!child.id) return; const mapId = child.id; void (async () => { try { const parentFolder = activeFolderId; await duplicateMindMapInPlace(mapId, parentFolder); message.success('Map copied.'); await loadWorkmap(); } catch (e) { setError(toErrorMessage(e, 'Could not copy map.')); }})(); setRowMenuId(null); }}><Copy size={13} />Copy</button>
-                        <button type="button" onClick={() => { if (!child.id) return; const mapId = child.id; void (async () => { try { await moveMindMap(mapId, workmapCurrentFolderId); message.success('Map moved.'); await loadWorkmap(); } catch (e) { setError(toErrorMessage(e, 'Could not move map.')); }})(); setRowMenuId(null); }}><img src={folderClosedIcon} alt="" className="project-map-menu-icon-img" />Move to current</button>
+                        <button type="button" onClick={() => { if (!child.id) return; const mapId = child.id; void (async () => { try { await moveMindMap(mapId, workmapCurrentFolderId); message.success('Map moved.'); await loadWorkmap(); } catch (e) { setError(toErrorMessage(e, 'Could not move map.')); }})(); setRowMenuId(null); }}><img src={folderClosedIcon} alt="" className="work-map-menu-icon-img" />Move to current</button>
                         <button type="button" className="danger" onClick={() => { if (!child.id) return; const mapId = child.id; void (async () => { try { if (inRecycleBin) { await permanentlyDeleteMap(mapId); message.success('Permanently deleted.'); if (selectedMapId === mapId) { setSelectedMapId(null); setSelectedMapName('Work Map'); } } else { await moveMapToRecycle(mapId); message.success('Moved to recycle bin.'); if (selectedMapId === mapId) { setSelectedMapId(null); setSelectedMapName('Work Map'); } } await loadWorkmap(); } catch (e) { setError(toErrorMessage(e, inRecycleBin ? 'Could not permanently delete map.' : 'Could not move map to recycle bin.')); }})(); setRowMenuId(null); }}><Trash2 size={13} />Delete</button>
                       </div>
                     ) : null}
@@ -428,17 +536,17 @@ export function ProjectMapPage() {
       const isRenaming = !inRecycleBin && pendingRename?.id === child.id && pendingRename.kind === 'folder';
       const isMenuOpen = !inRecycleBin && rowMenuId === `folder-${child.id}`;
       rows.push(
-        <li key={`folder-${child.id}`} className={`aimlink-sidebar-menu project-map-tree__menu project-map-tree__menu--folder${activeFolderId === child.id ? ' aimlink-sidebar-menu-selected' : ''}`}>
-          <div className="aimlink-sidebar-menu-wrapper" style={{ paddingLeft: `${16 + depth * 16}px` }}>
+        <li key={`folder-${child.id}`} className={`aimlink-sidebar-menu work-map-tree__menu work-map-tree__menu--folder${activeFolderId === child.id ? ' ant4-sidebar-menu-selected aimlink-sidebar-menu-selected' : ''}`}>
+          <div className="ant4-sidebar-menu-wrapper aimlink-sidebar-menu-wrapper" style={{ paddingLeft: `${16 + depth * 16}px` }}>
             <button
               type="button"
-              className="project-map-tree__main-hit"
+              className="work-map-tree__main-hit"
               onClick={() => { if (child.id) toggleFolder(child.id); setActiveFolderId(child.id); }}
             >
-              {isOpen ? <img src={folderOpenIcon} alt="" className="aimlink-sidebar-menu-icon project-map-icon-img" /> : <img src={folderClosedIcon} alt="" className="aimlink-sidebar-menu-icon project-map-icon-img" />}
+              {isOpen ? <img src={folderOpenIcon} alt="" className="ant4-sidebar-menu-icon aimlink-sidebar-menu-icon work-map-icon-img" /> : <img src={folderClosedIcon} alt="" className="ant4-sidebar-menu-icon aimlink-sidebar-menu-icon work-map-icon-img" />}
               {isRenaming ? (
                 <input
-                  className="project-map-tree__input"
+                  className="work-map-tree__input"
                   value={pendingRename.value}
                   onChange={(e) => setPendingRename((prev) => (prev ? { ...prev, value: e.target.value } : prev))}
                   onKeyDown={(e) => {
@@ -448,14 +556,14 @@ export function ProjectMapPage() {
                   autoFocus
                 />
               ) : (
-                <div className="aimlink-sidebar-menu-title aimlink-ellipsis">{child.name}</div>
+                <div className="ant4-sidebar-menu-title ant4-ellipsis aimlink-sidebar-menu-title aimlink-ellipsis">{child.name}</div>
               )}
             </button>
-            <div className="project-map-tree__ops">
+            <div className="work-map-tree__ops">
               {inRecycleBin ? (
                 <button
                   type="button"
-                  className="project-map-row-btn danger"
+                  className="work-map-row-btn danger"
                   onClick={() => {
                     if (!child.id) return;
                     const folderId = child.id;
@@ -472,22 +580,22 @@ export function ProjectMapPage() {
                   }}
                   title="Delete permanently"
                 >
-                  <Trash2 size={13} />
+                  <Trash2 size={14} />
                 </button>
               ) : isRenaming ? (
                 <>
-                  <button type="button" className="project-map-row-btn" onClick={() => void submitPendingRename()} title="Confirm"><Check size={14} /></button>
-                  <button type="button" className="project-map-row-btn" onClick={() => setPendingRename(null)} title="Cancel"><X size={14} /></button>
+                  <button type="button" className="work-map-row-btn" onClick={() => void submitPendingRename()} title="Confirm"><Check size={14} /></button>
+                  <button type="button" className="work-map-row-btn" onClick={() => setPendingRename(null)} title="Cancel"><X size={14} /></button>
                 </>
               ) : (
                 <>
-                  <button type="button" className="project-map-row-btn" onClick={() => setRowMenuId(isMenuOpen ? null : `folder-${child.id}`)} title="Actions"><MoreHorizontal size={14} /></button>
+                  <button type="button" className="work-map-row-btn" onClick={() => setRowMenuId(isMenuOpen ? null : `folder-${child.id}`)} title="Actions"><MoreHorizontal size={14} /></button>
                   {isMenuOpen ? (
-                    <div className="project-map-row-menu">
+                    <div className="work-map-row-menu">
                       <button type="button" onClick={() => { if (child.id) setPendingRename({ id: child.id, kind: 'folder', value: child.name }); setRowMenuId(null); }}><Pencil size={13} />Rename</button>
                       <button type="button" onClick={() => { if (child.kind !== 'folder') return; void (async () => { try { await duplicateFolderTree(child, parentId); message.success('Folder copied.'); await loadWorkmap(); } catch (e) { setError(toErrorMessage(e, 'Could not copy folder.')); }})(); setRowMenuId(null); }}><Copy size={13} />Copy</button>
                       <button type="button" onClick={() => { if (!child.id) return; setActiveFolderId(child.id); setPendingCreate({ kind: 'folder', parentId: child.id, value: '' }); setRowMenuId(null); }}><Plus size={13} />New child folder</button>
-                      <button type="button" onClick={() => { if (!child.id) return; const folderId = child.id; void (async () => { try { await moveFolder(folderId, workmapCurrentFolderId); message.success('Folder moved.'); await loadWorkmap(); } catch (e) { setError(toErrorMessage(e, 'Could not move folder.')); }})(); setRowMenuId(null); }}><img src={folderClosedIcon} alt="" className="project-map-menu-icon-img" />Move to current</button>
+                      <button type="button" onClick={() => { if (!child.id) return; const folderId = child.id; void (async () => { try { await moveFolder(folderId, workmapCurrentFolderId); message.success('Folder moved.'); await loadWorkmap(); } catch (e) { setError(toErrorMessage(e, 'Could not move folder.')); }})(); setRowMenuId(null); }}><img src={folderClosedIcon} alt="" className="work-map-menu-icon-img" />Move to current</button>
                       <button type="button" className="danger" onClick={() => { if (!child.id) return; const folderId = child.id; void (async () => { try { if (inRecycleBin) { await permanentlyDeleteFolder(folderId); message.success('Permanently deleted.'); if (activeFolderId === folderId) setActiveFolderId(null); } else { await moveFolderToRecycle(folderId); message.success('Moved to recycle bin.'); if (activeFolderId === folderId) setActiveFolderId(null); } await loadWorkmap(); } catch (e) { setError(toErrorMessage(e, inRecycleBin ? 'Could not permanently delete folder.' : 'Could not move folder to recycle bin.')); }})(); setRowMenuId(null); }}><Trash2 size={13} />Delete</button>
                     </div>
                   ) : null}
@@ -503,138 +611,169 @@ export function ProjectMapPage() {
   };
 
   return (
-    <div className="aimlink-task project-map-page" aria-busy={workmapLoading}>
+    <div className="ant4-task aimlink-task work-map-page" aria-busy={workmapLoading}>
             {workmapSchemaHint ? (
-        <div className="project-map-error">
+        <div className="work-map-error">
           <strong>Schema setup:</strong> {workmapSchemaHint}
           <button type="button" onClick={() => setWorkmapSchemaHint(null)}>✕</button>
         </div>
       ) : null}
 
       {error ? (
-        <div className="project-map-error">
+        <div className="work-map-error">
           <strong>Error:</strong> {error}
           <button type="button" onClick={() => setError(null)}>✕</button>
         </div>
       ) : null}
 
-      <div className="project-map-split">
-        <div className={`aimlink-drawer aimlink-drawer-static project-map-drawer ${!drawerOpen ? 'aimlink-drawer-hidden' : ''}`}>
+      <div className="work-map-split">
+        <div className={`ant4-drawer ant4-drawer-static aimlink-drawer aimlink-drawer-static work-map-drawer ${!drawerOpen ? 'ant4-drawer-hidden aimlink-drawer-hidden' : ''}`}>
           <button
             type="button"
-            className="aimlink-drawer-collapse"
+            className="ant4-drawer-collapse aimlink-drawer-collapse"
             onClick={() => setDrawerOpen((v) => !v)}
             title={drawerOpen ? 'Collapse sidebar' : 'Expand sidebar'}
             aria-expanded={drawerOpen}
           >
-            <span className="aimlink-drawer-collapse-icon" aria-hidden>
+            <span className="ant4-drawer-collapse-icon aimlink-drawer-collapse-icon" aria-hidden>
               ‹
             </span>
           </button>
-          <div className="aimlink-drawer-static-panel">
-            <div className="aimlink-project-left">
-              <nav className="aimlink-sidebar project-map-sidebar" aria-label="Work Map folders">
-                <div className="project-map-sidebar__head">
-                  <div className="project-map-sidebar__head-actions">
-                    <button
-                      type="button"
-                      className={`aimlink-operator-create-left project-map-create-btn${pendingCreate?.kind === 'folder' ? ' project-map-create-btn--active' : ''}`}
-                      aria-pressed={pendingCreate?.kind === 'folder'}
-                      title="New folder"
-                      onClick={() => openCreateRow('folder')}
-                    >
-                      <PlusOutlined />
-                      <span>Folder</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`aimlink-operator-create-left project-map-create-btn${pendingCreate?.kind === 'map' ? ' project-map-create-btn--active' : ''}`}
-                      aria-pressed={pendingCreate?.kind === 'map'}
-                      title="New mind map"
-                      onClick={() => openCreateRow('map')}
-                    >
-                      <PlusOutlined />
-                      <span>Mind map</span>
-                    </button>
+          <div className="ant4-drawer-static-panel aimlink-drawer-static-panel">
+            <div className="ant4-project-left aimlink-project-left">
+              <div className="aimlink-sidebar-hero">
+                <button
+                  type="button"
+                  className="aimlink-sidebar-hero-cta"
+                  title="Work Map — chat home"
+                  aria-label="Work Map — chat home"
+                  onClick={() => goToChatHome()}
+                >
+                  <PlusOutlined />
+                  <span>Work Map</span>
+                </button>
+              </div>
+              <nav className="ant4-sidebar aimlink-sidebar work-map-sidebar" aria-label="Work Map folders">
+                <div className="work-map-sidebar__history">
+                  <div className="work-map-history-head">
+                    <span className="work-map-section-title work-map-history-head__title">History</span>
+                    <div className="work-map-history-head__actions">
+                      <button
+                        type="button"
+                        className={`work-map-history-head__icon-btn${pendingCreate?.kind === 'folder' ? ' work-map-history-head__icon-btn--active' : ''}`}
+                        aria-pressed={pendingCreate?.kind === 'folder'}
+                        title="New folder"
+                        onClick={() => openCreateRow('folder')}
+                      >
+                        <img src={newFolderIcon} alt="" className="work-map-history-head__icon-img" />
+                      </button>
+                      <button
+                        type="button"
+                        className={`work-map-history-head__icon-btn${pendingCreate?.kind === 'map' ? ' work-map-history-head__icon-btn--active' : ''}`}
+                        aria-pressed={pendingCreate?.kind === 'map'}
+                        title="New mind map"
+                        onClick={() => openCreateRow('map')}
+                      >
+                        <img src={newFileIcon} alt="" className="work-map-history-head__icon-img" />
+                      </button>
+                    </div>
                   </div>
+                  <ul className="ant4-sidebar-wrapper aimlink-sidebar-wrapper work-map-tree">{renderChildren(treeRoot.children, 0, null)}</ul>
                 </div>
-                <ul className="aimlink-sidebar-wrapper project-map-tree">{renderChildren(treeRoot.children, 0, null)}</ul>
-                <div className={`project-map-sidebar__actions${recycleOpen ? ' is-recycle-open' : ''}`}>
-                  <button
-                    type="button"
-                    className={`project-map-trash-trigger${recycleOpen ? ' project-map-trash-trigger--active' : ''}`}
-                    onClick={() => {
-                      setRecycleOpen((prev) => !prev);
-                      setRowMenuId(null);
-                      setPendingCreate(null);
-                      setPendingRename(null);
-                    }}
-                  >
-                    <img src={recycleFolderIcon} alt="" className="project-map-trash-icon-img" />
-                    <span>Recycle Bin</span>
-                    <div className="project-map-trash-trigger__meta">
+                <div className={`work-map-sidebar__actions${recycleOpen ? ' is-recycle-open' : ''}`}>
+                  <div ref={recyclePanelRef} className={`work-map-recycle-panel${recycleOpen ? ' is-open' : ''}`}>
+                    <div className="work-map-recycle-header">
+                      <button
+                        type="button"
+                        className={`work-map-trash-trigger${recycleOpen ? ' work-map-trash-trigger--active' : ''}`}
+                        aria-expanded={recycleOpen}
+                        onClick={() => {
+                          setRecycleOpen((prev) => !prev);
+                          setRowMenuId(null);
+                          setPendingCreate(null);
+                          setPendingRename(null);
+                        }}
+                      >
+                        <span className="work-map-section-title work-map-trash-trigger__label">Recycle bin</span>
+                        <div className="work-map-trash-trigger__meta">
+                          {!recycleOpen ? <em>{recycleBinNode?.children.length ?? 0}</em> : null}
+                          {!recycleOpen ? <RightOutlined /> : null}
+                        </div>
+                      </button>
                       {recycleOpen ? (
-                        <button
-                          type="button"
-                          className="project-map-trash-empty-btn"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            void clearRecycleBin();
-                          }}
-                          disabled={!recycleBinNode?.children.length}
-                        >
-                          Empty
-                        </button>
-                      ) : (
-                        <em>{recycleBinNode?.children.length ?? 0}</em>
-                      )}
-                      {recycleOpen ? <DownOutlined /> : <RightOutlined />}
+                        <>
+                          <div className="work-map-recycle-empty-slot">
+                            <button
+                              type="button"
+                              className="work-map-trash-empty-btn"
+                              onClick={() => void clearRecycleBin()}
+                              disabled={!recycleBinNode?.children.length}
+                            >
+                              Empty
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            className="work-map-trash-collapse-btn"
+                            aria-label="Collapse Recycle Bin"
+                            onClick={() => {
+                              setRecycleOpen(false);
+                              setRowMenuId(null);
+                              setPendingCreate(null);
+                              setPendingRename(null);
+                            }}
+                          >
+                            <DownOutlined />
+                          </button>
+                        </>
+                      ) : null}
                     </div>
-                  </button>
-                  {recycleOpen ? (
-                    <div className="project-map-trash-list-wrap">
-                      <ul className="project-map-trash-list">
-                        {recycleBinNode ? renderChildren(recycleBinNode.children, 0, recycleBinNode.id, true) : null}
-                      </ul>
-                    </div>
-                  ) : null}
+                    {recycleOpen ? (
+                      <div className="work-map-trash-list-wrap" onScroll={bumpRecycleIdleTimer}>
+                        <ul className="work-map-trash-list">
+                          {recycleBinNode ? renderChildren(recycleBinNode.children, 0, recycleBinNode.id, true) : null}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
               </nav>
             </div>
           </div>
         </div>
 
-        <section className="project-map-main">
+        <section className="work-map-main">
           {selectedMapId ? (
-            <div className="project-map-main__head">
+            <div className="work-map-main__head">
               <h3>{selectedMapName}</h3>
             </div>
           ) : null}
           {selectedMapId ? (
-            <div className="project-map-main__editor">
+            <div className="work-map-main__editor">
               <ReactFlowProvider>
                 <MindMapEditorPage key={selectedMapId} mindMapId={selectedMapId} embedded />
               </ReactFlowProvider>
             </div>
           ) : (
-            <div className="project-map-chat-shell">
-              <div className="project-map-chat-shell__recent">
-                <div className="project-map-chat-shell__recent-label">Recent</div>
+            <div className="work-map-chat-shell">
+              <div className="work-map-chat-shell__recent">
+                <div className="work-map-section-title work-map-chat-shell__recent-label">Recent</div>
                 {recentMaps.length ? (
-                  <div className="project-map-chat-shell__recent-cols">
+                  <div className="work-map-chat-shell__recent-cols">
                     <ul>
                       {recentCols.left.map((mapNode) => (
                         <li key={mapNode.id}>
                           <button
                             type="button"
+                            className="work-map-chat-shell__recent-item"
                             onClick={() => {
                               if (!mapNode.id) return;
                               setSelectedMapId(mapNode.id);
                               setSelectedMapName(mapNode.name);
                             }}
                           >
-                            {mapNode.name}
+                            <img src={mapFileIcon} alt="" className="work-map-chat-shell__recent-icon" aria-hidden />
+                            <span className="work-map-chat-shell__recent-name">{mapNode.name}</span>
                           </button>
                         </li>
                       ))}
@@ -644,47 +783,51 @@ export function ProjectMapPage() {
                         <li key={mapNode.id}>
                           <button
                             type="button"
+                            className="work-map-chat-shell__recent-item"
                             onClick={() => {
                               if (!mapNode.id) return;
                               setSelectedMapId(mapNode.id);
                               setSelectedMapName(mapNode.name);
                             }}
                           >
-                            {mapNode.name}
+                            <img src={mapFileIcon} alt="" className="work-map-chat-shell__recent-icon" aria-hidden />
+                            <span className="work-map-chat-shell__recent-name">{mapNode.name}</span>
                           </button>
                         </li>
                       ))}
                     </ul>
                   </div>
                 ) : (
-                  <div className="project-map-chat-shell__recent-empty">No recent maps yet.</div>
+                  <div className="work-map-chat-shell__recent-empty">No recent maps yet.</div>
                 )}
               </div>
 
-              <div className="project-map-chat-shell__composer-anchor">
-                <div className="project-map-chat-shell__composer">
+              <div className="work-map-chat-shell__composer-anchor">
+                <div className="work-map-chat-shell__composer">
                   <textarea
-                    className="project-map-chat-shell__textarea"
+                    className="work-map-chat-shell__textarea"
                     rows={3}
-                    placeholder="Ask Work Map AI…"
+                    placeholder="Describe project goals, constraints, standards, and deliverables…"
                     value={chatHomeDraft}
+                    disabled={wbsGenerating}
                     onChange={(e) => setChatHomeDraft(e.target.value)}
                   />
-                  <div className="project-map-chat-shell__composer-row">
-                    <span className="project-map-chat-shell__hint-spacer" />
+                  <div className="work-map-chat-shell__composer-row">
+                    <span className="work-map-chat-shell__hint-spacer" />
                     <button
                       type="button"
-                      className="project-map-chat-shell__submit"
+                      className="work-map-chat-shell__submit"
                       title="Send"
-                      disabled={!chatHomeDraft.trim()}
+                      aria-busy={wbsGenerating}
+                      disabled={!chatHomeDraft.trim() || wbsGenerating}
                       onClick={() => {
-                        void message.info('Work Map AI chat is not wired yet.');
+                        void submitChatHomeWbs();
                       }}
                     >
-                      <ArrowUpOutlined />
+                      {wbsGenerating ? <Spin size="small" /> : <ArrowUpOutlined />}
                     </button>
                   </div>
-                  <p className="project-map-chat-shell__disclaimer">
+                  <p className="work-map-chat-shell__disclaimer">
                     Tell the AI your work goals and standards, and the model will quickly expand a full project work plan for you.
                   </p>
                 </div>

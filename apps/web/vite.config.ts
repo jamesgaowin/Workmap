@@ -12,6 +12,19 @@ function firstTrimmed(
   return '';
 }
 
+/** Gemini (optional): same pattern as Supabase — read from process + `.env` for monorepo / CI. */
+function resolveGeminiKey(mode: string) {
+  const fromFiles = loadEnv(mode, path.resolve(__dirname), '');
+  return firstTrimmed(
+    process.env.VITE_GEMINI_API_KEY,
+    process.env.EXPO_PUBLIC_GEMINI_API_KEY,
+    process.env.GEMINI_API_KEY,
+    fromFiles.VITE_GEMINI_API_KEY,
+    fromFiles.EXPO_PUBLIC_GEMINI_API_KEY,
+    fromFiles.GEMINI_API_KEY,
+  );
+}
+
 /** Resolve Supabase env for Vite `define` (fixes Cloudflare Pages + monorepo where `process.env` must be read explicitly). */
 function resolveSupabaseEnv(mode: string) {
   const fromFiles = loadEnv(mode, path.resolve(__dirname), '');
@@ -36,6 +49,7 @@ function resolveSupabaseEnv(mode: string) {
 
 export default defineConfig(({ mode }) => {
   const { url, anonKey } = resolveSupabaseEnv(mode);
+  const geminiKey = resolveGeminiKey(mode);
 
   return {
     plugins: [react()],
@@ -46,6 +60,7 @@ export default defineConfig(({ mode }) => {
     define: {
       'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(url),
       'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(anonKey),
+      'import.meta.env.VITE_GEMINI_API_KEY': JSON.stringify(geminiKey),
     },
   };
 });

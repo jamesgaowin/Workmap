@@ -24,7 +24,7 @@ type DraftRow = {
   process_map_document: unknown;
 };
 
-export function ProjectMapDraftEditorPage() {
+export function WorkMapDraftEditorPage() {
   const { draftId } = useParams<{ draftId: string }>();
   const navigate = useNavigate();
   const { workspaceId, session } = useWorkspace();
@@ -100,7 +100,7 @@ export function ProjectMapDraftEditorPage() {
 
   const goBack = () => {
     if (dirty && !window.confirm('You have unsaved changes. Leave without saving?')) return;
-    navigate('/app/project-map');
+    navigate('/app/work-map');
   };
 
   const save = async () => {
@@ -188,7 +188,7 @@ export function ProjectMapDraftEditorPage() {
 
   if (loading) {
     return (
-      <div className="aimlink-web-page aimlink-project-map-draft-editor">
+      <div className="aimlink-web-page aimlink-work-map-draft-editor">
         <Spin />
       </div>
     );
@@ -196,8 +196,8 @@ export function ProjectMapDraftEditorPage() {
 
   if (!row) {
     return (
-      <div className="aimlink-web-page aimlink-project-map-draft-editor">
-        <Button type="link" onClick={() => navigate('/app/project-map')} icon={<ArrowLeftOutlined />}>
+      <div className="aimlink-web-page aimlink-work-map-draft-editor">
+        <Button type="link" onClick={() => navigate('/app/work-map')} icon={<ArrowLeftOutlined />}>
           Back to Work Map
         </Button>
         <Paragraph type="secondary">This draft is missing or no longer editable.</Paragraph>
@@ -206,7 +206,7 @@ export function ProjectMapDraftEditorPage() {
   }
 
   return (
-    <div className="aimlink-web-page aimlink-project-map-draft-editor">
+    <div className="aimlink-web-page aimlink-work-map-draft-editor">
       <div className="aimlink-web-card-section mb-4">
         <Space>
           <Button type="link" onClick={goBack} icon={<ArrowLeftOutlined />}>

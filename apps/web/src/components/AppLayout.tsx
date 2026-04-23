@@ -20,7 +20,7 @@ import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
 import { AppNavHeader, type AlertPreview } from '@/components/app-chrome/AppNavHeader';
 import { LEGACY_APP_DOCUMENT_TITLE } from '@/lib/document-meta';
-import { parseWorkspaceFeatureNav, type V2FeatureNav } from '@/lib/workspace-preferences';
+import { effectiveTodoNavEnabled, parseWorkspaceFeatureNav, type V2FeatureNav } from '@/lib/workspace-preferences';
 
 function profileSelectMissingPreferencesColumn(err: { message?: string } | null): boolean {
   const m = (err?.message ?? '').toLowerCase();
@@ -31,20 +31,20 @@ function profileSelectMissingPreferencesColumn(err: { message?: string } | null)
 }
 
 function firstAllowedAppPath(fn: V2FeatureNav): string {
-  if (fn.todo) return '/app/todo';
-  if (fn.tasks) return '/app/tasks';
+  if (effectiveTodoNavEnabled(fn)) return '/app/todo';
   if (fn.projects) return '/app/projects';
   if (fn.activity) return '/app/activity';
-  if (fn.projectMap) return '/app/project-map';
+  if (fn.projectMap) return '/app/work-map';
   return '/app/settings/team';
 }
 
 function pathViolatesFeatureNav(pathname: string, fn: V2FeatureNav): boolean {
-  if (pathname.startsWith('/app/todo')) return !fn.todo;
-  if (pathname.startsWith('/app/tasks')) return !fn.tasks;
+  if (pathname.startsWith('/app/todo') || pathname.startsWith('/app/tasks')) {
+    return !effectiveTodoNavEnabled(fn);
+  }
   if (pathname.startsWith('/app/projects')) return !fn.projects;
   if (pathname.startsWith('/app/activity')) return !fn.activity;
-  if (pathname.startsWith('/app/project-map')) return !fn.projectMap;
+  if (pathname.startsWith('/app/work-map')) return !fn.projectMap;
   return false;
 }
 

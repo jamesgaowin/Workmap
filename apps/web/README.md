@@ -82,6 +82,8 @@ Apply migration **`20260409140000_workspace_default_blueprint_project_lead.sql`*
 | `VITE_SUPABASE_URL` | **Build time** (Vite embeds into the bundle) |
 | `VITE_SUPABASE_ANON_KEY` | **Build time** |
 | `SUPABASE_*` / `PUBLIC_SUPABASE_*` | **Build time** (same values; accepted as fallbacks) |
+| `VITE_GEMINI_API_KEY` | **Build time** (optional; Work Map Chat composer → Gemini WBS). `EXPO_PUBLIC_GEMINI_API_KEY` / `GEMINI_API_KEY` are merged in `vite.config.ts` into `import.meta.env.VITE_GEMINI_API_KEY`. |
+| `VITE_GEMINI_MODEL` | **Build time** (optional; if unset, Work Map WBS uses a **Vouchap-aligned model cascade** starting with **`gemini-1.5-flash`**. Set this to force a **single** model ID.) |
 
 **Cloudflare Pages:** add both in **Settings → Environment variables** for **Production** and **Preview**, then redeploy. Without them, production shows an on-page “Configuration required” notice instead of the app.
 

@@ -7,10 +7,11 @@ React components that keep **`ant4-*`** layout class names aligned with the arch
 | Component | Legacy reference | Notes |
 |-----------|------------------|--------|
 | `AppNavHeader` | `layouts/header` | Primary nav, workspace switcher, alerts, header search shortcut |
-| `ProjectLeftRail` | Left drawer + project side menu | Filter keys: participating / owned / managed / starred / all / archived |
+| `ProjectLeftRail` | Left drawer + project side menu | **`aimlink-sidebar-hero`** + **New Project** (`aimlink-sidebar-hero-cta`); filter keys: participating / owned / managed / starred / all / archived |
 | `MessagesLeftRail` | Same drawer pattern | Unread / mentions / all |
-| `ProjectOperatorBlock` | `operate.bar` header + second row | Title, New project, view/search placeholders |
-| `TaskOperateBlock` | Task center operator row | Mirrors bar item structure |
+| `TasksLeftRail` | Todo (**`TasksPage`**) left drawer | **`aimlink-sidebar-hero`** + **New Task**；**My Todo** + nested **Pending Execute / Review / Assign** + workspace views |
+| `ProjectOperatorBlock` | `operate.bar` header + second row | Title + view/search placeholders (**New Project** in left rail) |
+| `TaskOperateBlock` | Task center operator row | Bar items (**New Task** in `TasksLeftRail` hero) |
 
 ## Dependencies
 

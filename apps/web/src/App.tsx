@@ -8,14 +8,13 @@ import { OnboardingPage } from '@/pages/OnboardingPage';
 import { OrganizationPage } from '@/pages/OrganizationPage';
 import { ProjectDetailPage } from '@/pages/ProjectDetailPage';
 import { ProjectListPage } from '@/pages/ProjectListPage';
-import { ProjectMapDraftEditorPage } from '@/pages/ProjectMapDraftEditorPage';
-import { ProjectMapPage } from '@/pages/ProjectMapPage';
+import { WorkMapDraftEditorPage } from '@/pages/WorkMapDraftEditorPage';
+import { WorkMapPage } from '@/pages/WorkMapPage';
 import { MindMapEditorPage } from '@/pages/mind-map/MindMapEditorPage';
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { SearchPage } from '@/pages/SearchPage';
 import { SignInPage } from '@/pages/SignInPage';
 import { TasksPage } from '@/pages/TasksPage';
-import { TodoPage } from '@/pages/TodoPage';
 import { MembersSettingsPage } from '@/pages/settings/MembersSettingsPage';
 import { OrgStructureSettingsPage } from '@/pages/settings/OrgStructureSettingsPage';
 import { RecycleBinSettingsPage } from '@/pages/settings/RecycleBinSettingsPage';
@@ -45,15 +44,15 @@ export function App() {
         <Route path="/app" element={<AppLayout />}>
           <Route index element={<Navigate to="todo" replace />} />
           <Route path="onboarding" element={<OnboardingPage />} />
-          <Route path="todo" element={<TodoPage />} />
-          <Route path="tasks" element={<TasksPage />} />
+          <Route path="todo" element={<TasksPage />} />
+          <Route path="tasks" element={<Navigate to="/app/todo" replace />} />
           <Route path="projects" element={<ProjectListPage />} />
           <Route path="projects/:projectId" element={<ProjectDetailPage />} />
           <Route path="activity" element={<ActivityPage />} />
-          <Route path="project-map" element={<ProjectMapPage />} />
-          <Route path="project-map/drafts/:draftId" element={<ProjectMapDraftEditorPage />} />
+          <Route path="work-map" element={<WorkMapPage />} />
+          <Route path="work-map/drafts/:draftId" element={<WorkMapDraftEditorPage />} />
           <Route
-            path="project-map/mind/:id"
+            path="work-map/mind/:id"
             element={(
               <ReactFlowProvider>
                 <MindMapEditorPage />

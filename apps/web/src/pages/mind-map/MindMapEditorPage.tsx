@@ -2533,7 +2533,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
             type="button"
             onClick={() => {
               if (embedded) onBack?.();
-              else navigate('/app/project-map');
+              else navigate('/app/work-map');
             }}
           >
             Back
@@ -2549,7 +2549,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
       {/* Toolbar */}
       <div className="mindmap-toolbar">
         {!embedded ? (
-          <button type="button" className="btn-back" onClick={() => navigate('/app/project-map')}>
+          <button type="button" className="btn-back" onClick={() => navigate('/app/work-map')}>
             <ArrowLeft size={14} /> Back
           </button>
         ) : null}

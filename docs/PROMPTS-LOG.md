@@ -5,6 +5,401 @@
 
 ---
 
+### 2026-04-22（Work Map WBS 提示词：@ 指派人、# 日期、更深具化）
+
+**用户原意 / 摘录**  
+- AI 返回未按今日设计格式（**@** 指派人、**#** 设计截止时间）；要求深化提示词：WBS 更深更具体，并合理规划起止时间。
+
+**Assistant（实现后）**  
+- **`gemini-work-map-wbs.ts`**：系统提示要求叶子行 **`@`**（与编辑器可匹配的无空格成员名）+ **`#`** 日期（**`DATE_TOKEN_PREFIX_RE`** 一致），鼓励 **双 `#`** 起止；**28–55 行、≥4 级**；锚定本地日；**`maxOutputTokens` 16k**。  
+- **`WorkMapPage`**：生成前 **`getWorkspaceMembersForMindMap`**，传入 **`memberMentionNames`**。  
+- **`docs/PRD.md`** REQ-WEB-AI-001 + 变更表、**`PROMPTS-LOG`**、**`Vouchap/docs/PRD-SOURCE-LOG.md`**。  
+- 验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/lib/gemini-work-map-wbs.ts`、`apps/web/src/pages/WorkMapPage.tsx`、`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`（日期 token 规则）
+
+### 2026-04-22（Work Map WBS：模型顺序对齐 Vouchap gemini-helper）
+
+**用户原意 / 摘录**  
+- 参考 **Vouchap** 的代码配置，选择合适用来拆解工作计划的**优先**模型。
+
+**Assistant（实现后）**  
+- **`gemini-work-map-wbs.ts`**：与 **`vouchap-app/src/shared-logic/gemini-helper.ts`** 一致 — **`gemini-1.5-flash`** 优先；输入 **≥ 10 000** 字符时 **`gemini-2.5-pro`** 紧接首模；尾链同 Vouchap 的 Flash 回退列表，且 **`gemini-2.5-flash` 先于 `gemini-2.0-flash`**；模型不可用 / 过载 / 空输出等自动换下一 ID；**`VITE_GEMINI_MODEL`** 仍只使用单一模型。  
+- **`docs/PRD.md`** REQ-WEB-AI-001 与变更表、**`README`** / **`.env.example`** / **`vite-env.d.ts`** 说明已更新。  
+- 验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/lib/gemini-work-map-wbs.ts`、`Vouchap/vouchap-app/src/shared-logic/gemini-helper.ts`
+
+### 2026-04-22（Gemini 默认模型：2.0-flash → 2.5-flash）
+
+**用户原意 / 摘录**  
+- API 返回：`This model models/gemini-2.0-flash is no longer available to new users...` 要求改用更新模型。
+
+**Assistant（实现后）**  
+- **`gemini-work-map-wbs.ts`**：默认 **`DEFAULT_MODEL`** 改为 **`gemini-2.5-flash`**；**`vite-env.d.ts`**、**`.env.example`**、**`apps/web/README.md`**、**`docs/PRD.md`**（REQ-WEB-AI-001 描述 + 变更表）同步。  
+- 验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/lib/gemini-work-map-wbs.ts`
+
+### 2026-04-22（Work Map Chat：Gemini WBS → mind_map_document + name）
+
+**用户原意 / 摘录**  
+- 开发 AI 能力：已在 env 加 Gemini key；用户在 chat 页输入项目目标与规范需求等，由大模型拆分 WBS，返回 JSON 写入 **`mind_maps.mind_map_document`**，并根据用户内容拟定 **`name`**。
+
+**Assistant（实现前）**  
+- 计划：`Gemini` **`generateContent`** + **`responseMimeType: application/json`**；解析 **`mapName` + outline**（四空格缩进）→ **`documentFromOutlineAndTitle`** → **`createMindMap`**（当前 **`activeFolderId`**）；**`vite.config`** 合并 **`VITE_*` / `EXPO_PUBLIC_*` / `GEMINI_API_KEY`** 到 **`import.meta.env.VITE_GEMINI_API_KEY`**；更新 **`.env.example`**、**`apps/web/README`**、**`docs/PRD.md`** 与本归档。
+
+**Assistant（实现后）**  
+- 已新增 **`apps/web/src/lib/gemini-work-map-wbs.ts`**；**`WorkMapPage`** composer 提交接入；**`vite.config.ts`** / **`vite-env.d.ts`**；**`.env.example`**、**`README`**；**`docs/PRD.md`** **REQ-WEB-AI-001** 与变更表。  
+- 验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/lib/gemini-work-map-wbs.ts`、`apps/web/src/pages/WorkMapPage.tsx`、`apps/web/vite.config.ts`  
+- `docs/PRD.md`
+
+### 2026-04-22（Todo 与 Task 模块整合）
+
+**用户原意 / 摘录**  
+- Todo 模块整合到 Task 模块（现 todo 模块移除，Task 模块更名为 Todo）；**My todo** 替代 **My tasks**；三个 **pending** 作为 **My Todo** 的子集。
+
+**Assistant（实现前）**  
+- 删除 **`TodoPage` / `TodoLeftRail`**；**`/app/todo`** 挂载 **`TasksPage`**；**`/app/tasks`** 重定向 **`/app/todo`**；顶栏仅保留 **Todo**（**`effectiveTodoNavEnabled`** = **`featureNav.todo` \|\| `tasks`**）；**`AppLayout`** 首路径与越权校验对齐；设置页 **`tasks`** 与 **`todo`** 同步写入；**`TasksLeftRail`**：**My Todo** + 可折叠嵌套 **Pending Execute / Pending Review / Pending Assign**（过滤逻辑对齐旧 **`TodoPage`**）；**`TasksPage`** 查询补充 **`created_by_user_id`**；移除 **`aimlink-web-todo-port.scss`** 入口与文件。
+
+**Assistant（实现后）**  
+- 已改 **`App.tsx`**、**`AppNavHeader.tsx`**、**`AppLayout.tsx`**、**`workspace-preferences.ts`**、**`FeaturePermissionsSettingsPage.tsx`**、**`TasksLeftRail.tsx`**、**`TasksPage.tsx`**、**`root.tsx`**；删除 **`TodoPage.tsx`**、**`TodoLeftRail.tsx`**、**`aimlink-web-todo-port.scss`**；**`docs/PRD.md`** 与变更表已更新。  
+- 验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/App.tsx`、`components/AppLayout.tsx`、`components/app-chrome/AppNavHeader.tsx`  
+- `apps/web/src/lib/workspace-preferences.ts`、`pages/settings/FeaturePermissionsSettingsPage.tsx`  
+- `apps/web/src/components/app-chrome/TasksLeftRail.tsx`、`pages/TasksPage.tsx`  
+- `docs/PRD.md`
+
+### 2026-04-22（Task 侧栏 CTA：New Task）
+
+**用户原意 / 摘录**  
+- 「**+ New Todo** 还是规范为 **+ New Task**」。
+
+**Assistant（实现前）**  
+- 域模型以 **task** 为核心；将 **`TasksLeftRail`** 按钮可见文案、**`title` / `aria-label`** 及 **`docs/PRD.md` / `README` / 本归档** 中与 Task 创建 CTA 相关的 **New Todo** 统一改为 **New Task**；**`TaskCreateCenterModal`** 已为 **New Task** 则保持。
+
+**Assistant（实现后）**  
+- `TasksLeftRail.tsx`：**New Task**，**`Create a new task`** / **`New Task`**。  
+- `TaskCreateCenterModal.tsx`：标题维持 **`New Task`**。  
+- `README.md`（app-chrome）表格：**New Task**。  
+- `docs/PRD.md`：**REQ-WEB-UI-002** 描述、**来源**、变更表及未拆分的 **`New Project / New Todo`** 行修正为 **New Task**；新增本变更一行。  
+- 验证：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/components/app-chrome/TasksLeftRail.tsx`、`TaskCreateCenterModal.tsx`、`README.md`  
+- `docs/PRD.md`
+
+### 2026-04-22（三处 + 按钮文案规范）
+
+**用户原意 / 摘录**  
+- 三个 **+** 按钮的文案规范：**+ Work Map**、**+ New Project**、**+ New Todo**。
+
+**Assistant（实现前）**  
+- 侧栏 **`aimlink-sidebar-hero-cta`** 现为 **AI Work Map** / **New project** / **New task**；拟与 **`PlusOutlined`** 组合为统一英文：**Work Map**、**New Project**、**New Todo**；并同步 **`title` / `aria-label`** 及 **Project** 创建 **Modal**、**TaskCreateCenterModal** 标题。
+
+**Assistant（实现后）**  
+- `WorkMapPage.tsx`：**Work Map**，**`Work Map — chat home`**。  
+- `ProjectLeftRail.tsx`：**New Project**，**Archived** 禁用文案 **New Project unavailable…**。  
+- `TasksLeftRail.tsx`：**New Todo**，**`Create a new todo`** / **`New Todo`**。  
+- `ProjectListPage.tsx`：**Modal** **`New Project`**。  
+- `TaskCreateCenterModal.tsx`：**`New Todo`**。  
+- `README.md`（app-chrome）表格说明同步。  
+- `docs/PRD.md`：**REQ-WEB-UI-002** 描述句、变更记录、**来源** 追加。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`、`ProjectListPage.tsx`  
+- `apps/web/src/components/app-chrome/ProjectLeftRail.tsx`、`TasksLeftRail.tsx`、`TaskCreateCenterModal.tsx`  
+- `apps/web/src/components/app-chrome/README.md`  
+- `docs/PRD.md`
+
+### 2026-04-22（+project/+task 大样式对齐 +AI 并同槽左栏）
+
+**用户原意 / 摘录**  
+- 上一步效果不好；应该是 **+project、+task** 大样式向刚才的 **+AI** 对齐，并都移到各自模块**左侧栏同样位置**；**按钮宽度可减小一点**。
+
+**Assistant（实现前）**  
+- 先前将 **+AI** 收成 **`ant4-operator-create-left`**；用户希望反向：**Project / Task** 主按钮升级为与旧 **+AI** 同级的靛紫渐变「大按钮」，且三模块都放在 **`ant4-project-left`** 顶部同一槽位；宽度略小于全轨（如 **`max-width:200px`** 居中）。**New project / New task** 从 **`ProjectOperatorBlock` / `TaskOperateBlock`** 首行移除，改由 **`ProjectLeftRail` / `TasksLeftRail`** 承载。
+
+**Assistant（实现后）**  
+- **`aimlink-web-app-shell.scss`**：新增 **`aimlink-sidebar-hero`**、**`aimlink-sidebar-hero-cta`**（渐变、阴影、**`max-width:200px`**、**`min-height:40px`** 等）。  
+- **`WorkMapPage.tsx`**：**+ AI Work Map** 移到 **`ant4-project-left`** 下 **`aimlink-sidebar-hero`**（与 **`nav.work-map-sidebar`** 并列），类名 **`aimlink-sidebar-hero-cta`**。  
+- **`ProjectLeftRail.tsx`** / **`TasksLeftRail.tsx`**：顶部同结构；**`onNewProject`**、**`newProjectDisabled`**；**`onNewTask`**。  
+- **`ProjectListPage.tsx`** / **`TasksPage.tsx`**：接线；**`ProjectOperatorBlock` / `TaskOperateBlock`** 去掉 **`ant4-operator-create`** 新建按钮及相关 props。  
+- **`aimlink-web-work-map-port.scss`**：删除已迁走的 **`work-map-sidebar__hero`** / **`ai-cta`** 覆盖。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-app-shell.scss`  
+- `apps/web/src/pages/WorkMapPage.tsx`、`ProjectListPage.tsx`、`TasksPage.tsx`  
+- `apps/web/src/components/app-chrome/ProjectLeftRail.tsx`、`TasksLeftRail.tsx`、`ProjectOperatorBlock.tsx`、`TaskOperateBlock.tsx`  
+- `docs/PRD.md`、`docs/PROMPTS-LOG.md`、`apps/web/src/components/app-chrome/README.md`
+
+### 2026-04-22（Work Map +AI 与 +project/+task 按钮一致、无框）
+
+**用户原意 / 摘录**  
+- 即使在 **chat** 页面，**+AI** 按钮也不必加框；按钮样式保持跟 **+project**、**+task** 一致。
+
+**Assistant（实现前）**  
+- 当前 **`work-map-sidebar__ai-cta`** 为靛紫渐变 + 重阴影；**`--active`**（无选中 map 且无 `pendingCreate`）用 **inset box-shadow** 形成白边「框」。**New project / New task** 使用 **`ant4-operator-create-left`**（**`aimlink-web-project-port.scss`**：`--primary-color`、**32px** 高、**`border-radius-sm`**、**`border:none`**、悬停 **`--primary-color-hover`**）。拟让侧栏按钮复用该类并删除 **`--active`** 与自定义渐变/阴影。
+
+**Assistant（实现后）**  
+- `WorkMapPage.tsx`：按钮 **`className="ant4-operator-create-left work-map-sidebar__ai-cta"`**，去掉 **`work-map-sidebar__ai-cta--active`** 条件类。  
+- `aimlink-web-work-map-port.scss`：删除原 **`ai-cta`** 渐变/阴影/**`--active`** 规则；仅保留 **`width:100%`** + **`justify-content:center`** 注释说明对齐 **operator** 主按钮。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`  
+- `apps/web/src/styles/aimlink-web-project-port.scss`（`ant4-operator-create-left`）  
+- `docs/PRD.md` REQ-WEB-UI-002、变更记录
+
+### 2026-04-22（Work Map Chat Recent 上移 + icon + 弱化文件名）
+
+**用户原意 / 摘录**  
+- **recent list** 上移；列表上也加上 **icon**；**文件名**弱化一点。
+
+**Assistant（实现前）**  
+- Chat 壳内 **Recent** 原 **`top: 50%`** 垂直居中；条目为纯文本按钮。拟将 **Recent** 整体上移；行内增加与侧栏一致的 **`mindmap-file.svg`**；文件名用独立 **`span`** + 更低字重/对比色，悬停略加深。
+
+**Assistant（实现后）**  
+- `WorkMapPage.tsx`：两列 **Recent** 按钮增加 **`work-map-chat-shell__recent-item`**，内嵌 **`mapFileIcon`** + **`work-map-chat-shell__recent-name`**。  
+- `aimlink-web-work-map-port.scss`：**`__recent`** `top: 36%`；**flex** 行布局 + **icon** 16px；**`__recent-name`** **12px** / **400** / **`#94a3b8`**，**ellipsis**；悬停仅背景 + 名 **`#64748b`**。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`  
+- `docs/PRD.md` REQ-WEB-UI-002、变更记录
+
+### 2026-04-22（Work Map：恢复顶栏 + AI Work Map 大按钮）
+
+**用户原意 / 摘录**  
+- **+ AI Work Map** 按钮维持刚才的独立大按钮并突出。
+
+**Assistant（实现后）**  
+- `WorkMapPage.tsx`：恢复 `work-map-sidebar__hero` + **`PlusOutlined` +「AI Work Map」** 文案，点击 **`goToChatHome`**；**History** 行去掉 **mindmap-file** 小图标，仅保留 **new-folder** / **new-file**。  
+- `aimlink-web-work-map-port.scss`：恢复 **`work-map-sidebar__hero`** 与 **`work-map-sidebar__ai-cta*`** 渐变样式。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`
+
+### 2026-04-22（Work Map History 行：Chat 图标 + 新建文件夹/文件图标，移除顶栏 AI CTA）
+
+**用户原意 / 摘录**  
+- **+ AI Work Map** 另建一个，行为是回到 chat 页，不需在列表上增加文件行。  
+- 现在按钮改放在 **History** 行，与 **+ folder** 并列，两个按钮的文案都简化为 **icon**（icon 已在 `workmap-icons/`），行为保持现在的不变（在 history 区增加空文件夹和空文件）。
+
+**Assistant（实现前）**  
+- 移除顶部 **`work-map-sidebar__hero`** 大 CTA；新增 **`goToChatHome`**（清 `selectedMapId`、关 recycle、清 `pendingCreate` / rename / row menu，不调用 `openCreateRow`）。  
+- **History** 行右侧：三个 **30×30** 仅图标按钮——**mindmap-file.svg**（chat home）、**new-folder.svg**、**new-file.svg**（行为分别对应原 chat 回退、空文件夹、空 mind map 行）。
+
+**Assistant（实现后）**  
+- `WorkMapPage.tsx`：导入 `new-file.svg` / `new-folder.svg`，移除 `PlusOutlined`；`goToChatHome` + History 头部 `__actions` DOM。  
+- `aimlink-web-work-map-port.scss`：删除 hero / `ai-cta` 样式；新增 `work-map-history-head__actions`、`__icon-btn`、`__icon-img`。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`
+
+### 2026-04-22（Work Map：回收站 10s 无交互收起 + 分区标题样式统一）
+
+**用户原意 / 摘录**  
+- 不操作也未触摸达 10 秒时，recycle bin 自动收起。  
+- history、recent、recycle bin 三个标题用一样的字体样式，不用全大写，首字母大写即可。
+
+**Assistant（实现前）**  
+- 需在 `recycleOpen` 为真时启动 **10s** 单次定时器，仅在 **`work-map-recycle-panel` 内** 的 `mousedown` / `touchstart` / `keydown` / `wheel` 及列表 `scroll` 时重置计时（主区操作不续命）；展开时 `useEffect` 再 `arm` 一次。  
+- 抽出共用 **`work-map-section-title`**，去掉 History / Recent 的 `uppercase` 与旧字阶；侧栏触发行文案改为 **Recycle bin**。
+
+**Assistant（实现后）**  
+- `WorkMapPage.tsx`：`recyclePanelRef` + `bumpRecycleIdleTimer` + 全局捕获监听（目标在 panel 内才 bump）+ `trash-list-wrap` `onScroll`；标题类名与文案调整。  
+- `aimlink-web-work-map-port.scss`：`.work-map-section-title` 与三处挂载/覆盖规则。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`
+
+### 2026-04-22（Work Map Recycle Bin 去掉标题行 icon）
+
+**用户原意 / 摘录**  
+- 去除 recycle bin 的 icon。
+
+**Assistant（实现后）**  
+- `WorkMapPage.tsx`：移除 `recycle-folder.svg` 引用与触发器内 `<img>`。  
+- `aimlink-web-work-map-port.scss`：删除未再使用的 `.work-map-trash-icon-img` 规则。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`
+
+### 2026-04-22（Work Map 侧栏：AI Work Map 主按钮 + History 标题行 + Recycle 换位）
+
+**用户原意 / 摘录**  
+- 左侧栏布局改为：**+ AI Work Map**；**History（+folder）**；**Recycle bin（empty）**；凸显 **+ AI Work Map** 按钮；增加文件列表区标题行 **History**；**Recycle bin** 基本维持现状，仅 **Empty** 按钮与收起 **icon** 交换位置。
+
+**Assistant（实现前）**  
+- 原侧栏为双按钮「Folder / Mind map」顶栏 + 裸文件树 + 底部回收站；回收站展开时 **Empty** 在折叠标题右侧、**Down** 在标题 `meta` 内。  
+- 计划：顶栏改为单一主 CTA **AI Work Map**（`openCreateRow('map')` + 高对比渐变样式）；新增 **History** 分区标题行，右侧 **+ Folder**；文件树移入 `work-map-sidebar__history`；回收站展开时 **Empty** 与独立 **Collapse（Down）** 按钮换位（**Empty** 靠左、收起在最右），并去掉非法嵌套风险（保持 Empty 为独立 `button`）。
+
+**Assistant（实现后）**  
+- `WorkMapPage.tsx`：`work-map-sidebar__hero` + `work-map-sidebar__ai-cta`；`work-map-sidebar__history` + `work-map-history-head` + 树列表；回收站 `work-map-recycle-header` 展开态为 **trigger | empty-slot | collapse-btn**。  
+- `aimlink-web-work-map-port.scss`：主 CTA、History 头、回收站折叠按钮与 History 内树 `padding-top` 微调。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`
+
+### 2026-04-22（Work Map 回收站展开区固定为侧栏高度 38%）
+
+**用户原意 / 摘录**  
+- 回收站展开后高度过高，固定高度为左侧栏高度的 38%。
+
+**Assistant（实现前）**  
+- `.work-map-sidebar__actions.is-recycle-open` 使用 `flex: 1 1 38%` 会在 `flex-grow: 1` 下被拉高超过 38%。  
+- 计划改为 **`flex: 0 0 38%`** + **`max-height: 38%`**，并在展开态让 `work-map-recycle-panel` 填满该块且 **`overflow: hidden`**，列表区继续 `flex:1` + 内部滚动。
+
+**Assistant（实现后）**  
+- `aimlink-web-work-map-port.scss`：展开态 actions **`flex: 0 0 38%`**、`max-height: 38%`、`overflow: hidden`；展开态下 **`work-map-recycle-panel`** `height: 100%` + `overflow: hidden`。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`
+
+### 2026-04-22（Work Map 回收站手风琴通栏 + Empty 悬停显隐 + 删除 icon 对齐）
+
+**用户原意 / 摘录**  
+- Recycle Bin 展开后标题行不要四周边框，应为左侧栏通栏分区标题行；回收站用手风琴折叠/展开，不要内部卡片样式。  
+- Empty 按钮样式突出，但改为触摸/悬停回收区再显示。  
+- 回收区文件行删除 icon 左移一点与「更多操作」icon 对齐。
+
+**Assistant（实现前）**  
+- 原 `work-map-trash-trigger` 为圆角描边卡片，且 **Empty** 嵌在外层 `button` 内（非法嵌套）。  
+- 计划：增加 `work-map-recycle-panel` / `work-map-recycle-header`，标题行通栏无盒状边框；**Empty** 与折叠主按钮并列，默认 `opacity: 0`，在面板 `:hover` / `:focus-within` 时显示；`@media (hover: none)` 下展开态始终显示 **Empty**；回收列表行 `.danger` 使用 `translateX(-4px)` 与主列表 **More** 对齐。
+
+**Assistant（实现后）**  
+- `WorkMapPage.tsx`：回收站区块改为 `work-map-recycle-panel`；**Empty** 移出折叠 `button`，与触发器并列；触发器增加 `aria-expanded`。  
+- `aimlink-web-work-map-port.scss`：`work-map-sidebar__actions` 去内边距；手风琴标题透明底、通栏 `padding`、展开态仅底部分割线；**Empty** 强化为靛色渐变按钮 + 悬停/聚焦显隐与触摸回退；删除 icon 左移规则。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`
+
+### 2026-04-22（Work Map 主列表与回收站列表样式统一）
+
+**用户原意 / 摘录**  
+- 两个文件列表的样式、字号 13、间距、留白等保持一致，只是文件区 icon 为「更多操作」，回收站为「删除」。
+
+**Assistant（实现前）**  
+- 回收站列表 DOM 为 `ul.work-map-trash-list > li`，并无嵌套 `ul.work-map-tree`，原先 `.work-map-trash-list .work-map-tree …` 标题规则无法命中；行容器（wrapper）样式也仅挂在 `.work-map-tree` 下，导致与主列表行高/留白不一致。  
+- 计划：在 `.work-map-sidebar` 下合并主树与回收站列表的标题、wrapper、选中 icon、行内输入字阶与操作区可见性；回收站列表垂直 `padding` 与主树对齐；回收站行内删除图标与「更多」同为 14px。
+
+**Assistant（实现后）**  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`：标题 13px、wrapper 布局、选中 icon 色、`.work-map-tree__ops` 始终可见、`work-map-tree__input` 字阶 13px 等均改为 `.work-map-sidebar` 下主树 + 回收站列表共用；回收站 `ul` 增加 `padding: 8px 0`，`list-wrap` 去掉多余 `padding-top`；删除无效的旧选择器块。  
+- `apps/web/src/pages/WorkMapPage.tsx`：回收站行内 `Trash2` 由 13 改为 **14**，与 `MoreHorizontal` 一致。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`  
+- `apps/web/src/pages/WorkMapPage.tsx`
+
+### 2026-04-22（Work Map 回收站内列表文件名 13px）
+
+**用户原意 / 摘录**  
+- 回收站内的文件列表文件名，字号也改为 13。
+
+**Assistant（实现前）**  
+- 主文件树标题此前统一收紧；回收站列表复用同一套树渲染，需要在 `.work-map-trash-list` 作用域内单独覆盖标题字号为 **13px**，避免影响主树密度。
+
+**Assistant（实现后）**  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`：  
+  - 主树：`.work-map-tree .ant4-sidebar-menu-title` 维持 **12px**。  
+  - 回收站列表：`.work-map-trash-list .work-map-tree ...` 覆盖为 **13px**。  
+- 补充核对：主树规则一度误为 **13px**，已改回 **12px**，避免与回收站 **13px** 覆盖冲突。  
+- **（后续回合）** 见上条「主列表与回收站列表样式统一」：两列表统一 **13px**，并修正回收站标题规则原先 **未命中 DOM**（回收站列表无嵌套 `ul.work-map-tree`）；本条保留为当时回合记录。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`
+
+### 2026-04-22（Work Map 回收站展开边框收敛 + 文件树名字字号下调）
+
+**用户原意 / 摘录**  
+- Recycle Bin 展开后的蓝色边框线很突兀，希望换成其他样式；似乎只需要左侧栏整栏的分割线即可，不需要左右和下侧边框。  
+- 文件列表区的文件名字体过大。
+
+**Assistant（实现前）**  
+- 计划仅改样式：`work-map-trash-trigger--active`、`work-map-trash-list-wrap`、`work-map-trash-list` 去掉蓝色描边与「盒子化」边框，改为与侧栏一体、靠顶部分割与留白区隔。  
+- 在文件树作用域下调小 `ant4-sidebar-menu-title` 字号，避免继承全局字号导致偏大。
+
+**Assistant（实现后）**  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`：  
+  - 展开态回收站：移除列表区蓝框与 inset 阴影；`list-wrap` 透明背景、无左右下边框；`--active` 触发条改为中性灰边框 + 浅灰底。  
+  - 文件树标题：`.work-map-tree .ant4-sidebar-menu-title`（及 `aimlink-sidebar-menu-title`）设为 **12px** 行高收紧。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`
+
+### 2026-04-22（Work Map 左侧栏样式回稳）
+
+**用户原意 / 摘录**  
+- 左侧栏被改乱了，需要恢复刚才的设计样式。
+
+**Assistant（实现前）**  
+- 判断问题集中在左栏壳层 class（drawer/sidebar/menu/create）脱离已有 ant4 基础样式。  
+- 方案：在 Work Map 页面左栏结构上恢复 ant4 壳层 class，同时保留 `work-map-*` 业务命名，避免影响你已确认的 recent 与 Work Map 命名迁移。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/WorkMapPage.tsx`：  
+  - 左栏相关节点补回 ant4 class（含 `drawer/static/collapse/sidebar/sidebar-wrapper/sidebar-menu/menu-wrapper/menu-icon/menu-title/selected/create-btn`），并与现有 `aimlink-*` 双挂，恢复稳定视觉。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`
+
+### 2026-04-22（Work Map 命名全面替换 + recent 居中 + 文案字号强化）
+
+**用户原意 / 摘录**  
+- recent list 需放在主显示区中间。  
+- recent list 与 recycle bin 字样过小，需要略强化。  
+- project map 的文件名称、变量等全面改为 work map。
+
+**Assistant（实现前）**  
+- 计划分三步：  
+  1) 调整 Chat 空态布局，把 recent 区块改为主显示区中位定位；  
+  2) 提升 recent/recycle bin 的字体可读性；  
+  3) 对 `apps/web/src` 进行 Work Map 命名迁移：文件名、组件名、路由路径、class 前缀与导入路径统一。
+
+**Assistant（实现后）**  
+- 命名迁移（`apps/web/src`）：  
+  - 文件：`ProjectMapPage.tsx` → `WorkMapPage.tsx`；`ProjectMapDraftEditorPage.tsx` → `WorkMapDraftEditorPage.tsx`；`aimlink-web-project-map-port.scss` → `aimlink-web-work-map-port.scss`。  
+  - 组件/导入：`ProjectMapPage` / `ProjectMapDraftEditorPage` 全量改为 `WorkMapPage` / `WorkMapDraftEditorPage`。  
+  - 路由：`/app/project-map*` 全量改为 `/app/work-map*`。  
+  - 模块内命名：`project-map` / `ProjectMap` 字面在 `apps/web/src` 已清空（检索无命中）。
+- UI 调整（`aimlink-web-work-map-port.scss`）：  
+  - recent 区块改为绝对定位居中（`left: 50%`, `top: 50%`, `transform: translate(-50%, -50%)`）。  
+  - recent label 与 recycle bin 文案字号/字重上调，视觉弱化保留但可读性提升。  
+- 验证：`npx tsc --noEmit`（`apps/web`）通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/App.tsx`、`apps/web/src/root.tsx`、`apps/web/src/pages/WorkMapPage.tsx`、`apps/web/src/pages/WorkMapDraftEditorPage.tsx`、`apps/web/src/styles/aimlink-web-work-map-port.scss`、`apps/web/src/pages/ActivityPage.tsx`、`apps/web/src/components/app-chrome/AppNavHeader.tsx`、`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
 ### 2026-04-22（Work Map 清理 legacy ant4 标识 + 去除次顶行 loading 抖动）
 
 **用户原意 / 摘录**  
