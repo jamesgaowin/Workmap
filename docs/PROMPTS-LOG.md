@@ -5,6 +5,44 @@
 
 ---
 
+### 2026-04-23（邀请动作 RPC 热修：改为 `RETURNS void` 规避列名歧义）
+
+**用户原意 / 摘录**  
+- 仍出现 `workspace_id is ambiguous`。
+
+**Assistant（实现后）**  
+- 新增补丁迁移 `20260423203000_workspace_invitation_rpc_void_fix.sql`，将 `accept/decline/cancel` 三个邀请动作 RPC 重建为 `RETURNS void`，并保留原业务校验与状态流转。  
+- 同时将 `accept` 中冲突处理改为 `ON CONFLICT ON CONSTRAINT workspace_memberships_pkey DO NOTHING`，减少列名上下文冲突概率。  
+- 该补丁可直接在现网增量应用，无需回滚先前迁移。
+
+**关联**  
+- `supabase/migrations/20260423203000_workspace_invitation_rpc_void_fix.sql`
+
+### 2026-04-23（邀请查询歧义修复：`workspace_id` 明确限定）
+
+**用户原意 / 摘录**  
+- 页面报错：`column reference "workspace_id" is ambiguous`。
+
+**Assistant（实现后）**  
+- 新增补丁迁移 `20260423201000_workspace_invitations_ambiguity_fix.sql`，重建 `workspace_invitations_select` 策略并将 `workspace_id/invited_*` 列全部显式限定为 `public.workspace_invitations.*`，避免策略表达式解析歧义。  
+- 说明：该补丁可直接 `supabase db push` 应用到已执行过旧迁移的数据库，无需回滚。
+
+**关联**  
+- `supabase/migrations/20260423201000_workspace_invitations_ambiguity_fix.sql`
+
+### 2026-04-23（邀请迁移兼容修复：移除 `gen_random_bytes` 依赖）
+
+**用户原意 / 摘录**  
+- 报错：`function gen_random_bytes(integer) does not exist`。
+
+**Assistant（实现后）**  
+- 定位到邀请迁移 `workspace_invitations` 的 token 生成函数依赖了 `gen_random_bytes()`，该函数在部分 Supabase 环境不可用。  
+- 修复为不依赖该函数：改用 `gen_random_uuid()` 组合生成 token（去横杠后拼接），并保留唯一性循环检查。  
+- 影响文件：`supabase/migrations/20260423195000_workspace_invitations.sql`。
+
+**关联**  
+- `supabase/migrations/20260423195000_workspace_invitations.sql`
+
 ### 2026-04-23（Workspace 成员邀请机制实现：Members 发起 + 登录后处理页）
 
 **用户原意 / 摘录**  

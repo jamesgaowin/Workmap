@@ -124,6 +124,9 @@
 
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
+| 2026-04-23 | **REQ-DB-001**：邀请动作 RPC 兼容热修——`accept/decline/cancel` 改为 `RETURNS void` 并规范冲突处理，规避 `workspace_id` 歧义解析路径 | `PROMPTS-LOG.md` 2026-04-23（邀请动作 RPC 热修：改为 `RETURNS void` 规避列名歧义） |
+| 2026-04-23 | **REQ-DB-001**：邀请查询歧义热修——`workspace_invitations` 读取策略列引用显式限定，修复 `workspace_id is ambiguous` 运行时错误 | `PROMPTS-LOG.md` 2026-04-23（邀请查询歧义修复：`workspace_id` 明确限定） |
+| 2026-04-23 | **REQ-DB-001**：邀请迁移兼容性修复——token 生成移除 `gen_random_bytes` 依赖，改为 UUID 组合方案以适配缺失该函数的 Supabase 环境 | `PROMPTS-LOG.md` 2026-04-23（邀请迁移兼容修复：移除 `gen_random_bytes` 依赖） |
 | 2026-04-23 | **REQ-WEB-UI-002 / REQ-DB-001**：按 Vouchap 机制落地 Workspace 成员邀请闭环：Members 发起邀请、登录后邀请处理页（Accept/Decline/Deal with later）、邀请表与 RPC/RLS、邀请路由与认证回跳联动 | `PROMPTS-LOG.md` 2026-04-23（Workspace 成员邀请机制实现：Members 发起 + 登录后处理页） |
 | 2026-04-23 | **REQ-WEB-UI-002**：节点放大后的布局联动——同步 `NODE_W/TASK_W` 与连线/层级间距参数（`LR_H_GAP/TB_H_PAD/TB_TREE_INDENT/TB_SOURCE_X_OFFSET`），修复锚点与间距偏移 | `PROMPTS-LOG.md` 2026-04-23（节点宽度放大后的连线起点与间距计算同步） |
 | 2026-04-23 | **REQ-WEB-UI-002**：脑图节点宽度整体放大约 1.4x（root/list/task 同比例扩展），提升长文本可读性与编辑舒适度 | `PROMPTS-LOG.md` 2026-04-23（脑图节点宽度放大约 1.4 倍） |

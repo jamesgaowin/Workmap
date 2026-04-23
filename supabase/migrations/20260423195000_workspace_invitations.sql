@@ -65,7 +65,7 @@ DECLARE
   token text;
 BEGIN
   LOOP
-    token := encode(gen_random_bytes(18), 'hex');
+    token := replace(gen_random_uuid()::text, '-', '') || substr(replace(gen_random_uuid()::text, '-', ''), 1, 4);
     EXIT WHEN NOT EXISTS (
       SELECT 1 FROM public.workspace_invitations i WHERE i.invitation_token = token
     );
