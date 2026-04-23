@@ -388,18 +388,18 @@ const HANDLE_POS: Record<LayoutDir, { target: Position; source: Position }> = {
 };
 
 // Node sizes — 与 CSS 的固定 width/height 完全对应（box-sizing: border-box）
-const NODE_W: Record<number, number> = { 0: 160, 1: 130 };
+const NODE_W: Record<number, number> = { 0: 224, 1: 182 };
 const NODE_H: Record<number, number> = { 0: 36,  1: 36  };
-const TASK_W = 220, TASK_H = 36;
+const TASK_W = 308, TASK_H = 36;
 
 // Spacing constants
 const LR_V_GAP    = 14;  // vertical gap between sibling subtree blocks (LR/RL)
-const LR_H_GAP    = 48;  // horizontal gap between rank columns (LR/RL)
+const LR_H_GAP    = 67;  // horizontal gap between rank columns (LR/RL)
 const TB_V_GAP    = 8;   // vertical gap between nodes in the same column (TB)
-const TB_H_PAD    = 24;  // horizontal padding between depth-1 columns (TB)
+const TB_H_PAD    = 34;  // horizontal padding between depth-1 columns (TB)
 const TB_RANK_GAP = 40;  // vertical gap between root row and depth-1 row (TB)
-const TB_TREE_INDENT = 16; // horizontal indent per depth level for tree layout (depth >= 2)
-const TB_SOURCE_X_OFFSET = 16; // TB: source anchor at bottom edge left+8px
+const TB_TREE_INDENT = 22; // horizontal indent per depth level for tree layout (depth >= 2)
+const TB_SOURCE_X_OFFSET = 22; // TB: source anchor x-offset for wider nodes
 const TEXT_V_GAP = 4;   // vertical gap between nodes in text mode (smaller spacing)
 const TEXT_TREE_INDENT = 20; // horizontal indent per depth level for text mode
 
@@ -473,7 +473,7 @@ function computeLayoutLRRL(
   // 根节点固定在画布中心 (0, 0)，子节点从中心向不同方向展开
   function getCX(depth: number): number {
     if (depth === 0) return 0; // 根节点在中心
-    let cx = (NODE_W[0] ?? 160) / 2;
+    let cx = (NODE_W[0] ?? 224) / 2;
     for (let d = 1; d <= depth; d++) {
       cx += (NODE_W[d - 1] ?? TASK_W) / 2 + H_GAP + (NODE_W[d] ?? TASK_W) / 2;
     }
@@ -540,7 +540,7 @@ function computeLayoutText(
   if (!root) return { nodes: [], edges: [] };
 
   // 根节点固定在画布中心 (0, 0)
-  const rootW  = NODE_W[0] ?? 160;
+  const rootW  = NODE_W[0] ?? 224;
   const rootH  = getNodeH(root.id, 0);
   pos.set(root.id, { cx: 0, cy: 0 });
 
@@ -3298,7 +3298,6 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
         <div className="mindmap-hint__body">
           Double-click / Space: edit · Enter: sibling · Tab: child · Delete · Arrows · Ctrl/Cmd+/: fold
           <span className="mm-hint-sep">·</span>
-          <span className="mm-hint-tag">Task</span>
           <kbd>@</kbd> person <kbd>#</kbd> due date
         </div>
         <a

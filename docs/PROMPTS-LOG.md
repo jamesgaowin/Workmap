@@ -5,6 +5,47 @@
 
 ---
 
+### 2026-04-23（节点宽度放大后的连线起点与间距计算同步）
+
+**用户原意 / 摘录**  
+- 节点放大后，需相应调整连线起点位置和间距定位计算。
+
+**Assistant（实现后）**  
+- 将布局算法中的节点宽度常量同步到 CSS 新值（Root/List/Task）：`224/182/308`，修复连线锚点与布局计算基于旧宽度导致的偏移。  
+- 同步放大关键间距参数（约 1.4x）：`LR_H_GAP 48→67`、`TB_H_PAD 24→34`、`TB_TREE_INDENT 16→22`、`TB_SOURCE_X_OFFSET 16→22`。  
+- 修正根节点宽度 fallback（`160→224`）避免极端分支下仍使用旧值。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+### 2026-04-23（脑图节点宽度放大约 1.4 倍）
+
+**用户原意 / 摘录**  
+- 增加脑图节点宽度到现在的 1.4 倍左右。
+
+**Assistant（实现后）**  
+- 在脑图样式中按约 1.4x 放大各层节点宽度并保持层级比例：  
+  - 通用节点：`220px -> 308px`；  
+  - Root 节点：`160px -> 224px`；  
+  - List 节点：`130px -> 182px`。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（移除底栏 Task 强调标签）
+
+**用户原意 / 摘录**  
+- 脑图画布底栏中凸显的 “Task” 表意不明，去掉。
+
+**Assistant（实现后）**  
+- 在脑图底部提示栏移除 `Task` 强调标签，仅保留通用快捷键说明与 `@ person / # due date` 提示。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
 ### 2026-04-23（节点编辑态鼠标可用性修复：禁拖拽抢占）
 
 **用户原意 / 摘录**  

@@ -368,7 +368,7 @@
     color: #2D2F45;
     cursor: default;
     /* width 固定，height 随内容自适应（多行文字时撑高）*/
-    width: 220px; min-height: 36px;
+    width: 308px; min-height: 36px;
     overflow: visible;
   }
   .mm-node--selected {
@@ -388,7 +388,7 @@
     border-radius: 10px;
     padding: 0.375rem 1.125rem;
     box-shadow: 0 3px 10px rgba(65, 89, 185, 0.16);
-    width: 160px; min-height: 36px;
+    width: 224px; min-height: 36px;
   }
   .mm-node--root .mm-node__label {
     font-size: 0.9rem; font-weight: 700; color: #273158;
@@ -416,7 +416,7 @@
     background: linear-gradient(180deg, #f6f8ff 0%, var(--mm-list-bg) 100%);
     border-color: var(--mm-list-border);
     border-left: 3px solid #8fa1ff;
-    width: 130px; min-height: 36px;
+    width: 182px; min-height: 36px;
   }
   .mm-node--list .mm-node__label { font-size: 0.8rem; font-weight: 600; color: #364273; }
   .mm-node--list.mm-node--selected { border-color: var(--mm-accent); }
