@@ -5,6 +5,35 @@
 
 ---
 
+### 2026-04-23（拖放改父节点：拖拽中目标节点高亮反馈）
+
+**用户原意 / 摘录**  
+- 功能实现了，但拖放的目标父节点需要有响应；拖到位还没释放时，目标节点需要视觉反应。
+
+**Assistant（实现后）**  
+- `MindMapEditorPage` 增加拖拽悬停反馈：拖拽过程中实时计算潜在 `dropParentId`，并给命中目标节点标记 `isDropTarget`。  
+- `MindNode` 增加 `mm-node--drop-target` class；`aimlink-web-mindmap-editor.scss` 新增目标高亮样式（描边与外发光），用于明确“松手后会挂到这里”。  
+- 拖拽开始会清空旧高亮，拖拽结束会统一清理，避免残留。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-23（Work Map 拖移支持改父节点）
+
+**用户原意 / 摘录**  
+- 拖移需支持更改父节点，即把节点拖放到新的父节点上，变成其子节点。
+
+**Assistant（实现后）**  
+- 在 `MindMapEditorPage` 拖拽结束逻辑新增“命中节点即改父节点”能力：当被拖节点中心落入其他节点范围时，判定为 drop 到该节点。  
+- 约束：禁止把根节点改父、禁止拖到自身或自身后代节点下。  
+- 落盘方式：将被拖节点及其整棵子树整体迁移到新父节点下（作为最后一个子节点），保持子树内部顺序。  
+- 若未命中新父节点，仍沿用原同级排序逻辑。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
 ### 2026-04-23（Auto layout 拖拽排序后保持当前画布视口）
 
 **用户原意 / 摘录**  

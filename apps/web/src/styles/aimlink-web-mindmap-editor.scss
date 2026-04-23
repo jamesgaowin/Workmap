@@ -375,6 +375,11 @@
     border-color: var(--mm-accent);
     box-shadow: 0 0 0 2px rgba(95, 110, 234, 0.22), 0 2px 8px rgba(44, 66, 146, 0.14);
   }
+  /* Drag-hover target feedback: potential new parent while dragging */
+  .mm-node--drop-target {
+    border-color: #4f46e5 !important;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2), 0 4px 12px rgba(79, 70, 229, 0.2);
+  }
   
   /* Root node */
   .mm-node--root {

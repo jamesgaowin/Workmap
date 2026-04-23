@@ -263,6 +263,70 @@ function reorderSiblings(tree: MindTreeNode[], parentId: string, newOrder: strin
   return next;
 }
 
+/**
+ * Move `nodeId` (with its whole subtree) under `newParentId` as the last child.
+ * Keeps subtree internal order stable in the flat DFS array.
+ */
+function moveSubtreeToParent(tree: MindTreeNode[], nodeId: string, newParentId: string): MindTreeNode[] {
+  const node = tree.find((n) => n.id === nodeId);
+  if (!node || node.parentId === null) return tree; // root cannot be re-parented
+  if (node.parentId === newParentId) return tree;
+  if (nodeId === newParentId) return tree;
+
+  const desc = descendants(tree, nodeId);
+  if (desc.includes(newParentId)) return tree; // cannot move into own descendant
+
+  const subtreeIds = new Set<string>([nodeId, ...desc]);
+  const subtree = tree
+    .filter((n) => subtreeIds.has(n.id))
+    .map((n) => (n.id === nodeId ? { ...n, parentId: newParentId } : n));
+  const remaining = tree.filter((n) => !subtreeIds.has(n.id));
+
+  const insertAfter = maxSubtreeIndex(remaining, newParentId);
+  if (insertAfter < 0) return tree;
+  return [...remaining.slice(0, insertAfter + 1), ...subtree, ...remaining.slice(insertAfter + 1)];
+}
+
+/**
+ * Pick a drop target parent by dragged-node center hit test.
+ * Prefers deeper node, then shorter center distance.
+ */
+function inferDropParentId(
+  tree: MindTreeNode[],
+  dragNode: Node,
+  rfNodes: Node[],
+): string | null {
+  const dragTreeNode = tree.find((n) => n.id === dragNode.id);
+  if (!dragTreeNode || dragTreeNode.parentId === null) return null;
+
+  const forbidden = new Set<string>([dragNode.id, ...descendants(tree, dragNode.id)]);
+  const dragW = dragNode.width ?? (dragNode as { measured?: { width?: number } }).measured?.width ?? TASK_W;
+  const dragH = dragNode.height ?? (dragNode as { measured?: { height?: number } }).measured?.height ?? TASK_H;
+  const cx = dragNode.position.x + dragW / 2;
+  const cy = dragNode.position.y + dragH / 2;
+
+  let best: { id: string; depth: number; dist2: number } | null = null;
+  for (const n of rfNodes) {
+    if (forbidden.has(n.id)) continue;
+    const tw = n.width ?? (n as { measured?: { width?: number } }).measured?.width ?? TASK_W;
+    const th = n.height ?? (n as { measured?: { height?: number } }).measured?.height ?? TASK_H;
+    const left = n.position.x;
+    const right = n.position.x + tw;
+    const top = n.position.y;
+    const bottom = n.position.y + th;
+    if (cx < left || cx > right || cy < top || cy > bottom) continue;
+
+    const depth = getDepth(tree, n.id);
+    const ncx = n.position.x + tw / 2;
+    const ncy = n.position.y + th / 2;
+    const dist2 = (ncx - cx) ** 2 + (ncy - cy) ** 2;
+    if (!best || depth > best.depth || (depth === best.depth && dist2 < best.dist2)) {
+      best = { id: n.id, depth, dist2 };
+    }
+  }
+  return best?.id ?? null;
+}
+
 /** 根据布局方向和节点深度，确定兄弟排序应参考的坐标轴 */
 function getSortAxis(dir: LayoutDir, depth: number): 'x' | 'y' {
   if (dir === 'LR' || dir === 'RL') return 'y';
@@ -755,6 +819,7 @@ interface NodeData extends Record<string, unknown> {
   label: string; depth: number; collapsed: boolean;
   hasKids: boolean; childCount: number;
   targetPos: Position; sourcePos: Position; isEditing: boolean;
+  isDropTarget?: boolean;
   badgeOffsetX?: number;
   isTextMode?: boolean;
 }
@@ -930,6 +995,7 @@ function MindNode({ id, data, selected }: NodeProps) {
 
   const cls = ['mm-node',
     selected ? 'mm-node--selected' : '',
+    d.isDropTarget ? 'mm-node--drop-target' : '',
     d.depth === 0 ? 'mm-node--root' : d.depth === 1 ? 'mm-node--list' : 'mm-node--task',
     d.isTextMode ? 'mm-node--text-mode' : '',
   ].filter(Boolean).join(' ');
@@ -1536,6 +1602,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
     slots:    Array<{ id: string; pos: number; origX: number; origY: number }>;
   };
   const dragOrderRef  = useRef<DragOrderState | null>(null);
+  const dragDropParentRef = useRef<string | null>(null);
   // Guard against React Flow emitting stale selection right after node click.
   const pendingSelectionFromClickRef = useRef<Set<string> | null>(null);
   const pendingSelectionClearTimerRef = useRef<number | null>(null);
@@ -1957,6 +2024,11 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
   // ── Drag: parent-with-children + sibling reorder ───────────────
   const onNodeDragStart = useCallback((_: ReactMouseEvent, node: Node) => {
     isDraggingRef.current = true;
+    dragDropParentRef.current = null;
+    setRfNodes((prev: Node[]) => prev.map((n: Node) => ({
+      ...n,
+      data: { ...(n.data as NodeData), isDropTarget: false },
+    })));
     // 1. Capture start positions of dragged node + its descendants
     const map   = new Map<string, { x: number; y: number }>();
     const descs = descendants(treeRef.current, node.id);
@@ -2020,12 +2092,36 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
       });
     }
 
+    const dropParentId = inferDropParentId(treeRef.current, node, rfNodesRef.current);
+    const dropTargetChanged = dropParentId !== dragDropParentRef.current;
+    if (dropTargetChanged) {
+      dragDropParentRef.current = dropParentId;
+    }
+
     if (posUpdates.size > 0) {
-        setRfNodes((prev: Node[]) => prev.map((n: Node) => {
+      setRfNodes((prev: Node[]) => prev.map((n: Node) => {
         const upd = posUpdates.get(n.id);
-        if (!upd) return n;
+        const shouldDropHint = !!dropParentId && n.id === dropParentId && n.id !== node.id;
+        if (!upd) {
+          const prevDropHint = !!(n.data as NodeData).isDropTarget;
+          if (!dropTargetChanged || prevDropHint === shouldDropHint) return n;
+          return { ...n, data: { ...(n.data as NodeData), isDropTarget: shouldDropHint } };
+        }
         // 保留所有 React Flow 内部属性（internals, measured 等），只更新 position
-        return { ...n, position: upd };
+        return {
+          ...n,
+          position: upd,
+          data: { ...(n.data as NodeData), isDropTarget: shouldDropHint },
+        };
+      }));
+      return;
+    }
+    if (dropTargetChanged) {
+      setRfNodes((prev: Node[]) => prev.map((n: Node) => {
+        const shouldDropHint = !!dropParentId && n.id === dropParentId && n.id !== node.id;
+        const prevDropHint = !!(n.data as NodeData).isDropTarget;
+        if (prevDropHint === shouldDropHint) return n;
+        return { ...n, data: { ...(n.data as NodeData), isDropTarget: shouldDropHint } };
       }));
     }
   }, [layoutMode, setRfNodes]);
@@ -2033,6 +2129,11 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
   // ── Drag stop: finalise sibling order ──────────────────────────
   const onNodeDragStop = useCallback((_: ReactMouseEvent, node: Node) => {
     isDraggingRef.current = false;
+    dragDropParentRef.current = null;
+    setRfNodes((prev: Node[]) => prev.map((n: Node) => {
+      if (!(n.data as NodeData).isDropTarget) return n;
+      return { ...n, data: { ...(n.data as NodeData), isDropTarget: false } };
+    }));
     
     // 若拖移了根节点，记录其新位置作为后续布局锚点
     const rootId = treeRef.current.find(n => !n.parentId)?.id;
@@ -2042,6 +2143,18 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
 
     const ord = dragOrderRef.current;
     if (!ord || ord.dragId !== node.id) { dragOrderRef.current = null; return; }
+
+    // Drop on another node => re-parent as its child.
+    const dropParentId = inferDropParentId(treeRef.current, node, rfNodesRef.current);
+    if (dropParentId) {
+      setTree((prev: MindTreeNode[]) => {
+        const next = moveSubtreeToParent(prev, node.id, dropParentId);
+        treeRef.current = next;
+        return next;
+      });
+      dragOrderRef.current = null;
+      return;
+    }
 
     const { parentId, axis, slots, nodeW, nodeH } = ord;
     // position 是左上角，加半高/半宽取中心
