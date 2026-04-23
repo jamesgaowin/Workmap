@@ -14,6 +14,7 @@ export function AuthCallbackPage() {
       try {
         const params = new URLSearchParams(window.location.search);
         const qpError = params.get('error_description') ?? params.get('error');
+        const redirectTo = params.get('redirect');
         if (qpError) {
           setError(decodeURIComponent(qpError.replace(/\+/g, ' ')));
           return;
@@ -38,7 +39,7 @@ export function AuthCallbackPage() {
         }
         if (session?.user?.id) {
           window.history.replaceState({}, '', `${window.location.pathname}`);
-          await navigateToPostAuthLanding(navigate, session.user.id);
+          await navigateToPostAuthLanding(navigate, session.user.id, { redirectTo });
           if (cancelled) return;
           return;
         }
@@ -63,7 +64,7 @@ export function AuthCallbackPage() {
             return;
           }
           window.history.replaceState({}, '', `${window.location.pathname}`);
-          await navigateToPostAuthLanding(navigate, s2.user.id);
+          await navigateToPostAuthLanding(navigate, s2.user.id, { redirectTo });
           if (cancelled) return;
           return;
         }

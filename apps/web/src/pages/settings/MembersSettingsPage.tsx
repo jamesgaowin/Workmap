@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Input, Table, Typography, message } from 'antd';
+import { Button, Card, Input, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { fetchProfilesMap } from '@/lib/project-workflow';
 import { supabase } from '@/lib/supabase';
+import {
+  cancelWorkspaceInvitation,
+  createWorkspaceInvitation,
+  listWorkspaceInvitations,
+  type WorkspaceInvitationRole,
+  type WorkspaceInvitationRow,
+} from '@/lib/workspace-invitations';
 
 const { Paragraph } = Typography;
 
@@ -19,6 +26,24 @@ export function MembersSettingsPage() {
   const [capsJson, setCapsJson] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [meAdmin, setMeAdmin] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState<WorkspaceInvitationRole>('member');
+  const [inviteLoading, setInviteLoading] = useState(false);
+  const [invitationsLoading, setInvitationsLoading] = useState(false);
+  const [invitations, setInvitations] = useState<WorkspaceInvitationRow[]>([]);
+
+  const loadInvitations = useCallback(async () => {
+    if (!workspaceId) return;
+    setInvitationsLoading(true);
+    try {
+      const rows = await listWorkspaceInvitations(workspaceId);
+      setInvitations(rows);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : 'Could not load invitations.');
+    } finally {
+      setInvitationsLoading(false);
+    }
+  }, [workspaceId]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -34,7 +59,8 @@ export function MembersSettingsPage() {
     const list = (data ?? []) as Row[];
     setRows(list);
     const my = list.find((r) => r.member_user_id === session.user.id);
-    setMeAdmin(my?.access_role === 'owner' || my?.access_role === 'admin');
+    const admin = my?.access_role === 'owner' || my?.access_role === 'admin';
+    setMeAdmin(admin);
     const pmap = await fetchProfilesMap(list.map((r) => r.member_user_id));
     setNames(
       new Map(
@@ -46,7 +72,12 @@ export function MembersSettingsPage() {
       cj[r.member_user_id] = JSON.stringify(r.feature_caps ?? {}, null, 2);
     }
     setCapsJson(cj);
-  }, [workspaceId, session.user.id]);
+    if (admin) {
+      await loadInvitations();
+    } else {
+      setInvitations([]);
+    }
+  }, [workspaceId, session.user.id, loadInvitations]);
 
   useEffect(() => {
     void load();
@@ -85,14 +116,85 @@ export function MembersSettingsPage() {
     }
   };
 
+  const sendInvite = async () => {
+    const email = inviteEmail.trim();
+    if (!email) {
+      message.warning('Please enter an email.');
+      return;
+    }
+    setInviteLoading(true);
+    try {
+      const result = await createWorkspaceInvitation(workspaceId, email, inviteRole);
+      const url = `${window.location.origin}/invite/${encodeURIComponent(result.invitation_token)}`;
+      await navigator.clipboard.writeText(url);
+      message.success('Invitation created. Invite link copied.');
+      setInviteEmail('');
+      setInviteRole('member');
+      await loadInvitations();
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : 'Could not create invitation.');
+    } finally {
+      setInviteLoading(false);
+    }
+  };
+
+  const cancelInvite = async (invitationId: string) => {
+    try {
+      await cancelWorkspaceInvitation(invitationId);
+      message.success('Invitation cancelled.');
+      await loadInvitations();
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : 'Could not cancel invitation.');
+    }
+  };
+
+  const copyInviteLink = async (token: string) => {
+    const url = `${window.location.origin}/invite/${encodeURIComponent(token)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      message.success('Invite link copied.');
+    } catch {
+      message.error('Could not copy invite link.');
+    }
+  };
+
   return (
     <div className="aimlink-web-page aimlink-settings-page">
       <h1>Members & access</h1>
       <Paragraph type="secondary">
         <strong>Admins:</strong> use <em>Make admin</em> / <em>Make member</em> to assign workspace administrators.
         Owners and admins can edit per-member feature caps. Feature caps are a JSON map of feature key → boolean;
-        an empty object means all features allowed. Invitations use Supabase Auth outside this UI.
+        an empty object means all features allowed.
       </Paragraph>
+      <Card className="mt-4" title="Invite members">
+        {meAdmin ? (
+          <Space wrap style={{ width: '100%' }}>
+            <Input
+              style={{ width: 280 }}
+              placeholder="Invitee email"
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+            />
+            <Select<WorkspaceInvitationRole>
+              style={{ width: 140 }}
+              value={inviteRole}
+              onChange={(v) => setInviteRole(v)}
+              options={[
+                { value: 'admin', label: 'Admin' },
+                { value: 'member', label: 'Member' },
+                { value: 'guest', label: 'Guest' },
+              ]}
+            />
+            <Button type="primary" loading={inviteLoading} onClick={() => void sendInvite()}>
+              Send invitation
+            </Button>
+          </Space>
+        ) : (
+          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            Only owners/admins can invite members.
+          </Paragraph>
+        )}
+      </Card>
       <Card className="mt-4">
         <Table<Row>
           loading={loading}
@@ -138,6 +240,60 @@ export function MembersSettingsPage() {
                 ) : (
                   <code className="text-xs">{capsJson[r.member_user_id]}</code>
                 ),
+            },
+          ]}
+        />
+      </Card>
+      <Card className="mt-4" title="Invitations">
+        <Table<WorkspaceInvitationRow>
+          loading={invitationsLoading}
+          rowKey="id"
+          pagination={{ pageSize: 20 }}
+          dataSource={invitations}
+          columns={[
+            { title: 'Email', dataIndex: 'invited_email' },
+            {
+              title: 'Role',
+              dataIndex: 'invited_role',
+              render: (role: string) => <Tag>{role.toUpperCase()}</Tag>,
+            },
+            {
+              title: 'Status',
+              dataIndex: 'status',
+              render: (status: string) => {
+                const color =
+                  status === 'pending'
+                    ? 'processing'
+                    : status === 'accepted'
+                      ? 'success'
+                      : status === 'declined'
+                        ? 'warning'
+                        : status === 'cancelled'
+                          ? 'default'
+                          : 'error';
+                return <Tag color={color}>{status.toUpperCase()}</Tag>;
+              },
+            },
+            {
+              title: 'Expires',
+              dataIndex: 'expires_at',
+              render: (v: string) => new Date(v).toLocaleString(),
+            },
+            {
+              title: 'Actions',
+              key: 'actions',
+              render: (_, r) => (
+                <Space size={8}>
+                  <Button size="small" onClick={() => void copyInviteLink(r.invitation_token)}>
+                    Copy link
+                  </Button>
+                  {meAdmin && r.status === 'pending' ? (
+                    <Button size="small" danger onClick={() => void cancelInvite(r.id)}>
+                      Cancel
+                    </Button>
+                  ) : null}
+                </Space>
+              ),
             },
           ]}
         />

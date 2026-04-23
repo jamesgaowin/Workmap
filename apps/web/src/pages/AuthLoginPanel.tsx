@@ -35,12 +35,14 @@ type View = 'login' | 'register' | 'register-done' | 'forgot' | 'forgot-sent';
 export type AuthLoginPanelProps = {
   /** Route-driven entry (retained weblogin paths). */
   initialNav?: 'login' | 'register' | 'forgot';
+  /** Optional route to continue after login/callback flow. */
+  postAuthRedirect?: string | null;
 };
 
 const EMAIL_RE =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 
-export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
+export function AuthLoginPanel({ initialNav = 'login', postAuthRedirect = null }: AuthLoginPanelProps) {
   const navigate = useNavigate();
   const [form] = Form.useForm();
   const [view, setView] = useState<View>(() =>
@@ -272,7 +274,7 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
       }
       if (userId) {
         setRegisterPendingEmail(null);
-        await navigateToPostAuthLanding(navigate, userId);
+        await navigateToPostAuthLanding(navigate, userId, { redirectTo: postAuthRedirect });
       } else {
         setErrText('Verification succeeded but no session was returned. Try signing in.');
         setView('login');
@@ -305,7 +307,7 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
       if (userId) {
         setResendTargetEmail(null);
         form.setFieldsValue({ emailConfirmOtp: '' });
-        await navigateToPostAuthLanding(navigate, userId);
+        await navigateToPostAuthLanding(navigate, userId, { redirectTo: postAuthRedirect });
       } else {
         setErrText('Verification succeeded but no session was returned. Try signing in.');
       }
@@ -344,7 +346,7 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
       }
       setResendTargetEmail(null);
       if (signInData.session?.user?.id) {
-        await navigateToPostAuthLanding(navigate, signInData.session.user.id);
+        await navigateToPostAuthLanding(navigate, signInData.session.user.id, { redirectTo: postAuthRedirect });
       }
     } finally {
       setIconType('next');
@@ -378,7 +380,7 @@ export function AuthLoginPanel({ initialNav = 'login' }: AuthLoginPanelProps) {
         return;
       }
       if (data.session?.user?.id) {
-        await navigateToPostAuthLanding(navigate, data.session.user.id);
+        await navigateToPostAuthLanding(navigate, data.session.user.id, { redirectTo: postAuthRedirect });
       }
     } finally {
       setIconType('next');

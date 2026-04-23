@@ -15,6 +15,7 @@ Or reset the Supabase project (dev) and run `supabase db push` from scratch (**a
 | `user_profiles` | One row per `auth.users`: `full_name`, `email`, `avatar_url`, `default_workspace_id`. |
 | `workspaces` | Tenant (company) root; `public_slug`, `preferences`, `created_by_user_id`. |
 | `workspace_memberships` | `(workspace_id, member_user_id)` with `access_role`: owner \| admin \| member \| guest; optional `external_sync` jsonb for directory / external system linkage. |
+| `workspace_invitations` | Workspace invite lifecycle: `invited_email`, `invited_role`, `invitation_token`, `status` (`pending/accepted/declined/cancelled/expired`), `expires_at`, accepted/declined/cancelled timestamps. |
 
 Triggers: new workspace → owner row in memberships; new auth user → `user_profiles` row.
 

@@ -1,6 +1,10 @@
 import type { NavigateFunction } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { fetchUserWorkspaces } from '@/lib/workspace-registry';
+import {
+  getPendingWorkspaceInvitationsForCurrentUser,
+  hasPendingInvitePromptSkipFlag,
+} from '@/lib/workspace-invitations';
 
 /**
  * Clears `user_profiles.default_workspace_id` when it points at a missing workspace
@@ -66,8 +70,31 @@ export async function shouldOpenWorkspaceOrganization(userId: string): Promise<b
 }
 
 /** After email/password or OAuth session is ready — land on org gate or main app. */
-export async function navigateToPostAuthLanding(navigate: NavigateFunction, userId: string): Promise<void> {
+export async function navigateToPostAuthLanding(
+  navigate: NavigateFunction,
+  userId: string,
+  opts?: { redirectTo?: string | null },
+): Promise<void> {
+  const redirectTo = opts?.redirectTo?.trim() || '';
+  if (redirectTo.startsWith('/')) {
+    navigate(redirectTo, { replace: true });
+    return;
+  }
+
   await repairInvalidDefaultWorkspaceProfile(userId);
+
+  if (!hasPendingInvitePromptSkipFlag()) {
+    try {
+      const pending = await getPendingWorkspaceInvitationsForCurrentUser();
+      if (pending.length > 0) {
+        navigate('/handle-invitations', { replace: true });
+        return;
+      }
+    } catch {
+      // Non-blocking: invite query failure should not block sign-in landing.
+    }
+  }
+
   const needOrg = await shouldOpenWorkspaceOrganization(userId);
   navigate(needOrg ? '/organization' : '/app', { replace: true });
 }

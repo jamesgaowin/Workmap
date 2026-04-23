@@ -5,6 +5,46 @@
 
 ---
 
+### 2026-04-23（Workspace 成员邀请机制实现：Members 发起 + 登录后处理页）
+
+**用户原意 / 摘录**  
+- 参考 Vouchap 机制设计并实现开发空间成员邀请能力：邀请者在成员设置处发起；被邀请者 email 注册登录后看到邀请处理页，可接受/拒绝/搁置。
+
+**Assistant（实现前）**  
+- 方案按 Vouchap 主链路落地为“邮箱邀请 token + 严格邮箱匹配 + 登录后邀请处理页”。  
+- 实现范围分三层：  
+  1) DB：`workspace_invitations` + RPC + RLS；  
+  2) Web：Members 设置页邀请管理 + 邀请处理页；  
+  3) Auth landing：登录后优先进入邀请处理页（可 `Deal with later` 单次跳过）。
+
+**Assistant（实现后）**  
+- **数据库迁移**：新增 `supabase/migrations/20260423195000_workspace_invitations.sql`，包含：  
+  - 表 `workspace_invitations`（状态、token、过期、处理时间戳）；  
+  - 索引与 pending 唯一约束（同 workspace+email）；  
+  - RLS `workspace_invitations_select`；  
+  - 邀请 RPC：`create_workspace_invitation`、`list_workspace_invitations`、`get_my_pending_workspace_invitations`、`get_workspace_invitation_by_token`、`accept_workspace_invitation`、`decline_workspace_invitation`、`cancel_workspace_invitation`。
+- **前端服务层**：新增 `apps/web/src/lib/workspace-invitations.ts`，封装邀请 RPC 与 `Deal with later` 的一次性跳过标记。
+- **登录落地联动**：更新 `workspace-gate.ts`，登录后优先检测 pending 邀请并跳转 `/handle-invitations`；支持 `redirectTo`；处理邀请查询失败时非阻断回退。
+- **认证页面接入**：更新 `SignInPage.tsx`、`AuthLoginPanel.tsx`、`AuthCallbackPage.tsx`，支持 `redirect` 透传与登录后邀请流续接。
+- **邀请页面**：新增 `HandleInvitationsPage.tsx`（Accept/Decline/Deal with later）与 `InviteRoutePage.tsx`（`/invite/:token` 跳转到处理页 token 模式）。
+- **路由接入**：更新 `App.tsx`，新增 `/invite/:token` 与 `/handle-invitations`。
+- **成员设置页**：更新 `MembersSettingsPage.tsx`，新增邀请表单、邀请列表、复制链接、取消邀请，并与角色权限联动（仅 owner/admin 可发起/取消）。
+- **文档同步**：`docs/DATABASE-SCHEMA.md` 增加 `workspace_invitations` 描述。
+- **验证**：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 对改动文件无新增问题。
+
+**关联**  
+- `supabase/migrations/20260423195000_workspace_invitations.sql`  
+- `apps/web/src/lib/workspace-invitations.ts`  
+- `apps/web/src/lib/workspace-gate.ts`  
+- `apps/web/src/pages/settings/MembersSettingsPage.tsx`  
+- `apps/web/src/pages/HandleInvitationsPage.tsx`  
+- `apps/web/src/pages/InviteRoutePage.tsx`  
+- `apps/web/src/pages/SignInPage.tsx`  
+- `apps/web/src/pages/AuthLoginPanel.tsx`  
+- `apps/web/src/pages/AuthCallbackPage.tsx`  
+- `apps/web/src/App.tsx`  
+- `docs/DATABASE-SCHEMA.md`
+
 ### 2026-04-23（节点宽度放大后的连线起点与间距计算同步）
 
 **用户原意 / 摘录**  

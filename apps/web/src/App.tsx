@@ -13,6 +13,8 @@ import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { SearchPage } from '@/pages/SearchPage';
 import { SignInPage } from '@/pages/SignInPage';
 import { TasksPage } from '@/pages/TasksPage';
+import { HandleInvitationsPage } from '@/pages/HandleInvitationsPage';
+import { InviteRoutePage } from '@/pages/InviteRoutePage';
 import { MembersSettingsPage } from '@/pages/settings/MembersSettingsPage';
 import { OrgStructureSettingsPage } from '@/pages/settings/OrgStructureSettingsPage';
 import { RecycleBinSettingsPage } from '@/pages/settings/RecycleBinSettingsPage';
@@ -49,6 +51,8 @@ export function App() {
         <Route path="/" element={<Navigate to="/signin" replace />} />
         <Route path="/auth/callback" element={<AuthCallbackPage />} />
         <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/invite/:token" element={<InviteRoutePage />} />
+        <Route path="/handle-invitations" element={<HandleInvitationsPage />} />
         <Route path="/organization" element={<OrganizationPage />} />
         <Route path="/app" element={<AppLayout />}>
           <Route index element={<Navigate to="todo" replace />} />

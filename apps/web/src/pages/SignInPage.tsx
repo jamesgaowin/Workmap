@@ -17,6 +17,7 @@ import { supabase } from '@/lib/supabase';
 export function SignInPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const redirectTo = new URLSearchParams(location.search).get('redirect');
   const initialNav =
     location.pathname === '/forgot_password' || location.pathname === '/forgot-password'
       ? ('forgot' as const)
@@ -31,17 +32,19 @@ export function SignInPage() {
   useEffect(() => {
     let cancelled = false;
     void supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!cancelled && session?.user?.id) void navigateToPostAuthLanding(navigate, session.user.id);
+      if (!cancelled && session?.user?.id) {
+        void navigateToPostAuthLanding(navigate, session.user.id, { redirectTo });
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [navigate]);
+  }, [navigate, redirectTo]);
 
   return (
     <ConfigProvider locale={enUS}>
       <div className="aimlink-auth-shell aimlink-signin-root" style={{ minWidth: '970px' }}>
-        <AuthLoginPanel key={location.pathname} initialNav={initialNav} />
+        <AuthLoginPanel key={`${location.pathname}${location.search}`} initialNav={initialNav} postAuthRedirect={redirectTo} />
       </div>
     </ConfigProvider>
   );
