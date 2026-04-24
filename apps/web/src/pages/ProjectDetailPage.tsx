@@ -7,8 +7,9 @@ import {
   type ChangeEventHandler,
   type MouseEvent,
 } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
+  CaretDownOutlined,
   CaretRightOutlined,
   FileOutlined,
   GroupOutlined,
@@ -73,6 +74,7 @@ type TaskRow = {
   workflow_state_id: string | null;
   due_on: string | null;
 };
+type RecentProjectRow = { id: string; title: string };
 
 const ACCESS_LABELS: Record<string, string> = {
   owner: 'Owner',
@@ -131,11 +133,13 @@ function isProjectDetailView(v: string | null): v is ProjectDetailTab {
 
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { session, workspaceId } = useWorkspace();
   const { openTask, openTaskId } = useTaskDrawer();
 
   const [projectTitle, setProjectTitle] = useState('');
+  const [recentProjects, setRecentProjects] = useState<RecentProjectRow[]>([]);
   const [projectSummary, setProjectSummary] = useState<string | null>(null);
   const [projWorkspaceId, setProjWorkspaceId] = useState<string | null>(null);
   const [primaryResponsible, setPrimaryResponsible] = useState<string | null>(null);
@@ -221,6 +225,7 @@ export function ProjectDetailPage() {
   const [quickHeadline, setQuickHeadline] = useState('');
   const [quickSubmitting, setQuickSubmitting] = useState(false);
   const [taskSearchPopoverOpen, setTaskSearchPopoverOpen] = useState(false);
+  const [taskSectionRailOpen, setTaskSectionRailOpen] = useState(true);
 
   const setTaskQuerySynced = useCallback(
     (taskId: string | null) => {
@@ -434,6 +439,29 @@ export function ProjectDetailPage() {
         };
       }),
     );
+
+    {
+      const query = supabase
+        .from('projects')
+        .select('id, title')
+        .eq('workspace_id', proj.workspace_id)
+        .is('deleted_at', null)
+        .limit(12);
+      let rows: { id: string; title: string }[] | null = null;
+      const { data: r1, error: e1 } = await query.order('updated_at', { ascending: false });
+      if (!e1) rows = (r1 ?? []) as { id: string; title: string }[];
+      else {
+        const { data: r2 } = await supabase
+          .from('projects')
+          .select('id, title')
+          .eq('workspace_id', proj.workspace_id)
+          .is('deleted_at', null)
+          .order('created_at', { ascending: false })
+          .limit(12);
+        rows = (r2 ?? []) as { id: string; title: string }[];
+      }
+      setRecentProjects(rows ?? []);
+    }
 
     setPageLoading(false);
   }, [projectId, workspaceId]);
@@ -923,43 +951,107 @@ export function ProjectDetailPage() {
     );
   }
 
-  const showTaskShell = detailTab === 'list' || detailTab === 'table' || detailTab === 'board';
+  const showDisplayShell =
+    detailTab === 'list' || detailTab === 'table' || detailTab === 'board' || detailTab === 'files';
+  const showSectionSidebar = detailTab === 'list' || detailTab === 'table' || detailTab === 'files';
+  const showTaskOperateShell = detailTab === 'list' || detailTab === 'table' || detailTab === 'board';
+  const recentProjectMenu = (
+    <Menu
+      onClick={({ key }) => {
+        const nextProjectId = String(key);
+        if (!nextProjectId || nextProjectId === projectId) return;
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete('task');
+        const queryString = nextParams.toString();
+        navigate(`/app/projects/${nextProjectId}${queryString ? `?${queryString}` : ''}`);
+      }}
+    >
+      {recentProjects.length === 0 ? <Menu.Item disabled key="__empty">No recent projects</Menu.Item> : null}
+      {recentProjects.map((p) => (
+        <Menu.Item key={p.id} disabled={p.id === projectId}>
+          {p.title}
+        </Menu.Item>
+      ))}
+    </Menu>
+  );
 
-  const taskSidebar = showTaskShell ? (
-    <aside className="aimlink-project-details-task-left" aria-label="Task lists">
-      <div className="aimlink-project-details-task-left-title">Task lists</div>
-      <ul className="aimlink-project-details-task-invlist">
-        <li>
-          <button
-            type="button"
-            className={cn('aimlink-project-details-task-invrow', listFilter === 'all' && 'is-selected')}
-            onClick={() => setListFilter('all')}
-          >
-            <span className="aimlink-project-details-task-invrow-title">All tasks</span>
-            <span className="aimlink-project-details-task-invrow-count">
-              {allTaskStats.done}/{allTaskStats.total}
-            </span>
-          </button>
-        </li>
-        {lists.map((l) => {
-          const st = listStats.get(l.id) ?? { total: 0, done: 0 };
-          return (
-            <li key={l.id}>
-              <button
-                type="button"
-                className={cn('aimlink-project-details-task-invrow', listFilter === l.id && 'is-selected')}
-                onClick={() => setListFilter(l.id)}
-              >
-                <span className="aimlink-project-details-task-invrow-title">{l.title}</span>
-                <span className="aimlink-project-details-task-invrow-count">
-                  {st.done}/{st.total}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </aside>
+  const taskSidebar = showSectionSidebar ? (
+    <div
+      className={cn(
+        'aimlink-drawer',
+        'aimlink-drawer-static',
+        'aimlink-project-details-task-drawer',
+        !taskSectionRailOpen && 'aimlink-drawer-hidden',
+      )}
+      aria-label="Task sections"
+    >
+      <button
+        type="button"
+        className="aimlink-drawer-collapse"
+        onClick={() => setTaskSectionRailOpen((v) => !v)}
+        title={taskSectionRailOpen ? 'Collapse section sidebar' : 'Expand section sidebar'}
+        aria-expanded={taskSectionRailOpen}
+      >
+        <span className="aimlink-drawer-collapse-icon" aria-hidden>
+          ‹
+        </span>
+      </button>
+      <div className="aimlink-drawer-static-panel">
+        <div className="aimlink-project-left">
+          <nav className="aimlink-sidebar" aria-label="Task section views">
+            <div className="aimlink-project-details-task-drawer-title">Sections</div>
+            <ul className="aimlink-sidebar-wrapper aimlink-project-details-task-invlist">
+              <li className={cn('aimlink-sidebar-menu', listFilter === 'all' && 'aimlink-sidebar-menu-selected')}>
+                <div
+                  className="aimlink-sidebar-menu-wrapper"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setListFilter('all')}
+                  onKeyDown={(ev) => {
+                    if (ev.key === 'Enter' || ev.key === ' ') {
+                      ev.preventDefault();
+                      setListFilter('all');
+                    }
+                  }}
+                >
+                  <div className="aimlink-sidebar-menu-title aimlink-ellipsis">All sections</div>
+                  <div className="aimlink-sidebar-menu-txt aimlink-sidebar-menu-badge">
+                    {allTaskStats.done}/{allTaskStats.total}
+                  </div>
+                </div>
+              </li>
+              {lists.map((l) => {
+                const st = listStats.get(l.id) ?? { total: 0, done: 0 };
+                return (
+                  <li
+                    key={l.id}
+                    className={cn('aimlink-sidebar-menu', listFilter === l.id && 'aimlink-sidebar-menu-selected')}
+                  >
+                    <div
+                      className="aimlink-sidebar-menu-wrapper"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setListFilter(l.id)}
+                      onKeyDown={(ev) => {
+                        if (ev.key === 'Enter' || ev.key === ' ') {
+                          ev.preventDefault();
+                          setListFilter(l.id);
+                        }
+                      }}
+                    >
+                      <div className="aimlink-sidebar-menu-title aimlink-ellipsis">{l.title}</div>
+                      <div className="aimlink-sidebar-menu-txt aimlink-sidebar-menu-badge">
+                        {st.done}/{st.total}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        </div>
+      </div>
+    </div>
   ) : null;
 
   const taskOperateViewLabel =
@@ -975,7 +1067,7 @@ export function ProjectDetailPage() {
               ? 'Overview'
               : 'Files';
 
-  const projectTaskControlBar = showTaskShell ? (
+  const projectTaskControlBar = showTaskOperateShell ? (
     <div className="aimlink-project-detail-control" role="toolbar" aria-label="Task list actions">
       <span className="aimlink-project-detail-control__list-label">List:</span>
       <Select
@@ -991,15 +1083,6 @@ export function ProjectDetailPage() {
         getPopupContainer={getProjectDetailPopupContainer}
         listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
       />
-      <Button
-        type="primary"
-        size="small"
-        aria-label="Create new task"
-        onClick={() => void openNewTaskModal()}
-        disabled={!blueprintReady || !lists.length}
-      >
-        New task
-      </Button>
       <Popover
         trigger="click"
         visible={taskSearchPopoverOpen}
@@ -1059,7 +1142,7 @@ export function ProjectDetailPage() {
     </div>
   ) : null;
 
-  const taskToolbar = showTaskShell ? (
+  const taskToolbar = showTaskOperateShell ? (
     <div className="aimlink-project-details-task-toolbar-wrap--operate-only">
       <div className="aimlink-project-details-task-operate" role="toolbar" aria-label="Task view options">
         <div className="aimlink-project-details-task-operate-left">
@@ -1103,67 +1186,6 @@ export function ProjectDetailPage() {
     </div>
   ) : null;
 
-  const overviewSections = (
-    <>
-      <section className="aimlink-web-card-section aimlink-project-detail-overview--lead">
-        <h2 className="aimlink-section-title">Project lead</h2>
-        <Space wrap>
-          <Select
-            allowClear
-            placeholder="Unassigned"
-            className="aimlink-project-detail-lead-select"
-            style={{ minWidth: 260 }}
-            value={primaryResponsible ?? undefined}
-            options={participantOptions}
-            onChange={(v) => void savePrimaryResponsible((v as string | undefined) ?? null)}
-            disabled={participantOptions.length === 0}
-            getPopupContainer={getProjectDetailPopupContainer}
-            listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
-          />
-        </Space>
-      </section>
-
-      <section className="aimlink-web-card-section aimlink-project-detail-overview--participants">
-        <div className="aimlink-web-card-section__toolbar">
-          <div>
-            <h2 className="aimlink-section-title">Participants</h2>
-          </div>
-          <Button
-            type="primary"
-            aria-label="Add project participant"
-            onClick={() => setAddOpen(true)}
-            disabled={addOptions.length === 0}
-          >
-            Add participant
-          </Button>
-        </div>
-        {grants.length === 0 ? (
-          <Text type="secondary">No participants yet. Add workspace members who should access this project.</Text>
-        ) : (
-          <Table<GrantRow>
-            rowKey="id"
-            dataSource={grants}
-            pagination={false}
-            locale={{ emptyText: 'No data.' }}
-            columns={[
-              {
-                title: 'User',
-                dataIndex: 'granted_user_id',
-                render: (uid: string) => displayName(profileMap, uid),
-              },
-              {
-                title: 'Access',
-                dataIndex: 'access_level',
-                width: 160,
-                render: (lvl: string) => ACCESS_LABELS[lvl] ?? lvl,
-              },
-            ]}
-          />
-        )}
-      </section>
-    </>
-  );
-
   const detailTabs = (
     <Tabs activeKey={detailTab} onChange={(k) => setDetailTabSynced(k as ProjectDetailTab)}>
         <TabPane tab="Overview" key="overview">
@@ -1176,7 +1198,6 @@ export function ProjectDetailPage() {
                 <p className="aimlink-project-detail-overview-summary-body">{projectSummary}</p>
               </Card>
             ) : null}
-            {overviewSections}
             {projectId && projWorkspaceId ? (
               <section className="aimlink-web-card-section aimlink-project-detail-overview--custom-fields">
                 <WorkspaceCustomFieldsPanel
@@ -1437,15 +1458,30 @@ export function ProjectDetailPage() {
   );
 
   return (
-    <div className="aimlink-web-page aimlink-project-detail">
-      <div className="aimlink-web-page-head">
-        <Link to="/app/projects" className="aimlink-web-page-head__back aimlink-project-detail-back-link">
-          ← Projects
-        </Link>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1>{projectTitle}</h1>
-            {projectSummary ? <p className="aimlink-web-page-head__summary">{projectSummary}</p> : null}
+    <div
+      className={cn(
+        'aimlink-web-page',
+        'aimlink-project-detail',
+        showDisplayShell && 'aimlink-project-detail--task-shell',
+      )}
+    >
+      <div className="aimlink-project-detail-topbar">
+        <div className="aimlink-project-detail-topbar__row aimlink-project-detail-topbar__row--head">
+          <div className="aimlink-project-detail-topbar__title-wrap">
+            <div className="aimlink-project-detail-topbar__breadcrumb" aria-label="Project path">
+              <span>Project</span>
+              <span className="aimlink-project-detail-topbar__breadcrumb-sep">/</span>
+            </div>
+            <Dropdown overlay={recentProjectMenu} trigger={['click']} getPopupContainer={getProjectDetailPopupContainer}>
+              <button
+                type="button"
+                className="aimlink-project-detail-topbar__title-trigger"
+                aria-label="Switch recent project"
+              >
+                <h1 className="aimlink-project-detail-topbar__title-text">{projectTitle}</h1>
+                <CaretDownOutlined className="aimlink-project-detail-topbar__title-trigger-icon" aria-hidden />
+              </button>
+            </Dropdown>
           </div>
           <Button
             type="default"
@@ -1465,103 +1501,113 @@ export function ProjectDetailPage() {
             Project settings
           </Button>
         </div>
+        <div className="aimlink-project-detail-topbar__row aimlink-project-detail-topbar__row--tabs">
+          <div className="aimlink-project-detail-subnav--scroll" role="tablist" aria-label="Project views">
+            <button
+              type="button"
+              className="aimlink-project-detail-subnav__item aimlink-disabled"
+              disabled
+              title="Coming soon — WBS map"
+            >
+              WBS map
+            </button>
+            <button
+              type="button"
+              className="aimlink-project-detail-subnav__item aimlink-disabled"
+              disabled
+              title="Coming soon — Gantt"
+            >
+              Gantt
+            </button>
+            <button
+              type="button"
+              className="aimlink-project-detail-subnav__item aimlink-disabled"
+              disabled
+              title="Coming soon — Process map"
+            >
+              Process map
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={detailTab === 'table'}
+              aria-current={detailTab === 'table' ? 'page' : undefined}
+              className={`aimlink-project-detail-subnav__item${detailTab === 'table' ? ' is-active' : ''}`}
+              onClick={() => setDetailTabSynced('table')}
+            >
+              Table
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={detailTab === 'board'}
+              aria-current={detailTab === 'board' ? 'page' : undefined}
+              className={`aimlink-project-detail-subnav__item${detailTab === 'board' ? ' is-active' : ''}`}
+              onClick={() => setDetailTabSynced('board')}
+            >
+              Kanban
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={detailTab === 'list'}
+              aria-current={detailTab === 'list' ? 'page' : undefined}
+              className={`aimlink-project-detail-subnav__item${detailTab === 'list' ? ' is-active' : ''}`}
+              onClick={() => setDetailTabSynced('list')}
+            >
+              Task list
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={detailTab === 'overview'}
+              aria-current={detailTab === 'overview' ? 'page' : undefined}
+              className={`aimlink-project-detail-subnav__item${detailTab === 'overview' ? ' is-active' : ''}`}
+              onClick={() => setDetailTabSynced('overview')}
+            >
+              Overview
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={detailTab === 'mind'}
+              aria-current={detailTab === 'mind' ? 'page' : undefined}
+              className={`aimlink-project-detail-subnav__item${detailTab === 'mind' ? ' is-active' : ''}`}
+              onClick={() => setDetailTabSynced('mind')}
+            >
+              Mind map
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={detailTab === 'files'}
+              aria-current={detailTab === 'files' ? 'page' : undefined}
+              className={`aimlink-project-detail-subnav__item${detailTab === 'files' ? ' is-active' : ''}`}
+              onClick={() => setDetailTabSynced('files')}
+            >
+              Files
+            </button>
+          </div>
+          <Button
+            type="primary"
+            size="small"
+            aria-label="Create new task"
+            className="aimlink-project-detail-topbar__new-task"
+            onClick={() => void openNewTaskModal()}
+            disabled={!blueprintReady || !lists.length}
+          >
+            New task
+          </Button>
+        </div>
       </div>
 
-      {projectTaskControlBar}
-
-      <div className="aimlink-project-detail-subnav--scroll" role="tablist" aria-label="Project views">
-        <button
-          type="button"
-          className="aimlink-project-detail-subnav__item aimlink-disabled"
-          disabled
-          title="Coming soon — WBS map"
-        >
-          WBS map
-        </button>
-        <button
-          type="button"
-          className="aimlink-project-detail-subnav__item aimlink-disabled"
-          disabled
-          title="Coming soon — Gantt"
-        >
-          Gantt
-        </button>
-        <button
-          type="button"
-          className="aimlink-project-detail-subnav__item aimlink-disabled"
-          disabled
-          title="Coming soon — Process map"
-        >
-          Process map
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={detailTab === 'table'}
-          aria-current={detailTab === 'table' ? 'page' : undefined}
-          className={`aimlink-project-detail-subnav__item${detailTab === 'table' ? ' is-active' : ''}`}
-          onClick={() => setDetailTabSynced('table')}
-        >
-          Table
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={detailTab === 'board'}
-          aria-current={detailTab === 'board' ? 'page' : undefined}
-          className={`aimlink-project-detail-subnav__item${detailTab === 'board' ? ' is-active' : ''}`}
-          onClick={() => setDetailTabSynced('board')}
-        >
-          Kanban
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={detailTab === 'list'}
-          aria-current={detailTab === 'list' ? 'page' : undefined}
-          className={`aimlink-project-detail-subnav__item${detailTab === 'list' ? ' is-active' : ''}`}
-          onClick={() => setDetailTabSynced('list')}
-        >
-          Task list
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={detailTab === 'overview'}
-          aria-current={detailTab === 'overview' ? 'page' : undefined}
-          className={`aimlink-project-detail-subnav__item${detailTab === 'overview' ? ' is-active' : ''}`}
-          onClick={() => setDetailTabSynced('overview')}
-        >
-          Overview
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={detailTab === 'mind'}
-          aria-current={detailTab === 'mind' ? 'page' : undefined}
-          className={`aimlink-project-detail-subnav__item${detailTab === 'mind' ? ' is-active' : ''}`}
-          onClick={() => setDetailTabSynced('mind')}
-        >
-          Mind map
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={detailTab === 'files'}
-          aria-current={detailTab === 'files' ? 'page' : undefined}
-          className={`aimlink-project-detail-subnav__item${detailTab === 'files' ? ' is-active' : ''}`}
-          onClick={() => setDetailTabSynced('files')}
-        >
-          Files
-        </button>
-      </div>
-
-      {showTaskShell ? (
+      {showDisplayShell ? (
         <div className="aimlink-project-details-task-container">
-          {taskSidebar}
+          {showSectionSidebar ? taskSidebar : null}
           <div className="aimlink-project-details-task-right">
-            {taskToolbar}
             <div ref={taskRightContentRef} className="aimlink-project-details-task-right-content">
+              {showTaskOperateShell ? projectTaskControlBar : null}
+              {showTaskOperateShell ? taskToolbar : null}
               {detailTabs}
             </div>
           </div>
@@ -1571,8 +1617,6 @@ export function ProjectDetailPage() {
           {detailTabs}
         </div>
       )}
-
-      {detailTab !== 'overview' ? overviewSections : null}
 
       <Modal
         title="Project settings"
@@ -1606,6 +1650,61 @@ export function ProjectDetailPage() {
             <Input.TextArea rows={8} className="font-mono text-xs" />
           </Form.Item>
         </Form>
+        <section className="aimlink-project-detail-settings-section">
+          <h3>Project lead</h3>
+          <Space wrap>
+            <Select
+              allowClear
+              placeholder="Unassigned"
+              className="aimlink-project-detail-lead-select"
+              style={{ minWidth: 260 }}
+              value={primaryResponsible ?? undefined}
+              options={participantOptions}
+              onChange={(v) => void savePrimaryResponsible((v as string | undefined) ?? null)}
+              disabled={participantOptions.length === 0}
+              getPopupContainer={getProjectDetailPopupContainer}
+              listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
+            />
+          </Space>
+        </section>
+        <section className="aimlink-project-detail-settings-section">
+          <div className="aimlink-project-detail-settings-section__head">
+            <h3>Participants</h3>
+            <Button
+              type="primary"
+              size="small"
+              aria-label="Add project participant"
+              onClick={() => setAddOpen(true)}
+              disabled={addOptions.length === 0}
+            >
+              Add participant
+            </Button>
+          </div>
+          {grants.length === 0 ? (
+            <Text type="secondary">No participants yet. Add workspace members who should access this project.</Text>
+          ) : (
+            <Table<GrantRow>
+              rowKey="id"
+              dataSource={grants}
+              pagination={false}
+              size="small"
+              locale={{ emptyText: 'No data.' }}
+              columns={[
+                {
+                  title: 'User',
+                  dataIndex: 'granted_user_id',
+                  render: (uid: string) => displayName(profileMap, uid),
+                },
+                {
+                  title: 'Access',
+                  dataIndex: 'access_level',
+                  width: 160,
+                  render: (lvl: string) => ACCESS_LABELS[lvl] ?? lvl,
+                },
+              ]}
+            />
+          )}
+        </section>
       </Modal>
 
       <Modal

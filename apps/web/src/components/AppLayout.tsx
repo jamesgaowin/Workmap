@@ -3,7 +3,7 @@ import type { NavigateFunction, NavigateOptions, To } from 'react-router-dom';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ConfigProvider, Spin } from 'antd';
 import enUS from 'antd/es/locale/en_US';
-import type { Session } from '@supabase/supabase-js';
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import {
   WorkspaceProvider,
   type WorkspaceContextValue,
@@ -67,6 +67,8 @@ export function AppLayout() {
   const [recentAlerts, setRecentAlerts] = useState<AlertPreview[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  /** Last authed user id — used to treat duplicate `SIGNED_IN` as a soft session sync (tab resume). */
+  const sessionUserIdRef = useRef<string | null>(null);
 
   const refreshRecentAlerts = useCallback(async (uid: string, wid: string) => {
     const { data, error } = await supabase
@@ -162,8 +164,11 @@ export function AppLayout() {
 
   useEffect(() => {
     let cancelled = false;
+    let removeAuthListener: (() => void) | null = null;
 
-    const boot = async () => {
+    const runFullBoot = async (opts?: { showSpinner?: boolean }) => {
+      const showSpinner = opts?.showSpinner ?? true;
+      if (showSpinner) setLoading(true);
       setLoadError(null);
       const {
         data: { session: s },
@@ -174,6 +179,7 @@ export function AppLayout() {
         setWorkspaceId(null);
         setWorkspaces([]);
         setLoading(false);
+        sessionUserIdRef.current = null;
         return;
       }
       setSession(s);
@@ -187,45 +193,68 @@ export function AppLayout() {
       } finally {
         // Always clear: `bootSession` may `navigate` to `/organization` (unmount) or hang; skipping this
         // left `loading` true and trapped users under Ant Design Spin after BFCache/back navigation.
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          sessionUserIdRef.current = s.user.id;
+        }
       }
     };
-
-    void boot();
 
     const onPageShow = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
       if (!window.location.pathname.startsWith('/app')) return;
-      void boot();
+      // BFCache restore: re-sync React session state; do not re-run workspace boot (avoids subtree churn).
+      void (async () => {
+        const {
+          data: { session: s },
+        } = await supabase.auth.getSession();
+        if (!cancelled && s) {
+          setSession(s);
+          sessionUserIdRef.current = s.user.id;
+        }
+      })();
     };
     window.addEventListener('pageshow', onPageShow);
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
-      if (!s) {
-        setSession(null);
-        setWorkspaceId(null);
-        setWorkspaces([]);
-        setLoading(false);
-        navigateRef.current('/signin', { replace: true });
-        return;
-      }
-      setSession(s);
-      setLoading(true);
-      void (async () => {
-        try {
-          await bootSession(s);
-        } catch (e) {
-          setLoadError(toErrorMessage(e, 'Failed to load workspace.'));
+    const attachAuthListener = () => {
+      const { data } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, s) => {
+        if (!s) {
+          setSession(null);
           setWorkspaceId(null);
-        } finally {
-          if (!cancelled) setLoading(false);
+          setWorkspaces([]);
+          setLoading(false);
+          sessionUserIdRef.current = null;
+          navigateRef.current('/signin', { replace: true });
+          return;
         }
-      })();
-    });
+
+        // Tab resume / token rotation / duplicate sign-in for same user:
+        // only update session in React — do NOT toggle global `loading` (would unmount `/app` and reset pages).
+        if (
+          event === 'TOKEN_REFRESHED' ||
+          event === 'USER_UPDATED' ||
+          event === 'INITIAL_SESSION' ||
+          (event === 'SIGNED_IN' && s.user.id === sessionUserIdRef.current)
+        ) {
+          setSession(s);
+          sessionUserIdRef.current = s.user.id;
+          return;
+        }
+
+        void runFullBoot({ showSpinner: true });
+      });
+      removeAuthListener = () => data.subscription.unsubscribe();
+    };
+
+    void (async () => {
+      await runFullBoot({ showSpinner: true });
+      if (cancelled) return;
+      attachAuthListener();
+    })();
 
     return () => {
       cancelled = true;
-      sub.subscription.unsubscribe();
+      removeAuthListener?.();
       window.removeEventListener('pageshow', onPageShow);
     };
   }, [bootSession]);

@@ -83,6 +83,15 @@
     margin: 0;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
   }
+  .mindmap-title__name {
+    font-size: 1.375rem;
+    line-height: 1.25;
+    font-weight: 700;
+    color: var(--color-text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .mindmap-breadcrumb {
     display: inline-flex;
     align-items: center;
@@ -368,7 +377,7 @@
     color: #2D2F45;
     cursor: default;
     /* width 固定，height 随内容自适应（多行文字时撑高）*/
-    width: 308px; min-height: 36px;
+    width: 296px; min-height: 36px;
     overflow: visible;
   }
   .mm-node--selected {
@@ -406,6 +415,8 @@
   }
   .mm-node--root .mm-node__input {
     color: #273158;
+    font-size: 0.9rem;
+    font-weight: 700;
   }
   .mm-node--root.mm-node--selected {
     box-shadow: 0 0 0 3px rgba(95, 110, 234, 0.28), 0 3px 10px rgba(65, 89, 185, 0.18);
@@ -416,16 +427,17 @@
     background: linear-gradient(180deg, #f6f8ff 0%, var(--mm-list-bg) 100%);
     border-color: var(--mm-list-border);
     border-left: 3px solid #8fa1ff;
-    width: 182px; min-height: 36px;
+    width: 224px; min-height: 36px;
   }
   .mm-node--list .mm-node__label { font-size: 0.8rem; font-weight: 600; color: #364273; }
+  .mm-node--list .mm-node__input { font-size: 0.8rem; font-weight: 600; }
   .mm-node--list.mm-node--selected { border-color: var(--mm-accent); }
   
   /* Task node (depth 2+) */
   .mm-node--task {
     background: linear-gradient(180deg, #ffffff 0%, #fcfdff 100%);
     border-color: var(--mm-task-border);
-    /* 继承 .mm-node 的 width:220px; height:36px */
+    /* inherits .mm-node width/height */
   }
   .mm-node--task .mm-node__label,
   .mm-node--task .mm-node__rich {

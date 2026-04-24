@@ -6,6 +6,10 @@
   width: 100%;
   min-height: 0;
   flex: 1;
+  /* Fill viewport-like workspace in project detail task mode. */
+  height: 100%;
+  max-height: 100%;
+  min-block-size: clamp(460px, calc(100vh - 235px), 100vh);
   align-items: stretch;
   margin-top: var(--margin-sm);
   border: 1px solid var(--color-G30);
@@ -14,26 +18,27 @@
   overflow: hidden;
 }
 
-.aimlink-pc .aimlink-project-details-task-left {
-  --task-inv-width: 240px;
-  width: var(--task-inv-width);
-  flex: 0 0 var(--task-inv-width);
-  background: var(--color-G10);
-  display: flex;
-  flex-direction: column;
-  min-height: 320px;
-  max-height: calc(100vh - 220px);
-  box-shadow: 1px 0 2px 0 rgba(0, 0, 0, 0.08);
-  z-index: 1;
+.aimlink-pc .aimlink-project-details-task-drawer.aimlink-drawer-static {
+  flex: 0 0 var(--menu-width);
+  width: var(--menu-width);
+  border-right: 1px solid var(--color-G20);
 }
 
-.aimlink-pc .aimlink-project-details-task-left-title {
-  padding: var(--padding-lg) var(--padding-md);
+.aimlink-pc .aimlink-project-details-task-drawer .aimlink-drawer-static-panel {
+  background: var(--color-G10);
+}
+
+.aimlink-pc .aimlink-project-details-task-drawer .aimlink-project-left {
+  min-height: 0;
+  height: 100%;
+}
+
+.aimlink-pc .aimlink-project-details-task-drawer-title {
+  padding: var(--padding-lg) var(--padding-md) var(--padding-sm);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   color: var(--color-G60);
   border-bottom: 1px solid var(--color-G20);
-  flex-shrink: 0;
 }
 
 .aimlink-pc .aimlink-project-details-task-invlist {
@@ -45,53 +50,12 @@
   min-height: 0;
 }
 
-.aimlink-pc .aimlink-project-details-task-invrow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--padding-sm);
-  width: 100%;
-  padding: 8px var(--padding-md);
-  border: none;
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  color: var(--text-color);
-  transition: background-color 0.12s ease;
-
-  &:hover {
-    background: var(--color-G20);
-  }
-
-  &.is-selected {
-    color: var(--primary-color);
-    background: var(--color-B20);
-  }
-}
-
-.aimlink-pc .aimlink-project-details-task-invrow-title {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--font-size-xs);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.aimlink-pc .aimlink-project-details-task-invrow-count {
-  flex-shrink: 0;
-  font-size: calc(var(--font-size-xs) - 1px);
-  color: var(--text-secondary-color);
-  font-variant-numeric: tabular-nums;
-}
-
 .aimlink-pc .aimlink-project-details-task-right {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  min-height: 320px;
+  min-height: 0;
 }
 
 .aimlink-pc .aimlink-project-details-task-toolbar-wrap {
@@ -187,6 +151,24 @@
   padding: var(--padding-md) var(--padding-lg);
 }
 
+.aimlink-project-detail-settings-section + .aimlink-project-detail-settings-section {
+  margin-top: 14px;
+}
+
+.aimlink-project-detail-settings-section h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.aimlink-project-detail-settings-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
 .aimlink-pc .aimlink-project-details-task-right-content .aimlink-project-tasklist-card .ant-card-body {
   padding: 0;
 }
@@ -210,10 +192,9 @@
     flex-direction: column;
   }
 
-  .aimlink-pc .aimlink-project-details-task-left {
+  .aimlink-pc .aimlink-project-details-task-drawer.aimlink-drawer-static {
     width: 100%;
     flex: 0 0 auto;
-    max-height: min(240px, 40vh);
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.08);
+    border-right: none;
   }
 }

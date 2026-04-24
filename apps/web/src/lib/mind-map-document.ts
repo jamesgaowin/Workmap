@@ -204,6 +204,19 @@ export function documentFromOutlineAndTitle(outline: string, title: string): Min
   };
 }
 
+/**
+ * Build a persisted mind map document from an outline **without** overwriting the root line.
+ * Use when the outline’s first line is already the intended root label (e.g. Gemini WBS where `mapName` is only the file name).
+ */
+export function documentFromOutlinePreservingRoot(outline: string): MindMapDocumentV1 {
+  const tree = textToTree(outline, ROOT_ID);
+  return {
+    schemaVersion: MIND_MAP_DOCUMENT_SCHEMA_VERSION,
+    tree,
+    layout: { dir: 'LR', layoutMode: 'auto' },
+  };
+}
+
 /** Persisted shape for the React Flow mind map editor (Project-map parity). */
 export function documentFromEditorTree(
   tree: MindTreeNode[],

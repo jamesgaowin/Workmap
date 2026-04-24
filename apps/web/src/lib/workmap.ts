@@ -177,12 +177,11 @@ export async function getMindMapById(id: string) {
 
 export async function persistMindMapDocument(
   mindMapId: string,
-  payload: { name: string; mindMapDocument: MindMapDocumentV1; processMapDocument?: unknown },
+  payload: { mindMapDocument: MindMapDocumentV1; processMapDocument?: unknown },
 ) {
   const { error } = await workmapDb()
     .from('mind_maps')
     .update({
-      name: payload.name.trim(),
       mind_map_document: payload.mindMapDocument as object,
       process_map_document: (payload.processMapDocument ?? {}) as object,
     })

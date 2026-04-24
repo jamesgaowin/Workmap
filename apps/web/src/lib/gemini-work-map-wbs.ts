@@ -1,5 +1,5 @@
 /**
- * Work Map chat → Gemini: expand user goals into a WBS outline, then build {@link MindMapDocumentV1}.
+ * Work Map chat → Gemini: turn a free-form brief into an indented outline, then build {@link MindMapDocumentV1}.
  *
  * Model order aligns with **Vouchap** `vouchap-app/src/shared-logic/gemini-helper.ts` ·
  * `GEMINI_PRIMARY_MODEL` / `GEMINI_PRO_FALLBACK_MODEL` / `buildGeminiModelOrder` +
@@ -12,7 +12,7 @@
  */
 
 import type { MindMapDocumentV1 } from '@/lib/mind-map-document';
-import { documentFromOutlineAndTitle } from '@/lib/mind-map-document';
+import { documentFromOutlinePreservingRoot } from '@/lib/mind-map-document';
 
 /** Same threshold as Vouchap `gemini-helper.ts` · `inferComplexGeminiContent`. */
 const LONG_PROMPT_CHARS = 10_000;
@@ -117,39 +117,51 @@ function buildWbsJsonInstruction(opts: {
 }): string {
   const mentionBlock =
     opts.mentionableNames.length > 0
-      ? `Assignable people (the substring AFTER @ on a line must be EXACTLY one of these spellings — no extra characters; no spaces inside the @ token): ${opts.mentionableNames.join(', ')}.`
-      : `No space-safe member names were supplied. Do NOT invent @people. Use role words in plain text (e.g. "Owner: Tech lead") without @, or @TBD as a literal placeholder token.`;
+      ? `Assignable people: the substring after @ on a line must be EXACTLY one of these spellings (no extra characters; no spaces inside the @ token): ${opts.mentionableNames.join(', ')}.`
+      : `No space-safe member names were supplied. Do NOT invent @people unless the user explicitly asks for placeholders; prefer plain role words without @.`;
 
-  return `You are a senior project planner. The user states goals, constraints, standards, and deliverables for a work-management mind map.
+  return `You help users turn a free-form brief into a Work Map mind map outline (indented text). Each non-empty line becomes one node label in the editor.
 
-Output contract (must match the Work Map / Mind Map editor):
-- Each line in the outline becomes one node label. The editor highlights **@assignee** and **#due / #start** tokens.
+## Read the user brief first (mandatory)
+1) **Output language**: Match the user's language for node labels when they specify one (e.g. "用中文", "in French"). If they do not specify, use **English** for all outline text.
+2) **Mode** — pick exactly one:
+   - **Summary / outline mode** when the brief is clearly about summarizing, synthesizing, or structuring existing material (book, paper, article, lecture notes, transcript, requirements doc, meeting notes, "读后感", "摘要", "提纲", "知识点", "梳理", "总结"). In this mode, produce a **reading / knowledge outline** (themes, chapters/sections, key claims, definitions, contrasts, open questions). Do **not** force a delivery WBS or fake "sprints" unless the user asks for execution planning.
+   - **Execution / WBS mode** otherwise (goals, delivery, rollout, product build, migration, compliance program, etc.).
+3) **Depth**: If the user asks for a specific depth or number of levels, obey it. Otherwise:
+   - Summary mode: **at least 4** indentation levels under the root where the material supports it; **24–48** non-empty lines including the root (adjust toward the lower end if the brief is thin).
+   - Execution mode: **28–55** non-empty lines including the root; **at least 4** indentation levels under the root.
+
+## Editor tokens (mind map highlights)
+- The editor highlights **@assignee** and **#** date/time tokens on a line.
 - ${DATE_TOKEN_RULE}
-- **@assignee**: one token only — pattern @Name where Name has **no spaces** and (when the list below is non-empty) **must exactly match** one of the allowed names. Put @ immediately before the name token. Example leaf: "API contract draft @AlexKim #2026/05/06 #2026/05/12" (start date then due date).
-- **Schedule on executable lines**: for every **leaf** work item (smallest actionable node — typically depth 4+ under root, not phase/section headers), append:
-  - a **due / design deadline** token: #date (required on leaves),
-  - and when you can infer a schedule, also a **start or kickoff** token as a **second** #date earlier than or equal to the due date on the **same line** (format: "... @Assignee #YYYY/MM/DD #YYYY/MM/DD" = start then due).
-- Root line (depth 0): program title only — no @ or # required.
-- Phase / stream headers (depth 1–2): no @ or # required unless the user explicitly demands dated milestones at that level.
-- Use **English** for all outline text.
 
-WBS depth & specificity (critical):
-- Produce **28–55** non-empty lines including the root (deeper than a shallow outline).
-- Use **at least 4** indentation levels under the root (root → program area → stream/feature bucket → work package → concrete tasks).
-- Under each bucket, include **several** concrete, verifiable deliverables (nouns + outcome), acceptance hints, or integration points — not single-word placeholders like "Phase 2" without children.
-- Dependencies implied by the user should appear as ordered siblings or deeper children with realistic sequencing in dates.
+## @ people — default vs optional (critical)
+- **Default (no contrary instruction in the user brief)**: on **leaf** lines in **execution mode** only, include **at most one** @token (one assignee). If you cannot pick a real assignee from the list below, **omit @** entirely (do not invent names).
+- **If the user explicitly asks** for multiple assignees on one item, you may use **several** @ tokens on that same line (still each @Name must match the allow-list when it is non-empty).
+- **If the user explicitly asks** for no people / no owners / "不要负责人" / "no assignees", put **zero** @ tokens on all lines.
 
-Planning time horizon:
-- Unless the user anchors absolute dates, assume scheduling starts from **${opts.planningAnchorDate}** (local planning day). Choose coherent **start** and **due** dates that respect dependencies and typical lead times (days to a few weeks per leaf unless the user says otherwise).
+## # dates — default vs optional (critical)
+- **Default (no contrary instruction in the user brief)**: on **leaf** lines in **execution mode** only, include **exactly one** # date token as the **due** (deadline). Do **not** add a second # date for start/end unless the user explicitly asks for a range, milestones, or start+due on leaves.
+- **If the user explicitly asks** for a schedule range on a leaf, you may use **two** # tokens on that line: **start then due** (earlier date first), e.g. "... @AlexKim #2026/05/06 #2026/05/20".
+- **If the user explicitly asks** for no dates / no deadlines / "不要时间", put **zero** # tokens on all lines.
+- **Summary mode**: # tokens are usually **not** appropriate; omit them unless the user ties the summary to a dated plan.
 
-Outline mechanics:
-- First line = root title (no leading spaces). It may match "mapName" or be slightly more descriptive.
-- Every nested line MUST use groups of exactly **4 ASCII spaces** per indent level (no tabs).
+## Line placement rules
+- **Root** (first line, no leading spaces): a short title for the map content. It may differ from "mapName"; both should be sensible.
+- **Section headers** (early depth): keep them clean — no @ / # unless the user explicitly wants dated milestones at that level.
+- **Leaves**: carry the finest granularity (tasks in execution mode; claims/notes/bullets in summary mode).
+
+## Planning time horizon (execution mode only)
+- Unless the user anchors absolute dates, assume scheduling starts from **${opts.planningAnchorDate}** (local planning day). Pick one due # per leaf that fits the narrative.
+
+## Outline mechanics (must be machine-parseable)
+- First line = root (no leading spaces).
+- Every nested line MUST use exactly **4 ASCII spaces** per indent level (no tabs).
 
 Respond with ONLY one JSON object (no markdown fences):
 {
-  "mapName": "Short English title (max 80 chars, file-name friendly)",
-  "outline": "First line root\\n    second line... (escape newlines as \\n inside the JSON string)"
+  "mapName": "Short title for the file (max 80 chars; file-name friendly; may differ slightly from root)",
+  "outline": "First line root\\n    second line... (valid JSON string: use \\n between lines)"
 }
 
 ${mentionBlock}
@@ -207,7 +219,8 @@ async function generateContentJsonText(
 }
 
 /**
- * Calls Gemini `generateContent` with JSON output, then {@link documentFromOutlineAndTitle}.
+ * Calls Gemini `generateContent` with JSON output, then {@link documentFromOutlinePreservingRoot}
+ * so the outline root line is not overwritten by `mapName`.
  *
  * - **`VITE_GEMINI_MODEL` set:** uses that single model only (no cascade).
  * - **Otherwise:** same priority idea as Vouchap — **`gemini-1.5-flash`** first, **`gemini-2.5-pro`**
@@ -295,7 +308,7 @@ export async function generateWorkMapWbsFromGemini(
     const mapName = (mapNameRaw || rootGuess).slice(0, 200);
 
     try {
-      const document = documentFromOutlineAndTitle(outlineRaw, mapName);
+      const document = documentFromOutlinePreservingRoot(outlineRaw);
       return { mapName, document };
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);

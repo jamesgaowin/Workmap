@@ -5,6 +5,466 @@
 
 ---
 
+### 2026-04-24（二次：切页签返回仍像整页刷新、已开脑图被关 — 首启与订阅竞态 + BFCache + Work Map 选中态）
+
+**用户原意 / 摘录**  
+- “现在仍然还是，切换页签再切回来就刷新了，已经打开的脑图被关闭。”
+
+**Assistant（实现前）**  
+- 复核：`AppLayout` 在 `loading` 为 true 时是否仍卸载 `Outlet`；`onAuthStateChange` 与首启 `getSession` 是否存在竞态导致再次 `setLoading(true)`；`pageshow`/`TOKEN_REFRESHED` 是否仍触发全量 `bootSession`；`WorkMapPage` 是否在非切换 workspace 时误清空 `selectedMapId`。
+
+**Assistant（实现后）**  
+- **AppLayout**：先完成首次 `runFullBoot` 再注册 `onAuthStateChange`，避免订阅期与首启竞态；对 **`TOKEN_REFRESHED` / `USER_UPDATED` / `INITIAL_SESSION` / 同用户重复 `SIGNED_IN`** 仅 **`setSession`**，**不** `setLoading(true)`、**不**再跑 `bootSession`；**`pageshow(persisted)`** 仅 `getSession` 后同步 session，不跑 workspace boot；`SIGNED_OUT` 等仍走全量 boot。  
+- **WorkMapPage**：`prevWorkspaceIdRef` — **仅当 workspace 从某一非 null 值变为另一值**时重置目录与选中 map，避免首 mount / 无关 effect 抖动清空选中。  
+- **工程**：修正 auth 订阅清理类型（`removeAuthListener = () => data.subscription.unsubscribe()`），`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/AppLayout.tsx`  
+- `apps/web/src/pages/WorkMapPage.tsx`  
+- `docs/PRD.md`
+
+### 2026-04-24（切回浏览器标签页不应“全局刷新”：静默处理 Supabase 会话续期，避免卸载 `/app`）
+
+**用户原意 / 摘录**  
+- “每次切换到其他应用或其他浏览器页签，再返回本应用的页面时，都触发了全局刷新，而导致此前的浏览中断。需优化。”
+
+**Assistant（实现前）**  
+- 排查 `/app` 壳层是否在 `visibility`/会话续期路径上把 `loading` 置为 true 并直接 `return <Spin/>`（会卸载 `Outlet`，表现像整页刷新）。  
+- 重点审查 `AppLayout` 的 `supabase.auth.onAuthStateChange` 与 BFCache `pageshow` 处理。
+
+**Assistant（实现后）**  
+- 根因：`onAuthStateChange` 在每次事件（含 `TOKEN_REFRESHED`）都把 `loading=true`，触发全屏 Spin，导致 `/app` 子树卸载。  
+- 修复：  
+  - 首次 `getSession()` boot 完成后，对 `TOKEN_REFRESHED` / `USER_UPDATED` / 重复的 `INITIAL_SESSION` 仅 **静默** `bootSession`（不切换全屏 loading）；  
+  - 忽略订阅瞬间重复触发的 `INITIAL_SESSION`（与首次 boot 去重）；  
+  - BFCache `pageshow(persisted)` 走 **不展示全局 Spin** 的 boot 刷新。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 指定文件无新增问题。
+
+**关联**  
+- `apps/web/src/components/AppLayout.tsx`  
+- `docs/PRD.md`
+
+### 2026-04-24（Work Map AI：提示词升级 — 语言/层级、@/# 默认、摘要模式、root 不与文件名强制对齐）
+
+**用户原意 / 摘录**  
+- 需优化生成 Work Map 的 AI 提示词：  
+  1) 强化用户输入（语言、层级等）；  
+  2) task 条目默认只输出一个 assignee、一个 due time；  
+  3) 若用户明确要求，可支持多 person / 多 time，或 0 person / time；  
+  4) 若为书籍文章总结类需求，应按概括总结大纲输出，而不是分解任务。
+
+**Assistant（实现前）**  
+- 计划重写 `apps/web/src/lib/gemini-work-map-wbs.ts` 的系统指令：先判定 Summary vs Execution；明确默认 `@/#` 规则与显式覆盖条件；补充输出语言与深度约束。  
+- 计划修复生成落库链路：`mapName` 只作为文件名，不应覆盖大纲首行 root（与“根节点与文件名解耦”一致），因此新增一个不覆盖 root 的 `outline → document` 构建函数并在 Gemini 路径使用。
+
+**Assistant（实现后）**  
+- 已重写 Gemini Work Map 生成系统指令：  
+  - 增加“读取用户 brief”段落：输出语言、模式（Summary vs Execution）、深度/行数默认值；  
+  - Execution 叶子默认：**最多 1 个 `@`（可为 0）** + **恰好 1 个 `#` due**；仅用户明确要求才允许多 `@`、双 `#`（start+due）或全零 `@/#`；  
+  - Summary 模式：知识大纲导向，默认不使用 `#`（除非用户把摘要绑定到日期计划）；  
+  - 仍保留日期 token 格式约束与可 @ 成员 allow-list 规则。  
+- 新增 `documentFromOutlinePreservingRoot()`（`mind-map-document.ts`），`generateWorkMapWbsFromGemini` 改为使用该函数，避免 `mapName` 覆盖大纲首行 root。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 指定文件无新增问题。
+
+**关联**  
+- `apps/web/src/lib/gemini-work-map-wbs.ts`  
+- `apps/web/src/lib/mind-map-document.ts`  
+- `docs/PRD.md`
+
+### 2026-04-24（脑图根节点保存回归修复：加载时不再被文件名覆盖）
+
+**用户原意 / 摘录**  
+- “脑图中修改根节点的内容保存失效，再打开时根节点仍是文件名称。”
+
+**Assistant（实现前）**  
+- 优先排查脑图“加载链路”是否仍存在将 `mind_maps.name` 强制写回根节点文案的兼容逻辑。  
+- 若确认存在覆盖逻辑，则移除该覆盖，保持根节点以 `mind_map_document.tree` 的持久化数据为准。
+
+**Assistant（实现后）**  
+- 在 `MindMapEditorPage` 的加载流程中，移除了 `applyRowTitleToDocumentTitle(...)` 对根节点的二次覆盖。  
+- 现在打开脑图时，根节点文本直接来自 `parseMindMapDocument(mm.mind_map_document, mm.name)` 的文档内容，不再被文件名回填覆盖。  
+- 这与此前“根节点内容与文件名解耦”的行为保持一致。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+### 2026-04-24（项目详情标题字阶再加强：项目名显著放大加粗，对齐 Work Map）
+
+**用户原意 / 摘录**  
+- “项目名称需显著加大加粗字体，跟 work map 一样。”
+
+**Assistant（实现前）**  
+- 计划为项目名增加独立样式类，避免依赖通用 `h1` 选择器导致字阶被其它样式链覆盖。  
+- 目标字阶与 Work Map 标题保持一致（大字号 + 高字重 + 单行省略）。
+
+**Assistant（实现后）**  
+- 项目名节点新增独立类：`aimlink-project-detail-topbar__title-text`。  
+- 项目名字阶明确设置为与 Work Map 一致：`font-size: 1.375rem`、`font-weight: 700`、`line-height: 1.25`，并保留单行省略。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-port.scss`
+
+### 2026-04-24（项目详情首行再收口：面包屑与项目名同排，项目名改 Recent 下拉切换）
+
+**用户原意 / 摘录**  
+- “面包屑和项目名称放在同一行，项目名称设下拉菜单用于切换 recent 的其他项目。”
+
+**Assistant（实现前）**  
+- 计划将首行标题区从“上下两行”改为“同一行并排”：`Project /` 面包屑 + 项目名。  
+- 项目名改为点击下拉菜单，列出当前 workspace 最近项目，支持在详情页内快速切换。
+
+**Assistant（实现后）**  
+- 首行结构已改为同一行：`Project /` 与项目名称并排显示。  
+- 项目名称升级为下拉触发器：  
+  - 菜单数据源为当前 workspace 的项目列表（优先按 `updated_at desc`，兼容回退 `created_at desc`）；  
+  - 点击菜单项可直接导航到对应项目详情（保留现有 query view，清理 `task` 查询参数）；  
+  - 当前项目在菜单中禁用。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-port.scss`
+
+### 2026-04-24（项目详情首行头部微调：去返回链接，改 `Project /` 前缀并对齐 Work Map 字阶）
+
+**用户原意 / 摘录**  
+- “返回项目去除不用，面包屑用 Project / 作为前缀。面包屑和项目名称的字体字号跟work map详情页一样。”
+
+**Assistant（实现前）**  
+- 计划移除项目详情首行中的“返回项目”入口，改为仅展示路径前缀 `Project /`。  
+- 标题行字阶将对齐 Work Map 详情页：面包屑采用小字弱化层级；项目名称采用较大加粗标题字阶。
+
+**Assistant（实现后）**  
+- `ProjectDetailPage` 首行已去掉 `← Projects` 返回链接，替换为静态面包屑前缀：`Project /`。  
+- 头部字体样式已对齐 Work Map 详情页：  
+  - 面包屑：`0.8125rem / 500`，次级文字色；  
+  - 项目名称：`1.375rem / 700`，单行省略策略一致。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-port.scss`
+
+### 2026-04-24（项目详情层次微调：次顶栏下统一显示区，左栏仅在指定页签内出现）
+
+**用户原意 / 摘录**  
+- “层次微调一下：次顶栏以下应该整体是显示区，部分页签（任务列表、表格、文件）对应的页面在显示区内设左侧栏。”
+
+**Assistant（实现前）**  
+- 计划把“显示区容器”与“左侧栏出现条件”解耦：次顶栏以下统一进入显示区容器；左侧栏只在 `list/table/files` 三个页签显示。  
+- `kanban` 保留在显示区内，但改为无左栏单栏内容，避免结构层级混杂。
+
+**Assistant（实现后）**  
+- 在 `ProjectDetailPage` 新增分层开关：  
+  - `showDisplayShell`: `list/table/board/files` 统一走显示区容器；  
+  - `showSectionSidebar`: 仅 `list/table/files` 显示左侧 section 栏；  
+  - `showTaskOperateShell`: `list/table/board` 保留任务视图控制条与操作栏。  
+- 结果：次顶栏以下结构统一，且左栏仅在你指定的三个页签内出现；`kanban` 不再携带左栏。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`
+
+### 2026-04-24（项目详情页次顶栏双行重排：首行标题/设置，次行页签/新建）
+
+**用户原意 / 摘录**  
+- “首行面包屑，跟随加大字号的项目名称，右端setting入口；第二行table、kanban、list、file等页签，右端创建新任务按钮；下方分左侧栏和显示区；搜索筛选排序等视图控制放在显示区内。”
+
+**Assistant（实现前）**  
+- 计划将项目详情头部改为 two-row 次顶栏：第一行承载 breadcrumb + 大标题 + settings，第二行承载 views tabs + new task。  
+- 将原先位于次顶栏下方的 task 控制条（搜索/筛选等）下移到右侧显示区内部，保持左栏与内容区分层清晰。  
+- 预计修改 `ProjectDetailPage.tsx` 的结构，并在 `aimlink-web-project-port.scss` 收敛间距/边框与两行布局样式。
+
+**Assistant（实现后）**  
+- 已完成次顶栏双行结构重排：  
+  - 第一行：`Projects` 面包屑返回 + 放大项目名 + `Project settings`；  
+  - 第二行：`Table/Kanban/Task list/Overview/Mind map/Files` 页签 + 右侧 `New task`。  
+- 将 `projectTaskControlBar` 从顶区迁入右侧显示区（`task-right-content`）顶部，使搜索/筛选/排序等视图控制位于显示区内。  
+- 维持下方“左侧 section 栏 + 右侧显示区”的通高工作台结构不变。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过；`ReadLints` 指定文件无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-port.scss`
+
+### 2026-04-24（项目详情页全屏工作台收口：按截图修复通高与占满）
+
+**用户原意 / 摘录**  
+- “这是你实现的，对比差异并修复”（附当前实现截图，要求按截图布局全屏收口）。
+
+**Assistant（实现后）**  
+- 新增任务态根类 `aimlink-project-detail--task-shell`，将项目详情页在任务视图下切换为全高列布局（`display:flex; flex-direction:column; height:100%`）。  
+- 将任务工作区容器 `.aimlink-project-details-task-container` 强化为全屏工作台：  
+  - `height/max-height: 100%`  
+  - `min-block-size: clamp(460px, calc(100vh - 235px), 100vh)`  
+  以确保左侧 Section 栏与右侧任务内容区在大屏下都有稳定通高占满表现。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-port.scss`  
+- `apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`
+
+### 2026-04-24（项目详情信息层级调整：管理员/成员移入 Settings，左栏改通高）
+
+**用户原意 / 摘录**  
+- project 管理员和成员不需要放在项目详情首页，应放到 project setting 模块内。  
+- 左侧栏应通高，和 Work Map 页面的左侧栏布局一致。
+
+**Assistant（实现后）**  
+- 将 `Project lead` 与 `Participants` 从详情首页（Overview）移出，迁入 `Project settings` 弹窗模块。  
+- 在 Settings 弹窗内新增两块管理区：  
+  - `Project lead`（可直接修改）；  
+  - `Participants`（列表展示 + Add participant）。  
+- 任务区左栏改为通高策略：移除原 `min-height/max-height` 限制，改为随 task shell 容器拉伸（与 Work Map 左栏一致的抽屉结构体验）。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`
+
+### 2026-04-24（页面宽度约束移除：统一全屏布局）
+
+**用户原意 / 摘录**  
+- 页面结构不要限定在 1024 宽度，统一规范的全屏布局。
+
+**Assistant（实现后）**  
+- 在全局页面容器样式中移除固定宽度约束：  
+  - `.aimlink-web-page` 由 `max-width: 1024px; margin: 0 auto;` 改为 `width: 100%; max-width: none; margin: 0;`。  
+- 在项目详情页样式中同步移除局部宽度上限：  
+  - `.aimlink-project-detail` 的 `max-width: 1440px + auto margin` 改为 `max-width: none`，左/右边距归零。  
+- 结果：页面在 app shell 中按全宽渲染，不再被 1024/1440 宽度限制。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-shell-layout.scss`  
+- `apps/web/src/styles/aimlink-web-project-port.scss`
+
+### 2026-04-24（项目详情页任务区接入规范左侧栏，按 Section 切换任务列表）
+
+**用户原意 / 摘录**  
+- 优化项目详情页；详情页需采用规范左侧栏组件，用于显示 section 列表，可切换不同 section 查看不同任务 list。
+
+**Assistant（实现后）**  
+- 将项目详情页任务区左侧从自定义 `aside` 改为规范 `aimlink-drawer-static + aimlink-sidebar` 结构，支持折叠/展开。  
+- 左栏列表项改为 Section 视图：`All sections` + 各 `project_lists`，点击项切换 `listFilter` 并联动右侧任务列表/表格/看板数据。  
+- 复用统一 sidebar row 样式（`aimlink-sidebar-menu`、`aimlink-sidebar-menu-selected`、badge），与项目/任务/Work Map 左栏交互一致。  
+- 新增任务区左栏标题 `Sections`，并在项目详情 task shell 样式中对接规范抽屉宽度与边界。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`
+
+### 2026-04-24（路径面包屑尾分隔符：末尾追加 `/`）
+
+**用户原意 / 摘录**  
+- 路径面包屑的末尾需要有 `/`。
+
+**Assistant（实现后）**  
+- 在 Work Map 头部面包屑渲染末尾追加固定尾分隔符：当路径非空时额外渲染一个 `/`。  
+- 效果由 `Work Map / folder /` 这种形式收口（不影响文件名行）。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`
+
+### 2026-04-24（Text 模式装饰层弱化：灰色实线、细线宽、无透明度）
+
+**用户原意 / 摘录**  
+- 文本模式的节点圆点和连线改为灰色，线宽减小，不需要透明度，避免喧宾夺主。
+
+**Assistant（实现后）**  
+- 将 Text 模式装饰层圆点颜色改为中性灰：`#98A2B3`。  
+- 将连线改为同色实线：`stroke="#98A2B3"`（去掉 rgba 透明度）。  
+- 连线线宽由 `2` 下调至 `1.25`，并保留圆角端点/连接。  
+- 根圆点移除额外透明度参数（`opacity`），与其它节点圆点一致。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+### 2026-04-24（T-B 与 Text 模式 L 形连线增加圆转角）
+
+**用户原意 / 摘录**  
+- T-B 样式、文本模式装饰层的 L 形连线，加一个合适尺寸的圆转角。
+
+**Assistant（实现后）**  
+- 在 `MindMapEditorPage` 新增统一的 `roundedOrthogonalPath()` 路径生成函数。  
+- 将两处原直角折线改为带半径圆角的 L 形路径：  
+  1) T-B 模式（树形段）自定义 edge；  
+  2) Text 模式装饰层父子连接线。  
+- 圆角半径采用可读性友好的默认值并自动受线段长度约束，避免短线段过度弯折。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+### 2026-04-24（L-R 自动取景左侧裁切修复：根节点完整显示）
+
+**用户原意 / 摘录**  
+- L-R 模式自动画布布局太靠左，根节点显示不完整。
+
+**Assistant（实现后）**  
+- 调整自动取景逻辑：L-R / R-L 不再使用固定 `padding` 作为根节点中心屏幕坐标。  
+- 改为将根节点半宽（含 zoom）与安全边距纳入计算，确保根节点整块可见：  
+  - L-R：`viewportX = padding + rootHalfW + safeGap`  
+  - R-L：`viewportX = viewportW - padding - zoomRulerRight - rootHalfW - safeGap`  
+- 这样在节点宽度调整后，根节点不会再贴边被截断。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+### 2026-04-24（节点宽度统一调整：root/list=224，task=296，并同步布局引线参数）
+
+**用户原意 / 摘录**  
+- root 和 list 节点宽度都采用 224，task 节点宽度采用 296。  
+- 相应修改引线和间距的计算。
+
+**Assistant（实现后）**  
+- 在脑图布局计算常量中同步宽度：`NODE_W={0:224,1:224}`、`TASK_W=296`。  
+- 同步收敛与宽度耦合的布局参数，避免引线与列间距沿用旧值：  
+  - `LR_H_GAP: 67 -> 62`  
+  - `TB_H_PAD: 34 -> 30`  
+  - `TB_TREE_INDENT: 22 -> 20`  
+  - `TB_SOURCE_X_OFFSET: 22 -> 20`  
+- 在样式层同步宽度：通用节点（task）`296px`，list 节点 `224px`，root 保持 `224px`。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-24（root/list 编辑态字阶完全对齐阅读态，防止进入编辑重排）
+
+**用户原意 / 摘录**  
+- root 和 list 的编辑状态字号和加粗都跟阅读状态保持一致，避免进入编辑时文字重新分行。
+
+**Assistant（实现后）**  
+- 将 `root` 节点编辑输入改为与阅读态一致：`font-size: 0.9rem`、`font-weight: 700`。  
+- 新增 `list` 节点编辑输入样式并与阅读态对齐：`font-size: 0.8rem`、`font-weight: 600`。  
+- 这样 root/list 在阅读态与编辑态字阶一致，减少切换编辑瞬间的换行抖动。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-24（根节点编辑态字阶收口：字号对齐阅读态，取消加粗）
+
+**用户原意 / 摘录**  
+- 根节点编辑状态字号应维持和阅读状态一致，编辑状态不需加粗。
+
+**Assistant（实现后）**  
+- 在根节点编辑输入样式中，明确设置：  
+  - `font-size: 0.9rem`（与根节点阅读态字号一致）；  
+  - `font-weight: 400`（编辑态取消加粗）。  
+- 保留既有颜色与布局，不影响 list/task 节点字阶。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-24（Work Map 头部再收口：文件名回到工具栏同排并继续放大）
+
+**用户原意 / 摘录**  
+- 已有“文件名与右端按钮同一行”的结构应复用。  
+- 文件名字号还需显著放大。
+
+**Assistant（实现后）**  
+- 将文件名显示从 `WorkMapPage` 头部下移回 `MindMapEditorPage` 工具栏标题区，与右侧工具按钮同一行。  
+- `WorkMapPage` 顶部保留第一行面包屑（`Work Map / 文件夹路径`，不含文件名）。  
+- 文件名字号在工具栏中提升为更显著的大标题（`1.375rem`、加粗）。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`
+
+### 2026-04-24（Work Map 头部两行结构微调：前缀上移到面包屑，文件名独立放大）
+
+**用户原意 / 摘录**  
+- 第二行文件名不需 `Work Map/` 前缀，并显著加大字体。  
+- 第一行面包屑加上该前缀，但不显示文件名。
+
+**Assistant（实现后）**  
+- `WorkMapPage` 头部改为两行：  
+  1) 第一行面包屑固定以 `Work Map` 开始，仅显示文件夹路径；  
+  2) 第二行单独显示文件名（不带前缀）。  
+- 调整头部样式为纵向布局，第二行文件名改为更大字号（`20px`、加粗）并保留单行省略。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`
+
+### 2026-04-24（Work Map：根节点文案与文件名解耦 + 面包屑纳入文件夹路径）
+
+**用户原意 / 摘录**  
+- 根节点内容与文件名称需允许不一致，修改根节点不应修改文件名。  
+- 脑图上方面包屑路径不正确，需纳入文件夹路径。
+
+**Assistant（实现前）**  
+- 排查保存链路，去掉 `MindMapEditorPage` 将根节点标题回写 `mind_maps.name` 的逻辑。  
+- 在 `WorkMapPage` 以树结构实时计算选中文件的文件夹路径，替换顶部仅显示文件名的标题行为。
+
+**Assistant（实现后）**  
+- `persistMindMapDocument` 改为仅持久化 `mind_map_document/process_map_document`，不再更新 `mind_maps.name`。  
+- `MindMapEditorPage` 去除“根节点 label -> name”映射，编辑根节点仅影响脑图内容，不影响文件名。  
+- `WorkMapPage` 的定位结果补充 `folderNameChain`，顶部改为面包屑展示：`文件夹路径 / 文件名`（最后一段高亮）。  
+- 新增 `work-map-main__breadcrumb` 样式，支持长路径省略与当前项强调。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，`ReadLints` 无新增问题。
+
+**关联**  
+- `apps/web/src/lib/workmap.ts`  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/pages/WorkMapPage.tsx`  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`
+
+### 2026-04-23（请求：编写 SQL 清理已 push 的钉钉相关迁移；迁移文件本地被 undo）
+
+**用户原意 / 摘录**  
+- 写 SQL 清理掉刚才关于钉钉登录而进行的 Supabase 迁移；迁移已 `supabase db push`，但文件被 undo。
+
+**Assistant（实现后）**  
+- 说明：当前仓库 `supabase/migrations` 内**无**钉钉登录专用 DDL 迁移；钉钉此前主要为前端 + `workspaces.preferences->dingtalk` 数据。  
+- 提供可执行的**排查 SQL**（`schema_migrations`、对象名含 dingtalk）与**数据清理**（从 `workspaces.preferences` 移除 `dingtalk` 键），以及可选的**迁移历史行删除**（仅在确认版本号后使用，避免误删邀请等迁移记录）。
+
+**关联**  
+- 用户需在 Supabase SQL Editor 自行核对 `schema_migrations.version` 后再决定是否 `DELETE`。
+
+### 2026-04-23（DingTalk 登录入口与组织同步触发 MVP）
+
+**用户原意 / 摘录**  
+- “开始实现”（承接上一轮：开始实现钉钉登录与组织人员同步）。
+
+**Assistant（实现前）**  
+- 先做可联调的第一阶段：  
+  1) 登录页接入 DingTalk 登录入口；  
+  2) 组织设置页提供 DingTalk 配置与“立即同步”触发；  
+  3) 通过环境变量对接后端 OAuth 启动地址与同步 webhook。
+
+**Assistant（实现后）**  
+- 新增 `apps/web/src/lib/dingtalk-integration.ts`，封装：  
+  - DingTalk OAuth 启动 URL 读取与跳转；  
+  - 组织同步请求触发（`VITE_DINGTALK_SYNC_URL`）；  
+  - workspace 级 DingTalk 配置读写（写入 `workspaces.preferences.dingtalk`）。  
+- `AuthLoginPanel.tsx` 增加 DingTalk 登录按钮（登录页与注册页均可触发），未配置环境变量时给出明确错误提示。  
+- `OrgStructureSettingsPage.tsx` 增加 DingTalk integration 卡片：`corpId/agentId/appKey/enabled` 配置保存与 `Sync now` 触发。  
+- `apps/web/.env.example` 新增 `VITE_DINGTALK_AUTH_START_URL`、`VITE_DINGTALK_SYNC_URL` 示例。  
+- 校验：本次改动文件 `ReadLints` 无新增错误。
+
+**关联**  
+- `apps/web/src/lib/dingtalk-integration.ts`  
+- `apps/web/src/pages/AuthLoginPanel.tsx`  
+- `apps/web/src/pages/settings/OrgStructureSettingsPage.tsx`  
+- `apps/web/.env.example`
+
 ### 2026-04-23（邀请动作 RPC 热修：改为 `RETURNS void` 规避列名歧义）
 
 **用户原意 / 摘录**  

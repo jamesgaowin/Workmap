@@ -61,6 +61,7 @@ type MindMapDeepLinkPlacement = {
   name: string;
   parentFolderId: string | null;
   folderChainToExpand: string[];
+  folderNameChain: string[];
   inRecycle: boolean;
 };
 
@@ -73,24 +74,37 @@ function findMindMapPlacementInWorkmapTree(
     node: FolderTreeNode,
     parentFolderId: string | null,
     chain: string[],
+    nameChain: string[],
     inRecycle: boolean,
   ): MindMapDeepLinkPlacement | null => {
     for (const child of node.children) {
       if (child.kind === 'map' && child.id === mapId) {
-        return { name: child.name, parentFolderId, folderChainToExpand: chain, inRecycle };
+        return {
+          name: child.name,
+          parentFolderId,
+          folderChainToExpand: chain,
+          folderNameChain: nameChain,
+          inRecycle,
+        };
       }
       if (child.kind === 'folder' && child.id) {
-        const hit = visit(child, child.id, [...chain, child.id], inRecycle);
+        const hit = visit(
+          child,
+          child.id,
+          [...chain, child.id],
+          [...nameChain, child.name],
+          inRecycle,
+        );
         if (hit) return hit;
       }
     }
     return null;
   };
 
-  const main = visit(tree, null, [], false);
+  const main = visit(tree, null, [], [], false);
   if (main) return main;
   if (!recycleBin?.id) return null;
-  return visit(recycleBin, recycleBin.id, [recycleBin.id], true);
+  return visit(recycleBin, recycleBin.id, [recycleBin.id], ['Recycle Bin'], true);
 }
 
 export function WorkMapPage() {
@@ -117,6 +131,8 @@ export function WorkMapPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const workmapCurrentFolderId = activeFolderId;
   const selectedMapIdRef = useRef<string | null>(null);
+  /** Only reset Work Map UI when `workspaceId` actually changes (avoid churn on auth/session refresh). */
+  const prevWorkspaceIdRef = useRef<string | null>(null);
   const recycleOpenRef = useRef(false);
   const recyclePanelRef = useRef<HTMLDivElement | null>(null);
   const recycleIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -257,11 +273,15 @@ export function WorkMapPage() {
   }, [session.user.id, workspaceId]);
 
   useEffect(() => {
-    setExpandedFolderIds(new Set());
-    setActiveFolderId(null);
-    setSelectedMapId(null);
-    setSelectedMapName('Work Map');
-    setRecycleOpen(false);
+    const prev = prevWorkspaceIdRef.current;
+    prevWorkspaceIdRef.current = workspaceId;
+    if (prev !== null && prev !== workspaceId) {
+      setExpandedFolderIds(new Set());
+      setActiveFolderId(null);
+      setSelectedMapId(null);
+      setSelectedMapName('Work Map');
+      setRecycleOpen(false);
+    }
   }, [workspaceId]);
 
   useEffect(() => {
@@ -518,6 +538,22 @@ export function WorkMapPage() {
     const mid = Math.ceil(slice.length / 2);
     return { left: slice.slice(0, mid), right: slice.slice(mid) };
   }, [recentMaps]);
+
+  const selectedMapPlacement = useMemo(() => {
+    if (!selectedMapId) return null;
+    return findMindMapPlacementInWorkmapTree(treeRoot, recycleBinNode, selectedMapId);
+  }, [selectedMapId, treeRoot, recycleBinNode]);
+
+  const selectedMapBreadcrumbParts = useMemo(() => {
+    if (!selectedMapId) return [] as string[];
+    if (!selectedMapPlacement) return ['Work Map'];
+    return ['Work Map', ...selectedMapPlacement.folderNameChain];
+  }, [selectedMapId, selectedMapPlacement]);
+
+  const selectedMapDisplayName = useMemo(() => {
+    if (!selectedMapId) return '';
+    return selectedMapPlacement?.name ?? selectedMapName;
+  }, [selectedMapId, selectedMapPlacement, selectedMapName]);
 
   const renderCreateRow = (depth: number): JSX.Element | null => {
     if (!pendingCreate) return null;
@@ -850,13 +886,26 @@ export function WorkMapPage() {
         <section className="work-map-main">
           {selectedMapId ? (
             <div className="work-map-main__head">
-              <h3>{selectedMapName}</h3>
+              <div className="work-map-main__breadcrumb" aria-label="Current map path">
+                {selectedMapBreadcrumbParts.map((part, idx) => (
+                  <span key={`${part}-${idx}`} className="work-map-main__crumb">
+                    {idx > 0 ? <span className="work-map-main__crumb-sep">/</span> : null}
+                    <span>{part}</span>
+                  </span>
+                ))}
+                {selectedMapBreadcrumbParts.length ? <span className="work-map-main__crumb-sep">/</span> : null}
+              </div>
             </div>
           ) : null}
           {selectedMapId ? (
             <div className="work-map-main__editor">
               <ReactFlowProvider>
-                <MindMapEditorPage key={selectedMapId} mindMapId={selectedMapId} embedded />
+                <MindMapEditorPage
+                  key={selectedMapId}
+                  mindMapId={selectedMapId}
+                  embedded
+                  titleOverride={selectedMapDisplayName}
+                />
               </ReactFlowProvider>
             </div>
           ) : (

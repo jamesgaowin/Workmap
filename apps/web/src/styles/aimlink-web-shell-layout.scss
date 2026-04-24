@@ -34,8 +34,9 @@ $aimlink-web-bg-hover: #fafafa;
 
 // --- Project detail ---
 .aimlink-web-page {
-  max-width: 1024px;
-  margin: 0 auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }
 
 .aimlink-web-page-head {

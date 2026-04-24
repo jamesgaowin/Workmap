@@ -29,7 +29,6 @@ import {
   type WorkspaceMemberMention,
 } from '@/lib/workmap';
 import {
-  applyRowTitleToDocumentTitle,
   documentFromEditorTree,
   outlineIndentLevel,
   outlineLeadingWhitespace,
@@ -50,6 +49,7 @@ interface MindMapEditorPageProps {
   mindMapId?: string;
   embedded?: boolean;
   onBack?: () => void;
+  titleOverride?: string;
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -79,6 +79,29 @@ function getDepth(tree: MindTreeNode[], id: string): number {
   const node = tree.find(n => n.id === id);
   if (!node || node.parentId === null) return 0;
   return 1 + getDepth(tree, node.parentId);
+}
+
+function roundedOrthogonalPath(
+  sx: number,
+  sy: number,
+  tx: number,
+  ty: number,
+  preferredRadius = 8,
+): string {
+  const dx = tx - sx;
+  const dy = ty - sy;
+  const maxRadius = Math.min(Math.abs(dx), Math.abs(dy)) / 2;
+  const r = Math.min(preferredRadius, maxRadius);
+  if (r <= 0.001) return `M ${sx} ${sy} L ${sx} ${ty} L ${tx} ${ty}`;
+
+  const hSign = dx >= 0 ? 1 : -1;
+  const vSign = dy >= 0 ? 1 : -1;
+  const cornerStartX = sx;
+  const cornerStartY = ty - vSign * r;
+  const cornerEndX = sx + hSign * r;
+  const cornerEndY = ty;
+
+  return `M ${sx} ${sy} L ${cornerStartX} ${cornerStartY} Q ${sx} ${ty} ${cornerEndX} ${cornerEndY} L ${tx} ${ty}`;
 }
 
 const TEXT_TAB_UNIT = '    ';
@@ -388,18 +411,18 @@ const HANDLE_POS: Record<LayoutDir, { target: Position; source: Position }> = {
 };
 
 // Node sizes — 与 CSS 的固定 width/height 完全对应（box-sizing: border-box）
-const NODE_W: Record<number, number> = { 0: 224, 1: 182 };
+const NODE_W: Record<number, number> = { 0: 224, 1: 224 };
 const NODE_H: Record<number, number> = { 0: 36,  1: 36  };
-const TASK_W = 308, TASK_H = 36;
+const TASK_W = 296, TASK_H = 36;
 
 // Spacing constants
 const LR_V_GAP    = 14;  // vertical gap between sibling subtree blocks (LR/RL)
-const LR_H_GAP    = 67;  // horizontal gap between rank columns (LR/RL)
+const LR_H_GAP    = 62;  // horizontal gap between rank columns (LR/RL)
 const TB_V_GAP    = 8;   // vertical gap between nodes in the same column (TB)
-const TB_H_PAD    = 34;  // horizontal padding between depth-1 columns (TB)
+const TB_H_PAD    = 30;  // horizontal padding between depth-1 columns (TB)
 const TB_RANK_GAP = 40;  // vertical gap between root row and depth-1 row (TB)
-const TB_TREE_INDENT = 22; // horizontal indent per depth level for tree layout (depth >= 2)
-const TB_SOURCE_X_OFFSET = 22; // TB: source anchor x-offset for wider nodes
+const TB_TREE_INDENT = 20; // horizontal indent per depth level for tree layout (depth >= 2)
+const TB_SOURCE_X_OFFSET = 20; // TB: source anchor x-offset for wider nodes
 const TEXT_V_GAP = 4;   // vertical gap between nodes in text mode (smaller spacing)
 const TEXT_TREE_INDENT = 20; // horizontal indent per depth level for text mode
 
@@ -1234,14 +1257,14 @@ function MindEdge({ id, source, target, data, style }: EdgeProps) {
       const sy = sp.y + sH;
       const tx = tp.x;
       const ty = tp.y + tH / 2;
-      edgePath = `M ${sx} ${sy} L ${sx} ${ty} L ${tx} ${ty}`;
+      edgePath = roundedOrthogonalPath(sx, sy, tx, ty, 8);
     } else {
       // TB 树形段：根节点保持下侧中心；其余父节点从下侧左起 8px 接出
       const sx = sourceDepth === 0 ? sp.x + sW / 2 : sp.x + TB_SOURCE_X_OFFSET;
       const sy = sp.y + sH;
       const tx = tp.x;
       const ty = tp.y + tH / 2;
-      edgePath = `M ${sx} ${sy} L ${sx} ${ty} L ${tx} ${ty}`;
+      edgePath = roundedOrthogonalPath(sx, sy, tx, ty, 8);
     }
   } else {
     // LR/RL 或 TB 第一级：使用贝塞尔曲线
@@ -1383,7 +1406,7 @@ const { nodes: initNodes, edges: initEdges } = computeLayout(DEFAULT_TREE, 'LR',
 // ─────────────────────────────────────────────────────────────────
 // Main Component
 // ─────────────────────────────────────────────────────────────────
-export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindMapEditorPageProps = {}) {
+export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOverride }: MindMapEditorPageProps = {}) {
   const { id: routeId } = useParams<{ id: string }>();
   const id = mindMapId ?? routeId;
   const navigate = useNavigate();
@@ -1604,7 +1627,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
           pcx = textDecoDotCxFromRoot(rootCx, padL, stepPx, pd);
           pcy = lineCy(parentIdx);
         }
-        paths.push(`M ${pcx} ${pcy} V ${cy} H ${cx}`);
+        paths.push(roundedOrthogonalPath(pcx, pcy, cx, cy, 7));
       }
     }
 
@@ -1865,14 +1888,19 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
       const padding = 100;
       const zoomRulerRight = 120;
       const zoom = opts.isFirstAdjust ? 1.0 : viewport.zoom;
+      const rootW = currentRootNode.width ?? (NODE_W[0] ?? 224);
+      const rootHalfW = (rootW * zoom) / 2;
+      const rootEdgeSafeGap = 24;
       let viewportX: number;
       let viewportY: number;
 
       if (dir === 'LR') {
-        viewportX = padding;
+        // Keep full root visible on the left edge after width changes.
+        viewportX = padding + rootHalfW + rootEdgeSafeGap;
         viewportY = viewportH / 2;
       } else if (dir === 'RL') {
-        viewportX = viewportW - padding - zoomRulerRight;
+        // Reserve both zoom-ruler area and root half width on the right edge.
+        viewportX = viewportW - padding - zoomRulerRight - rootHalfW - rootEdgeSafeGap;
         viewportY = viewportH / 2;
       } else if (dir === 'TB') {
         viewportX = viewportW / 2;
@@ -2246,7 +2274,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
         const mm = await getMindMapById(id);
         if (cancelled) return;
         workspaceId = mm.workspace_id;
-        const doc = applyRowTitleToDocumentTitle(parseMindMapDocument(mm.mind_map_document, mm.name), mm.name);
+        const doc = parseMindMapDocument(mm.mind_map_document, mm.name);
         const nextTree = doc.tree.length ? doc.tree : setLabel([...DEFAULT_TREE], 'root', mm.name);
 
         const resolvedDir: LayoutDir =
@@ -2337,12 +2365,9 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
   // Debounced persist to `workmap.mind_maps` (same JSON contract as outline editor).
   useEffect(() => {
     if (!mindMap || loading) return;
-    const root = tree.find((n) => n.parentId === null);
-    const name = (root?.label ?? mindMap.name).trim() || mindMap.name;
     const doc = documentFromEditorTree(tree, { dir, layoutMode });
     const t = setTimeout(() => {
       void persistMindMapDocument(mindMap.id, {
-        name,
         mindMapDocument: doc,
         processMapDocument: mindMap.process_map_document,
       }).catch((e) => console.error('persistMindMapDocument failed:', e));
@@ -2773,10 +2798,8 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
           </button>
         ) : null}
         <div className="mindmap-title">
-          <div className="mindmap-breadcrumb" title={`Work Map / ${mindMap.name}`}>
-            <span>Work Map</span>
-            <span className="mindmap-breadcrumb__sep">/</span>
-            <span>{mindMap.name}</span>
+          <div className="mindmap-title__name" title={titleOverride || mindMap.name}>
+            {titleOverride || mindMap.name}
           </div>
         </div>
         {dir !== 'Text' && layoutMode === 'auto' ? (
@@ -2877,13 +2900,13 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack }: MindM
                   viewBox={textDecorationSvg.viewBox}
                 >
                   <defs>
-                    <circle id="mm-text-dot-shape" r="4" fill="#7B7EFF" />
+                    <circle id="mm-text-dot-shape" r="4" fill="#98A2B3" />
                   </defs>
                   {textDecorationSvg.paths.map((d, i) => (
-                    <path key={`p-${i}`} d={d} fill="none" stroke="rgba(123, 126, 255, 0.5)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    <path key={`p-${i}`} d={d} fill="none" stroke="#98A2B3" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
                   ))}
                   {textDecorationSvg.rootDot ? (
-                    <use href="#mm-text-dot-shape" x={textDecorationSvg.rootDot.cx} y={textDecorationSvg.rootDot.cy} opacity={0.55} />
+                    <use href="#mm-text-dot-shape" x={textDecorationSvg.rootDot.cx} y={textDecorationSvg.rootDot.cy} />
                   ) : null}
                   {textDecorationSvg.dots.map((dot, i) => (
                     <use key={`d-${i}`} href="#mm-text-dot-shape" x={dot.cx} y={dot.cy} />
