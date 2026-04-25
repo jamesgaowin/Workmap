@@ -9,7 +9,7 @@ import {
 import { createPortal, flushSync } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  ReactFlow, MiniMap, BaseEdge,
+  ReactFlow, BaseEdge,
   Handle, Position, useNodesState, useEdgesState, useViewport, useReactFlow, useStore,
   type Node, type Edge, type NodeProps, type NodeTypes, type EdgeProps, type EdgeTypes,
   type OnNodesChange, type NodeChange, type OnSelectionChangeParams,
@@ -30,14 +30,29 @@ import {
 } from '@/lib/workmap';
 import {
   documentFromEditorTree,
+  documentFromOutlinePreservingRoot,
   outlineIndentLevel,
   outlineLeadingWhitespace,
   parseMindMapDocument,
   textToTree,
   treeToText,
+  type MindMapDocumentV1,
   type MindTreeNode,
 } from '@/lib/mind-map-document';
+import { refineMindMapOutlineFromGemini, getGeminiApiKeyFromEnv } from '@/lib/gemini-work-map-wbs';
+import type { MindMapAiThread, MindMapAiVersion } from '@/lib/mind-map-ai-thread-storage';
+import {
+  fetchMindMapAiThreadFromDb,
+  insertMindMapAiTurn,
+  insertMindMapAiVersion,
+} from '@/lib/workmap-mind-map-ai-thread';
+import { isWorkmapSchemaError } from '@/lib/workmap';
+import { isKeyboardEventFromImeComposition } from '@/lib/keyboard-ime';
+import { toErrorMessage } from '@/lib/supabase-error';
+import { MindMapAiFloatingComposer } from '@/components/mind-map/MindMapAiFloatingComposer';
+import { MindMapAiAssistantPanel } from '@/components/mind-map/MindMapAiAssistantPanel';
 import { DatePicker, MentionPicker } from '@/components/mind-map/TokenPickers';
+import { message } from 'antd';
 import '@/styles/aimlink-web-mindmap-editor.scss';
 
 // ─────────────────────────────────────────────────────────────────
@@ -1313,82 +1328,110 @@ const MAP_DIR_OPTIONS: {
   { value: 'RL', iconRotateDeg: 90, title: 'Right to left', ariaLabel: 'Right to left layout' },
 ];
 
-// ── Zoom ruler (must live inside <ReactFlow> to access context) ──
+// ── Zoom ruler: hooks require <ReactFlow>; UI is portaled into `#mm-zoom-toolbar-slot` (left of LR/TB/RL group). ──
 const SNAP_LEVELS = [1.5, 1.25, 1.0, 0.8, 0.6] as const;
-const ZOOM_MIN = 0.6, ZOOM_MAX = 1.5, ZOOM_RANGE = ZOOM_MAX - ZOOM_MIN;
+const ZOOM_MIN = 0.6,
+  ZOOM_MAX = 1.5,
+  ZOOM_RANGE = ZOOM_MAX - ZOOM_MIN;
+const MM_ZOOM_TOOLBAR_SLOT_ID = 'mm-zoom-toolbar-slot';
 
 function ZoomRuler() {
-  const { zoom }          = useViewport();
-  const { zoomTo }        = useReactFlow();
-  const trackRef          = useRef<HTMLDivElement>(null);
-  const dragging          = useRef(false);
+  const { zoom } = useViewport();
+  const { zoomTo } = useReactFlow();
+  const trackRef = useRef<HTMLDivElement>(null);
+  const dragging = useRef(false);
 
-  const toFrac  = (z: number) => (Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)) - ZOOM_MIN) / ZOOM_RANGE;
-  const toZoom  = (f: number) => ZOOM_MIN + Math.max(0, Math.min(1, f)) * ZOOM_RANGE;
+  const toFrac = (z: number) => (Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)) - ZOOM_MIN) / ZOOM_RANGE;
+  const toZoom = (f: number) => ZOOM_MIN + Math.max(0, Math.min(1, f)) * ZOOM_RANGE;
 
   const stepUp = () => {
-    const next = [...SNAP_LEVELS].sort((a, b) => a - b).find(l => l > zoom + 0.01);
+    const next = [...SNAP_LEVELS].sort((a, b) => a - b).find((l) => l > zoom + 0.01);
     if (next) zoomTo(next, { duration: 220 });
   };
   const stepDown = () => {
-    const next = [...SNAP_LEVELS].sort((a, b) => b - a).find(l => l < zoom - 0.01);
+    const next = [...SNAP_LEVELS].sort((a, b) => b - a).find((l) => l < zoom - 0.01);
     if (next) zoomTo(next, { duration: 220 });
   };
 
-  const applyFromEvent = (clientY: number) => {
+  const applyFromEvent = (clientX: number) => {
     if (!trackRef.current) return;
     const rect = trackRef.current.getBoundingClientRect();
-    const frac = 1 - (clientY - rect.top) / rect.height;
+    const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     zoomTo(toZoom(frac), { duration: 0 });
   };
 
   const onTrackMouseDown = (e: ReactMouseEvent) => {
     e.preventDefault();
     dragging.current = true;
-    applyFromEvent(e.clientY);
-    const onMove = (ev: MouseEvent) => { if (dragging.current) applyFromEvent(ev.clientY); };
-    const onUp   = () => {
+    applyFromEvent(e.clientX);
+    const onMove = (ev: MouseEvent) => {
+      if (dragging.current) applyFromEvent(ev.clientX);
+    };
+    const onUp = () => {
       dragging.current = false;
       window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup',   onUp);
+      window.removeEventListener('mouseup', onUp);
     };
     window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup',   onUp);
+    window.addEventListener('mouseup', onUp);
   };
 
   const handleFrac = toFrac(zoom);
 
   return (
-    <div className="mm-zoom-ruler">
-      <button className="mm-zoom-btn" onClick={stepUp}
-        disabled={zoom >= ZOOM_MAX - 0.01} title="Zoom in">＋</button>
+    <div className="mm-zoom-ruler mm-zoom-ruler--toolbar">
+      <button type="button" className="mm-zoom-btn" onClick={stepDown} disabled={zoom <= ZOOM_MIN + 0.01} title="Zoom out">
+        －
+      </button>
 
       <div className="mm-zoom-track" ref={trackRef} onMouseDown={onTrackMouseDown}>
         <div className="mm-zoom-track-line" />
 
-        {SNAP_LEVELS.map(level => {
-          const frac   = toFrac(level);
+        {SNAP_LEVELS.map((level) => {
+          const frac = toFrac(level);
           const active = Math.abs(zoom - level) < 0.02;
           return (
-            <div key={level} className={`mm-zoom-tick${active ? ' active' : ''}`}
-              style={{ bottom: `${frac * 100}%` }}
-              onMouseDown={e => { e.stopPropagation(); zoomTo(level, { duration: 220 }); }}>
-              <span className="mm-zoom-tick-label">{Math.round(level * 100)}%</span>
+            <div
+              key={level}
+              className={`mm-zoom-tick${active ? ' active' : ''}`}
+              style={{ left: `${frac * 100}%` }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                zoomTo(level, { duration: 220 });
+              }}
+            >
               <div className="mm-zoom-tick-dot" />
             </div>
           );
         })}
 
-        <div className="mm-zoom-handle" style={{ bottom: `${handleFrac * 100}%` }}
-          onMouseDown={onTrackMouseDown} />
+        <div className="mm-zoom-handle" style={{ left: `${handleFrac * 100}%` }} onMouseDown={onTrackMouseDown} />
       </div>
 
-      <button className="mm-zoom-btn" onClick={stepDown}
-        disabled={zoom <= ZOOM_MIN + 0.01} title="Zoom out">－</button>
+      <button type="button" className="mm-zoom-btn" onClick={stepUp} disabled={zoom >= ZOOM_MAX - 0.01} title="Zoom in">
+        ＋
+      </button>
 
-      <div className="mm-zoom-pct">{Math.round(zoom * 100)}%</div>
+      <div className="mm-zoom-pct" aria-live="polite">
+        <span className="mm-zoom-pct__digits">{Math.min(999, Math.max(0, Math.round(zoom * 100)))}</span>
+        <span className="mm-zoom-pct__suffix">%</span>
+      </div>
     </div>
   );
+}
+
+function ZoomRulerToolbarPortal({ active }: { active: boolean }) {
+  const [node, setNode] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!active) {
+      setNode(null);
+      return;
+    }
+    const el = document.getElementById(MM_ZOOM_TOOLBAR_SLOT_ID);
+    setNode(el);
+  }, [active]);
+  if (!active || !node) return null;
+  return createPortal(<ZoomRuler />, node);
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -1449,6 +1492,13 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
   const [textDecoPad, setTextDecoPad] = useState({ top: 24, left: 44, right: 24, bottom: 24 });
   /** 装饰 SVG 画布尺寸（与 textarea 共享同一滚动坐标系） */
   const [decoViewport, setDecoViewport] = useState({ sw: 800, sh: 600 });
+
+  /** AI assistant (replaces minimap): dock + Vouchap-style right rail; thread persisted in localStorage per map. */
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  const [aiDraft, setAiDraft] = useState('');
+  const [aiThread, setAiThread] = useState<MindMapAiThread>({ mindMapId: '', updatedAt: '', turns: [] });
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiPanelError, setAiPanelError] = useState<string | null>(null);
 
   const syncTextDecoFromTextarea = useCallback(() => {
     if (dir !== 'Text') return;
@@ -1886,7 +1936,6 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
       const viewportW = container.clientWidth;
       const viewportH = container.clientHeight;
       const padding = 100;
-      const zoomRulerRight = 120;
       const zoom = opts.isFirstAdjust ? 1.0 : viewport.zoom;
       const rootW = currentRootNode.width ?? (NODE_W[0] ?? 224);
       const rootHalfW = (rootW * zoom) / 2;
@@ -1899,8 +1948,8 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
         viewportX = padding + rootHalfW + rootEdgeSafeGap;
         viewportY = viewportH / 2;
       } else if (dir === 'RL') {
-        // Reserve both zoom-ruler area and root half width on the right edge.
-        viewportX = viewportW - padding - zoomRulerRight - rootHalfW - rootEdgeSafeGap;
+        // Root half width on the right edge (zoom control lives in toolbar, not on canvas).
+        viewportX = viewportW - padding - rootHalfW - rootEdgeSafeGap;
         viewportY = viewportH / 2;
       } else if (dir === 'TB') {
         viewportX = viewportW / 2;
@@ -2753,6 +2802,182 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
     else document.exitFullscreen();
   }, []);
 
+  const applyMindMapAiOutline = useCallback(
+    (nextDocBase: MindMapDocumentV1) => {
+      if (!mindMap) return;
+      const merged: MindMapDocumentV1 = {
+        ...nextDocBase,
+        layout: { dir, layoutMode },
+      };
+      const parsed = parseMindMapDocument(merged, mindMap.name);
+      const nextTree = parsed.tree.length ? parsed.tree : setLabel([...DEFAULT_TREE], 'root', mindMap.name);
+      const rootId = nextTree.find((n) => !n.parentId)?.id ?? 'root';
+      setSelectedId(rootId);
+      setSelectedIds(new Set([rootId]));
+      setEditingId(null);
+      measuredHeightsRef.current.clear();
+      setTree(() => {
+        treeRef.current = nextTree;
+        return nextTree;
+      });
+      if (dir === 'Text') {
+        const ttext = treeToText(nextTree);
+        textContentSyncedRef.current = ttext;
+        setTextContent(ttext);
+        const { nodes: tn, edges: te } = computeLayout(nextTree, 'Text', getNodeH);
+        const mappedTextNodes = tn.map((n) => ({
+          ...n,
+          selected: n.id === rootId,
+          data: { ...(n.data as NodeData), isEditing: false },
+        }));
+        flushSync(() => {
+          setRfNodes(mappedTextNodes);
+          setRfEdges(te);
+        });
+        rfNodesRef.current = mappedTextNodes;
+      } else {
+        const { nodes: newNodes, edges: freshEdges } = computeLayout(nextTree, dir, getNodeH);
+        const mappedMapNodes = newNodes.map((n) => ({
+          ...n,
+          selected: n.id === rootId,
+          data: { ...(n.data as NodeData), isEditing: false },
+        }));
+        flushSync(() => {
+          setRfNodes(mappedMapNodes);
+          setRfEdges(freshEdges);
+        });
+        rfNodesRef.current = mappedMapNodes;
+      }
+      setLayoutVersion((v) => v + 1);
+    },
+    [mindMap, dir, layoutMode, getNodeH],
+  );
+
+  const openHistoricalAiVersionOnCanvas = useCallback(
+    (_turnId: string, versionId: string) => {
+      if (!mindMap) return;
+      let found: MindMapAiVersion | undefined;
+      for (const t of aiThread.turns) {
+        found = t.versions.find((x) => x.id === versionId);
+        if (found) break;
+      }
+      if (!found) return;
+      if (found.documentSnapshot) {
+        applyMindMapAiOutline(found.documentSnapshot);
+        return;
+      }
+      const outline = found.outlineText?.trim() ?? '';
+      if (outline) {
+        applyMindMapAiOutline(documentFromOutlinePreservingRoot(outline));
+        return;
+      }
+      message.warning('No stored map data for this version.');
+    },
+    [mindMap, aiThread.turns, applyMindMapAiOutline],
+  );
+
+  useEffect(() => {
+    if (!mindMap?.id) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const thread = await fetchMindMapAiThreadFromDb(mindMap.id);
+        if (!cancelled) {
+          setAiThread(thread);
+        }
+      } catch (e) {
+        console.error(e);
+        if (!cancelled) {
+          if (isWorkmapSchemaError(e)) {
+            message.warning(
+              'AI history requires workmap tables. Deploy migration 20260424103000_workmap_mind_map_ai_threads.sql and expose the workmap schema.',
+            );
+          } else {
+            message.error(toErrorMessage(e, 'Could not load AI history.'));
+          }
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [mindMap?.id]);
+
+  const submitAiPrompt = useCallback(async () => {
+    const prompt = aiDraft.trim();
+    if (!prompt || !mindMap || !id) return;
+    if (!getGeminiApiKeyFromEnv()) {
+      message.warning(
+        'Add a Gemini API key to apps/web/.env (VITE_GEMINI_API_KEY, EXPO_PUBLIC_GEMINI_API_KEY, or GEMINI_API_KEY), then restart the dev server.',
+      );
+      return;
+    }
+    setAiBusy(true);
+    setAiPanelError(null);
+    try {
+      const created = await insertMindMapAiTurn({
+        mindMapId: id,
+        workspaceId: mindMap.workspace_id,
+        userPrompt: prompt,
+      });
+      setAiPanelOpen(true);
+      setAiDraft('');
+      let thread = await fetchMindMapAiThreadFromDb(id);
+      setAiThread(thread);
+      const outlineBefore = dir === 'Text' ? textContent : treeToText(treeRef.current);
+      const memberMentionNames = CB.members
+        .map((r) => (r.name && r.name.trim() ? r.name.trim() : ''))
+        .filter(Boolean);
+      const priorCompletedTurns = thread.turns
+        .filter((t) => t.id !== created.id)
+        .map((t) => ({
+          userPrompt: t.userPrompt,
+          modelOutlines: t.versions.map((v, vi) => ({
+            label: v.errorMessage ? `Attempt ${vi + 1} (error)` : `Version ${vi + 1}`,
+            body: (v.errorMessage ?? v.outlineText ?? '').trim() || '(empty)',
+          })),
+        }));
+      try {
+        const { document, modelUsed } = await refineMindMapOutlineFromGemini(prompt, outlineBefore, {
+          memberMentionNames,
+          priorCompletedTurns: priorCompletedTurns.length ? priorCompletedTurns : undefined,
+        });
+        const merged: MindMapDocumentV1 = { ...document, layout: { dir, layoutMode } };
+        const parsed = parseMindMapDocument(merged, mindMap.name);
+        const outlineStored = treeToText(parsed.tree.length ? parsed.tree : treeRef.current);
+        await insertMindMapAiVersion({
+          mindMapId: id,
+          turnId: created.id,
+          modelName: modelUsed,
+          outlineText: outlineStored,
+          mindMapDocument: merged,
+        });
+        thread = await fetchMindMapAiThreadFromDb(id);
+        setAiThread(thread);
+        applyMindMapAiOutline(document);
+        message.success('Map updated from AI.');
+      } catch (gemErr) {
+        const msg = gemErr instanceof Error ? gemErr.message : String(gemErr);
+        setAiPanelError(msg);
+        message.error(msg);
+        await insertMindMapAiVersion({
+          mindMapId: id,
+          turnId: created.id,
+          modelName: '—',
+          outlineText: '',
+          errorMessage: msg,
+        });
+        thread = await fetchMindMapAiThreadFromDb(id);
+        setAiThread(thread);
+      }
+    } catch (e) {
+      message.error(toErrorMessage(e, 'Could not save your prompt.'));
+      setAiPanelOpen(false);
+    } finally {
+      setAiBusy(false);
+    }
+  }, [aiDraft, mindMap, id, dir, layoutMode, textContent, applyMindMapAiOutline]);
+
   const searchResults = useMemo(() => {
     if (!searchTerm.trim()) return [];
     const q = searchTerm.toLowerCase();
@@ -2802,6 +3027,9 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
             {titleOverride || mindMap.name}
           </div>
         </div>
+        {dir !== 'Text' ? (
+          <div className="mm-zoom-toolbar-slot" id={MM_ZOOM_TOOLBAR_SLOT_ID} aria-label="Canvas zoom" />
+        ) : null}
         {dir !== 'Text' && layoutMode === 'auto' ? (
           <div className="mm-dir-group">
             {MAP_DIR_OPTIONS.map((d) => (
@@ -2831,13 +3059,19 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
             onClick={() => {
               const next = layoutMode === 'auto' ? 'free' : 'auto';
               setLayoutMode(next);
-              if (next === 'auto') setLayoutVersion(v => v + 1); // snap back to grid
+              if (next === 'auto') setLayoutVersion((v) => v + 1);
             }}
             title={layoutMode === 'auto' ? 'Auto layout (click for freeform canvas)' : 'Freeform canvas (click for auto layout)'}
           >
-            {layoutMode === 'auto'
-              ? <><LayoutGrid size={13} /> Auto layout</>
-              : <><Move size={13} /> Freeform</>}
+            {layoutMode === 'auto' ? (
+              <>
+                <LayoutGrid size={13} /> Auto layout
+              </>
+            ) : (
+              <>
+                <Move size={13} /> Freeform
+              </>
+            )}
           </button>
         ) : null}
         <button
@@ -2858,17 +3092,31 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
         </button>
 
         <div className="mindmap-toolbar-actions">
-          <button className="btn-tool btn-tool--icon" onClick={() => { setShowSearch(true); setTimeout(() => searchRef.current?.focus(), 50); }} title="Ctrl/Cmd+F"><Search size={14} /></button>
-          <button className="btn-tool btn-tool--icon" onClick={handleExport} title="Shift+Ctrl/Cmd+S"><Download size={14} /></button>
+          <button
+            className="btn-tool btn-tool--icon"
+            onClick={() => {
+              setShowSearch(true);
+              setTimeout(() => searchRef.current?.focus(), 50);
+            }}
+            title="Ctrl/Cmd+F"
+          >
+            <Search size={14} />
+          </button>
+          <button className="btn-tool btn-tool--icon" onClick={handleExport} title="Shift+Ctrl/Cmd+S">
+            <Download size={14} />
+          </button>
           <button className="btn-tool btn-tool--icon" onClick={handleFullscreen} title="Alt+Ctrl/Cmd+F">
             {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
-          <button type="button" className="btn-tool btn-tool--icon" onClick={() => setShowShortcuts(v => !v)} title="Shortcuts"><Keyboard size={14} /></button>
+          <button type="button" className="btn-tool btn-tool--icon" onClick={() => setShowShortcuts((v) => !v)} title="Shortcuts">
+            <Keyboard size={14} />
+          </button>
         </div>
       </div>
 
       {/* Canvas / Text Editor */}
-      <div className="mindmap-main">
+      <div className={`mindmap-main${aiPanelOpen ? ' mindmap-main--split' : ''}`}>
+        <div className="mindmap-main__editor">
         {dir === 'Text' && (
         <div ref={textEditorContainerRef} className="mindmap-text-editor-container">
           <div ref={textScrollRef} className="mindmap-text-scroll">
@@ -2973,7 +3221,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
               const start = textarea.selectionStart;
               const end = textarea.selectionEnd;
               const value = textarea.value;
-              if ((e.nativeEvent as KeyboardEvent).isComposing) return;
+              if (isKeyboardEventFromImeComposition(e)) return;
 
               if (textMention !== null) {
                 if (e.key === 'ArrowDown') {
@@ -3310,10 +3558,35 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
           deleteKeyCode={null}
           nodesFocusable={false}
         >
-          <MiniMap nodeColor={n => (n.data as NodeData).depth === 0 ? '#6C5CE7' : '#94a3b8'} maskColor="rgba(236,239,241,0.6)" />
-          <ZoomRuler />
+          <ZoomRulerToolbarPortal active={dir !== 'Text'} />
         </ReactFlow>
         </div>
+        {!aiPanelOpen ? (
+          <MindMapAiFloatingComposer
+            draft={aiDraft}
+            onDraftChange={setAiDraft}
+            onOpenHistoryPanel={() => setAiPanelOpen(true)}
+            onSubmit={() => {
+              void submitAiPrompt();
+            }}
+            disabled={!mindMap}
+            busy={aiBusy}
+          />
+        ) : null}
+        </div>
+        <MindMapAiAssistantPanel
+          open={aiPanelOpen}
+          onClose={() => setAiPanelOpen(false)}
+          turns={aiThread.turns}
+          busy={aiBusy}
+          errorBanner={aiPanelError}
+          draft={aiDraft}
+          onDraftChange={setAiDraft}
+          onSubmit={() => {
+            void submitAiPrompt();
+          }}
+          onOpenVersionOnCanvas={openHistoricalAiVersionOnCanvas}
+        />
       </div>
 
       {/* Hint + React Flow attribution (same row, link right-aligned) */}
@@ -3322,6 +3595,8 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
           Double-click / Space: edit · Enter: sibling · Tab: child · Delete · Arrows · Ctrl/Cmd+/: fold
           <span className="mm-hint-sep">·</span>
           <kbd>@</kbd> person <kbd>#</kbd> due date
+          <span className="mm-hint-sep">·</span>
+          AI: floating prompt when panel closed; rail is log-only (prompts + version cards) + composer (Vouchap web chat-to-log style)
         </div>
         <a
           className="mindmap-hint__rf-attribution"
@@ -3343,7 +3618,11 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
                 value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
                 onKeyDown={e => {
                   if (e.key === 'Escape') { setShowSearch(false); setSearchTerm(''); }
-                  if (e.key === 'Enter' && searchResults.length) {
+                  if (
+                    e.key === 'Enter'
+                    && !isKeyboardEventFromImeComposition(e)
+                    && searchResults.length
+                  ) {
                     const id = searchResults[0].id;
                     const nextSel = new Set([id]);
                     armPendingSelectionGuard(pendingSelectionFromClickRef, pendingSelectionClearTimerRef, nextSel);

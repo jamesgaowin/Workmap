@@ -11,7 +11,7 @@ import { message, Spin } from 'antd';
 import { generateWorkMapWbsFromGemini, getGeminiApiKeyFromEnv } from '@/lib/gemini-work-map-wbs';
 import { ReactFlowProvider } from '@xyflow/react';
 import { useWorkspace } from '@/context/WorkspaceContext';
-import { defaultMindMapDocument } from '@/lib/mind-map-document';
+import { defaultMindMapDocument, parseMindMapDocument, treeToText, type MindMapDocumentV1 } from '@/lib/mind-map-document';
 import { toErrorMessage } from '@/lib/supabase-error';
 import { MindMapEditorPage } from '@/pages/mind-map/MindMapEditorPage';
 import {
@@ -29,6 +29,8 @@ import {
   renameFolder,
   renameMindMap,
 } from '@/lib/workmap';
+import { isKeyboardEventFromImeComposition } from '@/lib/keyboard-ime';
+import { insertMindMapAiTurn, insertMindMapAiVersion } from '@/lib/workmap-mind-map-ai-thread';
 import folderClosedIcon from '@/assets/workmap-icons/folder-closed.svg';
 import folderOpenIcon from '@/assets/workmap-icons/folder-open.svg';
 import mapFileIcon from '@/assets/workmap-icons/mindmap-file.svg';
@@ -362,8 +364,36 @@ export function WorkMapPage() {
       const memberMentionNames = memberRows
         .map((r) => (r.name && r.name.trim() ? r.name.trim() : ''))
         .filter(Boolean);
-      const { mapName, document } = await generateWorkMapWbsFromGemini(q, { memberMentionNames });
+      const { mapName, document, modelUsed } = await generateWorkMapWbsFromGemini(q, { memberMentionNames });
       const row = await createMindMap(workspaceId, mapName, workmapCurrentFolderId, session.user.id, document);
+      try {
+        const merged: MindMapDocumentV1 = { ...document };
+        const parsed = parseMindMapDocument(merged, row.name?.trim() || mapName);
+        const outlineStored = treeToText(parsed.tree.length ? parsed.tree : []);
+        const turn = await insertMindMapAiTurn({
+          mindMapId: row.id,
+          workspaceId,
+          userPrompt: q,
+        });
+        await insertMindMapAiVersion({
+          mindMapId: row.id,
+          turnId: turn.id,
+          modelName: modelUsed,
+          outlineText: outlineStored,
+          mindMapDocument: merged,
+        });
+      } catch (threadErr) {
+        console.error(threadErr);
+        if (isWorkmapSchemaError(threadErr)) {
+          message.warning(
+            'AI history requires workmap tables. Deploy migration 20260424103000_workmap_mind_map_ai_threads.sql and expose the workmap schema.',
+          );
+        } else {
+          message.warning(
+            toErrorMessage(threadErr, 'Mind map was created, but the initial prompt was not saved to AI history.'),
+          );
+        }
+      }
       setChatHomeDraft('');
       setSelectedMapId(row.id);
       setSelectedMapName(row.name?.trim() || mapName);
@@ -567,7 +597,7 @@ export function WorkMapPage() {
             value={pendingCreate.value}
             onChange={(e) => setPendingCreate((prev) => (prev ? { ...prev, value: e.target.value } : prev))}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') void submitPendingCreate();
+              if (e.key === 'Enter' && !isKeyboardEventFromImeComposition(e)) void submitPendingCreate();
               if (e.key === 'Escape') setPendingCreate(null);
             }}
             autoFocus
@@ -613,7 +643,7 @@ export function WorkMapPage() {
                     value={pendingRename.value}
                     onChange={(e) => setPendingRename((prev) => (prev ? { ...prev, value: e.target.value } : prev))}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') void submitPendingRename();
+                      if (e.key === 'Enter' && !isKeyboardEventFromImeComposition(e)) void submitPendingRename();
                       if (e.key === 'Escape') setPendingRename(null);
                     }}
                     autoFocus
@@ -691,7 +721,7 @@ export function WorkMapPage() {
                   value={pendingRename.value}
                   onChange={(e) => setPendingRename((prev) => (prev ? { ...prev, value: e.target.value } : prev))}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') void submitPendingRename();
+                    if (e.key === 'Enter' && !isKeyboardEventFromImeComposition(e)) void submitPendingRename();
                     if (e.key === 'Escape') setPendingRename(null);
                   }}
                   autoFocus
@@ -965,6 +995,13 @@ export function WorkMapPage() {
                     value={chatHomeDraft}
                     disabled={wbsGenerating}
                     onChange={(e) => setChatHomeDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter' || e.shiftKey) return;
+                      if (isKeyboardEventFromImeComposition(e)) return;
+                      e.preventDefault();
+                      if (!chatHomeDraft.trim() || wbsGenerating) return;
+                      void submitChatHomeWbs();
+                    }}
                   />
                   <div className="work-map-chat-shell__composer-row">
                     <span className="work-map-chat-shell__hint-spacer" />
@@ -983,6 +1020,7 @@ export function WorkMapPage() {
                   </div>
                   <p className="work-map-chat-shell__disclaimer">
                     Tell the AI your work goals and standards, and the model will quickly expand a full project work plan for you.
+                    <span className="work-map-chat-shell__disclaimer-kbd"> Enter to send · Shift+Enter new line</span>
                   </p>
                 </div>
               </div>

@@ -67,6 +67,8 @@ Schema **`workmap`** (migration `20260421140000_workmap_schema_workspace.sql`). 
 | `workmap.mind_maps` | Canvas mind map rows: `folder_id`, `name`, `doc_id`, **`mind_map_document`** / **`process_map_document`** jsonb (same v1 tree contract as drafts). |
 | `workmap.folder_permissions` | Optional per-folder ACL (ported shape from Project-map). |
 | `workmap.mind_map_permissions` | Optional per-map ACL. |
+| `workmap.mind_map_ai_turns` | Canvas mind map **AI assistant** user prompts (one row per submit); `workspace_id` denormalized from `mind_maps` for RLS. Migration **`20260424103000_workmap_mind_map_ai_threads.sql`**. |
+| `workmap.mind_map_ai_versions` | Immutable model outputs per turn (`model_name`, `outline_text`, optional `error_message`, optional **`mind_map_document`** jsonb snapshot of the map file at generation time); FK to `mind_map_ai_turns`. Base: **`20260424103000_workmap_mind_map_ai_threads.sql`**; column: **`20260424140000_mind_map_ai_versions_document_snapshot.sql`**. |
 
 RLS: `public.is_workspace_participant(workspace_id)`; inserts require `created_by = auth.uid()`.
 

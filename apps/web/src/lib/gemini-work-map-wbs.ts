@@ -102,7 +102,30 @@ export type WorkMapWbsGeminiOptions = {
    * Names with spaces cannot be @-mentioned reliably; omit them here and describe those people in plain text in the outline.
    */
   memberMentionNames?: string[];
+  /**
+   * Earlier **completed** user rounds (before the latest instruction). Gives multi-turn context; outlines may be truncated in the system block.
+   */
+  priorCompletedTurns?: Array<{
+    userPrompt: string;
+    modelOutlines: Array<{ label: string; body: string }>;
+  }>;
+  /**
+   * Prior model attempts for the **same** user instruction (e.g. Regenerate). Lets the model avoid repeating mistakes.
+   */
+  priorModelOutputsForSameInstruction?: Array<{
+    label: string;
+    outlineText?: string;
+    errorNote?: string;
+  }>;
 };
+
+const REFINE_CONTEXT_BLOCK_MAX_CHARS = 10_000;
+
+function truncateRefineContextBlock(text: string, max = REFINE_CONTEXT_BLOCK_MAX_CHARS): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  return `${t.slice(0, max)}\n…(truncated; ${t.length} characters total)`;
+}
 
 function formatLocalYmd(d: Date): string {
   const y = d.getFullYear();
@@ -247,6 +270,8 @@ export async function generateWorkMapWbsFromGemini(
 ): Promise<{
   mapName: string;
   document: MindMapDocumentV1;
+  /** Gemini model id that produced the returned document (for AI thread / audit). */
+  modelUsed: string;
 }> {
   const trimmed = userInput.trim();
   if (!trimmed) {
@@ -309,7 +334,168 @@ export async function generateWorkMapWbsFromGemini(
 
     try {
       const document = documentFromOutlinePreservingRoot(outlineRaw);
-      return { mapName, document };
+      return { mapName, document, modelUsed: model };
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      lastError = `Could not build mind map from outline: ${msg}`;
+      if (modelsToTry.length > 1) continue;
+      throw new Error(lastError);
+    }
+  }
+
+  throw new Error(lastError);
+}
+
+function buildRefineOutlineJsonInstruction(opts: {
+  planningAnchorDate: string;
+  mentionableNames: string[];
+  currentOutlineText: string;
+  priorCompletedTurns?: WorkMapWbsGeminiOptions['priorCompletedTurns'];
+  priorModelOutputsForSameInstruction?: WorkMapWbsGeminiOptions['priorModelOutputsForSameInstruction'];
+}): string {
+  const mentionBlock =
+    opts.mentionableNames.length > 0
+      ? `Assignable people: the substring after @ on a line must be EXACTLY one of these spellings when used: ${opts.mentionableNames.join(', ')}.`
+      : `No space-safe member names were supplied. Do NOT invent @people unless the user explicitly asks for placeholders.`;
+
+  const outlineBlock = truncateRefineContextBlock(opts.currentOutlineText.trim() || '(empty map)');
+
+  const priorTurnsBlock =
+    opts.priorCompletedTurns && opts.priorCompletedTurns.length > 0
+      ? `\n## Earlier conversation (context only; do not undo the latest instruction)\n${opts.priorCompletedTurns
+          .map((turn, ti) => {
+            const outlines = turn.modelOutlines
+              .map(
+                (o) =>
+                  `### ${o.label}\n<<<OUTLINE\n${truncateRefineContextBlock(o.body)}\nOUTLINE>>>`,
+              )
+              .join('\n\n');
+            return `### Round ${ti + 1} — user\n<<<USER\n${truncateRefineContextBlock(turn.userPrompt)}\nUSER>>>\n\n${outlines || '(no stored outlines)'}`;
+          })
+          .join('\n\n---\n\n')}\n`
+      : '';
+
+  const priorSameBlock =
+    opts.priorModelOutputsForSameInstruction && opts.priorModelOutputsForSameInstruction.length > 0
+      ? `\n## Previous model outputs for this **same** user instruction (newest last)\nStudy them and produce a **meaningfully improved** outline. Do not merely reorder lines unless the user asked for that. If prior attempts failed, infer what went wrong and fix it.\n${opts.priorModelOutputsForSameInstruction
+          .map((p) => {
+            if (p.errorNote?.trim()) {
+              return `### ${p.label} (error)\n<<<ERROR\n${truncateRefineContextBlock(p.errorNote)}\nERROR>>>`;
+            }
+            return `### ${p.label}\n<<<OUTLINE\n${truncateRefineContextBlock(p.outlineText ?? '')}\nOUTLINE>>>`;
+          })
+          .join('\n\n')}\n`
+      : '';
+
+  return `You revise an **existing** Work Map mind map outline (indented text, 4 spaces per level). The user will give a short instruction; apply it to the current outline while keeping structure valid.
+${priorTurnsBlock}${priorSameBlock}
+## Current outline (authoritative baseline)
+<<<CURRENT_OUTLINE
+${outlineBlock}
+CURRENT_OUTLINE>>>
+
+## Read the user instruction first
+1) **Output language**: Match the user's language when they specify one; otherwise keep the same language as the bulk of the current outline (or English if unclear).
+2) Preserve intent of unchanged branches unless the user asks to replace everything.
+3) **@ / # tokens** — same rules as new maps: ${DATE_TOKEN_RULE}
+4) **Execution vs summary**: infer from the existing outline style; do not force fake @/# on summary-style maps unless the user asks for execution fields.
+
+## Planning time horizon (when adding or adjusting # dates)
+Unless the user anchors absolute dates, assume scheduling starts from **${opts.planningAnchorDate}** (local planning day).
+
+## Outline mechanics (must be machine-parseable)
+- First line = root (no leading spaces).
+- Every nested line MUST use exactly **4 ASCII spaces** per indent level (no tabs).
+
+Respond with ONLY one JSON object (no markdown fences):
+{
+  "mapName": "Short title for the file (max 80 chars; may mirror root)",
+  "outline": "First line root\\n    second line... (valid JSON string: use \\n between lines)"
+}
+
+${mentionBlock}
+`.trim();
+}
+
+/**
+ * Gemini: revise an existing mind map from a natural-language instruction and the current outline text.
+ * Shares model cascade / key resolution with {@link generateWorkMapWbsFromGemini}.
+ */
+export async function refineMindMapOutlineFromGemini(
+  userInstruction: string,
+  currentOutlineText: string,
+  options?: WorkMapWbsGeminiOptions,
+): Promise<{
+  mapName: string;
+  document: MindMapDocumentV1;
+  modelUsed: string;
+}> {
+  const trimmed = userInstruction.trim();
+  if (!trimmed) {
+    throw new Error('Instruction is empty.');
+  }
+  const key = getGeminiApiKeyFromEnv();
+  if (!key) {
+    throw new Error(
+      'Gemini API key is not configured. Set VITE_GEMINI_API_KEY or EXPO_PUBLIC_GEMINI_API_KEY in apps/web/.env (see vite.config).',
+    );
+  }
+
+  const mentionableNames = filterMentionableMemberNames(options?.memberMentionNames);
+  const planningAnchorDate = formatLocalYmd(new Date());
+  const systemInstruction = buildRefineOutlineJsonInstruction({
+    planningAnchorDate,
+    mentionableNames,
+    currentOutlineText,
+    priorCompletedTurns: options?.priorCompletedTurns,
+    priorModelOutputsForSameInstruction: options?.priorModelOutputsForSameInstruction,
+  });
+
+  const combinedLen = trimmed.length + systemInstruction.length;
+  const override = explicitModelFromEnv();
+  const modelsToTry = override ? [override] : uniqueModels(buildWorkMapGeminiModelOrder(combinedLen));
+
+  let lastError = 'All Gemini model attempts failed.';
+
+  for (const model of modelsToTry) {
+    const { text, status, apiMessage } = await generateContentJsonText(model, trimmed, key, systemInstruction);
+
+    if (!text) {
+      lastError = apiMessage || `Gemini request failed (${model}).`;
+      if (/prompt blocked|safety|blocked/i.test(lastError)) {
+        throw new Error(lastError);
+      }
+      const retryEmpty = /empty model output|no response candidate from gemini/i.test(lastError);
+      if (modelsToTry.length > 1 && (shouldRetryWithNextModel(status, apiMessage) || retryEmpty)) {
+        continue;
+      }
+      throw new Error(lastError);
+    }
+
+    let parsed: { mapName?: unknown; outline?: unknown };
+    try {
+      parsed = JSON.parse(text) as { mapName?: unknown; outline?: unknown };
+    } catch {
+      lastError = 'Model did not return valid JSON.';
+      if (modelsToTry.length > 1) continue;
+      throw new Error(lastError);
+    }
+
+    const mapNameRaw = typeof parsed.mapName === 'string' ? parsed.mapName.trim() : '';
+    const outlineRaw = typeof parsed.outline === 'string' ? parsed.outline.trim() : '';
+    if (!outlineRaw) {
+      lastError = 'Model returned an empty outline.';
+      if (modelsToTry.length > 1) continue;
+      throw new Error(lastError);
+    }
+
+    const firstLine = outlineRaw.split(/\r?\n/).find((l) => l.replace(/^[ \t]+/, '').length > 0);
+    const rootGuess = firstLine ? firstLine.replace(/^[ \t]+/, '').trim() : 'Project';
+    const mapName = (mapNameRaw || rootGuess).slice(0, 200);
+
+    try {
+      const document = documentFromOutlinePreservingRoot(outlineRaw);
+      return { mapName, document, modelUsed: model };
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       lastError = `Could not build mind map from outline: ${msg}`;

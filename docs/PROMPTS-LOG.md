@@ -5,6 +5,251 @@
 
 ---
 
+### 2026-04-24（Mind map AI：右栏收窄 + 悬浮输入样式对齐右栏输入区）
+
+**用户原意 / 摘录**  
+- 「右侧栏宽度减小，悬浮时的样式需跟右侧栏的输入区样式一样」
+
+**Assistant（实现后）**  
+- **`aimlink-web-mindmap-editor.scss`**：右栏 **`mindmap-ai-panel`** 宽度由 `420px / 42vw` 调整为 `360px / 36vw`。  
+- 悬浮 composer 改为与右栏输入区同套视觉：新增 **`mindmap-ai-float__card`**、`__actions`；输入区高度/边框/圆角/按钮尺寸与右栏 composer 风格对齐。  
+- **`MindMapAiFloatingComposer.tsx`**：结构从“History + icon + input + send 横排”改为“card 内 textarea + actions（History + Send）”，更贴合右栏输入区交互与视觉。
+
+**关联**  
+- `apps/web/src/components/mind-map/MindMapAiFloatingComposer.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-24（IME Enter 不误提交；Work Map Chat Enter 发送 / Shift+Enter 换行）
+
+**用户原意 / 摘录**  
+- 「编辑脑图名称和提交 chat 输入时，有时候 enter 是用于打字上屏的（比如中文打字），但被当成提交动作…需要区分输入法的 enter 和页面的提交 enter。而 +AI work map 的输入框中，enter 的行为应该为提交，shift+enter 作为输入的换行。」
+
+**Assistant（实现后）**  
+- 新增 **`apps/web/src/lib/keyboard-ime.ts`**：**`isKeyboardEventFromImeComposition`**（**`isComposing` + `keyCode === 229`**）。  
+- **`MindMapAiFloatingComposer` / `MindMapAiAssistantPanel`**：**Enter** 提交前排除 IME；**Shift+Enter** 换行（保持原逻辑）。  
+- **`WorkMapPage`**：Chat 首页 **`textarea`** — **Enter** 提交、**Shift+Enter** 默认换行、IME **Enter** 不提交；侧栏 **新建 / 重命名 input** — **Enter** 确认前排除 IME。  
+- **`MindMapEditorPage`**：Text 模式 **`onKeyDown`** 顶层改为该 helper（含 **229**）；搜索框 **Enter** 选结果前排除 IME。  
+- **文案**：Chat 首页 disclaimer 增加 **Enter to send · Shift+Enter new line**；样式 **`work-map-chat-shell__disclaimer-kbd`**。
+
+**关联**  
+- `apps/web/src/lib/keyboard-ime.ts`  
+- `apps/web/src/components/mind-map/MindMapAiFloatingComposer.tsx`  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`  
+- `apps/web/src/pages/WorkMapPage.tsx`  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`
+
+### 2026-04-24（Work Map Chat 新建：首条提示词写入 `mind_map_ai_*` 并在侧栏展示）
+
+**用户原意 / 摘录**  
+- 「最初新建脑图时提交的提示词也需要保存并在聊天记录中展示（首条）」
+
+**Assistant（实现后）**  
+- **`generateWorkMapWbsFromGemini`**：成功返回增加 **`modelUsed`**（实际命中的 Gemini 模型 id）。  
+- **`WorkMapPage.submitChatHomeWbs`**：在 **`createMindMap`** 成功后 **`insertMindMapAiTurn`**（**`user_prompt`** = 用户原文）+ **`insertMindMapAiVersion`**（**`outline_text`** / **`mind_map_document`** 与编辑器侧一致）；失败仅 **`message.warning`**，不回滚脑图。
+
+**关联**  
+- `apps/web/src/lib/gemini-work-map-wbs.ts`  
+- `apps/web/src/pages/WorkMapPage.tsx`
+
+### 2026-04-24（脑图 AI 版本卡标题：`YYYYMMDD vN` 编排）
+
+**用户原意 / 摘录**  
+- 「版本号一直是 map file version 1，你需要编排一个有辨识度的版本号，比如 20260424 v1」
+
+**Assistant（实现后）**  
+- **`MindMapAiAssistantPanel`**：**`buildVersionStampById`** — 按全线程 **`createdAt`** 升序，按**本地日历日**累计 **`YYYYMMDD v1` / `v2` / …**；标题 **`Map file · 20260424 v1`**，失败为 **`Map file · … (failed)`**。
+
+**关联**  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`
+
+### 2026-04-24（脑图 AI 版本卡：去 Open 文案、宽度 68%、@aimlink/web 0.1.1）
+
+**用户原意 / 摘录**  
+- 「版本号你没有更新。识别卡片不需显示 open 的链接，整个卡片都是打开的点击热区。卡片的宽度减小到 68%。」
+
+**Assistant（实现后）**  
+- **`@aimlink/web`**：**`0.1.0` → `0.1.1`**（**`apps/web/package.json`** + **`package-lock.json`** `apps/web` 包项）。  
+- **`MindMapAiAssistantPanel`**：去掉 **`ver-card-hint`**（不再显示 Open / Loaded / No map output 行）；整张 **`button`** 仍为热区；不可打开版本保留 **`title`** 说明原因。  
+- **SCSS**：**`__ver-card`** **`width: 68%`** + **`align-self: flex-start`**；删除 **`__ver-card-hint`** 样式块。
+
+**关联**  
+- `apps/web/package.json`、`package-lock.json`  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-24（脑图 AI：画布打开历史版本，取消侧栏只读预览）
+
+**用户原意 / 摘录**  
+- 「不是在右侧栏内打开预览窗，而是画布上直接打开历史版本。不可修改的约束取消，正常用画布打开。」
+
+**Assistant（实现后）**  
+- **`MindMapAiAssistantPanel`**：移除 **`version-open`** 只读区；版本卡 **`onOpenVersionOnCanvas(turnId, versionId)`**；无 **`documentSnapshot` 且无 outline** 的卡 **`disabled`** + **No map output**；可打开卡提示 **Open on canvas** / **Loaded on canvas**。  
+- **`MindMapEditorPage`**：**`openHistoricalAiVersionOnCanvas`** — 优先 **`documentSnapshot`**，否则 **`documentFromOutlinePreservingRoot(outlineText)`** → **`applyMindMapAiOutline`**（与 Send 成功路径一致，画布可编辑）。  
+- **SCSS**：删 **`mindmap-ai-panel__version-open*`**；增 **`__ver-card--disabled`**。
+
+**关联**  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-24（脑图 AI 侧栏：版本卡片可点击并打开只读历史内容）
+
+**用户原意 / 摘录**  
+- 「聊天记录中的历史版本卡片点不动，应该点击打开历史版本的内容。」
+
+**Assistant（实现后）**  
+- **`MindMapAiAssistantPanel`**：版本卡改为 **`button`**；**`selectedVersionId`** 状态 + 线程更新时若当前 id 失效则回退 **最新版本**；**`mindmap-ai-panel__scroll-column`** 下 **`feed` + `version-open`**：点击后在底部（composer 上）**只读**展示 **outline / documentSnapshot 树文本 / 错误信息**；卡片提示 **Click to open** / **Showing below**。
+
+**关联**  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-24（脑图缩放百分比：固定三位数字区 + tabular-nums，防拖动容抖动）
+
+**用户原意 / 摘录**  
+- 「实际比例的显示窗固定3位数字的宽度，避免拖动突破100%时抖动」
+
+**Assistant（实现后）**  
+- **`ZoomRuler`**：`mm-zoom-pct` 拆为 **`mm-zoom-pct__digits`**（**`3ch`** 右对齐）+ **`%`**；**`font-variant-numeric: tabular-nums`**；外层 **`box-sizing: border-box`** 固定总宽 **`calc(3ch + 1.1ch + 10px)`**；数值 **`Math.min(999, …)`**。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-24（脑图编辑器：缩放条在 LR/TB/RL 左侧；紧凑无刻度百分比；右侧四钮不动）
+
+**用户原意 / 摘录**  
+- 「缩放标尺放在三种布局样式按钮的左侧，不动已有的五个按钮的位置。标尺本身需要减小高度，不用显示标尺下方的五个百分比数字。」
+
+**Assistant（实现前）**  
+- 顶栏恢复 **flex**；**`#mm-zoom-toolbar-slot`** 置于 **`mm-dir-group`** 之前；**`ZoomRuler`** 移除各 snap 的 **`mm-zoom-tick-label`**；缩小 **track / ± 钮 / handle / 当前百分比** 样式；**`.mindmap-toolbar-actions`** 设 **`margin-left: auto`**。
+
+**Assistant（实现后）**  
+- **`MindMapEditorPage.tsx`**、**`aimlink-web-mindmap-editor.scss`**；`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-24（脑图编辑器：缩放条移到顶栏居中，仅画布模式显示）
+
+**用户原意 / 摘录**  
+- 「画布上的缩放滚动条，放在画布上方的操作按钮行居中（仍然是在画布模式时显示，文本模式时隐去）」
+
+**Assistant（实现前）**  
+- 工具栏改为 **三列 grid**（左操作组 | 中槽位 | 右图标组）；`#mm-zoom-toolbar-slot` 仅 **`dir !== 'Text'`** 时挂载；**`ZoomRuler`** 仍挂在 **`<ReactFlow>`** 内用 **`createPortal`** 写入槽位以保持 **`useViewport`/`useReactFlow`**；标尺改为 **横向**；**RL** 自动视口不再预留右侧 120px 画布区。
+
+**Assistant（实现后）**  
+- **`MindMapEditorPage.tsx`** + **`aimlink-web-mindmap-editor.scss`**；`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-24（脑图 AI 侧栏：纯对话日志，无预览 / 无 Apply·Regenerate；对齐 Vouchap web chat-to-log）
+
+**用户原意 / 摘录**  
+- 「右侧栏不需要预览和展示内容，也不需要接受/生成等操作按钮，只是提示词和版本卡片的交替对话。参考 vouchap 中的 web 端的 chat-to-log！」
+
+**Assistant（实现前）**  
+- 移除 **`MindMapAiAssistantPanel`** 内 Preview、Apply、Regenerate、卡片摘要/outline、选中态与 **`previewRef`**；版本卡片改为 **只读块**（标题 + 时间 + 模型 + Latest）。  
+- **`MindMapEditorPage`**：删除 **`aiSelectedVersionId` / `pickLastVersionId` / `regenerateAiLast` / `applyHistoricalAiVersion`** 及对 **`documentFromOutlinePreservingRoot`** 的依赖；**SCSS** 去掉 preview/regen/apply 与可点击卡片样式。
+
+**Assistant（实现后）**  
+- 侧栏仅 **You 气泡 ↔ Assistant 版本卡片** 交替 + **底部 composer（Send）**；画布仍由 **`submitAiPrompt`** 成功路径 **`applyMindMapAiOutline`** 更新。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`  
+- `docs/PRD.md` · REQ-WEB-AI-002
+
+### 2026-04-24（脑图 AI：对话式版本卡片 + 每版 `mind_map_document` 快照；Regenerate / 新轮带历史版本上下文）
+
+**用户原意 / 摘录**  
+- 「需要每一版都保存为同一个脑图文件的不同版本，每个版本在聊天记录中留一个卡片可以点击预览。参考 vouchap 的 chat-to-log 的页面样式和交互，以对话的方式呈现。另外提示词优化，每次重新生成需把历史版本提交给模型，针对性重新生成。」
+
+**Assistant（实现前）**  
+- 迁移 **`mind_map_ai_versions.mind_map_document`**；读写层与类型扩展；成功写入版本时落库 **MindMapDocumentV1**；**Apply** 优先快照。  
+- **`refineMindMapOutlineFromGemini`**：新增 **`priorModelOutputsForSameInstruction`**（Regenerate）、**`priorCompletedTurns`**（新轮，含此前各轮用户话 + 模型输出，块内截断）。  
+- **`MindMapAiAssistantPanel`**：去掉 TOC/芯片，改为 **用户右对齐气泡 + Assistant 版本卡片** + 底部 Preview；样式贴近 Vouchap rail（浅底、卡片边框）。
+
+**Assistant（实现后）**  
+- 迁移：**`supabase/migrations/20260424140000_mind_map_ai_versions_document_snapshot.sql`**。  
+- 代码：**`workmap-mind-map-ai-thread.ts`**、**`mind-map-ai-thread-storage.ts`**、**`gemini-work-map-wbs.ts`**、**`MindMapEditorPage.tsx`**、**`MindMapAiAssistantPanel.tsx`**、**`aimlink-web-mindmap-editor.scss`**；**`docs/DATABASE-SCHEMA.md`**、**`docs/PRD.md`**。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `supabase/migrations/20260424140000_mind_map_ai_versions_document_snapshot.sql`  
+- `docs/PRD.md` · REQ-WEB-AI-002
+
+### 2026-04-24（脑图 AI：对齐 Vouchap chat-to-log — 悬浮输入框、提交后展开侧栏、侧栏上部记录 + 下部 composer）
+
+**用户原意 / 摘录**  
+- 「阅读参考 Vouchap 项目中的 chat-to-log：悬浮输入框，提交后展开右侧栏，右侧栏上部展示提交记录和生成记录，下方仍是输入框。」
+
+**Assistant（实现前）**  
+- 侧栏关闭时用 **`MindMapAiFloatingComposer`** 替代固定坞；侧栏内拆 **feed**（TOC、用户气泡、版本、内联预览）与 **底部 composer**，与悬浮条共享 **`aiDraft`**；合并 **`Send`/`X`** 导入；删除 **`MindMapAiPromptDock.tsx`**。
+
+**Assistant（实现后）**  
+- **`MindMapEditorPage`**：`!aiPanelOpen` 时渲染悬浮条；**`MindMapAiAssistantPanel`** 接收 **`draft` / `onDraftChange` / `onSubmit`**；底栏 hint 改为 floating + rail composer 描述。  
+- **样式**：`mindmap-ai-panel__preview-pre` 增加 **`max-height: 28vh`** 避免内联预览过长挤压 composer。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/mind-map/MindMapAiFloatingComposer.tsx`  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`  
+- `docs/PRD.md` · REQ-WEB-AI-002
+
+### 2026-04-24（脑图 AI：输入坞改右下、提交后展开侧栏；`workmap` 表持久化 + 版本锚点链接）
+
+**用户原意 / 摘录**  
+- 「右栏激活前的输入区放在右下角，输入内容提交后右侧栏展开，展示历史提示词和模型返回的历史版本的链接。保存历史版本需要数据库要加表加字段的话，你直接写脚本迁移。」
+
+**Assistant（实现前）**  
+- 将画布 AI 坞 CSS 锚点改为 **bottom-right**；**仅在发送成功写入 DB 后** `setAiPanelOpen(true)`（另保留 **History** 打开侧栏仅浏览）。  
+- 新增 **`workmap.mind_map_ai_turns`** / **`workmap.mind_map_ai_versions`** 迁移 + RLS；Web 用 **`fetchMindMapAiThreadFromDb` / `insertMindMapAiTurn` / `insertMindMapAiVersion`** 替代 `localStorage`。  
+- 侧栏顶部增加 **Output versions** 可点击链接（`#ai-version-<id>` + `scrollIntoView`），与每版本芯片锚点 id 对齐。
+
+**Assistant（实现后）**  
+- 迁移：**`supabase/migrations/20260424103000_workmap_mind_map_ai_threads.sql`**（`GRANT` + RLS：参与者可读；turn/version 插入限 **`created_by = auth.uid()`**；turn 与 prompter一致方可追加 version）。  
+- 代码：**`apps/web/src/lib/workmap-mind-map-ai-thread.ts`**；**`mind-map-ai-thread-storage.ts`** 仅保留类型；**`MindMapAiFloatingComposer`（后取代 dock）/ `MindMapAiAssistantPanel` / SCSS / `MindMapEditorPage`** 按上调整；**`docs/DATABASE-SCHEMA.md`** 已补表说明。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `supabase/migrations/20260424103000_workmap_mind_map_ai_threads.sql`  
+- `apps/web/src/lib/workmap-mind-map-ai-thread.ts`  
+- `docs/PRD.md` · REQ-WEB-AI-002
+
+### 2026-04-24（Work Map 脑图编辑器：去掉鸟瞰 MiniMap，改为 AI 输入坞 + 右侧栏；提示词与模型多版本留档）
+
+**用户原意 / 摘录**  
+- 「鸟瞰小窗去除，在该位置设置一个输入窗，点击后激活右边栏，用 vouchap 应用中一样的交互模式，记录用户提交的每一次提示词聊天记录。模型输出的每一版都保存下来，历史版本可浏览不可修改。」
+
+**Assistant（实现前）**  
+- 定位 `MindMapEditorPage` 内 `@xyflow/react` 的 `<MiniMap />` 为鸟瞰小窗；在画布区左下放置类 Vouchap Web 的**固定宽度右栏**（打开即压缩主编辑区、顶栏关闭）。  
+- 会话：`localStorage` 按 `mind_map_id` 存 thread（用户每轮 `userPrompt` + 该轮下多个 `versions` 快照）；侧栏内历史 outline **只读预览**；**Apply to map** 将快照应用到当前编辑器（不改写已存版本记录）。  
+- 模型：在 `gemini-work-map-wbs.ts` 增加 `refineMindMapOutlineFromGemini`（带当前 outline 上下文的修订指令），与 Work Map Chat 同源密钥与模型级联。
+
+**Assistant（实现后）**  
+- 已移除 `<MiniMap />`；初版为左下固定坞（后演进为右下 **`MindMapAiFloatingComposer`** + 侧栏底部 composer，见同日后记条目）。  
+- **`MindMapAiAssistantPanel`**（约 420px）：按轮展示用户气泡 + 每轮多 **Version** 芯片；底部只读 **Preview**；**Regenerate last answer** 向最后一轮追加新版本；成功/失败均写入 `versions`。  
+- 持久化：`lib/mind-map-ai-thread-storage.ts`；仅当 `aiThread.mindMapId === mindMap.id` 时写回，避免首帧空线程覆盖已有存档。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- ~~`apps/web/src/components/mind-map/MindMapAiPromptDock.tsx`~~（已删除，由 **`MindMapAiFloatingComposer`** 替代）  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`  
+- `apps/web/src/lib/gemini-work-map-wbs.ts` · `refineMindMapOutlineFromGemini`  
+- `apps/web/src/lib/mind-map-ai-thread-storage.ts`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`  
+- `docs/PRD.md`
+
 ### 2026-04-24（二次：切页签返回仍像整页刷新、已开脑图被关 — 首启与订阅竞态 + BFCache + Work Map 选中态）
 
 **用户原意 / 摘录**  
