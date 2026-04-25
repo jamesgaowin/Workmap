@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isKeyboardEventFromImeComposition } from '@/lib/keyboard-ime';
 import type { MindMapAiTurn, MindMapAiVersion } from '@/lib/mind-map-ai-thread-storage';
 import { Send, X } from 'lucide-react';
@@ -15,6 +15,8 @@ export type MindMapAiAssistantPanelProps = {
   onSubmit: () => void;
   /** Load the chosen version into the main canvas (editable, same as after Send). */
   onOpenVersionOnCanvas: (turnId: string, versionId: string) => void;
+  /** Displayed sender name for submitted prompts (replaces static "You"). */
+  submitterName: string;
 };
 
 /** Local calendar YYYYMMDD (for human-readable version stamps). */
@@ -52,9 +54,71 @@ function buildVersionStampById(turns: MindMapAiTurn[]): Map<string, string> {
   return out;
 }
 
-function versionCardTitle(v: MindMapAiVersion, stamp: string): string {
-  if (v.errorMessage) return `Map file · ${stamp} (failed)`;
-  return `Map file · ${stamp}`;
+function versionRootLabel(v: MindMapAiVersion): string {
+  const rootFromSnapshot = v.documentSnapshot?.tree?.find((n) => n.parentId == null)?.label?.trim();
+  if (rootFromSnapshot) return rootFromSnapshot;
+  const firstOutlineLine = (v.outlineText ?? '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .find((l) => l.length > 0);
+  if (firstOutlineLine) return firstOutlineLine;
+  return 'Untitled';
+}
+
+function versionCardTitle(v: MindMapAiVersion): string {
+  const root = versionRootLabel(v);
+  if (v.errorMessage) return `${root} (failed)`;
+  return root;
+}
+
+function formatChatSubmittedAt(iso: string): string {
+  return new Date(iso).toLocaleString('en-US', {
+    month: 'short',
+    day: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function versionStatsLine(v: MindMapAiVersion): string {
+  const snapshotTree = v.documentSnapshot?.tree ?? [];
+  if (snapshotTree.length > 0) {
+    const depthById = new Map<string, number>();
+    const byId = new Map(snapshotTree.map((n) => [n.id, n]));
+    const calcDepth = (id: string): number => {
+      const cached = depthById.get(id);
+      if (cached != null) return cached;
+      const n = byId.get(id);
+      if (!n || n.parentId == null) {
+        depthById.set(id, 1);
+        return 1;
+      }
+      const d = calcDepth(n.parentId) + 1;
+      depthById.set(id, d);
+      return d;
+    };
+    let maxLevel = 1;
+    for (const n of snapshotTree) {
+      maxLevel = Math.max(maxLevel, calcDepth(n.id));
+    }
+    return `${maxLevel} levels · ${snapshotTree.length} nodes`;
+  }
+
+  const outline = v.outlineText?.trim();
+  if (!outline) return '— levels · 0 nodes';
+  const lines = outline
+    .split(/\r?\n/)
+    .map((l) => l.replace(/[ \t]+$/, ''))
+    .filter((l) => l.trim().length > 0);
+  if (!lines.length) return '— levels · 0 nodes';
+  let maxLevel = 1;
+  for (const line of lines) {
+    const indentSpaces = (line.match(/^ */)?.[0].length ?? 0);
+    maxLevel = Math.max(maxLevel, Math.floor(indentSpaces / 4) + 1);
+  }
+  return `${maxLevel} levels · ${lines.length} nodes`;
 }
 
 function lastVersionIdInThread(turns: MindMapAiTurn[]): string | null {
@@ -86,9 +150,27 @@ export function MindMapAiAssistantPanel({
   onDraftChange,
   onSubmit,
   onOpenVersionOnCanvas,
+  submitterName,
 }: MindMapAiAssistantPanelProps) {
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const feedRef = useRef<HTMLDivElement>(null);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
+
+  const scrollFeedToBottom = useCallback((animated: boolean) => {
+    const el = feedRef.current;
+    if (!el) return;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: animated ? 'smooth' : 'auto',
+    });
+  }, []);
+
+  const scheduleScrollToBottom = useCallback((animated: boolean) => {
+    // Match Vouchap chat-to-log rhythm: immediate + next frame + delayed pass after layout settles.
+    scrollFeedToBottom(animated);
+    window.requestAnimationFrame(() => scrollFeedToBottom(animated));
+    window.setTimeout(() => scrollFeedToBottom(animated), 100);
+  }, [scrollFeedToBottom]);
 
   useEffect(() => {
     if (!open) return;
@@ -97,6 +179,12 @@ export function MindMapAiAssistantPanel({
     }, 80);
     return () => window.clearTimeout(t);
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    // On rail open / history refresh / new turn-version appended, keep viewport pinned to latest.
+    scheduleScrollToBottom(false);
+  }, [open, turns, scheduleScrollToBottom]);
 
   useEffect(() => {
     const latest = lastVersionIdInThread(turns);
@@ -125,22 +213,24 @@ export function MindMapAiAssistantPanel({
       {errorBanner ? <div className="mindmap-ai-panel__banner">{errorBanner}</div> : null}
 
       <div className="mindmap-ai-panel__scroll-column">
-        <div className="mindmap-ai-panel__feed">
+        <div ref={feedRef} className="mindmap-ai-panel__feed">
           {turns.length === 0 ? (
             <p className="mindmap-ai-panel__empty">No messages yet. Type below and send to start.</p>
           ) : (
             turns.map((turn, turnIndex) => (
               <div key={turn.id} className="mindmap-ai-panel__chat-turn" id={`ai-turn-${turn.id}`}>
+                <div className="mindmap-ai-panel__user-head">
+                  <span className="mindmap-ai-panel__user-name">{submitterName}</span>
+                  <span className="mindmap-ai-panel__user-time">{formatChatSubmittedAt(turn.createdAt)}</span>
+                </div>
                 <div className="mindmap-ai-panel__user-row">
                   <div className="mindmap-ai-panel__user-bubble">
-                    <div className="mindmap-ai-panel__meta">You · {new Date(turn.createdAt).toLocaleString()}</div>
                     <div className="mindmap-ai-panel__user-text">{turn.userPrompt}</div>
                   </div>
                 </div>
 
                 {turn.versions.length > 0 ? (
                   <div className="mindmap-ai-panel__assistant-row" aria-label="Assistant map versions">
-                    <div className="mindmap-ai-panel__assistant-label">Assistant</div>
                     <div className="mindmap-ai-panel__ver-cards">
                       {turn.versions.map((v, i) => {
                         const active = v.id === selectedVersionId;
@@ -160,19 +250,17 @@ export function MindMapAiAssistantPanel({
                               onOpenVersionOnCanvas(turn.id, v.id);
                             }}
                           >
+                            {turnIndex === turns.length - 1 && i === turn.versions.length - 1 ? (
+                              <span className="mindmap-ai-panel__ver-card-postmark">Latest</span>
+                            ) : null}
                             <div className="mindmap-ai-panel__ver-card-title">
-                              {versionCardTitle(v, versionStampById.get(v.id) ?? '—')}
+                              {versionCardTitle(v)}
+                            </div>
+                            <div className="mindmap-ai-panel__ver-card-stamp">
+                              {versionStampById.get(v.id) ?? '—'}
                             </div>
                             <div className="mindmap-ai-panel__ver-card-meta">
-                              {new Date(v.createdAt).toLocaleString()}
-                              <span className="mindmap-ai-panel__ver-card-meta-sep">·</span>
-                              {v.modelName}
-                              {turnIndex === turns.length - 1 && i === turn.versions.length - 1 ? (
-                                <>
-                                  <span className="mindmap-ai-panel__ver-card-meta-sep">·</span>
-                                  <span className="mindmap-ai-panel__ver-card-latest">Latest</span>
-                                </>
-                              ) : null}
+                              {versionStatsLine(v)}
                             </div>
                           </button>
                         );

@@ -5,6 +5,211 @@
 
 ---
 
+### 2026-04-25（历史版本间距仍错：测量世代 + 忽略 RF `dimensions`）
+
+**用户原意 / 摘录**  
+- 「仍然有间距不一致和重叠的情况」
+
+**Assistant（实现后）**  
+- **`layoutMeasureEpochRef`**：在 **`applyMindMapAiOutline`** 与 **`getMindMapById`** 整树落地前自增；节点 **`data.measureEpoch`** 与之对齐；**`MindNode`** 的 **`ResizeObserver`** 将 epoch 传入 **`onNodeHeightChange`**，若与当前 ref 不一致则**丢弃**（避免旧节点卸载前/竞态仍向 **`measuredHeightsRef`** 写入与「复用 id」叠加）。  
+- **`handleNodesChange`**：在 **`dir !== 'Text'`** 时过滤 **`dimensions`** 变更，避免 React Flow 用 DOM 测量覆盖 **`computeLayout`** 的 **`width`/`height`**，与高度回调双轨打架。  
+- **`layoutSettleTimerRef`**：合并 **`applyMindMapAiOutline`** 的 120ms 二次重排定时器，快速连点版本时先 **`clearTimeout`**；加载 effect 的 cleanup 亦清除该定时器。  
+- **`freeInsertNode`** 新节点写入当前 **`measureEpoch`**。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+### 2026-04-25（历史版本切换重叠：根因 — 禁止按 id 继承上一帧 `measured`）
+
+**用户原意 / 摘录**  
+- 对话续作：切换历史版本后节点间距仍错、重叠必现；根因定位为 **`textToTree` 复用 `n1000…` id** 时，布局 `useEffect` 把**上一帧**节点的 **`measured`** 按 id 合并到新布局结果，与新内容 DOM 尺寸不一致。
+
+**Assistant（实现后）**  
+- **`MindMapEditorPage`** 自动布局路径：`setRfNodes` **不再**从 `prev` 构建 `measuredMap` 并写回；新节点仅带 **`computeLayout`** 的 **`width`/`height`**，由 **`ResizeObserver` → `onNodeHeightChange`** 与既有 **`layoutVersion`** 重排（含 **120ms** 兜底）收敛。  
+- **验证建议**：打开脑图 → 右栏点不同历史版本卡多次切换，结构相近版本下节点不应再重叠。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+### 2026-04-25（切历史版本保持当前视图样式，不再被快照切到 T-B）
+
+**用户原意 / 摘录**  
+- 「切历史版本还总是变成t-b样式，切换历史版本时，应该维持当前视图样式不变化。」
+
+**Assistant（实现后）**  
+- `openHistoricalAiVersionOnCanvas`：移除“按历史快照 `dir` + 强制 `auto`”的覆盖逻辑；改为直接调用 `applyMindMapAiOutline(...)`，沿用当前视图的 `dir/layoutMode`。  
+- 结果：切换历史版本只替换内容，不再把当前视图样式（如 LR/RL/Text、free/auto）切成 T-B。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+### 2026-04-25（历史版本切换重叠修复：增加二阶段兜底重排）
+
+**用户原意 / 摘录**  
+- 「切换历史版本仍有节点间距不对…重叠的情况，必现」
+
+**Assistant（实现后）**  
+- `MindMapEditorPage.applyMindMapAiOutline`：补齐历史版本加载时的状态清理（`rootPosRef` / `dragOrderRef` / pending selection），避免继承旧拖拽锚点。  
+- 在首次重排后新增 **120ms 兜底重排**（二阶段），等待节点实际高度回报后再做一次布局，消除“首帧高度未稳定”导致的间距错乱/重叠。  
+- 该机制对历史版本切换与 AI 应用路径统一生效。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+### 2026-04-24（打开历史版本时强制稳定重排，修复节点间距异常）
+
+**用户原意 / 摘录**  
+- 「切换打开历史版本后，脑图的节点间距会有问题…需打开任何版本时布局是正常的」
+
+**Assistant（实现后）**  
+- `MindMapEditorPage`：`applyMindMapAiOutline` 新增可选参数（强制 `dir/layoutMode`）。  
+- `openHistoricalAiVersionOnCanvas`：打开任意历史版本时，统一走 **`layoutMode: 'auto'`** 的重排路径（快照优先按快照 `dir`，无快照时沿用当前 `dir`），避免受当前 free 布局状态影响导致节点间距异常。  
+- 同时同步 `setDir` / `setLayoutMode` 到目标布局状态，确保加载后显示与重排一致。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+### 2026-04-24（聊天记录自动滚动到底部：对齐 Vouchap 加载/定位节奏）
+
+**用户原意 / 摘录**  
+- 「聊天记录应自动滚动到最底部，按照vouchap项目中已经做过的加载和定位机制来。」
+
+**Assistant（实现后）**  
+- `MindMapAiAssistantPanel`：新增 `feedRef` 与 `scheduleScrollToBottom`，采用 **Vouchap chat-to-log 同类节奏**：立即滚动 + `requestAnimationFrame` 二次定位 + `setTimeout(100ms)` 延迟兜底。  
+- 在右栏打开、线程刷新（新增 turn/version）时自动定位到底部，避免加载后停在中间。
+
+**关联**  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`
+
+### 2026-04-24（Latest 邮戳改为近似附件的圆章样式）
+
+**用户原意 / 摘录**  
+- 「你应画一个类似附图的邮戳」
+
+**Assistant（实现后）**  
+- `aimlink-web-mindmap-editor.scss`：重绘 `Latest` 徽标为近似附件的圆章邮戳风格：双环（外实线 + 内虚线）、轻微旋转、中心章体字、底部星标点缀。  
+- 保持为右上角绝对定位，并禁用点击事件穿透影响（`pointer-events: none`）。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-24（版本卡三行信息 + Latest 右端邮戳样式）
+
+**用户原意 / 摘录**  
+- 「* levels · * nodes 放第三行。Latest标识改为放在卡片右端的邮戳样式」
+
+**Assistant（实现后）**  
+- `MindMapAiAssistantPanel`：版本卡改为三行信息：  
+  1) 第一行：根节点标题；  
+  2) 第二行（弱文本）：版本号 `YYYYMMDD vN`；  
+  3) 第三行（弱文本）：`${levels} levels · ${nodes} nodes`。  
+- `Latest` 改为卡片右上角“邮戳”徽标（独立于三行文本）。
+- `aimlink-web-mindmap-editor.scss`：新增 `__ver-card-postmark`、`__ver-card-stamp`，并调整对应样式。
+
+**关联**  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-24（版本号下移到第二行并弱化）
+
+**用户原意 / 摘录**  
+- 「版本号放在第二行，文字略弱化」
+
+**Assistant（实现后）**  
+- `MindMapAiAssistantPanel`：版本卡第一行仅保留根节点标题（失败版保留 `(failed)`）；版本号 `YYYYMMDD vN` 下移至第二行。  
+- 第二行合并为弱文本元信息：`<version> · <levels/nodes>`，与 `Latest` 同行显示。
+
+**关联**  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`
+
+### 2026-04-24（版本卡标题：`Map file` 改为根节点文案）
+
+**用户原意 / 摘录**  
+- 「map file 改为根节点的内容」
+
+**Assistant（实现后）**  
+- `MindMapAiAssistantPanel`：版本卡标题前缀改为该版本根节点文案：优先 `documentSnapshot.tree` 的 root label，其次 `outlineText` 首行；都缺失时回退 `Untitled`。  
+- 标题格式保持：`<root> · YYYYMMDD vN`（失败版追加 `(failed)`）。
+
+**关联**  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`
+
+### 2026-04-24（版本统计文案：`Max level N` 改为 `N levels`）
+
+**用户原意 / 摘录**  
+- 「Max level 4 改为 4 levels」
+
+**Assistant（实现后）**  
+- `MindMapAiAssistantPanel`：版本卡统计次行文案统一改为 **`${N} levels · ${M} nodes`**；无数据时为 `— levels · 0 nodes`。
+
+**关联**  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`
+
+### 2026-04-24（聊天时间加年份；版本卡次行显示最大层数与节点数）
+
+**用户原意 / 摘录**  
+- 「提交时间的年份需加上。返回卡片的次行用较弱的文字样式显示这个版本的最大层数和节点数量。」
+
+**Assistant（实现后）**  
+- `MindMapAiAssistantPanel`：提交时间格式改为包含年份（如 `Apr 08, 2026, 11:31`）。  
+- 版本卡次行改为弱化统计文案：`Max level N · M nodes`；数据优先来自 `documentSnapshot.tree`，缺失时回退 `outlineText` 的缩进层级与行数估算。  
+- `Latest` 仍保留在次行末尾；样式通过 `__ver-card-meta`（弱文本）与 `__ver-card-meta-sep` 处理。
+
+**关联**  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-24（聊天记录：时间样式/位置对齐 Vouchap；`You` 改提交用户名）
+
+**用户原意 / 摘录**  
+- 「聊天记录的时间样式和位置采用vouchap应用中一样的，只保留提交时间，模型的返回时间不需要显示。assistant的人称不需要，you改为提交用户的名字。」
+
+**Assistant（实现后）**  
+- `MindMapAiAssistantPanel`：用户消息区新增右对齐头部（`submitterName + submittedAt`），时间格式改为 `Apr 08, 11:31` 风格；移除气泡内 `You · ...`。  
+- 版本卡：移除模型返回时间，仅保留标题与 `Latest`（最新版本）标记。  
+- 去掉 `Assistant` 文字标签。  
+- `MindMapEditorPage`：通过 `useWorkspace().session` 计算提交用户名（`full_name/name/display_name/email前缀` 兜底）并传入 `MindMapAiAssistantPanel`。
+
+**关联**  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+### 2026-04-24（聊天历史卡片移除模型名称）
+
+**用户原意 / 摘录**  
+- 「聊天历史记录窗口的卡片上，不需要体现调用的AI模型名称」
+
+**Assistant（实现后）**  
+- `MindMapAiAssistantPanel`：版本卡片元信息行移除 `modelName` 展示；保留创建时间与 `Latest` 标记。
+
+**关联**  
+- `apps/web/src/components/mind-map/MindMapAiAssistantPanel.tsx`
+
+### 2026-04-24（移除 Mind map 页面底部 AI 提示句）
+
+**用户原意 / 摘录**  
+- 「AI: floating prompt when panel closed; rail is log-only (prompts + version cards) + composer (Vouchap web chat-to-log style) 这句说明去除」
+
+**Assistant（实现后）**  
+- `MindMapEditorPage`：删除底部 hint 中该 AI 说明句，并一并去掉其前置分隔点（保留快捷键与 `@/#` 提示）。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+### 2026-04-24（移除 Chat 首页 Enter/Shift+Enter 提示文案）
+
+**用户原意 / 摘录**  
+- 「Enter to send · Shift+Enter new line这句说明去除」
+
+**Assistant（实现后）**  
+- `WorkMapPage`：删除 Chat 首页 disclaimer 内 **`Enter to send · Shift+Enter new line`** 的 `<span>`。  
+- `aimlink-web-work-map-port.scss`：移除未再使用的 **`.work-map-chat-shell__disclaimer-kbd`** 样式块。
+
+**关联**  
+- `apps/web/src/pages/WorkMapPage.tsx`  
+- `apps/web/src/styles/aimlink-web-work-map-port.scss`
+
 ### 2026-04-24（Mind map AI：右栏收窄 + 悬浮输入样式对齐右栏输入区）
 
 **用户原意 / 摘录**  

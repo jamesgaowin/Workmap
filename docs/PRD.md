@@ -124,13 +124,14 @@
 
 ### REQ-WEB-AI-002 — Canvas mind map 编辑器内 AI 修订与对话留档
 
-- **描述**：在 **`MindMapEditorPage`**（**`/app/work-map/mind/:id`** 嵌入壳）中，**移除 React Flow `MiniMap`（鸟瞰）**；交互对齐 **Vouchap Web** **`chat-to-log` / 悬浮输入 + 右侧 rail** 思路：**右栏关闭**时在画布**右下**显示 **`MindMapAiFloatingComposer`**；**发送成功或 History** 打开右栏后主编辑列变窄（右栏约 **360px**、顶栏关闭）。**右栏**（**`MindMapAiAssistantPanel`**）为 **对话式日志**（对齐 Vouchap web chat-to-log）：**用户气泡**（右对齐）与 **Assistant** 下 **「Map file · `YYYYMMDD vN`」** 卡片（日期为版本 **`createdAt`** 的**本地日**，**vN** 为该日内按时间先后的序号，跨轮次仍递增；**整卡为点击热区**，宽约 **68%** 相对 Assistant 列，**无**单独 “Open” 类文案）；**可打开的版本**（存在 **`mind_map_document` 快照** 或 **`outline_text`**）**点击**后在**主画布**上通过 **`applyMindMapAiOutline`** 加载（与 **Send 成功**后一致，**可继续编辑**；持久化走既有防抖写回 **`mind_map_document`**）；**失败且无快照/outline** 的卡片 **disabled**，**无**侧栏内预览、**无** Apply / Regenerate；**底部 composer**（输入 + Send）与悬浮条共享 **`draft`**，且悬浮态视觉对齐右栏 composer（卡片容器、输入区与发送按钮同系样式）；**Enter** 提交、**Shift+Enter** 换行，且 **Enter** 在 **IME** 选字确认时**不**提交（同 **`isKeyboardEventFromImeComposition`**）。  
+- **描述**：在 **`MindMapEditorPage`**（**`/app/work-map/mind/:id`** 嵌入壳）中，**移除 React Flow `MiniMap`（鸟瞰）**；交互对齐 **Vouchap Web** **`chat-to-log` / 悬浮输入 + 右侧 rail** 思路：**右栏关闭**时在画布**右下**显示 **`MindMapAiFloatingComposer`**；**发送成功或 History** 打开右栏后主编辑列变窄（右栏约 **360px**、顶栏关闭）。**右栏**（**`MindMapAiAssistantPanel`**）为 **对话式日志**（对齐 Vouchap web chat-to-log）：每轮先显示右对齐头部 **`submitterName + submittedAt`**（样式/位置对齐 Vouchap，时间含年份，如 `Apr 08, 2026, 11:31`），下方为用户气泡（右对齐）；版本区仅保留 **「Map file · `YYYYMMDD vN`」** 卡片（**无** `Assistant` 人称标签，且**不展示模型返回时间**），其次行以弱文本展示该版本结构统计：**`Max level N · M nodes`**（最新可附 `Latest`）。日期为版本 **`createdAt`** 的**本地日**，**vN** 为该日内按时间先后的序号，跨轮次仍递增；**整卡为点击热区**，宽约 **68%** 相对 Assistant 列，**无**单独 “Open” 类文案。**可打开的版本**（存在 **`mind_map_document` 快照** 或 **`outline_text`**）**点击**后在**主画布**上通过 **`applyMindMapAiOutline`** 加载（与 **Send 成功**后一致，**可继续编辑**；持久化走既有防抖写回 **`mind_map_document`**）；**失败且无快照/outline** 的卡片 **disabled**，**无**侧栏内预览、**无** Apply / Regenerate；**底部 composer**（输入 + Send）与悬浮条共享 **`draft`**，且悬浮态视觉对齐右栏 composer（卡片容器、输入区与发送按钮同系样式）；**Enter** 提交、**Shift+Enter** 换行，且 **Enter** 在 **IME** 选字确认时**不**提交（同 **`isKeyboardEventFromImeComposition`**）。  
   - **用户提示**：每一轮用户提交的原文记入 **`mind_map_ai_turns`**（按时间展示）；**含** Work Map Chat 首页 **`createMindMap`** 前的**首条**创建提示（见 **REQ-WEB-AI-001**）。  
   - **模型输出**：每次模型返回（成功或失败）追加 **`mind_map_ai_versions`**（**`outline_text` + 成功时的 `mind_map_document` jsonb** 快照）；侧栏卡片仅作选择与**打开到画布**入口。  
   - **提示词（修订）**：**`refineMindMapOutlineFromGemini`** 系统指令除当前画布 outline 外，包含 **`priorCompletedTurns`**（此前各轮用户话 + 各轮模型 outline/错误摘要，块内 **10k 字符截断**）；**`priorModelOutputsForSameInstruction`** 保留在 API 层供将来同轮重试等场景复用。密钥与模型级联与 **REQ-WEB-AI-001** 一致。  
   - **持久化**：**`20260424103000_workmap_mind_map_ai_threads.sql`** + **`20260424140000_mind_map_ai_versions_document_snapshot.sql`**；Web 读写 **`workmap-mind-map-ai-thread.ts`**。**发送成功写入 DB 后**展开右栏并刷新 thread；**History** 仅打开侧栏浏览。
-- **验收**：无密钥时英文 **`message.warning`**；成功/失败均留档；侧栏无内联 Preview、无 Apply/Regenerate；**Send 成功**或**点击可打开版本**后画布与 **`applyMindMapAiOutline`** 行为一致且可编辑；`npm run typecheck -w @aimlink/web` 通过。
-- **来源**：`PROMPTS-LOG.md` 2026-04-24（去掉鸟瞰 MiniMap → AI 输入坞 + 右栏 + 提示词与多版本留档）；2026-04-24（右下输入、提交展开、DB 迁移）；2026-04-24（Vouchap chat-to-log：悬浮输入 + 侧栏 feed + 底部 composer）；2026-04-24（对话卡片、版本快照列、Regenerate 带历史版本上下文）；2026-04-24（侧栏收敛为纯对话日志 + composer，对齐 web chat-to-log）；2026-04-24（版本卡片点击打开只读历史内容）；2026-04-24（版本卡片在画布打开历史、取消只读侧栏预览）；2026-04-24（版本号、卡片宽度与去 Open 文案）；2026-04-24（版本卡标题 `YYYYMMDD vN`）；2026-04-24（Chat 创建写入 AI 线程首条）；2026-04-24（IME 与 Enter 提交）。
+  - **布局 / 历史版本**：**`textToTree`** 按解析顺序生成 **`n1000…`** 等节点 id，不同快照在**相同层级与行数**下会**复用相同 id**。**自动布局**在 **`setRfNodes`** 时**不得**把上一帧 React Flow 节点的 **`measured`** 按 id 写回新节点（否则与新节点文案对应的 DOM 高度脱节，子树间距错误、**必现**重叠）；以 **`computeLayout`** 给出的 **`width`/`height`** 为准，再由 **`ResizeObserver` → `onNodeHeightChange`** 与 **`layoutVersion`**（含可选短时二次 bump）收敛测量。另须使用 **`layoutMeasureEpochRef` + `data.measureEpoch`**：整树替换（加载文件、**`applyMindMapAiOutline`**）时递增世代，**丢弃**过期的 **`ResizeObserver`** 高度回调对 **`measuredHeightsRef`** 的写入；在 **`dir !== 'Text'`** 时**忽略** React Flow **`dimensions`** 类 **`onNodesChange`**，避免 RF 测量覆盖 **`computeLayout`** 的节点宽高。
+- **验收**：无密钥时英文 **`message.warning`**；成功/失败均留档；侧栏无内联 Preview、无 Apply/Regenerate；**Send 成功**或**点击可打开版本**后画布与 **`applyMindMapAiOutline`** 行为一致且可编辑；**侧栏连续切换不同历史版本**（尤其结构行数相近时）节点间距正常、无重叠；`npm run typecheck -w @aimlink/web` 通过。
+- **来源**：`PROMPTS-LOG.md` 2026-04-24（去掉鸟瞰 MiniMap → AI 输入坞 + 右栏 + 提示词与多版本留档）；2026-04-24（右下输入、提交展开、DB 迁移）；2026-04-24（Vouchap chat-to-log：悬浮输入 + 侧栏 feed + 底部 composer）；2026-04-24（对话卡片、版本快照列、Regenerate 带历史版本上下文）；2026-04-24（侧栏收敛为纯对话日志 + composer，对齐 web chat-to-log）；2026-04-24（版本卡片点击打开只读历史内容）；2026-04-24（版本卡片在画布打开历史、取消只读侧栏预览）；2026-04-24（版本号、卡片宽度与去 Open 文案）；2026-04-24（版本卡标题 `YYYYMMDD vN`）；2026-04-24（Chat 创建写入 AI 线程首条）；2026-04-24（IME 与 Enter 提交）；2026-04-25（历史版本：禁止按 id 继承 `measured`）；2026-04-25（测量世代 + 忽略 RF dimensions）。
 
 ### REQ-WEB-TIMELINE-001 — Web：Timeline 为工作区操作流水（独立模块）
 
@@ -145,6 +146,22 @@
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
 | 2026-04-24 | **REQ-WEB-UI-002**：Canvas 缩放条改至 **LR/TB/RL 左侧**；紧凑高度、**无刻度百分比字**；顶栏恢复 flex、右侧四钮位置不变 | `PROMPTS-LOG.md` 2026-04-24（缩放条位与样式） |
+| 2026-04-25 | **REQ-WEB-AI-002 / 布局**：**`measureEpoch`** 丢弃过期 RO 高度写入；Map 模式忽略 RF **`dimensions`**；**`applyMindMapAiOutline`** 的 settle **`clearTimeout`** | `PROMPTS-LOG.md` 2026-04-25（测量世代 + 忽略 RF dimensions） |
+| 2026-04-25 | **REQ-WEB-AI-002 / 布局**：自动布局不再按 id 继承上一帧 **`measured`**，避免 **`textToTree`** 复用 **`n1000…`** 时历史版本错绑旧 DOM 尺寸导致重叠 | `PROMPTS-LOG.md` 2026-04-25（历史 measured 与 id 复用） |
+| 2026-04-25 | **REQ-WEB-AI-002 / 视图一致性**：切换历史版本维持当前 `dir/layoutMode`，不再被快照强制切到 T-B | `PROMPTS-LOG.md` 2026-04-25（保持当前视图样式） |
+| 2026-04-25 | **REQ-WEB-AI-002 / 布局稳定性**：历史版本切换增加状态清理 + 120ms 二阶段兜底重排，修复必现重叠 | `PROMPTS-LOG.md` 2026-04-25（历史版本重叠二阶段修复） |
+| 2026-04-24 | **REQ-WEB-AI-002 / 布局稳定性**：打开历史版本统一强制 `auto` 重排，修复节点间距异常 | `PROMPTS-LOG.md` 2026-04-24（历史版本重排修复） |
+| 2026-04-24 | **REQ-WEB-AI-002 / UX**：聊天记录按 Vouchap 机制自动滚动到底部（即时 + RAF + 100ms 兜底定位） | `PROMPTS-LOG.md` 2026-04-24（自动滚动到底部） |
+| 2026-04-24 | **REQ-WEB-AI-002 / UI**：`Latest` 右上邮戳重绘为近似圆章（双环 + 旋转 + 星标） | `PROMPTS-LOG.md` 2026-04-24（附件风格邮戳） |
+| 2026-04-24 | **REQ-WEB-AI-002 / UI**：版本卡信息拆为三行（标题/版本号/层级节点统计）；`Latest` 改为右上邮戳样式 | `PROMPTS-LOG.md` 2026-04-24（三行信息 + 邮戳 Latest） |
+| 2026-04-24 | **REQ-WEB-AI-002 / UI**：版本号下移到版本卡第二行并使用弱化元信息样式 | `PROMPTS-LOG.md` 2026-04-24（版本号下移并弱化） |
+| 2026-04-24 | **REQ-WEB-AI-002 / UI**：版本卡标题前缀由 `Map file` 改为该版本根节点文案 | `PROMPTS-LOG.md` 2026-04-24（标题改根节点） |
+| 2026-04-24 | **REQ-WEB-AI-002 / UI**：版本卡统计文案由 `Max level N` 调整为 `N levels` | `PROMPTS-LOG.md` 2026-04-24（levels 文案） |
+| 2026-04-24 | **REQ-WEB-AI-002 / UI**：提交时间显示补全年份；版本卡次行改为弱化结构统计（最大层数 + 节点数） | `PROMPTS-LOG.md` 2026-04-24（年份 + 层数节点统计） |
+| 2026-04-24 | **REQ-WEB-AI-002 / UI**：聊天记录头部改为“提交用户名 + 提交时间”并右对齐；版本区不显示模型返回时间，去掉 `Assistant` 人称标签 | `PROMPTS-LOG.md` 2026-04-24（时间样式/位置、用户名、无模型返回时间） |
+| 2026-04-24 | **REQ-WEB-AI-002 / UI**：聊天历史版本卡片移除模型名称展示（仅保留时间与 Latest） | `PROMPTS-LOG.md` 2026-04-24（卡片移除模型名） |
+| 2026-04-24 | **REQ-WEB-AI-002 / UI**：移除 Mind map 页面底部 hint 中 AI 说明句（保留快捷键与 `@/#`） | `PROMPTS-LOG.md` 2026-04-24（移除底部 AI 提示句） |
+| 2026-04-24 | **REQ-WEB-AI-001 / UI**：移除 Work Map Chat 首页 `Enter to send · Shift+Enter new line` 提示文案 | `PROMPTS-LOG.md` 2026-04-24（移除 Enter/Shift+Enter 文案） |
 | 2026-04-24 | **REQ-WEB-AI-002 / UI**：右侧 AI 栏宽度收窄至约 **360px**；悬浮 composer 视觉与右栏输入区对齐（card/input/send） | `PROMPTS-LOG.md` 2026-04-24（右栏宽度与悬浮样式对齐） |
 | 2026-04-24 | **REQ-WEB-AI-001 / 002 / REQ-WEB-UI-002**：Work Map Chat **Enter 提交 / Shift+Enter 换行** + **IME Enter** 不误提交；脑图 AI composer 同规则；侧栏重命名/新建 **Enter** 排除 IME；**`keyboard-ime.ts`** | `PROMPTS-LOG.md` 2026-04-24（IME 与 Enter 提交） |
 | 2026-04-24 | **REQ-WEB-AI-001**：Work Map Chat **新建脑图**成功后写入 **`mind_map_ai_turns` / `mind_map_ai_versions`** 首条（与编辑器聊天记录贯通）；**`generateWorkMapWbsFromGemini`** 增加 **`modelUsed`** | `PROMPTS-LOG.md` 2026-04-24（创建提示进 AI 线程） |

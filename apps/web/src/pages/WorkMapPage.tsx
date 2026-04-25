@@ -1020,7 +1020,6 @@ export function WorkMapPage() {
                   </div>
                   <p className="work-map-chat-shell__disclaimer">
                     Tell the AI your work goals and standards, and the model will quickly expand a full project work plan for you.
-                    <span className="work-map-chat-shell__disclaimer-kbd"> Enter to send · Shift+Enter new line</span>
                   </p>
                 </div>
               </div>

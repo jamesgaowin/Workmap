@@ -52,6 +52,7 @@ import { toErrorMessage } from '@/lib/supabase-error';
 import { MindMapAiFloatingComposer } from '@/components/mind-map/MindMapAiFloatingComposer';
 import { MindMapAiAssistantPanel } from '@/components/mind-map/MindMapAiAssistantPanel';
 import { DatePicker, MentionPicker } from '@/components/mind-map/TokenPickers';
+import { useWorkspace } from '@/context/WorkspaceContext';
 import { message } from 'antd';
 import '@/styles/aimlink-web-mindmap-editor.scss';
 
@@ -764,7 +765,7 @@ const CB = {
   onLabelChange:      (_id: string, _label: string) => {},
   onToggleCollapse:   (_id: string) => {},
   setEditingId:       (_id: string | null) => {},
-  onNodeHeightChange: (_id: string, _h: number) => {},
+  onNodeHeightChange: (_id: string, _h: number, _epoch?: number) => {},
   members:            [] as WorkspaceMemberMention[],
 };
 
@@ -860,6 +861,8 @@ interface NodeData extends Record<string, unknown> {
   isDropTarget?: boolean;
   badgeOffsetX?: number;
   isTextMode?: boolean;
+  /** Bumped on whole-tree replace (load file / AI version); ResizeObserver height CB ignores stale epochs. */
+  measureEpoch?: number;
 }
 
 function MindNode({ id, data, selected }: NodeProps) {
@@ -883,16 +886,17 @@ function MindNode({ id, data, selected }: NodeProps) {
   const nodeRef        = useRef<HTMLDivElement>(null);
 
   // Report actual rendered height to parent via CB so layout can adapt
+  const measureEpoch = d.measureEpoch ?? 0;
   useEffect(() => {
     const el = nodeRef.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
       const h = el.offsetHeight;
-      if (h > 0) CB.onNodeHeightChange(id, h);
+      if (h > 0) CB.onNodeHeightChange(id, h, measureEpoch);
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [id]);
+  }, [id, measureEpoch]);
 
   const clearBlurTimer = () => {
     if (blurTimer.current) { clearTimeout(blurTimer.current); blurTimer.current = null; }
@@ -1444,12 +1448,17 @@ const DEFAULT_TREE: MindTreeNode[] = [
   { id: 't1',   label: 'Task 1',   parentId: 'l1',   collapsed: false },
   { id: 't2',   label: 'Task 2',   parentId: 'l1',   collapsed: false },
 ];
-const { nodes: initNodes, edges: initEdges } = computeLayout(DEFAULT_TREE, 'LR', defaultNodeH);
+const { nodes: initNodesComputed, edges: initEdges } = computeLayout(DEFAULT_TREE, 'LR', defaultNodeH);
+const initNodes = initNodesComputed.map((n) => ({
+  ...n,
+  data: { ...(n.data as NodeData), measureEpoch: 0 },
+}));
 
 // ─────────────────────────────────────────────────────────────────
 // Main Component
 // ─────────────────────────────────────────────────────────────────
 export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOverride }: MindMapEditorPageProps = {}) {
+  const { session } = useWorkspace();
   const { id: routeId } = useParams<{ id: string }>();
   const id = mindMapId ?? routeId;
   const navigate = useNavigate();
@@ -1499,6 +1508,14 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
   const [aiThread, setAiThread] = useState<MindMapAiThread>({ mindMapId: '', updatedAt: '', turns: [] });
   const [aiBusy, setAiBusy] = useState(false);
   const [aiPanelError, setAiPanelError] = useState<string | null>(null);
+  const aiSubmitterName = useMemo(() => {
+    const md = (session.user.user_metadata ?? {}) as Record<string, unknown>;
+    const candidates = [md.full_name, md.name, md.display_name, session.user.email?.split('@')[0]];
+    for (const value of candidates) {
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+    return 'User';
+  }, [session.user.user_metadata, session.user.email]);
 
   const syncTextDecoFromTextarea = useCallback(() => {
     if (dir !== 'Text') return;
@@ -1722,6 +1739,9 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
   // Measured node heights from ResizeObserver (border-box)
   const measuredHeightsRef    = useRef<Map<string, number>>(new Map());
   const heightRelayoutRaf     = useRef<number | null>(null);
+  /** Incremented on whole-tree replace so stale RO callbacks cannot write heights for recycled ids. */
+  const layoutMeasureEpochRef = useRef(0);
+  const layoutSettleTimerRef  = useRef<number | null>(null);
   // 跟踪拖拽状态，避免拖拽过程中触发布局重算导致 removeChild 报错
   const isDraggingRef          = useRef(false);
   // 首次布局重算延后到 React Flow 首帧渲染之后，避免挂载即 replace nodes 导致 removeChild
@@ -1809,7 +1829,8 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
 
   // Height reported by each node's ResizeObserver → rAF-batched relayout
   // 拖拽过程中延迟布局重算，避免与 React Flow 的 DOM 更新冲突
-  CB.onNodeHeightChange = useCallback((nid: string, h: number) => {
+  CB.onNodeHeightChange = useCallback((nid: string, h: number, epoch?: number) => {
+    if (epoch !== undefined && epoch !== layoutMeasureEpochRef.current) return;
     const prev = measuredHeightsRef.current.get(nid);
     if (prev !== undefined && Math.abs(prev - h) < 2) return;
     measuredHeightsRef.current.set(nid, h);
@@ -2091,16 +2112,18 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
       }
 
       // 同批提交 nodes + edges，避免 React Flow 只收到 nodes 而丢失连线
+      // Do not merge `measured` from previous nodes by id: after AI/history switches,
+      // `textToTree` reuses ids like n1000… for the same shape; stale measured dims
+      // desync subtree heights from computeLayout + ResizeObserver.
+      const epoch = layoutMeasureEpochRef.current;
       flushSync(() => {
-        setRfNodes((prev: Node[]) => {
-          const measuredMap = new Map(prev.map((n: Node) => [n.id, (n as any).measured]));
-          return finalNodes.map(n => ({
+        setRfNodes(() =>
+          finalNodes.map((n) => ({
             ...n,
-            measured: measuredMap.get(n.id),
             selected: selectedIds.has(n.id),
-            data: { ...n.data as NodeData, isEditing: n.id === editingId },
-          }));
-        });
+            data: { ...n.data as NodeData, isEditing: n.id === editingId, measureEpoch: epoch },
+          })),
+        );
         setRfEdges(edges);
       });
       layoutEffectHasRunRef.current = true;
@@ -2133,9 +2156,14 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
 
   // Filter onNodesChange: allow position/dimension, block React Flow's built-in select
   const handleNodesChange: OnNodesChange = useCallback((changes: NodeChange[]) => {
-    const allowed = changes.filter(c => c.type !== 'select');
+    // Map layouts use explicit width/height from computeLayout + measuredHeightsRef; letting RF
+    // apply `dimensions` after a whole-tree swap can fight layout and cause overlap.
+    const ignoreRfDimensions = dir !== 'Text';
+    const allowed = changes.filter(
+      c => c.type !== 'select' && !(ignoreRfDimensions && c.type === 'dimensions'),
+    );
     if (allowed.length) onRfNodesChange(allowed);
-  }, [onRfNodesChange]);
+  }, [onRfNodesChange, dir]);
 
   // ── Drag: parent-with-children + sibling reorder ───────────────
   const onNodeDragStart = useCallback((_: ReactMouseEvent, node: Node) => {
@@ -2333,6 +2361,16 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
         const resolvedLayout: 'free' | 'auto' =
           doc.layout?.layoutMode === 'free' || doc.layout?.layoutMode === 'auto' ? doc.layout.layoutMode : 'auto';
 
+        if (heightRelayoutRaf.current !== null) {
+          cancelAnimationFrame(heightRelayoutRaf.current);
+          heightRelayoutRaf.current = null;
+        }
+        if (layoutSettleTimerRef.current != null) {
+          window.clearTimeout(layoutSettleTimerRef.current);
+          layoutSettleTimerRef.current = null;
+        }
+        layoutMeasureEpochRef.current += 1;
+        const loadMeasureEpoch = layoutMeasureEpochRef.current;
         measuredHeightsRef.current.clear();
         rootPosRef.current = null;
         dragOrderRef.current = null;
@@ -2363,7 +2401,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
           const mappedTextNodes = tn.map((n) => ({
             ...n,
             selected: n.id === rootId,
-            data: { ...n.data as NodeData, isEditing: false },
+            data: { ...n.data as NodeData, isEditing: false, measureEpoch: loadMeasureEpoch },
           }));
           flushSync(() => {
             setRfNodes(mappedTextNodes);
@@ -2375,7 +2413,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
           const mappedMapNodes = newNodes.map((n) => ({
             ...n,
             selected: n.id === rootId,
-            data: { ...n.data as NodeData, isEditing: false },
+            data: { ...n.data as NodeData, isEditing: false, measureEpoch: loadMeasureEpoch },
           }));
           flushSync(() => {
             setRfNodes(mappedMapNodes);
@@ -2408,6 +2446,10 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
 
     return () => {
       cancelled = true;
+      if (layoutSettleTimerRef.current != null) {
+        window.clearTimeout(layoutSettleTimerRef.current);
+        layoutSettleTimerRef.current = null;
+      }
     };
   }, [id, getNodeH]);
 
@@ -2471,8 +2513,11 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
         position: { x: posX, y: posY },
         width: nw, height: nh,
         selected: true, draggable: true,
-        data: { label: '', depth: d, collapsed: false, hasKids: false, childCount: 0,
-                targetPos: tPos, sourcePos: sPos, isEditing: false },
+        data: {
+          label: '', depth: d, collapsed: false, hasKids: false, childCount: 0,
+          targetPos: tPos, sourcePos: sPos, isEditing: false,
+          measureEpoch: layoutMeasureEpochRef.current,
+        },
       },
     ]);
     if (parentId) {
@@ -2803,11 +2848,29 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
   }, []);
 
   const applyMindMapAiOutline = useCallback(
-    (nextDocBase: MindMapDocumentV1) => {
+    (
+      nextDocBase: MindMapDocumentV1,
+      options?: {
+        forceLayoutMode?: 'free' | 'auto';
+        forceDir?: LayoutDir;
+      },
+    ) => {
       if (!mindMap) return;
+      if (heightRelayoutRaf.current !== null) {
+        cancelAnimationFrame(heightRelayoutRaf.current);
+        heightRelayoutRaf.current = null;
+      }
+      if (layoutSettleTimerRef.current != null) {
+        window.clearTimeout(layoutSettleTimerRef.current);
+        layoutSettleTimerRef.current = null;
+      }
+      layoutMeasureEpochRef.current += 1;
+      const measureEpoch = layoutMeasureEpochRef.current;
+      const targetDir = options?.forceDir ?? dir;
+      const targetLayoutMode = options?.forceLayoutMode ?? layoutMode;
       const merged: MindMapDocumentV1 = {
         ...nextDocBase,
-        layout: { dir, layoutMode },
+        layout: { dir: targetDir, layoutMode: targetLayoutMode },
       };
       const parsed = parseMindMapDocument(merged, mindMap.name);
       const nextTree = parsed.tree.length ? parsed.tree : setLabel([...DEFAULT_TREE], 'root', mindMap.name);
@@ -2816,11 +2879,21 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
       setSelectedIds(new Set([rootId]));
       setEditingId(null);
       measuredHeightsRef.current.clear();
+      // History/version open must not inherit old free-drag anchors/order.
+      rootPosRef.current = null;
+      dragOrderRef.current = null;
+      pendingSelectionFromClickRef.current = null;
+      if (pendingSelectionClearTimerRef.current != null) {
+        window.clearTimeout(pendingSelectionClearTimerRef.current);
+        pendingSelectionClearTimerRef.current = null;
+      }
       setTree(() => {
         treeRef.current = nextTree;
         return nextTree;
       });
-      if (dir === 'Text') {
+      setDir(targetDir);
+      setLayoutMode(targetLayoutMode);
+      if (targetDir === 'Text') {
         const ttext = treeToText(nextTree);
         textContentSyncedRef.current = ttext;
         setTextContent(ttext);
@@ -2828,7 +2901,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
         const mappedTextNodes = tn.map((n) => ({
           ...n,
           selected: n.id === rootId,
-          data: { ...(n.data as NodeData), isEditing: false },
+          data: { ...(n.data as NodeData), isEditing: false, measureEpoch },
         }));
         flushSync(() => {
           setRfNodes(mappedTextNodes);
@@ -2836,11 +2909,11 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
         });
         rfNodesRef.current = mappedTextNodes;
       } else {
-        const { nodes: newNodes, edges: freshEdges } = computeLayout(nextTree, dir, getNodeH);
+        const { nodes: newNodes, edges: freshEdges } = computeLayout(nextTree, targetDir, getNodeH);
         const mappedMapNodes = newNodes.map((n) => ({
           ...n,
           selected: n.id === rootId,
-          data: { ...(n.data as NodeData), isEditing: false },
+          data: { ...(n.data as NodeData), isEditing: false, measureEpoch },
         }));
         flushSync(() => {
           setRfNodes(mappedMapNodes);
@@ -2849,6 +2922,11 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
         rfNodesRef.current = mappedMapNodes;
       }
       setLayoutVersion((v) => v + 1);
+      // Settle pass: after DOM measures new node heights, reflow once more (single timer; cleared on next apply).
+      layoutSettleTimerRef.current = window.setTimeout(() => {
+        layoutSettleTimerRef.current = null;
+        setLayoutVersion((v) => v + 1);
+      }, 120);
     },
     [mindMap, dir, layoutMode, getNodeH],
   );
@@ -2863,6 +2941,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
       }
       if (!found) return;
       if (found.documentSnapshot) {
+        // Keep current view style unchanged (dir/layoutMode) while switching content.
         applyMindMapAiOutline(found.documentSnapshot);
         return;
       }
@@ -3586,6 +3665,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
             void submitAiPrompt();
           }}
           onOpenVersionOnCanvas={openHistoricalAiVersionOnCanvas}
+          submitterName={aiSubmitterName}
         />
       </div>
 
@@ -3595,8 +3675,6 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
           Double-click / Space: edit · Enter: sibling · Tab: child · Delete · Arrows · Ctrl/Cmd+/: fold
           <span className="mm-hint-sep">·</span>
           <kbd>@</kbd> person <kbd>#</kbd> due date
-          <span className="mm-hint-sep">·</span>
-          AI: floating prompt when panel closed; rail is log-only (prompts + version cards) + composer (Vouchap web chat-to-log style)
         </div>
         <a
           className="mindmap-hint__rf-attribution"
