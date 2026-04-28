@@ -5,6 +5,200 @@
 
 ---
 
+### 2026-04-27（Task 详情抽屉：点击遮罩关闭）
+
+**用户原意 / 摘录**  
+- 「task详情的抽屉页关不掉，应该点击遮罩区时关掉」
+
+**Assistant（实现前）**  
+- **antd `Drawer`** 默认 **`maskClosable`**；怀疑 **`ProjectDetailPage`** 用 **`?task=`** 与 **`openTaskId`** 双向同步：仅 **`openTask(null)`** 时 URL 仍带 **`task`**，首条 **`useEffect`** 会 **`openTask(taskInQuery)`** 立刻重开。拟在 **`TaskDetailDrawer`** 关闭路径用 **`useSearchParams`** 同步 **`delete('task')`**，再 **`openTask(null)`**；并显式 **`maskClosable` / `keyboard`**。
+
+**Assistant（实现后）**  
+- **`TaskDetailDrawer.tsx`**：**`closeDrawer`** 在存在 **`task`** 查询参数时 **`setSearchParams`** 移除之（**`replace`**），再 **`openTask(null)`**；**`Drawer`** **`onClose={closeDrawer}`**，**`maskClosable`**、**`keyboard`**。  
+- **`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`、`apps/web/src/pages/ProjectDetailPage.tsx`（URL 同步逻辑）、`docs/PRD.md`
+
+### 2026-04-27（项目详情新建 Task：局部更新，不全屏 load）
+
+**用户原意 / 摘录**  
+- 「创建task也不应全屏刷新，应局部realtime」
+
+**Assistant（实现前）**  
+- `onCreateTask` 在 **`createWorkTask`** 成功后调用 **`load()`**，会重拉项目/成员/任务等。拟让 **`createWorkTask`** **`insert … select`** 返回新建行，页面 **`setTasks`** 追加、必要时 **`fetchProfilesMap`** 合并指派人/确认人；仅在当前 section 筛选与新建 list 不一致时 **`setListFilter`**，避免隐藏新行。
+
+**Assistant（实现后）**  
+- **`project-workflow.ts`**：**`createWorkTask`** 返回 **`CreatedWorkTaskRow`**（与列表列一致）；**`insert`** 后 **`.select(...).single()`**。  
+- **`ProjectDetailPage.tsx`**：**`onCreateTask`** 去掉 **`load()`**；**`setTasks`** 追加；档案增量合并；**`listFilter`** 仅在非 **All** 且与新建 **listId** 不一致时切换。  
+- **`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `apps/web/src/lib/project-workflow.ts`、`apps/web/src/pages/ProjectDetailPage.tsx`、`docs/PRD.md`
+
+### 2026-04-27（项目详情操作行对齐 Vouchap；搜索改为行内输入框）
+
+**用户原意 / 摘录**  
+- 「操作行的样式，参考Vouchap的样式优化，搜索栏直接采用输入框。」
+
+**Assistant（实现前）**  
+- 对照 Vouchap **`receipts.tsx`** 工具栏：**toolbarSlot** 白底 **52px**、底边 **#E9ECEF**；**searchContainer** **#F8F9FA** + 圆角 **8px** + **#E9ECEF** 边框；**sort/filter** 字色 **#636E72**。拟将 Search 由 Popover 改为行内 **`Input`**（前缀搜索图标），并收紧操作行 SCSS。
+
+**Assistant（实现后）**  
+- **`ProjectDetailPage.tsx`**：去掉 **`taskSearchPopoverOpen`**；搜索为 **`prefix={<SearchOutlined />}`** 的 **`Input`**；Sort/Group 图标增加 **`aimlink-project-detail-toolbar-accent-icon`**（**#6C5CE7**，与 Vouchap 列表工具栏一致）；Group **`Select`** 调整为 **`middle`**。  
+- **`aimlink-web-project-detail-task-shell.scss`**：**`task-toolbar-unified`** 对齐 **52px / #fff / #e9ecef**；搜索区 **`toolbar-search-wrap`**；紧凑按钮与 **Group Select** 高度 **34px**、字重与 hover；**New task** 圆角 **8px**。  
+- **`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`、`apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`、`docs/PRD.md`
+
+### 2026-04-27（项目详情：页签居中；操作行精简；Status 彩色 pill；表头规范）
+
+**用户原意 / 摘录**  
+- 「table/ wbs map页签放在左右居中。」  
+- 「表格区表头颜色规范。」  
+- 「操作行切换list去除，视图和计数去除。」  
+- 「+ New Task 按钮移动到操作行。」  
+- 「表格内phase列应为Status，并采用pill样式显示，P/D/C/A四阶段的标签采用绿蓝紫灰四种色调。」
+
+**Assistant（实现前）**  
+- 顶栏第二行改为居中包裹 **Table / WBS map**；**List** 下拉与操作行右侧 **视图+计数** 移除（列表仍靠左侧 Sections 切换）；**New task** 迁至 **Table** 操作行右侧；**WBS map** 单独保留顶栏右上角 **New task**。  
+- 列 **Phase → Status**，字母 **P/D/C/A** 四类 **pill** 配色；表头背景与主题 **G10/G30/G70** 对齐，并为 **DataTable** 支持 **`--aimlink-data-table-header-bg`**。
+
+**Assistant（实现后）**  
+- **`ProjectDetailPage.tsx`**：操作行去掉 List / 视图 / 计数；操作行末尾 **Primary New task**；顶栏 **`subnav-center`** 居中页签；**mind** 页 **`New task`** 仅用 **`rail-end`** 绝对定位保留在顶栏右侧。  
+- **`domain-model.ts`**：**`canonicalPhaseLetter`**；列 **id `status`**，pill + **`title`** 全名。  
+- **`DataTable.tsx`**：**`TABLE_HEADER_BG`** 改为 **`var(--aimlink-data-table-header-bg, #F1F3F5)`**。  
+- **样式**：**`aimlink-web-project-port.scss`** 顶栏 tabs 布局；**`aimlink-web-project-detail-task-shell.scss`**：pill 四色、**`data-table-wrap`** 表头变量与字色/底边；删除 **`listSelectOptions`** 块。  
+- **`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`、`apps/web/src/lib/domain-model.ts`、`apps/web/src/components/vouchap-web/DataTable.tsx`、样式文件、`docs/PRD.md`
+
+### 2026-04-27（项目详情 Table：任务区纵向充满主栏窗口）
+
+**用户原意 / 摘录**  
+- 「下方仍未充满窗口区」
+
+**Assistant（实现前）**  
+- 怀疑高度链断裂：`Outlet` 页根用 **`height: 100%`** 在 flex 父级下常无法解析；**`task-container`** 上 **`min-block-size: clamp(...)`** 与 **`height/max-height: 100%`** 可能与 **`flex: 1`** 争抢。
+
+**Assistant（实现后）**  
+- **`aimlink-web-project-port.scss`**：**`--task-shell`** 根改为 **`flex: 1; min-height: 0`**，并增加 **`aimlink-web-app-shell-main > .aimlink-web-page...`** 直接子选择器加固。  
+- **`aimlink-web-project-detail-task-shell.scss`**：**`--task-shell`** 下 **`task-container`** 去掉 clamp/% 高度约束，改 **`min-block-size: 0`**、**`height/max-height: auto/none`**；**`table-pane`** 增加 **`flex: 1`**。  
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-project-port.scss`、`aimlink-web-project-detail-task-shell.scss`、`docs/PRD.md`
+
+### 2026-04-27（项目详情 Table：侧栏+表格外层充满主区无四周留白）
+
+**用户原意 / 摘录**  
+- 「表格和左侧栏的外层容器应充满整个显示区，四周不需有留白」
+
+**Assistant（实现前）**  
+- 留白来源：`aimlink-project-detail` 页面 padding、`task-container` 的 `margin-top`/圆角/边框、`task-right-content` 的内边距；窄屏下 `aimlink-web-page` 尚有左右 gutter。拟在 **`aimlink-project-detail--task-shell`**（Table 视图壳）下收紧为贴齐主栏。
+
+**Assistant（实现后）**  
+- **`aimlink-web-project-port.scss`**：**`--task-shell`** 根节点 **`padding: 0`**，顶栏子块单独 **`padding`**，**`margin-bottom: 0`**；合并 flex 高度链。  
+- **`aimlink-web-project-detail-task-shell.scss`**：`--task-shell` 下 **`task-container`** 去掉 **`margin-top`**、**`border-radius`**、左右 **`border`**；**`task-right-content`** **`padding: 0`**（工具栏与表格自带内边距）。  
+- **`aimlink-web-shell-layout.scss`**：`@media (max-width:1023px)` 中对 **`--task-shell`** 覆盖页面 padding，并对 **`aimlink-web-page.aimlink-project-detail--task-shell`** 去掉窄屏左右 gutter；非 task-shell 的 **`aimlink-project-detail`** 仍用原 **`12px`** 页边。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-project-port.scss`、`aimlink-web-project-detail-task-shell.scss`、`aimlink-web-shell-layout.scss`、`docs/PRD.md`
+
+### 2026-04-27（项目详情 Table：工具栏单行合并；移除 Save view）
+
+**用户原意 / 摘录**  
+- 「排序分组搜索筛选和更多操作整合同一行，保存视图先移除」
+
+**Assistant（实现前）**  
+- `ProjectDetailPage` 中原为两行：`aimlink-project-detail-control`（List / Search / Filter / More）与下一行 `aimlink-project-details-task-operate`（Sort / Group 文案钮 / 视图标签 / 计数 / Save view）。拟合并为单行工具栏；**Group by** 从 Filter 弹层迁至行内 **Select**，Filter 弹层仅保留 Phase / State / Overdue；移除 **Save view**。
+
+**Assistant（实现后）**  
+- **`ProjectDetailPage.tsx`**：`projectTaskToolbarUnified` 单行 **`List → Sort → Group(select) → Search → Filter → More`**，右侧 **`Table view` + 任务计数**；删除 **Save view** 按钮与双栏渲染。  
+- **`PROJECT_DETAIL_TABLE_GROUP_OPTIONS`** 模块常量供分组下拉复用；Filter 弹层去掉 Group by 区块。  
+- **`aimlink-web-project-detail-task-shell.scss`**：新增 **`aimlink-project-detail-task-toolbar-unified`** 及子类（横向 **`flex` + `overflow-x: auto`** 窄屏可横滑）。  
+- **`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`、`apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`、`docs/PRD.md`
+
+### 2026-04-27（项目详情 Table：接入 Vouchap DataTable 移植件）
+
+**用户原意 / 摘录**  
+- 续作：表格区复用 Vouchap Web 端 **`DataTable`**，分组 / 筛选 / 搜索 / 计数与 Vouchap 同源交互与样式（对话摘要承接）。
+
+**Assistant（实现前）**  
+- `ProjectDetailPage` 仍使用 antd **`Table`** + 自写分组块；已有 **`apps/web/src/components/vouchap-web/DataTable.tsx`**。拟用 **`DataTable`** 替换主表：列映射为 **`DataTableColumn<TaskRow>`**，分组时传 **`sections`**（含 **`count` + `countLabel: 'tasks'`**），无分组传 **`data`**；排序状态 **`tableSortKey` / `tableSortDir`** 与表头 **`onSort`** 联动；分组前数据使用 **`sortedTasksForView`**。
+
+**Assistant（实现后）**  
+- **`ProjectDetailPage.tsx`**：新增 **`projectDetailDataTableColumns`**、**`sortedTasksForView`**（**`compareDataTableSortValues`**）、**`groupedTableRows`** 改为基于排序后列表；Table pane 在「有分组且无行」时仍显示空提示，否则渲染 **`DataTable`**（**`onRowPress`** 打开任务抽屉；标题列 **`stopRowPress`** + 链接双击防护沿用 **`openTaskFromTitleClick`**）。  
+- **`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`、`apps/web/src/components/vouchap-web/DataTable.tsx`、`docs/PRD.md`
+
+### 2026-04-27（创建 Section 改为局部更新，不做全屏刷新）
+
+**用户原意 / 摘录**  
+- 「创建一个section不应全屏刷新，只因具体realtime」
+
+**Assistant（实现前）**  
+- 当前 `submitSectionEditor` 在创建 section 后调用 `load()`，会触发项目详情全量 reload。改为插入成功后仅更新本地 `lists` 与 `listFilter`，保持页面其余区域不刷新。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`：  
+  - 创建 section：`insert` 后直接 `setLists([...prev, createdList])`，并 `setListFilter(newId)`；不再调用 `load()`。  
+  - 重命名 section：更新成功后本地 `setLists(map)` 同步标题，避免全量 reload。  
+  - 保留已有提示与弹窗关闭流程，交互改为局部实时更新。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`、`docs/PRD.md`
+
+### 2026-04-27（项目详情 Table 工作区续作：铺满、Section 管理、分组筛选搜索计数）
+
+**用户原意 / 摘录**  
+- 「table视图画布区续充满主显示区。」  
+- 「左侧栏续增加 +section 的按钮，已有section需支持更名和删除（删除section连带把其中的task也删除）。」  
+- 「表格区复用vouchap项目中web端的表格组件，同样的交互和样式设置分组筛选搜索和计数。」
+
+**Assistant（实现前）**  
+- 在 `ProjectDetailPage` 继续收口：仅保留 Table/WBS 两个内容 pane，并将 Table pane 改为填充主显示区高度。  
+- 对接 `project_lists` 的新增/重命名/删除动作，删除时先级联软删 `work_tasks`，再软删 section。  
+- 参考 Vouchap web DataTable 的交互形态，将 Table 区补齐分组、筛选、搜索、计数。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`：  
+  - `Tabs` 仅保留 `table` / `mind` 两个 pane，隐藏内建 tab bar，避免出现额外页签。  
+  - Table 区新增分组与筛选状态：`tableGroupBy`（No grouping/Section/Executor/Reviewer/State/Phase）、`phaseFilterValues`、`stateFilterValues`、`overdueOnly`；搜索沿用现有。  
+  - 新增 grouped table 渲染：按分组输出 section 头（标题 + task count）与对应子表格。  
+  - 左栏 `Sections` 增加 `+ Section`；每个 section 增加 `Rename section` / `Delete section`。  
+  - Section 删除逻辑：先软删该 section 下 `work_tasks`（`deleted_at/deleted_by_user_id`），再软删 `project_lists`；阻止删到仅剩最后一个 section。  
+  - 新增 section 创建/重命名弹窗（`sectionForm`）。  
+- `apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`：  
+  - task right content 改为纵向 flex，`Tabs` content holder 与 pane 设为 `height:100%`，Table pane 可充满主显示区。  
+  - 增加 section 标题操作区、分组表格区块、筛选 popover、计数与 section 菜单按钮样式。  
+- 验证：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`、`apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`、`docs/PRD.md`
+
+### 2026-04-27（项目详情页签收口：仅 Table / WBS map，默认 Table）
+
+**用户原意 / 摘录**  
+- 「aim.link-v2 项目，项目内详情页。现在只保留 table、WBS map 两个页签。默认 table。」
+
+**Assistant（实现前）**  
+- 定位 `ProjectDetailPage` 的页签状态源（`view` 查询参数 + 自定义 subnav），先收敛可识别视图，再修改顶部可见入口，最后统一文案为 `WBS map` 并保持默认进入 `Table`。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`：将 `ProjectDetailTab` 收敛为 `table | mind`，`view` 非法值回退默认 `table`；URL 同步规则改为 `table` 不写 `view`。  
+- 顶部 subnav 仅保留 `Table` 与 `WBS map` 两个按钮；移除 `Gantt / Process map / Kanban / Task list / Overview / Files` 入口。  
+- `Mind map & outline` 页签文案统一为 `WBS map`；任务壳区展示逻辑收敛为仅 `table` 显示侧栏与任务操作条。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`、`docs/PRD.md`
+
 ### 2026-04-25（历史版本间距仍错：测量世代 + 忽略 RF `dimensions`）
 
 **用户原意 / 摘录**  

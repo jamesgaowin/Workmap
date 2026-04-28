@@ -309,7 +309,20 @@ $aimlink-web-bg-hover: #fafafa;
     padding-right: 12px;
   }
 
-  .aimlink-pc .aimlink-project-detail {
+  /* Project detail task shell remains edge-to-edge within main (padding comes from topbar child) */
+  .aimlink-pc .aimlink-project-detail.aimlink-project-detail--task-shell {
+    padding-left: 0;
+    padding-right: 0;
+    padding-bottom: 0;
+    padding-top: 0;
+  }
+
+  .aimlink-pc .aimlink-web-page.aimlink-project-detail--task-shell {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .aimlink-pc .aimlink-project-detail:not(.aimlink-project-detail--task-shell) {
     padding: 12px 12px 20px;
   }
 

@@ -18,6 +18,22 @@ export function canonicalPhaseLabel(phase: string | null | undefined): string {
   return hit?.label ?? phase;
 }
 
+/** Single-letter badge for canonical phase (P/D/C/A) in dense table UI. */
+export function canonicalPhaseLetter(phase: string | null | undefined): string {
+  switch (phase) {
+    case 'planning':
+      return 'P';
+    case 'doing':
+      return 'D';
+    case 'checking':
+      return 'C';
+    case 'archived':
+      return 'A';
+    default:
+      return '—';
+  }
+}
+
 /** Fallback when `task_canonical_phase_registry` is not migrated or unreachable. */
 export const DOMAIN_DEFAULT_ACCOUNTABLE: Record<CanonicalPhase, DefaultAccountableParty> = {
   planning: 'creator_assigner',

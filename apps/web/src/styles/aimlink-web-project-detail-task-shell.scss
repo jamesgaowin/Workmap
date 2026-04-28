@@ -18,6 +18,18 @@
   overflow: hidden;
 }
 
+/* Flush with main column: no outer inset above sidebar + table */
+.aimlink-pc .aimlink-project-detail--task-shell .aimlink-project-details-task-container {
+  margin-top: 0;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  /* Let flex fill remaining viewport; drop legacy clamp / % height that block growth */
+  height: auto;
+  max-height: none;
+  min-block-size: 0;
+}
+
 .aimlink-pc .aimlink-project-details-task-drawer.aimlink-drawer-static {
   flex: 0 0 var(--menu-width);
   width: var(--menu-width);
@@ -39,6 +51,19 @@
   font-weight: var(--font-weight-medium);
   color: var(--color-G60);
   border-bottom: 1px solid var(--color-G20);
+}
+
+.aimlink-pc .aimlink-project-details-task-drawer-title--with-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.aimlink-pc .aimlink-project-details-task-drawer-add.ant-btn {
+  padding: 0 6px;
+  height: 24px;
+  font-size: 12px;
 }
 
 .aimlink-pc .aimlink-project-details-task-invlist {
@@ -66,6 +91,189 @@
 
 .aimlink-pc .aimlink-project-details-task-toolbar-wrap--operate-only .aimlink-project-details-task-operate {
   border-top: none;
+}
+
+/*
+ * Task toolbar — parity with Vouchap list toolbars (e.g. receipts `toolbarSlot` + `searchContainer`):
+ * white bar 52px, bottom border #E9ECEF; inline search #F8F9FA rounded 8px.
+ */
+.aimlink-project-detail-task-toolbar-unified {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #e9ecef;
+  background: #ffffff;
+}
+
+.aimlink-project-detail-task-toolbar-unified__main {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.aimlink-project-detail-task-toolbar-unified__new-task.ant-btn {
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+/* Inline search (Vouchap `searchContainer` / `searchInput`) */
+.aimlink-project-detail-toolbar-search-wrap {
+  flex: 1 1 160px;
+  min-width: 120px;
+  max-width: min(440px, 46vw);
+}
+
+.aimlink-project-detail-toolbar-search-wrap .aimlink-project-detail-toolbar-search-input.ant-input-affix-wrapper {
+  background: #f8f9fa !important;
+  border: 1px solid #e9ecef !important;
+  border-radius: 8px !important;
+  padding: 6px 12px !important;
+  min-height: 34px;
+}
+
+.aimlink-project-detail-toolbar-search-wrap .aimlink-project-detail-toolbar-search-input .ant-input {
+  font-size: 14px;
+  color: #2d3436;
+  background: transparent;
+}
+
+.aimlink-project-detail-toolbar-search-wrap .aimlink-project-detail-toolbar-search-input .ant-input::placeholder {
+  color: #95a5a6;
+}
+
+.aimlink-project-detail-toolbar-search-icon {
+  color: #636e72;
+  font-size: 14px;
+}
+
+/* Brand accent on primary controls — matches Vouchap list toolbar icons (#6C5CE7) */
+.aimlink-project-detail-toolbar-accent-icon {
+  color: #6c5ce7;
+}
+
+.aimlink-project-detail-task-toolbar-unified__group-select.ant-select-single .ant-select-selection-item {
+  font-weight: 500;
+}
+
+.aimlink-project-detail-task-toolbar-unified__group-select .ant-select-arrow .anticon {
+  color: #636e72;
+}
+
+.aimlink-project-detail-task-toolbar-unified__group-select .ant-select-selection-item ~ .ant-select-selection-placeholder {
+  color: #636e72;
+}
+
+/* Canonical phase badges: P/D/C/A — green / blue / purple / gray */
+.aimlink-project-detail-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+}
+
+.aimlink-project-detail-status-pill--p {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
+.aimlink-project-detail-status-pill--d {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.aimlink-project-detail-status-pill--c {
+  background: #f5f3ff;
+  border-color: #c4b5fd;
+  color: #6d28d9;
+}
+
+.aimlink-project-detail-status-pill--a {
+  background: #f3f4f6;
+  border-color: #d1d5db;
+  color: #4b5563;
+}
+
+.aimlink-project-detail-status-pill--unknown {
+  background: var(--color-G10);
+  border-color: var(--color-G30);
+  color: var(--color-G60);
+}
+
+/* DataTable thead tokens — scoped via CSS var consumed by DataTable.tsx */
+.aimlink-project-detail-data-table-wrap {
+  --aimlink-data-table-header-bg: var(--color-G10);
+}
+
+.aimlink-project-detail-data-table-wrap .vouchap-data-table-root .data-table-body thead th {
+  color: var(--color-G70) !important;
+  border-bottom-color: var(--color-G30) !important;
+}
+
+/* Sort / Filter / More — Vouchap `sortButton` / `filterText` (#636E72, ~14px medium) */
+.aimlink-project-detail-task-toolbar-unified__compact-btn.ant-btn {
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #636e72 !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  border-radius: 8px;
+}
+
+.aimlink-project-detail-task-toolbar-unified__compact-btn.ant-btn:hover,
+.aimlink-project-detail-task-toolbar-unified__compact-btn.ant-btn:focus {
+  color: #495057 !important;
+  background: #f8f9fa !important;
+  border-color: #e9ecef !important;
+}
+
+.aimlink-project-detail-task-toolbar-unified__group-select {
+  flex: 0 0 auto;
+  min-width: 132px;
+  max-width: 200px;
+}
+
+.aimlink-project-detail-task-toolbar-unified__group-select.ant-select .ant-select-selector {
+  height: 34px !important;
+  padding: 0 11px !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  color: #636e72 !important;
+  border-color: #e9ecef !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+}
+
+.aimlink-project-detail-task-toolbar-unified__group-select.ant-select-focused .ant-select-selector {
+  border-color: #6c5ce7 !important;
+  box-shadow: 0 0 0 2px rgba(108, 92, 231, 0.12) !important;
 }
 
 .aimlink-pc .aimlink-project-details-task-toolbar {
@@ -149,6 +357,116 @@
   min-height: 0;
   overflow: auto;
   padding: var(--padding-md) var(--padding-lg);
+  display: flex;
+  flex-direction: column;
+}
+
+.aimlink-pc .aimlink-project-detail--task-shell .aimlink-project-details-task-right-content {
+  padding: 0;
+}
+
+.aimlink-pc .aimlink-project-details-task-right-content > .ant-tabs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.aimlink-pc .aimlink-project-details-task-right-content > .ant-tabs > .ant-tabs-content-holder {
+  flex: 1;
+  min-height: 0;
+}
+
+.aimlink-pc .aimlink-project-details-task-right-content > .ant-tabs .ant-tabs-content {
+  height: 100%;
+}
+
+.aimlink-pc .aimlink-project-details-task-right-content > .ant-tabs .ant-tabs-tabpane {
+  height: 100%;
+}
+
+.aimlink-project-detail-table-pane {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.aimlink-pc .aimlink-project-detail--task-shell .aimlink-project-detail-table-pane {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+.aimlink-project-detail-table-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.aimlink-project-detail-table-group {
+  border: 1px solid var(--color-G20);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--color-G0);
+}
+
+.aimlink-project-detail-table-group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--color-G10);
+  border-bottom: 1px solid var(--color-G20);
+}
+
+.aimlink-project-detail-table-group__title {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-color);
+}
+
+.aimlink-project-detail-table-group__count,
+.aimlink-project-details-task-operate-count {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary-color);
+}
+
+.aimlink-project-detail-table-empty {
+  border: 1px dashed var(--color-G30);
+  border-radius: 6px;
+  padding: 18px 14px;
+  color: var(--text-secondary-color);
+  background: var(--color-G10);
+}
+
+.aimlink-project-details-task-section-more.ant-btn {
+  color: var(--text-tertiary-color);
+}
+
+.aimlink-project-detail-filter-popover {
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aimlink-project-detail-filter-popover__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.aimlink-project-detail-filter-popover__row > span {
+  font-size: 12px;
+  color: var(--text-secondary-color);
+  min-width: 78px;
+}
+
+.aimlink-project-detail-filter-popover__select {
+  flex: 1;
 }
 
 .aimlink-project-detail-settings-section + .aimlink-project-detail-settings-section {

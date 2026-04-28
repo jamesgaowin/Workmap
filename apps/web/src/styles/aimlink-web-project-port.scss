@@ -478,11 +478,26 @@ $prefix: aimlink-project-list;
   }
 }
 
-.aimlink-project-detail--task-shell {
-  height: 100%;
+/* Task workspace (sidebar + table/map): fill main column — flex chain from `.aimlink-web-app-shell-main` */
+.aimlink-pc .aimlink-web-app-shell-main > .aimlink-web-page.aimlink-project-detail--task-shell {
+  flex: 1;
+  min-height: 0;
+}
+
+.aimlink-project-detail.aimlink-project-detail--task-shell {
+  padding: 0;
+  flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+.aimlink-project-detail--task-shell > .aimlink-project-detail-topbar {
+  flex-shrink: 0;
+  margin-bottom: 0;
+  padding-left: var(--padding-lg);
+  padding-right: var(--padding-lg);
+  padding-top: 12px;
 }
 
 .aimlink-project-detail-topbar {
@@ -559,12 +574,40 @@ $prefix: aimlink-project-list;
 }
 
 .aimlink-project-detail-topbar__row--tabs {
+  position: relative;
   padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+}
+
+.aimlink-project-detail-subnav-center {
+  display: flex;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.aimlink-project-detail-subnav-center .aimlink-project-detail-subnav--scroll {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 100%;
+  display: inline-flex;
+  justify-content: center;
 }
 
 .aimlink-project-detail-topbar__new-task.ant-btn {
   flex-shrink: 0;
   margin-bottom: 2px;
+}
+
+.aimlink-project-detail-topbar__new-task--rail-end.ant-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-bottom: 0;
 }
 
 .aimlink-project-detail.aimlink-project-detail--loading {
@@ -588,6 +631,9 @@ $prefix: aimlink-project-list;
 }
 
 .aimlink-project-detail-subnav--scroll {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
   flex: 1;
   min-width: 0;
   flex-wrap: nowrap;

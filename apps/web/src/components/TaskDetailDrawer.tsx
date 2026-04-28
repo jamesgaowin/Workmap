@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Button, Drawer, Form, Input, Select, Space, Spin, Typography, message } from 'antd';
 import { TaskChecklistPanel } from '@/components/TaskChecklistPanel';
 import { TaskCustomFieldsPanel } from '@/components/TaskCustomFieldsPanel';
@@ -40,6 +41,7 @@ function displayName(map: Map<string, { full_name: string | null }>, userId: str
 }
 
 export function TaskDetailDrawer() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const { openTaskId, openTask } = useTaskDrawer();
   const { session, workspaceId } = useWorkspace();
   const [loading, setLoading] = useState(false);
@@ -194,12 +196,29 @@ export function TaskDetailDrawer() {
     }
   };
 
+  /** Clears `?task=` so ProjectDetailPage URL sync does not immediately re-open the drawer after mask close. */
+  const closeDrawer = useCallback(() => {
+    if (searchParams.has('task')) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('task');
+          return next;
+        },
+        { replace: true },
+      );
+    }
+    openTask(null);
+  }, [searchParams, setSearchParams, openTask]);
+
   return (
     <Drawer
       title={task?.headline ?? 'Task'}
       width={520}
       visible={!!openTaskId}
-      onClose={() => openTask(null)}
+      onClose={closeDrawer}
+      maskClosable
+      keyboard
       destroyOnClose
     >
       {loading || !task ? (

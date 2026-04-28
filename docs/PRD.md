@@ -108,6 +108,9 @@
 - **补充约束（2026-04-24）**：项目详情页首行去除返回项目链接，面包屑固定前缀为 `Project /`；其面包屑与项目标题字阶需与 Work Map 详情页保持一致。
 - **补充约束（2026-04-24）**：项目详情页首行中，`Project /` 面包屑与项目名称需同排；项目名称为下拉入口，支持在最近项目列表中快速切换。
 - **补充约束（2026-04-24）**：项目名称需显著放大并加粗，字阶严格对齐 Work Map 详情页标题（视觉优先级高于面包屑与设置入口）。
+- **补充约束（2026-04-27）**：项目详情页签范围收口为仅保留 **`Table`** 与 **`WBS map`**；默认落地 **`Table`**（`view` 缺失或非法值均回退到 `table`）。
+- **补充约束（2026-04-27）**：项目详情 **Table** 工作区需在次顶栏下方主显示区内纵向充满；左侧 `Sections` 支持 **`+ Section`**、重命名、删除，且删除 section 时需连带删除该 section 内任务；表格区提供与 Vouchap web DataTable 交互对齐的 **分组 / 筛选 / 搜索 / 计数**。
+- **补充约束（2026-04-27）**：创建 section 成功后仅做局部实时更新（本地状态增量变更），不得触发项目详情全屏级 reload。
 - **补充约束（2026-04-24）**：Work Map 编辑器加载脑图时不得再用文件名覆盖根节点文案；根节点文本以 `mind_map_document.tree` 持久化结果为准，保证“改根节点并保存”可稳定回显。
 - **补充约束（2026-04-24）**：Work Map 当前打开的 Canvas map 选中态**仅在切换 workspace** 时整体重置；**不得**因页签往返导致的壳层重渲染或首 mount 误清空 **`selectedMapId`**（避免用户感知“脑图被关”）。
 - **补充约束（2026-04-24）**：Work Map 侧栏 **新建 / 重命名**（文件夹、脑图）单行 **`input`**：**Enter** 确认时须排除 **IME** 选字 **`Enter`**（**`isKeyboardEventFromImeComposition`**），避免误提交。  
@@ -145,6 +148,17 @@
 
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
+| 2026-04-27 | **REQ-WEB-DOMAIN-001 / Web**：**任务详情抽屉**关闭（遮罩 / Esc / 关闭钮）须与 **`?task=`** URL 同步移除，避免项目页 **`useEffect`** 从查询串再次 **`openTask`** 导致「关不掉」 | `PROMPTS-LOG.md` 2026-04-27（Task 详情抽屉：点击遮罩关闭） |
+| 2026-04-27 | **REQ-WEB-UI-002**：项目内 **新建 Task** 成功后**局部合并**（**`createWorkTask` 返回行 + `setTasks`**），**不再 `load()` 全屏刷新**；侧栏筛选仅在会挡住新任务时切换 **section** | `PROMPTS-LOG.md` 2026-04-27（创建task也不应全屏刷新…） |
+| 2026-04-27 | **REQ-WEB-UI-002**：项目详情 **Table** 操作行样式对齐 **Vouchap** 列表工具栏（白底 **52px**、灰底圆角搜索框、次要操作 **#636E72**）；**搜索改为行内 Input**（前缀图标） | `PROMPTS-LOG.md` 2026-04-27（操作行的样式参考Vouchap…搜索栏直接输入框） |
+| 2026-04-27 | **REQ-WEB-UI-002**：项目详情 **Table / WBS map** 页签**水平居中**；操作行**去掉 List 与视图/计数**，**New task** 迁至操作行（**WBS map** 保留顶栏 **New task**）；表格列 **Status（P/D/C/A pill：绿蓝紫灰）**；表头 **`--aimlink-data-table-header-bg`** 对齐 **G10** | `PROMPTS-LOG.md` 2026-04-27（table/ wbs map页签…Status pill…） |
+| 2026-04-27 | **REQ-WEB-UI-002**：项目详情 **Table**（**`--task-shell`**）纵向充满 **`aimlink-web-app-shell-main`**：**页根 `flex:1`**，**`task-container`** 去掉 **`min-block-size` clamp** 与 `%` 高度锁，**`table-pane` `flex:1`** | `PROMPTS-LOG.md` 2026-04-27（下方仍未充满窗口区） |
+| 2026-04-27 | **REQ-WEB-UI-002**：项目详情 **Table** 视图（**`--task-shell`**）侧栏+任务区外层贴齐主栏：**页面/窄屏 gutter 收紧**，**`task-container`** 无顶距与左右圆角边框，**`task-right-content`** 无外层 padding | `PROMPTS-LOG.md` 2026-04-27（表格和左侧栏的外层容器充满显示区…） |
+| 2026-04-27 | **REQ-WEB-UI-002**：项目详情 **Table** 工具栏 **单行**：List / Sort / Group（下拉）/ Search / Filter / More 与右侧视图标签及计数同排；去除 **Save view**；分组选项与 Filter（Phase/State/Overdue）拆分 | `PROMPTS-LOG.md` 2026-04-27（排序分组搜索筛选…整合同一行；移除 Save view） |
+| 2026-04-27 | **REQ-WEB-UI-002**：项目详情 **Table** 主表接入 **Vouchap Web `DataTable` 端口件**（`apps/web/src/components/vouchap-web/DataTable.tsx`）：表头排序、列显隐/拖拽、分组折叠与 **`count` + `tasks` 计数** 等与 Vouchap 同源；顶栏仍承担 **筛选 / 搜索 / 总条数** | `PROMPTS-LOG.md` 2026-04-27（项目详情 Table：接入 Vouchap DataTable 移植件） |
+| 2026-04-27 | **REQ-WEB-UI-002**：创建 section 改为局部实时更新（增量更新 `lists`），避免全屏刷新 | `PROMPTS-LOG.md` 2026-04-27（创建 Section 改为局部更新，不做全屏刷新） |
+| 2026-04-27 | **REQ-WEB-UI-002**：项目详情 Table 视图工作区通高填充；`Sections` 支持新增/重命名/删除并在删除时级联删除 section 内任务；表格补齐分组/筛选/搜索/计数 | `PROMPTS-LOG.md` 2026-04-27（项目详情 Table 工作区续作：铺满、Section 管理、分组筛选搜索计数） |
+| 2026-04-27 | **REQ-WEB-UI-002**：项目详情页签收口为 **Table / WBS map** 两项；默认页签固定 **Table**（非法 `view` 回退） | `PROMPTS-LOG.md` 2026-04-27（项目详情页签收口：仅 Table / WBS map，默认 Table） |
 | 2026-04-24 | **REQ-WEB-UI-002**：Canvas 缩放条改至 **LR/TB/RL 左侧**；紧凑高度、**无刻度百分比字**；顶栏恢复 flex、右侧四钮位置不变 | `PROMPTS-LOG.md` 2026-04-24（缩放条位与样式） |
 | 2026-04-25 | **REQ-WEB-AI-002 / 布局**：**`measureEpoch`** 丢弃过期 RO 高度写入；Map 模式忽略 RF **`dimensions`**；**`applyMindMapAiOutline`** 的 settle **`clearTimeout`** | `PROMPTS-LOG.md` 2026-04-25（测量世代 + 忽略 RF dimensions） |
 | 2026-04-25 | **REQ-WEB-AI-002 / 布局**：自动布局不再按 id 继承上一帧 **`measured`**，避免 **`textToTree`** 复用 **`n1000…`** 时历史版本错绑旧 DOM 尺寸导致重叠 | `PROMPTS-LOG.md` 2026-04-25（历史 measured 与 id 复用） |

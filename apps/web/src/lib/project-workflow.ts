@@ -136,6 +136,19 @@ export async function getGeneralBlueprintForProject(projectId: string): Promise<
   return pickTaskBlueprintOpenState(projectId, allowed);
 }
 
+/** Columns returned after insert — aligned with project detail task lists / `TaskRow`. */
+export type CreatedWorkTaskRow = {
+  id: string;
+  headline: string;
+  list_id: string;
+  parent_task_id: string | null;
+  assignee_user_id: string | null;
+  confirmer_user_id: string | null;
+  canonical_phase: string;
+  workflow_state_id: string | null;
+  due_on: string | null;
+};
+
 export async function createWorkTask(params: {
   workspaceId: string;
   projectId: string;
@@ -151,27 +164,35 @@ export async function createWorkTask(params: {
   dueOn?: string | null;
   /** `YYYY-MM-DD` for `planned_start_on` column */
   plannedStartOn?: string | null;
-}): Promise<void> {
+}): Promise<CreatedWorkTaskRow> {
   const headline = params.headline.trim();
   if (!headline) throw new Error('Task title is required.');
 
-  const { error } = await supabase.from('work_tasks').insert({
-    workspace_id: params.workspaceId,
-    project_id: params.projectId,
-    blueprint_id: params.blueprintId,
-    workflow_state_id: params.openStateId,
-    list_id: params.listId,
-    parent_task_id: params.parentTaskId ?? null,
-    headline,
-    created_by_user_id: params.createdByUserId,
-    reporter_user_id: params.createdByUserId,
-    assignee_user_id: params.assigneeUserId,
-    confirmer_user_id: params.confirmerUserId ?? null,
-    due_on: params.dueOn?.trim() || null,
-    planned_start_on: params.plannedStartOn?.trim() || null,
-  });
+  const { data, error } = await supabase
+    .from('work_tasks')
+    .insert({
+      workspace_id: params.workspaceId,
+      project_id: params.projectId,
+      blueprint_id: params.blueprintId,
+      workflow_state_id: params.openStateId,
+      list_id: params.listId,
+      parent_task_id: params.parentTaskId ?? null,
+      headline,
+      created_by_user_id: params.createdByUserId,
+      reporter_user_id: params.createdByUserId,
+      assignee_user_id: params.assigneeUserId,
+      confirmer_user_id: params.confirmerUserId ?? null,
+      due_on: params.dueOn?.trim() || null,
+      planned_start_on: params.plannedStartOn?.trim() || null,
+    })
+    .select(
+      'id, headline, list_id, parent_task_id, assignee_user_id, confirmer_user_id, canonical_phase, workflow_state_id, due_on',
+    )
+    .single();
 
   if (error) throw error;
+  if (!data) throw new Error('Task was not created.');
+  return data as CreatedWorkTaskRow;
 }
 
 export async function fetchProfilesMap(userIds: string[]): Promise<Map<string, { full_name: string | null }>> {

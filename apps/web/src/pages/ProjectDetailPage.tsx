@@ -4,18 +4,19 @@ import {
   useMemo,
   useRef,
   useState,
-  type ChangeEventHandler,
   type MouseEvent,
 } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   CaretDownOutlined,
-  CaretRightOutlined,
-  FileOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  FilterOutlined,
   GroupOutlined,
   MoreOutlined,
+  PlusOutlined,
+  SearchOutlined,
   SortAscendingOutlined,
-  TableOutlined,
 } from '@ant-design/icons';
 import {
   Button,
@@ -32,7 +33,6 @@ import {
   Switch,
   Table,
   Tabs,
-  Tag,
   Tooltip,
   Tree,
   Typography,
@@ -44,18 +44,18 @@ import type { InputRef } from 'antd/es/input';
 import type { DataNode } from 'antd/es/tree';
 import { useTaskDrawer } from '@/context/TaskDrawerContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
-import { WorkspaceCustomFieldsPanel } from '@/components/WorkspaceCustomFieldsPanel';
 import {
   createWorkTask,
   fetchProfilesMap,
   getDefaultListId,
   pickTaskBlueprintOpenState,
 } from '@/lib/project-workflow';
-import { canonicalPhaseLabel } from '@/lib/domain-model';
+import { canonicalPhaseLabel, canonicalPhaseLetter } from '@/lib/domain-model';
 import { parseAllowedTaskBlueprintIds } from '@/lib/project-rules';
-import { getAssetSignedUrl, uploadProjectFile } from '@/lib/project-files';
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
+import DataTable from '@/components/vouchap-web/DataTable';
+import type { DataTableColumn } from '@/components/vouchap-web/DataTable';
 import cn from 'classnames';
 
 const { Text } = Typography;
@@ -107,9 +107,6 @@ function formatDueCell(dueOn: string | null): string {
   return d.toLocaleDateString(undefined, { dateStyle: 'medium' });
 }
 
-/** Legacy list quick row hint (the archived Aim.link desktop app task list — concise EN). */
-const PROJECT_TASK_QUICK_PLACEHOLDER = 'Task title — press Enter to add to the current list.';
-
 /** Mount overlays inside project detail so z-index stacks under global Modal (PD-236). */
 function getProjectDetailPopupContainer(triggerNode: HTMLElement): HTMLElement {
   return triggerNode.closest('.aimlink-project-detail') ?? document.body;
@@ -118,17 +115,34 @@ function getProjectDetailPopupContainer(triggerNode: HTMLElement): HTMLElement {
 /** Max height (px) of antd Select dropdown list body — many lists scroll inside (PD-239). */
 const PROJECT_DETAIL_SELECT_LIST_HEIGHT = 240;
 
-type ProjectDetailTab = 'list' | 'table' | 'board' | 'files' | 'mind' | 'overview';
+type ProjectDetailTab = 'table' | 'mind';
+type TableGroupBy = 'none' | 'section' | 'executor' | 'reviewer' | 'state' | 'phase';
+
+const PROJECT_DETAIL_TABLE_GROUP_OPTIONS: { value: TableGroupBy; label: string }[] = [
+  { value: 'none', label: 'No grouping' },
+  { value: 'section', label: 'Section' },
+  { value: 'executor', label: 'Executor' },
+  { value: 'reviewer', label: 'Reviewer' },
+  { value: 'state', label: 'State' },
+  { value: 'phase', label: 'Status' },
+];
+
+function compareDataTableSortValues(
+  va: string | number | Date | null | undefined,
+  vb: string | number | Date | null | undefined,
+  mul: number,
+): number {
+  const isEmpty = (v: unknown) => v == null || v === '';
+  if (isEmpty(va) && isEmpty(vb)) return 0;
+  if (isEmpty(va)) return 1 * mul;
+  if (isEmpty(vb)) return -1 * mul;
+  if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * mul;
+  if (va instanceof Date && vb instanceof Date) return (va.getTime() - vb.getTime()) * mul;
+  return String(va).localeCompare(String(vb), undefined, { numeric: true }) * mul;
+}
 
 function isProjectDetailView(v: string | null): v is ProjectDetailTab {
-  return (
-    v === 'list' ||
-    v === 'table' ||
-    v === 'board' ||
-    v === 'files' ||
-    v === 'mind' ||
-    v === 'overview'
-  );
+  return v === 'table' || v === 'mind';
 }
 
 export function ProjectDetailPage() {
@@ -154,6 +168,18 @@ export function ProjectDetailPage() {
   const [lists, setLists] = useState<ListRow[]>([]);
   const [listFilter, setListFilter] = useState<string | 'all'>('all');
   const [taskSearch, setTaskSearch] = useState('');
+  const [tableGroupBy, setTableGroupBy] = useState<TableGroupBy>('none');
+  const [phaseFilterValues, setPhaseFilterValues] = useState<string[]>([]);
+  const [stateFilterValues, setStateFilterValues] = useState<string[]>([]);
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [tableSortKey, setTableSortKey] = useState<string>('headline');
+  const [tableSortDir, setTableSortDir] = useState<'asc' | 'desc'>('asc');
+  const [tableFilterPopoverOpen, setTableFilterPopoverOpen] = useState(false);
+  const [sectionEditorOpen, setSectionEditorOpen] = useState(false);
+  const [sectionEditorMode, setSectionEditorMode] = useState<'create' | 'rename'>('create');
+  const [sectionEditingListId, setSectionEditingListId] = useState<string | null>(null);
+  const [sectionSaving, setSectionSaving] = useState(false);
+  const [sectionForm] = Form.useForm<{ title: string }>();
 
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [stateLabels, setStateLabels] = useState<Map<string, string>>(new Map());
@@ -190,15 +216,10 @@ export function ProjectDetailPage() {
   /** When `notFound` is true, distinguishes deleted/missing project vs wrong workspace (PD-012). */
   const [notFoundKind, setNotFoundKind] = useState<'missing' | 'wrong_workspace'>('missing');
 
-  const [files, setFiles] = useState<
-    { id: string; asset_id: string; caption: string | null; filename: string; objectPath: string }[]
-  >([]);
-  const [uploadingFile, setUploadingFile] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const quickTaskInputRef = useRef<InputRef | null>(null);
   const detailTab = useMemo((): ProjectDetailTab => {
     const raw = searchParams.get('view');
-    return isProjectDetailView(raw) ? raw : 'list';
+    return isProjectDetailView(raw) ? raw : 'table';
   }, [searchParams]);
 
   const setDetailTabSynced = useCallback(
@@ -206,7 +227,7 @@ export function ProjectDetailPage() {
       setSearchParams(
         (prev) => {
           const n = new URLSearchParams(prev);
-          if (tab === 'list') {
+          if (tab === 'table') {
             n.delete('view');
           } else {
             n.set('view', tab);
@@ -222,9 +243,6 @@ export function ProjectDetailPage() {
   const taskRightContentRef = useRef<HTMLDivElement | null>(null);
   const standaloneTabsRef = useRef<HTMLDivElement | null>(null);
 
-  const [quickHeadline, setQuickHeadline] = useState('');
-  const [quickSubmitting, setQuickSubmitting] = useState(false);
-  const [taskSearchPopoverOpen, setTaskSearchPopoverOpen] = useState(false);
   const [taskSectionRailOpen, setTaskSectionRailOpen] = useState(true);
 
   const setTaskQuerySynced = useCallback(
@@ -412,34 +430,6 @@ export function ProjectDetailPage() {
       setStateOrder([]);
     }
 
-    const { data: fl } = await supabase
-      .from('project_asset_links')
-      .select('id, caption, asset_id, uploaded_assets(original_filename, object_path)')
-      .eq('project_id', projectId)
-      .is('deleted_at', null);
-    setFiles(
-      (fl ?? []).map((r) => {
-        const row = r as {
-          id: string;
-          caption: string | null;
-          asset_id: string;
-          uploaded_assets:
-            | { original_filename: string; object_path: string }
-            | { original_filename: string; object_path: string }[]
-            | null;
-        };
-        const a = row.uploaded_assets;
-        const asset = Array.isArray(a) ? a[0] : a;
-        return {
-          id: row.id,
-          asset_id: row.asset_id,
-          caption: row.caption,
-          filename: asset?.original_filename ?? 'File',
-          objectPath: asset?.object_path ?? '',
-        };
-      }),
-    );
-
     {
       const query = supabase
         .from('projects')
@@ -533,17 +523,165 @@ export function ProjectDetailPage() {
 
   const filteredTasksForView = useMemo(() => {
     const q = taskSearch.trim().toLowerCase();
-    if (!q) return filteredTasks;
-    return filteredTasks.filter((t) => t.headline.toLowerCase().includes(q));
-  }, [filteredTasks, taskSearch]);
+    const searched = !q ? filteredTasks : filteredTasks.filter((t) => t.headline.toLowerCase().includes(q));
+    return searched.filter((t) => {
+      if (phaseFilterValues.length && !phaseFilterValues.includes(t.canonical_phase)) return false;
+      if (stateFilterValues.length) {
+        const sid = t.workflow_state_id ?? '__none__';
+        if (!stateFilterValues.includes(sid)) return false;
+      }
+      if (!overdueOnly) return true;
+      return Boolean(formatOverdue(t.due_on));
+    });
+  }, [filteredTasks, overdueOnly, phaseFilterValues, stateFilterValues, taskSearch]);
 
-  const listSelectOptions = useMemo(
-    () => [
-      { value: 'all' as const, label: 'All lists' },
-      ...lists.map((l) => ({ value: l.id as string, label: l.title })),
-    ],
-    [lists],
-  );
+  const projectDetailDataTableColumns = useMemo((): DataTableColumn<TaskRow>[] => {
+    return [
+      {
+        id: 'headline',
+        label: 'Task title',
+        stopRowPress: true,
+        minWidth: 160,
+        getSortValue: (row) => row.headline.toLowerCase(),
+        getValue: (row) => (
+          <Tooltip title={row.headline}>
+            <Button
+              type="link"
+              className="px-0 aimlink-project-detail-table-title-link"
+              onMouseDown={(e) => {
+                if (e.button !== 0) return;
+                blurQuickTaskInput();
+              }}
+              onClick={(e) => openTaskFromTitleClick(e, row.id)}
+            >
+              {row.headline}
+            </Button>
+          </Tooltip>
+        ),
+      },
+      {
+        id: 'assignee',
+        label: 'Executor',
+        getSortValue: (row) =>
+          row.assignee_user_id
+            ? displayName(profileMap, row.assignee_user_id).toLowerCase()
+            : '\uffff',
+        getValue: (row) =>
+          row.assignee_user_id ? (
+            displayName(profileMap, row.assignee_user_id)
+          ) : (
+            <span className="text-neutral-400">—</span>
+          ),
+      },
+      {
+        id: 'reviewer',
+        label: 'Reviewer',
+        getSortValue: (row) =>
+          row.confirmer_user_id
+            ? displayName(profileMap, row.confirmer_user_id).toLowerCase()
+            : '\uffff',
+        getValue: (row) =>
+          row.confirmer_user_id ? (
+            displayName(profileMap, row.confirmer_user_id)
+          ) : (
+            <span className="text-neutral-400">—</span>
+          ),
+      },
+      {
+        id: 'status',
+        label: 'Status',
+        minWidth: 88,
+        getSortValue: (row) => row.canonical_phase,
+        getValue: (row) => {
+          const p = row.canonical_phase;
+          const letter = canonicalPhaseLetter(p);
+          const mod =
+            p === 'planning'
+              ? 'aimlink-project-detail-status-pill--p'
+              : p === 'doing'
+                ? 'aimlink-project-detail-status-pill--d'
+                : p === 'checking'
+                  ? 'aimlink-project-detail-status-pill--c'
+                  : p === 'archived'
+                    ? 'aimlink-project-detail-status-pill--a'
+                    : 'aimlink-project-detail-status-pill--unknown';
+          return (
+            <span
+              className={cn('aimlink-project-detail-status-pill', mod)}
+              title={canonicalPhaseLabel(p)}
+            >
+              {letter}
+            </span>
+          );
+        },
+      },
+      {
+        id: 'state',
+        label: 'State',
+        minWidth: 120,
+        getSortValue: (row) =>
+          row.workflow_state_id
+            ? (stateLabels.get(row.workflow_state_id) ?? row.workflow_state_id).toLowerCase()
+            : '\uffff',
+        getValue: (row) =>
+          row.workflow_state_id ? (
+            (stateLabels.get(row.workflow_state_id) ?? row.workflow_state_id.slice(0, 8))
+          ) : (
+            <span className="text-neutral-400">—</span>
+          ),
+      },
+      {
+        id: 'due',
+        label: 'Deadline',
+        minWidth: 120,
+        getSortValue: (row) => row.due_on ?? '',
+        getValue: (row) => formatDueCell(row.due_on),
+      },
+    ];
+  }, [blurQuickTaskInput, openTaskFromTitleClick, profileMap, stateLabels]);
+
+  const sortedTasksForView = useMemo(() => {
+    const col = projectDetailDataTableColumns.find((c) => c.id === tableSortKey);
+    const mul = tableSortDir === 'asc' ? 1 : -1;
+    const rows = [...filteredTasksForView];
+    if (!col?.getSortValue) return rows;
+    rows.sort((a, b) => {
+      const va = col.getSortValue!(a);
+      const vb = col.getSortValue!(b);
+      return compareDataTableSortValues(va, vb, mul);
+    });
+    return rows;
+  }, [filteredTasksForView, projectDetailDataTableColumns, tableSortDir, tableSortKey]);
+
+  const groupedTableRows = useMemo(() => {
+    if (tableGroupBy === 'none') return [] as { key: string; label: string; rows: TaskRow[] }[];
+    const groups = new Map<string, { label: string; rows: TaskRow[] }>();
+    for (const row of sortedTasksForView) {
+      let key = '';
+      let label = '';
+      if (tableGroupBy === 'section') {
+        const section = lists.find((l) => l.id === row.list_id);
+        key = section?.id ?? '__none__';
+        label = section?.title ?? 'No section';
+      } else if (tableGroupBy === 'executor') {
+        key = row.assignee_user_id ?? '__none__';
+        label = row.assignee_user_id ? displayName(profileMap, row.assignee_user_id) : 'Unassigned';
+      } else if (tableGroupBy === 'reviewer') {
+        key = row.confirmer_user_id ?? '__none__';
+        label = row.confirmer_user_id ? displayName(profileMap, row.confirmer_user_id) : 'No reviewer';
+      } else if (tableGroupBy === 'state') {
+        key = row.workflow_state_id ?? '__none__';
+        label = row.workflow_state_id ? (stateLabels.get(row.workflow_state_id) ?? row.workflow_state_id) : 'No state';
+      } else {
+        key = row.canonical_phase;
+        label = canonicalPhaseLabel(row.canonical_phase);
+      }
+      const existing = groups.get(key);
+      if (existing) existing.rows.push(row);
+      else groups.set(key, { label, rows: [row] });
+    }
+    return [...groups.entries()].map(([key, value]) => ({ key, label: value.label, rows: value.rows }));
+  }, [lists, profileMap, sortedTasksForView, stateLabels, tableGroupBy]);
 
   const savePrimaryResponsible = async (userId: string | null) => {
     if (!projectId) return;
@@ -588,58 +726,129 @@ export function ProjectDetailPage() {
     }
   };
 
-  const submitQuickTask = useCallback(async () => {
-    const headline = quickHeadline.trim();
-    if (!headline || !projectId || !projWorkspaceId || !blueprintReady) return;
-    let listId: string;
-    if (listFilter === 'all') {
-      listId = lists.find((l) => l.is_default)?.id ?? lists[0]?.id ?? '';
-    } else {
-      listId = listFilter;
-    }
-    if (!listId) {
-      message.warning('Add a task list before creating tasks.');
-      return;
-    }
-    setQuickSubmitting(true);
+  const openCreateSection = () => {
+    sectionForm.setFieldsValue({ title: '' });
+    setSectionEditingListId(null);
+    setSectionEditorMode('create');
+    setSectionEditorOpen(true);
+  };
+
+  const openRenameSection = (listId: string, title: string) => {
+    sectionForm.setFieldsValue({ title });
+    setSectionEditingListId(listId);
+    setSectionEditorMode('rename');
+    setSectionEditorOpen(true);
+  };
+
+  const submitSectionEditor = async () => {
+    if (!projectId || !projWorkspaceId) return;
     try {
-      const bp = await pickTaskBlueprintOpenState(projectId, allowedBlueprintIds);
-      if (!bp) {
-        message.error('Task blueprint is not available for this project.');
+      const values = await sectionForm.validateFields();
+      const title = values.title.trim();
+      if (!title) return;
+      setSectionSaving(true);
+      if (sectionEditorMode === 'create') {
+        const maxSortOrder = Math.max(0, lists.length - 1);
+        const { data, error } = await supabase
+          .from('project_lists')
+          .insert({
+            workspace_id: projWorkspaceId,
+            project_id: projectId,
+            title,
+            sort_order: maxSortOrder + 1,
+            is_default: false,
+          })
+          .select('id, title, is_default')
+          .single();
+        if (error) throw error;
+        if (data?.id) {
+          const createdList: ListRow = {
+            id: data.id,
+            title: data.title ?? title,
+            is_default: Boolean(data.is_default),
+          };
+          setLists((prev) => [...prev, createdList]);
+          setListFilter(data.id);
+        }
+        message.success('Section created.');
+        setSectionEditorOpen(false);
+        sectionForm.resetFields();
         return;
+      } else if (sectionEditingListId) {
+        const { error } = await supabase
+          .from('project_lists')
+          .update({ title })
+          .eq('id', sectionEditingListId)
+          .eq('project_id', projectId);
+        if (error) throw error;
+        setLists((prev) => prev.map((item) => (item.id === sectionEditingListId ? { ...item, title } : item)));
+        message.success('Section renamed.');
       }
-      await createWorkTask({
-        workspaceId: projWorkspaceId,
-        projectId,
-        blueprintId: bp.blueprintId,
-        openStateId: bp.openStateId,
-        listId,
-        headline,
-        createdByUserId: session.user.id,
-        assigneeUserId: null,
-        confirmerUserId: null,
-        parentTaskId: null,
-        dueOn: null,
-      });
-      setQuickHeadline('');
-      message.success('Task created.');
-      await load();
+      setSectionEditorOpen(false);
+      sectionForm.resetFields();
     } catch (e) {
-      message.error(toErrorMessage(e, 'Could not create task.'));
+      if (e && typeof e === 'object' && 'errorFields' in e) return;
+      message.error(toErrorMessage(e, 'Could not save section.'));
     } finally {
-      setQuickSubmitting(false);
+      setSectionSaving(false);
     }
-  }, [
-    quickHeadline,
-    projectId,
-    projWorkspaceId,
-    blueprintReady,
-    allowedBlueprintIds,
-    listFilter,
-    lists,
-    session.user.id,
-    load,
-  ]);
+  };
+
+  const deleteSectionWithTasks = (listId: string, title: string) => {
+    if (!projectId) return;
+    Modal.confirm({
+      title: `Delete section "${title}"?`,
+      content: 'All tasks in this section will also be deleted.',
+      okText: 'Delete',
+      okType: 'danger',
+      cancelText: 'Cancel',
+      onOk: async () => {
+        if (lists.length <= 1) {
+          message.warning('At least one section is required.');
+          return;
+        }
+        try {
+          const deletedAt = new Date().toISOString();
+          const { error: taskDeleteError } = await supabase
+            .from('work_tasks')
+            .update({
+              deleted_at: deletedAt,
+              deleted_by_user_id: session.user.id,
+            })
+            .eq('project_id', projectId)
+            .eq('list_id', listId)
+            .is('deleted_at', null);
+          if (taskDeleteError) throw taskDeleteError;
+
+          const deletedList = lists.find((item) => item.id === listId) ?? null;
+          const fallbackDefaultList = lists.find((item) => item.id !== listId);
+
+          const { error: listDeleteError } = await supabase
+            .from('project_lists')
+            .update({
+              deleted_at: deletedAt,
+              deleted_by_user_id: session.user.id,
+            })
+            .eq('id', listId)
+            .eq('project_id', projectId);
+          if (listDeleteError) throw listDeleteError;
+
+          if (deletedList?.is_default && fallbackDefaultList) {
+            await supabase
+              .from('project_lists')
+              .update({ is_default: true })
+              .eq('id', fallbackDefaultList.id)
+              .eq('project_id', projectId);
+          }
+          if (listFilter === listId) setListFilter('all');
+          message.success('Section and related tasks deleted.');
+          await load();
+        } catch (e) {
+          message.error(toErrorMessage(e, 'Could not delete section.'));
+        }
+      },
+    });
+  };
 
   const onCreateTask = async () => {
     if (!projectId || !projWorkspaceId) return;
@@ -659,7 +868,7 @@ export function ProjectDetailPage() {
         return;
       }
       setTaskCreating(true);
-      await createWorkTask({
+      const created = await createWorkTask({
         workspaceId: projWorkspaceId,
         projectId,
         blueprintId: bp.blueprintId,
@@ -672,10 +881,18 @@ export function ProjectDetailPage() {
         parentTaskId: v.parentTaskId ?? null,
         dueOn: v.dueOn?.trim() || null,
       });
+      setTasks((prev) => [...prev, created as TaskRow]);
+      const extraIds = [created.assignee_user_id, created.confirmer_user_id].filter((x): x is string => Boolean(x));
+      if (extraIds.length) {
+        const extra = await fetchProfilesMap(extraIds);
+        setProfileMap((prev) => new Map([...prev, ...extra]));
+      }
+      if (listFilter !== 'all' && listFilter !== v.listId) {
+        setListFilter(v.listId);
+      }
       message.success('Task created.');
       setTaskOpen(false);
       taskForm.resetFields();
-      await load();
     } catch (e) {
       if (e && typeof e === 'object' && 'errorFields' in e) return;
       message.error(toErrorMessage(e, 'Could not create task.'));
@@ -749,65 +966,6 @@ export function ProjectDetailPage() {
 
   const listOptions = lists.map((l) => ({ value: l.id, label: l.title }));
 
-  const onPickFile = () => fileInputRef.current?.click();
-
-  const onFileChosen: ChangeEventHandler<HTMLInputElement> = async (ev) => {
-    const f = ev.target.files?.[0];
-    ev.target.value = '';
-    if (!f || !projectId || !projWorkspaceId) return;
-    setUploadingFile(true);
-    try {
-      await uploadProjectFile({
-        workspaceId: projWorkspaceId,
-        projectId,
-        file: f,
-        caption: null,
-        userId: session.user.id,
-      });
-      message.success('File uploaded.');
-      await load();
-    } catch (e) {
-      message.error(toErrorMessage(e, 'Could not upload file.'));
-    } finally {
-      setUploadingFile(false);
-    }
-  };
-
-  const downloadFile = async (objectPath: string) => {
-    try {
-      const url = await getAssetSignedUrl(objectPath, 3600);
-      window.open(url, '_blank', 'noopener,noreferrer');
-    } catch (e) {
-      message.error(toErrorMessage(e, 'Could not open download.'));
-    }
-  };
-
-  const removeFileLink = async (linkId: string) => {
-    const { error } = await supabase
-      .from('project_asset_links')
-      .update({
-        deleted_at: new Date().toISOString(),
-        deleted_by_user_id: session.user.id,
-      })
-      .eq('id', linkId);
-    if (error) message.error(toErrorMessage(error, 'Could not remove file from project.'));
-    else {
-      message.success('File removed from project.');
-      await load();
-    }
-  };
-
-  const confirmRemoveFile = (linkId: string, filename: string) => {
-    Modal.confirm({
-      title: 'Remove file from project?',
-      content: `This will unlink "${filename}" from the project. The stored asset may remain in storage until cleaned up separately.`,
-      okText: 'Remove',
-      okType: 'danger',
-      cancelText: 'Cancel',
-      onOk: () => void removeFileLink(linkId),
-    });
-  };
-
   const openNewTaskModal = async () => {
     const defList =
       lists.find((l) => l.is_default)?.id ?? lists[0]?.id ?? (await getDefaultListId(projectId!)) ?? '';
@@ -821,102 +979,6 @@ export function ProjectDetailPage() {
     });
     setTaskOpen(true);
   };
-
-  const taskColumns = useMemo(
-    () => [
-      {
-        title: 'Task title',
-        dataIndex: 'headline',
-        render: (h: string, row: TaskRow) => (
-          <Tooltip title={h}>
-            <Button
-              type="link"
-              className="px-0 aimlink-project-detail-table-title-link"
-              onMouseDown={(e) => {
-                if (e.button !== 0) return;
-                blurQuickTaskInput();
-              }}
-              onClick={(e) => openTaskFromTitleClick(e, row.id)}
-            >
-              {h}
-            </Button>
-          </Tooltip>
-        ),
-      },
-      {
-        title: 'Executor',
-        dataIndex: 'assignee_user_id',
-        render: (uid: string | null) =>
-          uid ? displayName(profileMap, uid) : <span className="text-neutral-400">—</span>,
-      },
-      {
-        title: 'Reviewer',
-        dataIndex: 'confirmer_user_id',
-        render: (uid: string | null) =>
-          uid ? displayName(profileMap, uid) : <span className="text-neutral-400">—</span>,
-      },
-      {
-        title: 'Phase',
-        dataIndex: 'canonical_phase',
-        width: 110,
-        render: (_: string, row: TaskRow) => (
-          <Tag className="m-0">{canonicalPhaseLabel(row.canonical_phase)}</Tag>
-        ),
-      },
-      {
-        title: 'State',
-        dataIndex: 'workflow_state_id',
-        width: 120,
-        render: (sid: string | null) =>
-          sid ? (stateLabels.get(sid) ?? sid.slice(0, 8)) : '—',
-      },
-      {
-        title: 'Deadline',
-        dataIndex: 'due_on',
-        width: 120,
-        render: (d: string | null) => formatDueCell(d),
-      },
-    ],
-    [blurQuickTaskInput, openTaskFromTitleClick, profileMap, stateLabels],
-  );
-
-  const listViewRows = useMemo(() => {
-    const roots: TaskRow[] = [];
-    const childrenMap = new Map<string, TaskRow[]>();
-    for (const task of filteredTasksForView) {
-      if (!task.parent_task_id) {
-        roots.push(task);
-        continue;
-      }
-      const siblings = childrenMap.get(task.parent_task_id);
-      if (siblings) siblings.push(task);
-      else childrenMap.set(task.parent_task_id, [task]);
-    }
-    const rows: { task: TaskRow; depth: number }[] = [];
-    const walk = (t: TaskRow, depth: number) => {
-      rows.push({ task: t, depth });
-      for (const c of childrenMap.get(t.id) ?? []) walk(c, depth + 1);
-    };
-    for (const r of roots) walk(r, 0);
-    return rows;
-  }, [filteredTasksForView]);
-
-  const taskRowMoreMenu = useMemo(
-    () => (
-      <Menu>
-        <Menu.Item key="sub" disabled>
-          Add subtask
-        </Menu.Item>
-        <Menu.Item key="move" disabled>
-          Move to list
-        </Menu.Item>
-        <Menu.Item key="del" disabled>
-          Delete task
-        </Menu.Item>
-      </Menu>
-    ),
-    [],
-  );
 
   if (!projectId) {
     return <Text type="danger">Invalid project.</Text>;
@@ -951,10 +1013,9 @@ export function ProjectDetailPage() {
     );
   }
 
-  const showDisplayShell =
-    detailTab === 'list' || detailTab === 'table' || detailTab === 'board' || detailTab === 'files';
-  const showSectionSidebar = detailTab === 'list' || detailTab === 'table' || detailTab === 'files';
-  const showTaskOperateShell = detailTab === 'list' || detailTab === 'table' || detailTab === 'board';
+  const showDisplayShell = detailTab === 'table';
+  const showSectionSidebar = detailTab === 'table';
+  const showTaskOperateShell = detailTab === 'table';
   const recentProjectMenu = (
     <Menu
       onClick={({ key }) => {
@@ -999,7 +1060,18 @@ export function ProjectDetailPage() {
       <div className="aimlink-drawer-static-panel">
         <div className="aimlink-project-left">
           <nav className="aimlink-sidebar" aria-label="Task section views">
-            <div className="aimlink-project-details-task-drawer-title">Sections</div>
+            <div className="aimlink-project-details-task-drawer-title aimlink-project-details-task-drawer-title--with-action">
+              <span>Sections</span>
+              <Button
+                type="text"
+                size="small"
+                icon={<PlusOutlined />}
+                className="aimlink-project-details-task-drawer-add"
+                onClick={openCreateSection}
+              >
+                Section
+              </Button>
+            </div>
             <ul className="aimlink-sidebar-wrapper aimlink-project-details-task-invlist">
               <li className={cn('aimlink-sidebar-menu', listFilter === 'all' && 'aimlink-sidebar-menu-selected')}>
                 <div
@@ -1040,8 +1112,48 @@ export function ProjectDetailPage() {
                       }}
                     >
                       <div className="aimlink-sidebar-menu-title aimlink-ellipsis">{l.title}</div>
-                      <div className="aimlink-sidebar-menu-txt aimlink-sidebar-menu-badge">
-                        {st.done}/{st.total}
+                      <div className="aimlink-sidebar-menu-txt">
+                        <span className="aimlink-sidebar-menu-badge">
+                          {st.done}/{st.total}
+                        </span>
+                        <Dropdown
+                          trigger={['click']}
+                          placement="bottomRight"
+                          getPopupContainer={getProjectDetailPopupContainer}
+                          overlay={
+                            <Menu>
+                              <Menu.Item
+                                key={`rename-${l.id}`}
+                                icon={<EditOutlined />}
+                                onClick={({ domEvent }) => {
+                                  domEvent.stopPropagation();
+                                  openRenameSection(l.id, l.title);
+                                }}
+                              >
+                                Rename section
+                              </Menu.Item>
+                              <Menu.Item
+                                key={`delete-${l.id}`}
+                                icon={<DeleteOutlined />}
+                                danger
+                                onClick={({ domEvent }) => {
+                                  domEvent.stopPropagation();
+                                  deleteSectionWithTasks(l.id, l.title);
+                                }}
+                              >
+                                Delete section
+                              </Menu.Item>
+                            </Menu>
+                          }
+                        >
+                          <Button
+                            type="text"
+                            size="small"
+                            className="aimlink-project-details-task-section-more"
+                            icon={<MoreOutlined />}
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                        </Dropdown>
                       </div>
                     </div>
                   </li>
@@ -1054,388 +1166,182 @@ export function ProjectDetailPage() {
     </div>
   ) : null;
 
-  const taskOperateViewLabel =
-    detailTab === 'list'
-      ? 'List view'
-      : detailTab === 'table'
-        ? 'Table view'
-        : detailTab === 'board'
-          ? 'Board view'
-          : detailTab === 'mind'
-            ? 'Mind map'
-            : detailTab === 'overview'
-              ? 'Overview'
-              : 'Files';
-
-  const projectTaskControlBar = showTaskOperateShell ? (
-    <div className="aimlink-project-detail-control" role="toolbar" aria-label="Task list actions">
-      <span className="aimlink-project-detail-control__list-label">List:</span>
-      <Select
-        size="small"
-        className="aimlink-project-detail-control__select"
-        value={listFilter === 'all' ? 'all' : listFilter}
-        options={listSelectOptions}
-        onChange={(v) => setListFilter(v === 'all' ? 'all' : (v as string))}
-        disabled={!lists.length}
-        showSearch
-        optionFilterProp="label"
-        aria-label="Which task list to show"
-        getPopupContainer={getProjectDetailPopupContainer}
-        listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
-      />
-      <Popover
-        trigger="click"
-        visible={taskSearchPopoverOpen}
-        onVisibleChange={setTaskSearchPopoverOpen}
-        placement="bottomLeft"
-        getPopupContainer={getProjectDetailPopupContainer}
-        content={
+  const projectTaskToolbarUnified = showTaskOperateShell ? (
+    <div className="aimlink-project-detail-task-toolbar-unified" role="toolbar" aria-label="Task table controls">
+      <div className="aimlink-project-detail-task-toolbar-unified__main">
+        <Button
+          size="small"
+          type="default"
+          className="aimlink-project-detail-task-toolbar-unified__compact-btn"
+          icon={<SortAscendingOutlined className="aimlink-project-detail-toolbar-accent-icon" aria-hidden />}
+          disabled
+          title="Coming soon — sort order and multi-column sorting"
+        >
+          Sort
+        </Button>
+        <Select<TableGroupBy>
+          size="middle"
+          value={tableGroupBy}
+          options={PROJECT_DETAIL_TABLE_GROUP_OPTIONS}
+          onChange={(value) => setTableGroupBy(value)}
+          aria-label="Group tasks by"
+          getPopupContainer={getProjectDetailPopupContainer}
+          listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
+          className="aimlink-project-detail-task-toolbar-unified__group-select"
+          suffixIcon={<GroupOutlined className="aimlink-project-detail-toolbar-accent-icon" aria-hidden />}
+        />
+        <div className="aimlink-project-detail-toolbar-search-wrap">
           <Input
             allowClear
+            prefix={<SearchOutlined className="aimlink-project-detail-toolbar-search-icon" aria-hidden />}
             placeholder="Search tasks…"
             value={taskSearch}
             onChange={(e) => setTaskSearch(e.target.value)}
-            className="aimlink-project-detail-control__search-popover-input"
+            className="aimlink-project-detail-toolbar-search-input"
             aria-label="Search task titles in current list"
           />
-        }
-      >
-        <Button size="small" type="default" aria-label="Open task search">
-          Search
-        </Button>
-      </Popover>
-      <Tooltip title="Coming soon — filter tasks in the current list">
-        <span className="aimlink-project-detail-control__tooltip-wrap">
+        </div>
+        <Popover
+          trigger="click"
+          visible={tableFilterPopoverOpen}
+          onVisibleChange={setTableFilterPopoverOpen}
+          placement="bottomLeft"
+          getPopupContainer={getProjectDetailPopupContainer}
+          content={
+            <div className="aimlink-project-detail-filter-popover">
+              <div className="aimlink-project-detail-filter-popover__row">
+                <span>Status</span>
+                <Select<string[]>
+                  mode="multiple"
+                  size="small"
+                  allowClear
+                  value={phaseFilterValues}
+                  className="aimlink-project-detail-filter-popover__select"
+                  onChange={setPhaseFilterValues}
+                  options={[
+                    { value: 'planning', label: 'Planning' },
+                    { value: 'doing', label: 'Doing' },
+                    { value: 'checking', label: 'Checking' },
+                    { value: 'archived', label: 'Archived' },
+                  ]}
+                />
+              </div>
+              <div className="aimlink-project-detail-filter-popover__row">
+                <span>State</span>
+                <Select<string[]>
+                  mode="multiple"
+                  size="small"
+                  allowClear
+                  value={stateFilterValues}
+                  className="aimlink-project-detail-filter-popover__select"
+                  onChange={setStateFilterValues}
+                  options={[
+                    { value: '__none__', label: 'No state' },
+                    ...stateOrder.map((sid) => ({ value: sid, label: stateLabels.get(sid) ?? sid })),
+                  ]}
+                />
+              </div>
+              <div className="aimlink-project-detail-filter-popover__row">
+                <span>Overdue only</span>
+                <Switch size="small" checked={overdueOnly} onChange={setOverdueOnly} />
+              </div>
+            </div>
+          }
+        >
           <Button
             size="small"
             type="default"
-            className="aimlink-project-detail-control__filter-soon"
-            aria-disabled
-            aria-label="Filter tasks (coming soon)"
-            onClick={() => message.info('Filter is coming soon.')}
+            className="aimlink-project-detail-task-toolbar-unified__compact-btn"
+            aria-label="Filter tasks"
           >
-            Filter
+            <FilterOutlined />
+            <span>Filter</span>
           </Button>
-        </span>
-      </Tooltip>
-      <Dropdown
-        overlay={
-          <Menu>
-            <Menu.Item key="batch" disabled>
-              Batch edit selected tasks
-            </Menu.Item>
-            <Menu.Item key="import" disabled>
-              Import tasks
-            </Menu.Item>
-            <Menu.Item key="export" disabled>
-              Export tasks
-            </Menu.Item>
-          </Menu>
-        }
-        trigger={['click']}
-        getPopupContainer={getProjectDetailPopupContainer}
-      >
-        <Button size="small" type="default" aria-label="More task actions">
-          More
-        </Button>
-      </Dropdown>
-    </div>
-  ) : null;
-
-  const taskToolbar = showTaskOperateShell ? (
-    <div className="aimlink-project-details-task-toolbar-wrap--operate-only">
-      <div className="aimlink-project-details-task-operate" role="toolbar" aria-label="Task view options">
-        <div className="aimlink-project-details-task-operate-left">
+        </Popover>
+        <Dropdown
+          overlay={
+            <Menu>
+              <Menu.Item key="batch" disabled>
+                Batch edit selected tasks
+              </Menu.Item>
+              <Menu.Item key="import" disabled>
+                Import tasks
+              </Menu.Item>
+              <Menu.Item key="export" disabled>
+                Export tasks
+              </Menu.Item>
+            </Menu>
+          }
+          trigger={['click']}
+          getPopupContainer={getProjectDetailPopupContainer}
+        >
           <Button
             size="small"
-            type="text"
-            className="aimlink-project-details-task-operate-btn"
-            icon={<SortAscendingOutlined aria-hidden />}
-            disabled
-            title="Coming soon — sort order and multi-column sorting"
+            type="default"
+            className="aimlink-project-detail-task-toolbar-unified__compact-btn"
+            aria-label="More task actions"
           >
-            Sort
+            More
           </Button>
-          <Button
-            size="small"
-            type="text"
-            className="aimlink-project-details-task-operate-btn"
-            icon={<GroupOutlined aria-hidden />}
-            disabled
-            title="Coming soon — group by assignee, due date, or state"
-          >
-            No grouping
-          </Button>
-        </div>
-        <div className="aimlink-project-details-task-operate-right">
-          <span className="aimlink-project-details-task-operate-view">
-            <TableOutlined className="aimlink-project-details-task-operate-view-icon" aria-hidden />
-            <span>{taskOperateViewLabel}</span>
-          </span>
-          <Button
-            size="small"
-            type="text"
-            className="aimlink-project-details-task-operate-btn"
-            disabled
-            title="Coming soon — save filters and layout as a personal view"
-          >
-            Save view
-          </Button>
-        </div>
+        </Dropdown>
       </div>
+      <Button
+        type="primary"
+        size="small"
+        aria-label="Create new task"
+        className="aimlink-project-detail-task-toolbar-unified__new-task"
+        onClick={() => void openNewTaskModal()}
+        disabled={!blueprintReady || !lists.length}
+      >
+        New task
+      </Button>
     </div>
   ) : null;
 
   const detailTabs = (
-    <Tabs activeKey={detailTab} onChange={(k) => setDetailTabSynced(k as ProjectDetailTab)}>
-        <TabPane tab="Overview" key="overview">
-          <div className="aimlink-project-detail-overview-tab">
-            {projectSummary ? (
-              <Card size="small" className="aimlink-project-detail-overview-summary-card">
-                <Text type="secondary" className="aimlink-project-detail-overview-summary-label">
-                  Summary
-                </Text>
-                <p className="aimlink-project-detail-overview-summary-body">{projectSummary}</p>
-              </Card>
-            ) : null}
-            {projectId && projWorkspaceId ? (
-              <section className="aimlink-web-card-section aimlink-project-detail-overview--custom-fields">
-                <WorkspaceCustomFieldsPanel
-                  workspaceId={projWorkspaceId}
-                  hostRecordId={projectId}
-                  appliesTo="project"
-                  editorUserId={session.user.id}
-                  sectionTitle="Project custom fields"
-                />
-              </section>
-            ) : null}
-          </div>
-        </TabPane>
-        <TabPane tab="List view" key="list">
-          <Card size="small" className="aimlink-project-tasklist-card">
-            {!blueprintReady ? (
-              <Text type="warning">No task blueprint linked.</Text>
-            ) : (
-              <>
-                <Input
-                  ref={quickTaskInputRef}
-                  className="aimlink-project-tasklist-quick"
-                  placeholder={PROJECT_TASK_QUICK_PLACEHOLDER}
-                  value={quickHeadline}
-                  onChange={(e) => setQuickHeadline(e.target.value)}
-                  onPressEnter={() => void submitQuickTask()}
-                  disabled={!lists.length || quickSubmitting}
-                  allowClear
-                  aria-label="Quick add task to the current list"
-                  suffix={quickSubmitting ? <Spin size="small" /> : undefined}
-                />
-                <div className="aimlink-project-tasklist-head">
-                  <span className="aimlink-project-tasklist-head__muted" aria-hidden>
-                    #
-                  </span>
-                  <span>Task title</span>
-                  <span>Executor</span>
-                  <span>Reviewer</span>
-                  <span>Deadline</span>
-                  <span className="aimlink-project-tasklist-head__actions" aria-hidden />
-                </div>
-                <ul className="aimlink-project-tasklist">
-                  {listViewRows.length === 0 ? (
-                    <li className="aimlink-project-tasklist-empty">
-                      <Text type="secondary">No tasks in this list.</Text>
-                    </li>
-                  ) : (
-                    listViewRows.map(({ task: t, depth }, idx) => (
-                      <li
-                        key={t.id}
-                        style={{ marginLeft: depth * 16 }}
-                        className="aimlink-project-tasklist-row"
-                      >
-                        <div className="aimlink-project-tasklist-row-index">{idx + 1}</div>
-                        <div className="aimlink-project-tasklist-row-main">
-                          <Tooltip title={t.headline}>
-                            <Button
-                              type="link"
-                              className="aimlink-project-tasklist-row-title"
-                              onMouseDown={(e) => {
-                                if (e.button !== 0) return;
-                                blurQuickTaskInput();
-                              }}
-                              onClick={(e) => openTaskFromTitleClick(e, t.id)}
-                            >
-                              {t.headline}
-                            </Button>
-                          </Tooltip>
-                          <div className="aimlink-project-tasklist-row-meta">
-                            <Tag className="m-0 aimlink-project-tasklist-tag">{canonicalPhaseLabel(t.canonical_phase)}</Tag>
-                            {t.workflow_state_id ? (
-                              <span className="aimlink-project-tasklist-tag--state">
-                                {stateLabels.get(t.workflow_state_id) ?? 'State'}
-                              </span>
-                            ) : null}
-                            {formatOverdue(t.due_on) ? (
-                              <span className="aimlink-project-tasklist-tag--overdue">
-                                {formatOverdue(t.due_on)}
-                              </span>
-                            ) : null}
-                          </div>
-                        </div>
-                        <div className="aimlink-project-tasklist-row-cell--assignee aimlink-ellipsis">
-                          {t.assignee_user_id ? displayName(profileMap, t.assignee_user_id) : '—'}
-                        </div>
-                        <div className="aimlink-project-tasklist-row-cell--confirmer aimlink-ellipsis">
-                          {t.confirmer_user_id ? displayName(profileMap, t.confirmer_user_id) : '—'}
-                        </div>
-                        <div className="aimlink-project-tasklist-row-cell--due">
-                          {formatDueCell(t.due_on)}
-                        </div>
-                        <div className="aimlink-project-tasklist-row-actions">
-                          <Dropdown
-                            overlay={taskRowMoreMenu}
-                            trigger={['click']}
-                            placement="bottomRight"
-                            getPopupContainer={getProjectDetailPopupContainer}
-                          >
-                            <Button
-                              type="text"
-                              className="aimlink-project-tasklist-row-trail"
-                              icon={<MoreOutlined />}
-                              aria-label="More actions for this task"
-                              onClick={(e) => e.stopPropagation()}
-                            />
-                          </Dropdown>
-                          <Button
-                            type="text"
-                            className="aimlink-project-tasklist-row-trail"
-                            icon={<CaretRightOutlined />}
-                            aria-label="Open task"
-                            onMouseDown={(e) => {
-                              if (e.button !== 0) return;
-                              blurQuickTaskInput();
-                            }}
-                            onClick={(e) => openTaskFromTitleClick(e, t.id)}
-                          />
-                        </div>
-                      </li>
-                    ))
-                  )}
-                </ul>
-              </>
-            )}
-          </Card>
-        </TabPane>
+    <Tabs
+      activeKey={detailTab}
+      onChange={(k) => setDetailTabSynced(k as ProjectDetailTab)}
+      renderTabBar={() => <></>}
+    >
         <TabPane tab="Table view" key="table">
-          <Table<TaskRow>
-            className="aimlink-project-detail-table"
-            rowKey="id"
-            dataSource={filteredTasksForView}
-            pagination={false}
-            locale={{ emptyText: 'No data.' }}
-            columns={taskColumns}
-          />
-        </TabPane>
-        <TabPane tab="Board view" key="board">
-          <div className="aimlink-project-detail-kanban-track">
-            {stateOrder.length === 0 ? (
-              <Text type="secondary" className="aimlink-project-detail-kanban-empty--full">
-                No workflow states for this project.
-              </Text>
+          <div className="aimlink-project-detail-table-pane">
+            {tableGroupBy !== 'none' && groupedTableRows.length === 0 ? (
+              <div className="aimlink-project-detail-table-empty">No tasks match the current filters.</div>
             ) : (
-              stateOrder.map((sid) => {
-                const colTasks = filteredTasksForView.filter((t) => t.workflow_state_id === sid);
-                return (
-                  <div key={sid} className="aimlink-project-detail-kanban-col">
-                    <Card
-                      title={stateLabels.get(sid) ?? sid}
-                      size="small"
-                      className="aimlink-project-detail-kanban-card"
-                    >
-                      <div className="flex flex-col gap-2">
-                        {colTasks.length === 0 ? (
-                          <div className="aimlink-project-detail-kanban-empty">No tasks</div>
-                        ) : (
-                          colTasks.map((t) => (
-                            <Button
-                              key={t.id}
-                              block
-                              type="default"
-                              className="aimlink-project-detail-kanban-item"
-                              onMouseDown={(e) => {
-                                if (e.button !== 0) return;
-                                blurQuickTaskInput();
-                              }}
-                              onClick={(e) => openTaskFromTitleClick(e, t.id)}
-                            >
-                              <div className="flex flex-col items-stretch gap-1 text-left">
-                                <span>{t.headline}</span>
-                                <Tag className="m-0 self-start">{canonicalPhaseLabel(t.canonical_phase)}</Tag>
-                              </div>
-                            </Button>
-                          ))
-                        )}
-                      </div>
-                    </Card>
-                  </div>
-                );
-              })
+              <div className="aimlink-project-detail-data-table-wrap">
+              <DataTable<TaskRow>
+                columns={projectDetailDataTableColumns}
+                data={tableGroupBy === 'none' ? sortedTasksForView : undefined}
+                sections={
+                  tableGroupBy !== 'none' && groupedTableRows.length > 0
+                    ? groupedTableRows.map((group) => ({
+                        title: group.label,
+                        data: group.rows,
+                        count: group.rows.length,
+                        countLabel: 'tasks',
+                      }))
+                    : undefined
+                }
+                keyExtractor={(row) => row.id}
+                onRowPress={(row) => {
+                  blurQuickTaskInput();
+                  openTaskFromProject(row.id);
+                }}
+                sortKey={tableSortKey}
+                sortDirection={tableSortDir}
+                onSort={(columnId, direction) => {
+                  setTableSortKey(columnId);
+                  setTableSortDir(direction);
+                }}
+                emptyMessage="No data."
+                selectable={false}
+              />
+              </div>
             )}
           </div>
         </TabPane>
-        <TabPane tab="Files" key="files">
-          <Card size="small" className="aimlink-project-detail-files-card">
-            <input
-              ref={fileInputRef}
-              type="file"
-              className="hidden"
-              onChange={onFileChosen}
-              aria-hidden
-            />
-            <div className="mb-3 flex flex-wrap gap-2">
-              <Button type="primary" loading={uploadingFile} onClick={onPickFile}>
-                Upload file
-              </Button>
-              <Text type="secondary" className="self-center text-sm">
-                Files are stored in your workspace bucket; members with project access can download.
-              </Text>
-            </div>
-            {files.length === 0 ? (
-              <Text type="secondary">No project files yet.</Text>
-            ) : (
-              <ul className="aimlink-project-detail-files-list">
-                {files.map((f) => (
-                  <li key={f.id} className="aimlink-project-detail-files-row">
-                    <span className="aimlink-project-detail-files-row__name">
-                      <FileOutlined className="aimlink-project-detail-files-row__icon" aria-hidden />
-                      <Text strong>{f.filename}</Text>
-                      {f.caption ? (
-                        <Text type="secondary" className="ml-2">
-                          {f.caption}
-                        </Text>
-                      ) : null}
-                    </span>
-                    <Space className="aimlink-project-detail-files-row-actions">
-                      <Button
-                        size="small"
-                        disabled={!f.objectPath}
-                        onClick={() => void downloadFile(f.objectPath)}
-                      >
-                        Download
-                      </Button>
-                      <Button
-                        size="small"
-                        danger
-                        onClick={() => confirmRemoveFile(f.id, f.filename)}
-                      >
-                        Remove
-                      </Button>
-                    </Space>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        </TabPane>
-        <TabPane tab="Mind map & outline" key="mind">
+        <TabPane tab="WBS map" key="mind">
           <Card size="small" className="aimlink-project-detail-mind-card">
             {mindTreeData.length === 0 ? (
               <Text type="secondary">No root tasks in this filter.</Text>
@@ -1502,102 +1408,42 @@ export function ProjectDetailPage() {
           </Button>
         </div>
         <div className="aimlink-project-detail-topbar__row aimlink-project-detail-topbar__row--tabs">
-          <div className="aimlink-project-detail-subnav--scroll" role="tablist" aria-label="Project views">
-            <button
-              type="button"
-              className="aimlink-project-detail-subnav__item aimlink-disabled"
-              disabled
-              title="Coming soon — WBS map"
-            >
-              WBS map
-            </button>
-            <button
-              type="button"
-              className="aimlink-project-detail-subnav__item aimlink-disabled"
-              disabled
-              title="Coming soon — Gantt"
-            >
-              Gantt
-            </button>
-            <button
-              type="button"
-              className="aimlink-project-detail-subnav__item aimlink-disabled"
-              disabled
-              title="Coming soon — Process map"
-            >
-              Process map
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={detailTab === 'table'}
-              aria-current={detailTab === 'table' ? 'page' : undefined}
-              className={`aimlink-project-detail-subnav__item${detailTab === 'table' ? ' is-active' : ''}`}
-              onClick={() => setDetailTabSynced('table')}
-            >
-              Table
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={detailTab === 'board'}
-              aria-current={detailTab === 'board' ? 'page' : undefined}
-              className={`aimlink-project-detail-subnav__item${detailTab === 'board' ? ' is-active' : ''}`}
-              onClick={() => setDetailTabSynced('board')}
-            >
-              Kanban
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={detailTab === 'list'}
-              aria-current={detailTab === 'list' ? 'page' : undefined}
-              className={`aimlink-project-detail-subnav__item${detailTab === 'list' ? ' is-active' : ''}`}
-              onClick={() => setDetailTabSynced('list')}
-            >
-              Task list
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={detailTab === 'overview'}
-              aria-current={detailTab === 'overview' ? 'page' : undefined}
-              className={`aimlink-project-detail-subnav__item${detailTab === 'overview' ? ' is-active' : ''}`}
-              onClick={() => setDetailTabSynced('overview')}
-            >
-              Overview
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={detailTab === 'mind'}
-              aria-current={detailTab === 'mind' ? 'page' : undefined}
-              className={`aimlink-project-detail-subnav__item${detailTab === 'mind' ? ' is-active' : ''}`}
-              onClick={() => setDetailTabSynced('mind')}
-            >
-              Mind map
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={detailTab === 'files'}
-              aria-current={detailTab === 'files' ? 'page' : undefined}
-              className={`aimlink-project-detail-subnav__item${detailTab === 'files' ? ' is-active' : ''}`}
-              onClick={() => setDetailTabSynced('files')}
-            >
-              Files
-            </button>
+          <div className="aimlink-project-detail-subnav-center">
+            <div className="aimlink-project-detail-subnav--scroll" role="tablist" aria-label="Project views">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={detailTab === 'table'}
+                aria-current={detailTab === 'table' ? 'page' : undefined}
+                className={`aimlink-project-detail-subnav__item${detailTab === 'table' ? ' is-active' : ''}`}
+                onClick={() => setDetailTabSynced('table')}
+              >
+                Table
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={detailTab === 'mind'}
+                aria-current={detailTab === 'mind' ? 'page' : undefined}
+                className={`aimlink-project-detail-subnav__item${detailTab === 'mind' ? ' is-active' : ''}`}
+                onClick={() => setDetailTabSynced('mind')}
+              >
+                WBS map
+              </button>
+            </div>
           </div>
-          <Button
-            type="primary"
-            size="small"
-            aria-label="Create new task"
-            className="aimlink-project-detail-topbar__new-task"
-            onClick={() => void openNewTaskModal()}
-            disabled={!blueprintReady || !lists.length}
-          >
-            New task
-          </Button>
+          {detailTab === 'mind' ? (
+            <Button
+              type="primary"
+              size="small"
+              aria-label="Create new task"
+              className="aimlink-project-detail-topbar__new-task aimlink-project-detail-topbar__new-task--rail-end"
+              onClick={() => void openNewTaskModal()}
+              disabled={!blueprintReady || !lists.length}
+            >
+              New task
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -1606,8 +1452,7 @@ export function ProjectDetailPage() {
           {showSectionSidebar ? taskSidebar : null}
           <div className="aimlink-project-details-task-right">
             <div ref={taskRightContentRef} className="aimlink-project-details-task-right-content">
-              {showTaskOperateShell ? projectTaskControlBar : null}
-              {showTaskOperateShell ? taskToolbar : null}
+              {showTaskOperateShell ? projectTaskToolbarUnified : null}
               {detailTabs}
             </div>
           </div>
@@ -1617,6 +1462,26 @@ export function ProjectDetailPage() {
           {detailTabs}
         </div>
       )}
+
+      <Modal
+        title={sectionEditorMode === 'create' ? 'New section' : 'Rename section'}
+        visible={sectionEditorOpen}
+        onCancel={() => {
+          setSectionEditorOpen(false);
+          sectionForm.resetFields();
+        }}
+        onOk={() => void submitSectionEditor()}
+        confirmLoading={sectionSaving}
+        destroyOnClose
+        keyboard
+        maskClosable
+      >
+        <Form form={sectionForm} layout="vertical" className="mt-2">
+          <Form.Item name="title" label="Section name" rules={[{ required: true, message: 'Required' }]}>
+            <Input maxLength={120} placeholder="Section title" />
+          </Form.Item>
+        </Form>
+      </Modal>
 
       <Modal
         title="Project settings"
