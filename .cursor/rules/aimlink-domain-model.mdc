@@ -8,15 +8,15 @@ alwaysApply: true
 实现 **Web / App / API / SQL / RLS** 时，以 **`docs/PRD.md` · REQ-DOMAIN-001** 为**单一域模型来源**。摘要如下（细节与验收以 PRD 正文为准）：
 
 1. **核心**：**Task**（`tasks`）是核心实体；Project、Map、List、Comment、Activity、File、自定义字段、通知等均**支撑或挂载于 Task**。可选 **`tasks.reference_code`** 为人类可读编号（与 UUID 主键并存；同项目内设置时唯一）。**`task_blueprints.preferences.workflow_state_control`**：`manual`（任务详情可选手动状态）或 `auto`（由类型规则/自动化驱动，详情不展示手动状态切换）。
-2. **四基本状态 + 默认责任人**：`planning` / `doing` / `checking` / `archived` 通过 **`task_workflow_status.internal_code`**（每个 blueprint 归一化四态）表达。默认问责仍对齐只读表 **`task_canonical_phase_registry`**（`planning → creator_assigner`、`doing → executor`、`checking → reviewer`、`archived → none`）；UI/通知/待办默认路由须一致，除非 **`project_rules`** 或蓝本显式覆盖。
+2. **四基本状态 + 默认责任人**：`planning` / `doing` / `checking` / `archived` 通过 **`task_workflow_status.internal_code`**（每个 blueprint 归一化四态）表达。默认问责仍对齐只读表 **`task_canonical_phase_registry`**（`planning → creator_assigner`、`doing → assignee`、`checking → reviewer`、`archived → none`）；UI/通知/待办默认路由须一致，除非 **`project_rules`** 或蓝本显式覆盖。
 3. **自定义场景状态与任务类型**：当前状态表为 **`task_workflow_status`**（四态归一化，展示文案可配）；**任务类型** = **`task_blueprints`**（**`is_system_blueprint`** 标记系统预置如 `general`）。转移规则在 **`task_workflow_rules`**。
-4. **五角色**：creator（`created_by_user_id`）、assigner（`assigned_by_user_id`）、executor（`assignee_user_id`）、reviewer（`confirmer_user_id`）、supervisor（`supervisor_user_id`）。**产品 UI 英文**：Creator、Assigner、Assignee、Reviewer、Observer（与列 / `audience_task_role` 对应见 **`docs/PRD.md`** · REQ-DOMAIN-001）。指派、待办、通知、评论相关逻辑须显式对照。
+4. **五角色**：creator（`tasks.creator_user_id`）、assigner（`tasks.assigner_user_id`）、assignee（`tasks.assignee_user_id`）、reviewer（`tasks.reviewer_user_id`）、observer（`tasks.observer_user_id`）。**产品 UI 英文**：Creator、Assigner、Assignee、Reviewer、Observer（与列 / **`user_alert_feed.audience_task_role`** 对应见 **`docs/PRD.md`** · REQ-DOMAIN-001）。指派、待办、通知、评论相关逻辑须显式对照。
 5. **依赖**：WBS 父子 → `parent_task_id`；流程前后序 → `task_precedence_links`。
-6. **关联物**：清单项 → `task_checklist_items`（可选 **`assignee_user_id`**：检查项负责人；写入时同步父任务 **`confirmer_user_id`**）；评论 → `task_thread_messages`（**`message_scope`**：`discussion` 归入任务日志讨论；`workflow_outcome` 归入任务成果）；时间线 → `activity_timeline_events` 等；文件 → `task_asset_bindings` / `uploaded_assets`；表单式扩展 → `workspace_field_definitions` + `workspace_field_values`（task）。
+6. **关联物**：清单项 → `task_checklist_items`（可选 **`assignee_user_id`**：检查项负责人；写入时同步父任务 **`reviewer_user_id`**）；评论 → `task_thread_messages`（**`message_scope`**：`discussion` 归入任务日志讨论；`workflow_outcome` 归入任务成果）；时间线 → `activity_timeline_events` 等；文件 → `task_asset_bindings` / `uploaded_assets`；表单式扩展 → `workspace_field_definitions` + `workspace_field_values`（task）。
 7. **容器与项目规则**：Project + `project_lists`；准入 **`project_access_grants`**；**`projects.is_members_only`** = 是否对全 workspace 公开的反义（成员制）；**`projects.project_rules`** = 人员范围/角色策略/**`allowed_task_blueprint_ids`** 等（见 PRD）。
 8. **Work Map 草稿**：`workspace_project_maps`；发布 → `published_project_id` → `projects`。
 9. **团队 / 外部同步**：`org_units`、`org_unit_members`、`workspace_memberships.external_sync`、`org_units.external_sync`。
 10. **聚合**：Todo = 按角色视角聚合 Task；Timeline = 聚合 comment/activity；Message = `user_alert_feed`（可用 `audience_task_role`）。
-11. **PDCA 默认流程按钮（Web）**：四基本态上的 **Take On / Mark as Done / Urge / Recall / Confirm / Reject** 与 **`workflow_outcome`** 评论确认、**`task_urge`** 通知路径见 **`docs/PRD.md` · REQ-WORKFLOW-PDCA-001**；与 **`task_workflow_status.internal_code`**、五角色（executor / reviewer）一致。
+11. **PDCA 默认流程按钮（Web）**：四基本态上的 **Take On / Mark as Done / Urge / Recall / Confirm / Reject** 与 **`workflow_outcome`** 评论确认、**`task_urge`** 通知路径见 **`docs/PRD.md` · REQ-WORKFLOW-PDCA-001**；与 **`task_workflow_status.internal_code`**、五角色（Assignee / Reviewer 等）及 **`audience_task_role`**（如 **`assignee`**）一致。
 
 **当轮若改域相关表或行为**：同步更新 **`docs/DATABASE-SCHEMA.md`** 与迁移，并在 **`docs/PROMPTS-LOG.md`** / PRD 变更记录中可追溯。

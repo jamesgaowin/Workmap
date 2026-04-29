@@ -28,7 +28,7 @@ export function FeaturePermissionsSettingsPage() {
       .eq('member_user_id', session.user.id)
       .maybeSingle();
     const role = data?.access_role;
-    setIsAdmin(role === 'owner' || role === 'admin');
+    setIsAdmin(role === 'primary_admin' || role === 'admin');
   }, [workspaceId, session.user.id]);
 
   useEffect(() => {

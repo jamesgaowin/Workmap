@@ -60,7 +60,7 @@ export function OnboardingPage() {
             checked={checks.project}
             onChange={(e) => setChecks((c) => ({ ...c, project: e.target.checked }))}
           >
-            Projects contain lists; each list holds a hierarchy of tasks with responsible and confirmer roles.
+            Projects contain lists; each list holds a hierarchy of tasks with assignee and reviewer roles.
           </Checkbox>
           <Checkbox
             checked={checks.task}

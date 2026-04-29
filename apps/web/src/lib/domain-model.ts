@@ -2,7 +2,7 @@
 export type CanonicalPhase = 'planning' | 'doing' | 'checking' | 'archived';
 
 /** Default accountable party per phase (`task_default_accountable_party` + registry). */
-export type DefaultAccountableParty = 'creator_assigner' | 'executor' | 'reviewer' | 'none';
+export type DefaultAccountableParty = 'creator_assigner' | 'assignee' | 'reviewer' | 'none';
 
 export const CANONICAL_PHASE_OPTIONS: { value: CanonicalPhase; label: string }[] = [
   { value: 'planning', label: 'Planning' },
@@ -37,7 +37,7 @@ export function canonicalPhaseLetter(phase: string | null | undefined): string {
 /** Fallback when `task_canonical_phase_registry` is not migrated or unreachable. */
 export const DOMAIN_DEFAULT_ACCOUNTABLE: Record<CanonicalPhase, DefaultAccountableParty> = {
   planning: 'creator_assigner',
-  doing: 'executor',
+  doing: 'assignee',
   checking: 'reviewer',
   archived: 'none',
 };
@@ -46,7 +46,7 @@ export function defaultAccountableLabel(party: DefaultAccountableParty): string 
   switch (party) {
     case 'creator_assigner':
       return 'Creator, Assigner';
-    case 'executor':
+    case 'assignee':
       return 'Assignee';
     case 'reviewer':
       return 'Reviewer';

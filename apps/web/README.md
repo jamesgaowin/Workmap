@@ -68,8 +68,8 @@ After SMTP is valid, retry **Sign up** or **Resend verification code**. The UI a
 
 After login, **`/app`** index redirects to **`/app/todo`** (default module). Flow for creating projects (aligned with legacy **create project → roster → assign**):
 
-1. **New project** — creates a `projects` row, links the workspace **general** task blueprint (`internal_code = general`), and grants the creator **owner** on `project_access_grants` (DB trigger).
-2. **Participants** — add users who are already in **`workspace_memberships`** as `project_access_grants` (contributor by default).
+1. **New project** — creates a `projects` row, links the workspace **general** task blueprint (`internal_code = general`), and grants the creator **`project_manager`** on `project_access_grants` (DB trigger; migration **`20260430180000_role_storage_naming_alignment.sql`** aligns stored `access_level` values).
+2. **Participants** — add users who are already in **`workspace_memberships`** as `project_access_grants` (**`project_member`** by default).
 3. **Project Manager (designation)** — optional `projects.primary_responsible_user_id` (product UI: **Project Manager** person; not the same as `project_access_grants.access_level`); must be a current participant.
 4. **Tasks** — create **`tasks`** with optional **`assignee_user_id`** (maps to legacy **任务负责人**).
 

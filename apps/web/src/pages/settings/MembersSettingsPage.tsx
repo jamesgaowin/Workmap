@@ -60,7 +60,7 @@ export function MembersSettingsPage() {
     const list = (data ?? []) as Row[];
     setRows(list);
     const my = list.find((r) => r.member_user_id === session.user.id);
-    const admin = my?.access_role === 'owner' || my?.access_role === 'admin';
+    const admin = my?.access_role === 'primary_admin' || my?.access_role === 'admin';
     setMeAdmin(admin);
     const pmap = await fetchProfilesMap(list.map((r) => r.member_user_id));
     setNames(

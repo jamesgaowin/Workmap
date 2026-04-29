@@ -7,7 +7,7 @@ This maps **user-visible modules** from `aim-link-v2-feature-inventory.csv` (row
 | Capability | Tables & fields |
 |------------|-----------------|
 | Workspace / “organization” | `workspaces` (`id`, `name`, `preferences`, `created_by_user_id`, …) |
-| Membership & roles | `workspace_memberships` (`workspace_id`, `member_user_id`, `access_role` owner/admin/member/guest, `feature_caps` jsonb) |
+| Membership & roles | `workspace_memberships` (`workspace_id`, `member_user_id`, `access_role` **primary_admin** / admin / member / guest, `feature_caps` jsonb) |
 | User profile | `user_profiles` (`id` = auth user, `full_name`, `avatar_url`, `default_workspace_id`) |
 | Switch organization | Same tables; client sets `user_profiles.default_workspace_id` |
 
@@ -17,8 +17,8 @@ This maps **user-visible modules** from `aim-link-v2-feature-inventory.csv` (row
 |------------|-----------------|
 | Project | `projects` (`workspace_id`, `title`, `summary`, `lifecycle_phase_id`, `archived_at`, `deleted_at`, `primary_responsible_user_id`, …) |
 | Project list (清单) | `project_lists` (`project_id`, `workspace_id`, `title`, `sort_order`, `is_default`, `archived_at`, `deleted_at`) |
-| Task | `tasks` (`project_id`, `workspace_id`, `blueprint_id`, `list_id`, `parent_task_id`, `headline`, `body`, **`reference_code`** readable id, `workflow_state_id`, `assignee_user_id` **责任人**, `confirmer_user_id` **确认人**, `reporter_user_id`, `due_on`, `deleted_at`, …) |
-| Task checklist | `task_checklist_items` (`task_id`, `title`, `is_done`, optional **`assignee_user_id`** row owner; DB trigger may set parent **`tasks.confirmer_user_id`**) |
+| Task | `tasks` (`project_id`, `workspace_id`, `blueprint_id`, `list_id`, `parent_task_id`, `headline`, `body`, **`reference_code`** readable id, `workflow_state_id`, **`assignee_user_id`**, **`reviewer_user_id`**, **`creator_user_id`**, **`assigner_user_id`**, **`observer_user_id`**, `reporter_user_id`, `due_on`, `deleted_at`, …) |
+| Task checklist | `task_checklist_items` (`task_id`, `title`, `is_done`, optional **`assignee_user_id`** row owner; DB trigger may set parent **`tasks.reviewer_user_id`**) |
 | Workflow states | `task_workflow_status`, `task_blueprints`, `project_task_blueprints`, `task_workflow_rules`, `task_workflow_history` |
 | Dependencies | `task_precedence_links` |
 
@@ -50,9 +50,9 @@ This maps **user-visible modules** from `aim-link-v2-feature-inventory.csv` (row
 
 | Capability | Tables & fields |
 |------------|-----------------|
-| Project participants | `project_access_grants` (`project_id`, `granted_user_id`, `access_level`, `capability_overrides`) |
+| Project participants | `project_access_grants` (`project_id`, `granted_user_id`, **`access_level`** = **`project_manager` / `project_assistant` / `project_member` / `project_observer`**, `capability_overrides`) |
 | Feature toggles per member | `workspace_memberships.feature_caps` (e.g. `{"project_map": false}`) |
-| “Admin” / owner | `workspace_memberships.access_role` in (`owner`, `admin`) — used by RLS helper `is_workspace_admin` |
+| Workspace admin | `workspace_memberships.access_role` in (**`primary_admin`**, **`admin`**) — used by RLS helper **`is_workspace_admin`** |
 
 ## Recycle bin (settings)
 

@@ -58,10 +58,10 @@ type TaskRow = {
   body: string | null;
   reference_code: string | null;
   assignee_user_id: string | null;
-  confirmer_user_id: string | null;
-  supervisor_user_id: string | null;
-  assigned_by_user_id: string | null;
-  created_by_user_id: string;
+  reviewer_user_id: string | null;
+  observer_user_id: string | null;
+  assigner_user_id: string | null;
+  creator_user_id: string;
   workflow_state_id: string | null;
   due_on: string | null;
   planned_start_on: string | null;
@@ -238,7 +238,7 @@ export function TaskDetailDrawer() {
     }
     try {
       const baseSelect =
-        'id, workspace_id, project_id, list_id, parent_task_id, headline, body, assignee_user_id, confirmer_user_id, supervisor_user_id, assigned_by_user_id, created_by_user_id, workflow_state_id, blueprint_id, due_on, planned_start_on, created_at';
+        'id, workspace_id, project_id, list_id, parent_task_id, headline, body, assignee_user_id, reviewer_user_id, observer_user_id, assigner_user_id, creator_user_id, workflow_state_id, blueprint_id, due_on, planned_start_on, created_at';
       let refSupported = true;
       let t = null as Record<string, unknown> | null;
       let te = null as { message?: string } | null;
@@ -567,7 +567,7 @@ export function TaskDetailDrawer() {
   const onAssigneeChange = (next: string | null) => {
     if (!task) return;
     const patch: Partial<TaskRow> = { assignee_user_id: next };
-    if (next !== task.assignee_user_id) patch.assigned_by_user_id = session.user.id;
+    if (next !== task.assignee_user_id) patch.assigner_user_id = session.user.id;
     void saveField(patch, { quiet: true });
   };
 
@@ -580,17 +580,17 @@ export function TaskDetailDrawer() {
     () => pdcaPhaseFromWorkflowState(states, task?.workflow_state_id ?? null),
     [states, task?.workflow_state_id],
   );
-  const isPdcaExecutor = !!(task && task.assignee_user_id === session.user.id);
-  const isPdcaReviewer = !!(task && task.confirmer_user_id === session.user.id);
+  const isPdcaAssignee = !!(task && task.assignee_user_id === session.user.id);
+  const isPdcaReviewer = !!(task && task.reviewer_user_id === session.user.id);
   const canUsePdcaActions = !!(task && grantUserIds.has(session.user.id));
-  /** Two-button PDCA rows (checking · executor or reviewer): fixed equal size via `--pair` in SCSS. */
+  /** Two-button PDCA rows (checking · assignee or reviewer): fixed equal size via `--pair` in SCSS. */
   const workflowActionsIsPair =
-    canUsePdcaActions && pdcaPhase === 'checking' && (isPdcaExecutor || isPdcaReviewer);
+    canUsePdcaActions && pdcaPhase === 'checking' && (isPdcaAssignee || isPdcaReviewer);
 
   const sendUrgeAlert = useCallback(
-    async (recipientUserId: string | null, audienceRole: 'executor' | 'reviewer', kind: 'doing' | 'checking') => {
+    async (recipientUserId: string | null, audienceRole: 'assignee' | 'reviewer', kind: 'doing' | 'checking') => {
       if (!task || !recipientUserId) {
-        message.warning(audienceRole === 'executor' ? 'No executor assigned.' : 'No reviewer assigned.');
+        message.warning(audienceRole === 'assignee' ? 'No assignee assigned.' : 'No reviewer assigned.');
         return;
       }
       setPdcaActionBusy(true);
@@ -1090,7 +1090,7 @@ export function TaskDetailDrawer() {
                       Take On
                     </Button>
                   ) : null}
-                  {pdcaPhase === 'doing' && isPdcaExecutor ? (
+                  {pdcaPhase === 'doing' && isPdcaAssignee ? (
                     <Button
                       type="primary"
                       size="small"
@@ -1107,17 +1107,17 @@ export function TaskDetailDrawer() {
                       Mark as Done
                     </Button>
                   ) : null}
-                  {pdcaPhase === 'doing' && !isPdcaExecutor ? (
+                  {pdcaPhase === 'doing' && !isPdcaAssignee ? (
                     <Button
                       type="primary"
                       size="small"
                       disabled={loading || pdcaActionBusy || !task.assignee_user_id}
-                      onClick={() => void sendUrgeAlert(task.assignee_user_id, 'executor', 'doing')}
+                      onClick={() => void sendUrgeAlert(task.assignee_user_id, 'assignee', 'doing')}
                     >
                       Urge
                     </Button>
                   ) : null}
-                  {pdcaPhase === 'checking' && isPdcaExecutor ? (
+                  {pdcaPhase === 'checking' && isPdcaAssignee ? (
                     <>
                       <Button
                         type="default"
@@ -1137,8 +1137,8 @@ export function TaskDetailDrawer() {
                       <Button
                         type="primary"
                         size="small"
-                        disabled={loading || pdcaActionBusy || !task.confirmer_user_id}
-                        onClick={() => void sendUrgeAlert(task.confirmer_user_id, 'reviewer', 'checking')}
+                        disabled={loading || pdcaActionBusy || !task.reviewer_user_id}
+                        onClick={() => void sendUrgeAlert(task.reviewer_user_id, 'reviewer', 'checking')}
                       >
                         Urge
                       </Button>
@@ -1293,10 +1293,10 @@ export function TaskDetailDrawer() {
                           optionFilterProp="label"
                           className="w-full"
                           placeholder="Unassigned"
-                          value={task.confirmer_user_id ?? undefined}
+                          value={task.reviewer_user_id ?? undefined}
                           options={members.map((m) => ({ value: m.userId, label: m.label }))}
                           onChange={(v) =>
-                            void saveField({ confirmer_user_id: (v as string | undefined) ?? null }, { quiet: true })
+                            void saveField({ reviewer_user_id: (v as string | undefined) ?? null }, { quiet: true })
                           }
                         />
                       </div>
@@ -1308,10 +1308,10 @@ export function TaskDetailDrawer() {
                           optionFilterProp="label"
                           className="w-full"
                           placeholder="None"
-                          value={task.supervisor_user_id ?? undefined}
+                          value={task.observer_user_id ?? undefined}
                           options={members.map((m) => ({ value: m.userId, label: m.label }))}
                           onChange={(v) =>
-                            void saveField({ supervisor_user_id: (v as string | undefined) ?? null }, { quiet: true })
+                            void saveField({ observer_user_id: (v as string | undefined) ?? null }, { quiet: true })
                           }
                         />
                       </div>

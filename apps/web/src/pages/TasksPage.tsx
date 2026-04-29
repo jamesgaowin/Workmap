@@ -18,8 +18,8 @@ type Row = {
   project_id: string;
   blueprint_id: string;
   assignee_user_id: string | null;
-  confirmer_user_id: string | null;
-  created_by_user_id: string | null;
+  reviewer_user_id: string | null;
+  creator_user_id: string | null;
   workflow_state_id: string | null;
   due_on: string | null;
   created_at: string | null;
@@ -50,7 +50,7 @@ export function TasksPage() {
     let q = supabase
       .from('tasks')
       .select(
-        'id, headline, project_id, blueprint_id, assignee_user_id, confirmer_user_id, created_by_user_id, workflow_state_id, due_on, created_at, updated_at, projects(title)',
+        'id, headline, project_id, blueprint_id, assignee_user_id, reviewer_user_id, creator_user_id, workflow_state_id, due_on, created_at, updated_at, projects(title)',
       )
       .eq('workspace_id', workspaceId)
       .is('deleted_at', null);
@@ -62,7 +62,7 @@ export function TasksPage() {
       menuKey === 'pendingAssign';
 
     if (mineFamily) {
-      q = q.or(`assignee_user_id.eq.${uid},confirmer_user_id.eq.${uid},created_by_user_id.eq.${uid}`);
+      q = q.or(`assignee_user_id.eq.${uid},reviewer_user_id.eq.${uid},creator_user_id.eq.${uid}`);
     }
 
     const { data, error } = await q.order('updated_at', { ascending: false }).limit(400);
@@ -81,8 +81,8 @@ export function TasksPage() {
         project_id: r.project_id as string,
         blueprint_id: r.blueprint_id as string,
         assignee_user_id: (r.assignee_user_id as string | null) ?? null,
-        confirmer_user_id: (r.confirmer_user_id as string | null) ?? null,
-        created_by_user_id: (r.created_by_user_id as string | null) ?? null,
+        reviewer_user_id: (r.reviewer_user_id as string | null) ?? null,
+        creator_user_id: (r.creator_user_id as string | null) ?? null,
         workflow_state_id: (r.workflow_state_id as string | null) ?? null,
         due_on: (r.due_on as string | null) ?? null,
         created_at: (r.created_at as string | null) ?? null,
@@ -93,7 +93,7 @@ export function TasksPage() {
     setRows(list);
     const ids = [
       ...new Set(
-        list.flatMap((r) => [r.assignee_user_id, r.confirmer_user_id]).filter((x): x is string => !!x),
+        list.flatMap((r) => [r.assignee_user_id, r.reviewer_user_id]).filter((x): x is string => !!x),
       ),
     ];
     if (ids.length) setProfileMap(await fetchProfilesMap(ids));
@@ -129,7 +129,7 @@ export function TasksPage() {
       : menuKey === 'pendingExecute'
         ? 'Pending execute (assigned to you)'
         : menuKey === 'pendingReview'
-          ? 'Pending review (you are confirmer)'
+          ? 'Pending review (you are reviewer)'
           : menuKey === 'pendingAssign'
             ? 'Pending assign (you created, no assignee yet)'
             : menuKey === 'all'
@@ -149,8 +149,8 @@ export function TasksPage() {
     return {
       mine: rows.length,
       pendingExecute: rows.filter((r) => r.assignee_user_id === uid).length,
-      pendingReview: rows.filter((r) => r.confirmer_user_id === uid).length,
-      pendingAssign: rows.filter((r) => r.created_by_user_id === uid && !r.assignee_user_id).length,
+      pendingReview: rows.filter((r) => r.reviewer_user_id === uid).length,
+      pendingAssign: rows.filter((r) => r.creator_user_id === uid && !r.assignee_user_id).length,
     };
   }, [rows, menuKey, session.user.id]);
 
@@ -165,9 +165,9 @@ export function TasksPage() {
     if (menuKey === 'pendingExecute') {
       filtered = filtered.filter((r) => r.assignee_user_id === uid);
     } else if (menuKey === 'pendingReview') {
-      filtered = filtered.filter((r) => r.confirmer_user_id === uid);
+      filtered = filtered.filter((r) => r.reviewer_user_id === uid);
     } else if (menuKey === 'pendingAssign') {
-      filtered = filtered.filter((r) => r.created_by_user_id === uid && !r.assignee_user_id);
+      filtered = filtered.filter((r) => r.creator_user_id === uid && !r.assignee_user_id);
     } else if (menuKey === 'createdToday') {
       filtered = filtered.filter((r) => {
         if (!r.created_at) return false;
@@ -189,7 +189,7 @@ export function TasksPage() {
         return updated >= start && updated < end;
       });
     } else if (menuKey === 'assignmentRecord') {
-      filtered = filtered.filter((r) => !!r.confirmer_user_id);
+      filtered = filtered.filter((r) => !!r.reviewer_user_id);
     }
     const q = searchText.trim().toLowerCase();
     if (!q) return filtered;
@@ -316,7 +316,7 @@ export function TasksPage() {
         r.workflow_state_id ? stateLabels.get(r.workflow_state_id) ?? '—' : '—',
     },
     { title: 'Assignee', key: 'a', render: (_: unknown, r: Row) => dn(r.assignee_user_id) },
-    { title: 'Reviewer', key: 'c', render: (_: unknown, r: Row) => dn(r.confirmer_user_id) },
+    { title: 'Reviewer', key: 'c', render: (_: unknown, r: Row) => dn(r.reviewer_user_id) },
   ];
 
   return (

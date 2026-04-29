@@ -34,7 +34,7 @@ export function TaskCreateCenterModal({ open, onClose, onCreated }: TaskCreateCe
     headline: string;
     dueOn?: string;
     assigneeUserId?: string;
-    confirmerUserId?: string;
+    reviewerUserId?: string;
   }>();
   const [projects, setProjects] = useState<ProjOpt[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(false);
@@ -82,7 +82,7 @@ export function TaskCreateCenterModal({ open, onClose, onCreated }: TaskCreateCe
   };
 
   const onProjectChange = (projectId: string) => {
-    form.setFieldsValue({ assigneeUserId: undefined, confirmerUserId: undefined });
+    form.setFieldsValue({ assigneeUserId: undefined, reviewerUserId: undefined });
     void loadParticipants(projectId);
   };
 
@@ -103,7 +103,7 @@ export function TaskCreateCenterModal({ open, onClose, onCreated }: TaskCreateCe
         message.error('Assignee must be a project participant.');
         return;
       }
-      if (v.confirmerUserId && !participantIds.includes(v.confirmerUserId)) {
+      if (v.reviewerUserId && !participantIds.includes(v.reviewerUserId)) {
         message.error('Reviewer must be a project participant.');
         return;
       }
@@ -117,7 +117,7 @@ export function TaskCreateCenterModal({ open, onClose, onCreated }: TaskCreateCe
         headline: v.headline,
         createdByUserId: session.user.id,
         assigneeUserId: v.assigneeUserId ?? null,
-        confirmerUserId: v.confirmerUserId ?? null,
+        reviewerUserId: v.reviewerUserId ?? null,
         dueOn: v.dueOn?.trim() || null,
       });
       message.success('Task created.');
@@ -172,7 +172,7 @@ export function TaskCreateCenterModal({ open, onClose, onCreated }: TaskCreateCe
         <Form.Item name="assigneeUserId" label="Assignee (optional)">
           <Select allowClear showSearch optionFilterProp="label" options={participantOptions} />
         </Form.Item>
-        <Form.Item name="confirmerUserId" label="Reviewer (optional)">
+        <Form.Item name="reviewerUserId" label="Reviewer (optional)">
           <Select allowClear showSearch optionFilterProp="label" options={participantOptions} />
         </Form.Item>
       </Form>

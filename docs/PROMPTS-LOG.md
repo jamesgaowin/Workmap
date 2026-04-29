@@ -8413,3 +8413,20 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 
 **关联**  
 - `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-04-30（续：角色存储命名 — 文档与规则与迁移对齐）
+
+**用户原意 / 摘录**  
+- 将角色名称统一规范落实到代码与数据库层后，**文档层与 Cursor 域模型规则**与当前列名 / 枚举 / `audience_task_role` 一致；本轮为续作收口。
+
+**Assistant（实现前）**  
+- 对照迁移 **`20260430180000_role_storage_naming_alignment.sql`** 与已通过 **`npm run typecheck`** 的 **`apps/web`**，更新 **`docs/PRD.md`**（REQ-DB-001、REQ-DOMAIN-001、角色对应表、PDCA、REQ-PROJ-001、变更记录）、**`docs/DATABASE-SCHEMA.md`**、**`docs/DATA-MODEL-RETENTION.md`**、**`.cursor/rules/aimlink-domain-model.mdc`**、**`apps/web/README.md`**、**`supabase/README.md`**；**`PROMPTS-LOG`** 本条。
+
+**Assistant（实现后）**  
+- 上述文件已改为 **`tasks.creator_user_id` / `assigner_user_id` / `reviewer_user_id` / `observer_user_id`**、**`workspace_memberships.access_role`**（含 **`primary_admin`**）、**`project_access_grants.access_level`**（**`project_*`**）、**`user_alert_feed.audience_task_role`**（**`assignee` / `observer`** 等）表述；PRD 中 **`work_tasks`** 残留改为 **`tasks`**；**`task_default_accountable_party`** 与注册表表述为 **`assignee`**。  
+- 验证：再次执行 **`npm run typecheck`**（`@aimlink/web`）通过。
+
+**关联**  
+- `supabase/migrations/20260430180000_role_storage_naming_alignment.sql`、`docs/PRD.md`、`docs/DATABASE-SCHEMA.md`、`docs/DATA-MODEL-RETENTION.md`、`.cursor/rules/aimlink-domain-model.mdc`、`apps/web/README.md`、`supabase/README.md`

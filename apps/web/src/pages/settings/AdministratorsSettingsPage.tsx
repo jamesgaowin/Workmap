@@ -9,7 +9,7 @@ const { Paragraph } = Typography;
 
 type MemberRow = {
   member_user_id: string;
-  access_role: 'owner' | 'admin' | 'member' | 'guest';
+  access_role: 'primary_admin' | 'admin' | 'member' | 'guest';
 };
 
 export function AdministratorsSettingsPage() {
@@ -20,7 +20,7 @@ export function AdministratorsSettingsPage() {
   const [names, setNames] = useState<Map<string, string>>(new Map());
 
   const me = useMemo(() => rows.find((r) => r.member_user_id === session.user.id) ?? null, [rows, session.user.id]);
-  const meCanManage = me?.access_role === 'owner' || me?.access_role === 'admin';
+  const meCanManage = me?.access_role === 'primary_admin' || me?.access_role === 'admin';
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -93,7 +93,7 @@ export function AdministratorsSettingsPage() {
                   <div className="flex flex-wrap gap-2">
                     <Button
                       size="small"
-                      disabled={r.access_role === 'admin' || r.access_role === 'owner'}
+                      disabled={r.access_role === 'admin' || r.access_role === 'primary_admin'}
                       loading={savingId === r.member_user_id}
                       onClick={() => void setRole(r.member_user_id, 'admin')}
                     >
@@ -101,7 +101,7 @@ export function AdministratorsSettingsPage() {
                     </Button>
                     <Button
                       size="small"
-                      disabled={r.access_role === 'owner' || r.access_role === 'member'}
+                      disabled={r.access_role === 'primary_admin' || r.access_role === 'member'}
                       loading={savingId === r.member_user_id}
                       onClick={() => void setRole(r.member_user_id, 'member')}
                     >

@@ -143,7 +143,7 @@ export type CreatedWorkTaskRow = {
   list_id: string;
   parent_task_id: string | null;
   assignee_user_id: string | null;
-  confirmer_user_id: string | null;
+  reviewer_user_id: string | null;
   workflow_state_id: string | null;
   due_on: string | null;
 };
@@ -157,7 +157,7 @@ export async function createWorkTask(params: {
   headline: string;
   createdByUserId: string;
   assigneeUserId: string | null;
-  confirmerUserId?: string | null;
+  reviewerUserId?: string | null;
   parentTaskId?: string | null;
   /** `YYYY-MM-DD` for `due_on` column */
   dueOn?: string | null;
@@ -177,14 +177,14 @@ export async function createWorkTask(params: {
       list_id: params.listId,
       parent_task_id: params.parentTaskId ?? null,
       headline,
-      created_by_user_id: params.createdByUserId,
+      creator_user_id: params.createdByUserId,
       reporter_user_id: params.createdByUserId,
       assignee_user_id: params.assigneeUserId,
-      confirmer_user_id: params.confirmerUserId ?? null,
+      reviewer_user_id: params.reviewerUserId ?? null,
       due_on: params.dueOn?.trim() || null,
       planned_start_on: params.plannedStartOn?.trim() || null,
     })
-    .select('id, headline, list_id, parent_task_id, assignee_user_id, confirmer_user_id, workflow_state_id, due_on')
+    .select('id, headline, list_id, parent_task_id, assignee_user_id, reviewer_user_id, workflow_state_id, due_on')
     .single();
 
   if (error) throw error;

@@ -70,7 +70,7 @@ type TaskRow = {
   list_id: string;
   parent_task_id: string | null;
   assignee_user_id: string | null;
-  confirmer_user_id: string | null;
+  reviewer_user_id: string | null;
   workflow_state_id: string | null;
   due_on: string | null;
 };
@@ -109,12 +109,12 @@ function getProjectDetailPopupContainer(triggerNode: HTMLElement): HTMLElement {
 const PROJECT_DETAIL_SELECT_LIST_HEIGHT = 240;
 
 type ProjectDetailTab = 'table' | 'mind';
-type TableGroupBy = 'none' | 'section' | 'executor' | 'reviewer' | 'state';
+type TableGroupBy = 'none' | 'section' | 'assignee' | 'reviewer' | 'state';
 
 const PROJECT_DETAIL_TABLE_GROUP_OPTIONS: { value: TableGroupBy; label: string }[] = [
   { value: 'none', label: 'No grouping' },
   { value: 'section', label: 'Section' },
-  { value: 'executor', label: 'Assignee' },
+  { value: 'assignee', label: 'Assignee' },
   { value: 'reviewer', label: 'Reviewer' },
   { value: 'state', label: 'State' },
 ];
@@ -189,7 +189,7 @@ export function ProjectDetailPage() {
     headline: string;
     listId: string;
     assigneeUserId?: string;
-    confirmerUserId?: string;
+    reviewerUserId?: string;
     parentTaskId?: string;
     dueOn?: string;
   }>();
@@ -398,7 +398,7 @@ export function ProjectDetailPage() {
       const { data: taskRows, error: tErr } = await supabase
         .from('tasks')
         .select(
-          'id, headline, list_id, parent_task_id, assignee_user_id, confirmer_user_id, workflow_state_id, due_on',
+          'id, headline, list_id, parent_task_id, assignee_user_id, reviewer_user_id, workflow_state_id, due_on',
         )
         .eq('project_id', projectId)
         .is('deleted_at', null)
@@ -408,7 +408,7 @@ export function ProjectDetailPage() {
       else setTasks((taskRows ?? []) as TaskRow[]);
 
       const assignees = (taskRows ?? [])
-        .map((t) => [t.assignee_user_id, t.confirmer_user_id])
+        .map((t) => [t.assignee_user_id, t.reviewer_user_id])
         .flat()
         .filter((x): x is string => !!x);
       if (assignees.length) {
@@ -567,12 +567,12 @@ export function ProjectDetailPage() {
         id: 'reviewer',
         label: 'Reviewer',
         getSortValue: (row) =>
-          row.confirmer_user_id
-            ? displayName(profileMap, row.confirmer_user_id).toLowerCase()
+          row.reviewer_user_id
+            ? displayName(profileMap, row.reviewer_user_id).toLowerCase()
             : '\uffff',
         getValue: (row) =>
-          row.confirmer_user_id ? (
-            displayName(profileMap, row.confirmer_user_id)
+          row.reviewer_user_id ? (
+            displayName(profileMap, row.reviewer_user_id)
           ) : (
             <span className="text-neutral-400">—</span>
           ),
@@ -635,12 +635,12 @@ export function ProjectDetailPage() {
         const section = lists.find((l) => l.id === row.list_id);
         key = section?.id ?? '__none__';
         label = section?.title ?? 'No section';
-      } else if (tableGroupBy === 'executor') {
+      } else if (tableGroupBy === 'assignee') {
         key = row.assignee_user_id ?? '__none__';
         label = row.assignee_user_id ? displayName(profileMap, row.assignee_user_id) : 'Unassigned';
       } else if (tableGroupBy === 'reviewer') {
-        key = row.confirmer_user_id ?? '__none__';
-        label = row.confirmer_user_id ? displayName(profileMap, row.confirmer_user_id) : 'No Reviewer';
+        key = row.reviewer_user_id ?? '__none__';
+        label = row.reviewer_user_id ? displayName(profileMap, row.reviewer_user_id) : 'No Reviewer';
       } else if (tableGroupBy === 'state') {
         key = row.workflow_state_id ?? '__none__';
         label = row.workflow_state_id ? (stateLabels.get(row.workflow_state_id) ?? row.workflow_state_id) : 'No status';
@@ -680,7 +680,7 @@ export function ProjectDetailPage() {
         project_id: projectId,
         workspace_id: projWorkspaceId,
         granted_user_id: v.userId,
-        access_level: 'contributor',
+        access_level: 'project_member',
       });
       if (error) throw error;
       message.success('Participant added.');
@@ -832,7 +832,7 @@ export function ProjectDetailPage() {
         message.error('Assignee must be a project participant.');
         return;
       }
-      if (v.confirmerUserId && !grantedSet.has(v.confirmerUserId)) {
+      if (v.reviewerUserId && !grantedSet.has(v.reviewerUserId)) {
         message.error('Reviewer must be a project participant.');
         return;
       }
@@ -846,12 +846,12 @@ export function ProjectDetailPage() {
         headline: v.headline,
         createdByUserId: session.user.id,
         assigneeUserId: v.assigneeUserId ?? null,
-        confirmerUserId: v.confirmerUserId ?? null,
+        reviewerUserId: v.reviewerUserId ?? null,
         parentTaskId: v.parentTaskId ?? null,
         dueOn: v.dueOn?.trim() || null,
       });
       setTasks((prev) => [...prev, created as TaskRow]);
-      const extraIds = [created.assignee_user_id, created.confirmer_user_id].filter((x): x is string => Boolean(x));
+      const extraIds = [created.assignee_user_id, created.reviewer_user_id].filter((x): x is string => Boolean(x));
       if (extraIds.length) {
         const extra = await fetchProfilesMap(extraIds);
         setProfileMap((prev) => new Map([...prev, ...extra]));
@@ -942,7 +942,7 @@ export function ProjectDetailPage() {
       listId: defList,
       headline: '',
       assigneeUserId: undefined,
-      confirmerUserId: undefined,
+      reviewerUserId: undefined,
       parentTaskId: undefined,
       dueOn: undefined,
     });
@@ -1618,7 +1618,7 @@ export function ProjectDetailPage() {
               listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
             />
           </Form.Item>
-          <Form.Item name="confirmerUserId" label="Reviewer">
+          <Form.Item name="reviewerUserId" label="Reviewer">
             <Select
               allowClear
               placeholder="Optional"

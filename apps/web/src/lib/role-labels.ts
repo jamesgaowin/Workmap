@@ -8,6 +8,10 @@ export function projectAccessLevelLabel(level: string | null | undefined): strin
   if (!level?.trim()) return '—';
   const k = level.trim().toLowerCase();
   const map: Record<string, string> = {
+    project_manager: 'Project Manager',
+    project_assistant: 'Project Assistant',
+    project_member: 'Project Member',
+    project_observer: 'Project Member',
     owner: 'Project Manager',
     lead: 'Project Assistant',
     contributor: 'Project Member',
@@ -21,10 +25,11 @@ export function workspaceAccessRoleLabel(role: string | null | undefined): strin
   if (!role?.trim()) return '—';
   const k = role.trim().toLowerCase();
   const map: Record<string, string> = {
-    owner: 'Admin',
+    primary_admin: 'Admin',
     admin: 'Admin',
     member: 'Member',
     guest: 'Guest',
+    owner: 'Admin',
   };
   return map[k] ?? role;
 }
@@ -48,8 +53,10 @@ export function audienceTaskRoleLabel(role: string | null | undefined): string |
   const map: Record<string, string> = {
     creator: 'Creator',
     assigner: 'Assigner',
-    executor: 'Assignee',
+    assignee: 'Assignee',
     reviewer: 'Reviewer',
+    observer: 'Observer',
+    executor: 'Assignee',
     supervisor: 'Observer',
   };
   return map[r] ?? role;

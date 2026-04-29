@@ -4,6 +4,8 @@ Business-oriented table and column names. App UI copy stays English.
 
 **`work_tasks` → `tasks`:** If discussion insert fails with `relation "public.work_tasks" does not exist`, apply **`20260429183000_fix_work_tasks_references_after_rename.sql`** (replaces trigger bodies and RLS subqueries that still named `work_tasks`).
 
+**Role / column naming (2026-04-30):** Apply **`20260430180000_role_storage_naming_alignment.sql`** — `workspace_memberships.access_role` uses **`primary_admin`** (not `owner`); `project_access_grants.access_level` uses **`project_manager` / `project_assistant` / `project_member` / `project_observer`**; **`tasks`** columns **`creator_user_id`**, **`assigner_user_id`**, **`reviewer_user_id`**, **`observer_user_id`**; enum **`task_default_accountable_party`** includes **`assignee`** (replaces `executor`); **`user_alert_feed.audience_task_role`** uses **`assignee` / `observer`** for task roles where applicable.
+
 **Upgrading from legacy `20260408120000_*`:** Do **not** only run `20260408210000_*` on a DB that already has the old tables. Apply migrations in repo order:  
 1) `20260408200000_drop_legacy_aimlink_schema_20260408120000.sql` — removes old tables, triggers (`on_auth_user_created`), and helper functions  
 2) `20260408210000_aimlink_domain_schema.sql` — creates the business-named schema  
@@ -16,7 +18,7 @@ Or reset the Supabase project (dev) and run `supabase db push` from scratch (**a
 |-------|---------|
 | `user_profiles` | One row per `auth.users`: `full_name`, `email`, `avatar_url`, `default_workspace_id`. |
 | `workspaces` | Tenant (company) root; `public_slug`, `preferences`, `created_by_user_id`. |
-| `workspace_memberships` | `(workspace_id, member_user_id)` with `access_role`: owner \| admin \| member \| guest; optional `external_sync` jsonb for directory / external system linkage. **Product UI labels** map as: owner+admin → **Admin**, member → **Member**, guest → **Guest**（见 **`docs/PRD.md`** · REQ-DOMAIN-001「角色 UI 与数据库对应」）。 |
+| `workspace_memberships` | `(workspace_id, member_user_id)` with `access_role`: **primary_admin** \| admin \| member \| guest; optional `external_sync` jsonb for directory / external system linkage. **Product UI labels** map as: **primary_admin**+admin → **Admin**, member → **Member**, guest → **Guest**（见 **`docs/PRD.md`** · REQ-DOMAIN-001）。 |
 | `workspace_invitations` | Workspace invite lifecycle: `invited_email`, `invited_role`, `invitation_token`, `status` (`pending/accepted/declined/cancelled/expired`), `expires_at`, accepted/declined/cancelled timestamps. |
 
 Triggers: new workspace → owner row in memberships; new auth user → `user_profiles` row.
@@ -47,9 +49,9 @@ Triggers: new workspace → owner row in memberships; new auth user → `user_pr
 |-------|---------|
 | `project_lifecycle_phases` | Workspace-level phase catalog for projects (`closes_project`). |
 | `projects` | `title`, `summary`, `lifecycle_phase_id`, `is_members_only`（成员制项目 vs 对全 workspace 可见）、`preferences`, **`project_rules`** jsonb（人员范围、角色策略、**`allowed_task_blueprint_ids`** 等；见 PRD REQ-DOMAIN-001）, optional **`primary_responsible_user_id`**（UI：**Project Manager** 人选，须为项目参与者）. |
-| `project_access_grants` | `granted_user_id` + `access_level`: owner \| lead \| contributor \| observer. **Product UI labels**: owner → **Project Manager**, lead → **Project Assistant**, contributor \| observer → **Project Member**（observer 只读；见 **`docs/PRD.md`** · REQ-DOMAIN-001）。 |
+| `project_access_grants` | `granted_user_id` + `access_level`: **project_manager** \| **project_assistant** \| **project_member** \| **project_observer**. **Product UI labels**: **project_manager** → **Project Manager**, **project_assistant** → **Project Assistant**, **project_member** \| **project_observer** → **Project Member**（**project_observer** 只读；见 **`docs/PRD.md`** · REQ-DOMAIN-001）。 |
 
-Trigger: new project → creator gets `owner` grant.
+Trigger: new project → creator gets **`project_manager`** grant.
 
 ## Work Map (draft)
 
@@ -81,7 +83,7 @@ Web: `apps/web/src/lib/workmap.ts`, list + folders on **`/app/project-map`** tab
 | Table / type | Purpose |
 |--------------|---------|
 | `task_canonical_phase` | Enum: `planning` \| `doing` \| `checking` \| `archived`. |
-| `task_default_accountable_party` | Enum: `creator_assigner` \| `executor` \| `reviewer` \| `none`. |
+| `task_default_accountable_party` | Enum: `creator_assigner` \| **`assignee`** \| `reviewer` \| `none`. |
 | `task_canonical_phase_registry` | One row per canonical phase: **`default_accountable_party`**（基本状态下默认当前责任人）; read-only for clients (SELECT RLS). |
 
 ## Task blueprints & workflow
@@ -97,8 +99,8 @@ Web: `apps/web/src/lib/workmap.ts`, list + folders on **`/app/project-map`** tab
 
 | Table | Purpose |
 |-------|---------|
-| `tasks` | Unit of work: `headline`, `body` / `body_document`, **`reference_code`** (optional human-readable id per project; unique when set — migration **`20260429200000_task_reference_code.sql`**), `workflow_state_id`, **`assignee_user_id`**（UI **Assignee**；域 **executor**）, `created_by_user_id`（**Creator**）, **`assigned_by_user_id`**（**Assigner**）, **`confirmer_user_id`**（UI **Reviewer**）, **`supervisor_user_id`**（UI **Observer**；域 **supervisor**）, dates, `parent_task_id`. |
-| `task_checklist_items` | Checklist rows bound to a task (`title`, `is_done`, `list_position`, optional **`assignee_user_id`** check-item owner). When set, trigger syncs parent **`tasks.confirmer_user_id`** (reviewer). Migration **`20260429140000_task_detail_info_structure.sql`**. |
+| `tasks` | Unit of work: `headline`, `body` / `body_document`, **`reference_code`** (optional human-readable id per project; unique when set — migration **`20260429200000_task_reference_code.sql`**), `workflow_state_id`, **`assignee_user_id`**（**Assignee**）, **`creator_user_id`**（**Creator**）, **`assigner_user_id`**（**Assigner**）, **`reviewer_user_id`**（**Reviewer**）, **`observer_user_id`**（**Observer**）, dates, `parent_task_id`. |
+| `task_checklist_items` | Checklist rows bound to a task (`title`, `is_done`, `list_position`, optional **`assignee_user_id`** check-item owner). When set, trigger syncs parent **`tasks.reviewer_user_id`**. Migration **`20260429140000_task_detail_info_structure.sql`** + checklist trigger replaced in **`20260430180000_role_storage_naming_alignment.sql`**. |
 | `task_precedence_links` | Planning links: `upstream_task_id` → `downstream_task_id`, enum `task_precedence_mode`. |
 | `task_workflow_history` | Status change audit. |
 | `task_change_events` | General event log (`event_kind`, `details`). |
@@ -135,7 +137,7 @@ RLS: `owner_user_id = auth.uid()` only.
 
 | Table | Purpose |
 |-------|---------|
-| `user_alert_feed` | In-app alerts for `recipient_user_id`; optional `audience_task_role` hint for task-centric Message routing. **Peer insert**：除 **`user_alert_rw`**（本人收件）外，迁移 **`20260429203000_user_alert_feed_task_urge_insert.sql`** 增加 **`user_alert_task_peer_insert`**，允许 **`category = task_urge`**、`about_kind = task` 且发送者对 **`about_id`** 任务 **`may_open_project`**、收件人与发送人同属 **`workspace_id`** 时向**他人**插入提醒（任务 **Urge**）。 |
+| `user_alert_feed` | In-app alerts for `recipient_user_id`; optional **`audience_task_role`** hint for task-centric Message routing（任务侧典型值：**`assignee`**、**`reviewer`**、**`observer`**、**`assigner`**、**`creator`** 等；迁移 **`20260430180000_*`** 将历史 **`executor` / `supervisor`** 数据更新为新键）。**Peer insert**：除 **`user_alert_rw`**（本人收件）外，迁移 **`20260429203000_user_alert_feed_task_urge_insert.sql`** 增加 **`user_alert_task_peer_insert`**，允许 **`category = task_urge`**、`about_kind = task` 且发送者对 **`about_id`** 任务 **`may_open_project`**、收件人与发送人同属 **`workspace_id`** 时向**他人**插入提醒（任务 **Urge**）。 |
 | `outbound_message_jobs` | Async delivery (authenticated denied; use `service_role`). |
 | `workspace_activity_feed` | Append-only feed for realtime / websocket fanout. |
 

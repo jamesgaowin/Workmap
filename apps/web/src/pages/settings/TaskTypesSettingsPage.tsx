@@ -65,8 +65,8 @@ const FIELD_OPTIONS = [
   { label: 'Planned start', value: 'planned_start_on' },
   { label: 'Due date', value: 'due_on' },
   { label: 'Assignee', value: 'assignee_user_id' },
-  { label: 'Reviewer', value: 'confirmer_user_id' },
-  { label: 'Observer', value: 'supervisor_user_id' },
+  { label: 'Reviewer', value: 'reviewer_user_id' },
+  { label: 'Observer', value: 'observer_user_id' },
   { label: 'Body', value: 'body' },
 ];
 
