@@ -200,7 +200,14 @@ export function ProjectDetailPage() {
     summary?: string;
     membersOnly: boolean;
     projectRulesText: string;
+    /** `project_task_blueprints` — task type picker in drawer is limited to these. */
+    linkedBlueprintIds: string[];
   }>();
+
+  /** Workspace blueprints for Project settings → Task types multiselect. */
+  const [workspaceTaskTypeOptions, setWorkspaceTaskTypeOptions] = useState<{ value: string; label: string }[]>([]);
+  /** Current `project_task_blueprints` rows for this project (refreshed in `load`). */
+  const [linkedTaskTypeIds, setLinkedTaskTypeIds] = useState<string[]>([]);
 
   const [pageLoading, setPageLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -381,6 +388,23 @@ export function ProjectDetailPage() {
       .is('deleted_at', null)
       .order('sort_order', { ascending: true });
     setLists((listRows ?? []) as ListRow[]);
+
+    const [{ data: ptpData }, { data: tbData }] = await Promise.all([
+      supabase.from('project_task_blueprints').select('blueprint_id').eq('project_id', projectId),
+      supabase
+        .from('task_blueprints')
+        .select('id, title, internal_code')
+        .eq('workspace_id', proj.workspace_id)
+        .is('retired_at', null)
+        .order('title', { ascending: true }),
+    ]);
+    setLinkedTaskTypeIds((ptpData ?? []).map((r) => r.blueprint_id as string).filter(Boolean));
+    setWorkspaceTaskTypeOptions(
+      (tbData ?? []).map((b) => ({
+        value: b.id as string,
+        label: (b.title as string)?.trim() || (b.internal_code as string) || 'Task',
+      })),
+    );
 
     const bp = await pickTaskBlueprintOpenState(projectId, allowedBp);
     setBlueprintReady(!!bp);
@@ -884,6 +908,56 @@ export function ProjectDetailPage() {
           return;
         }
       }
+
+      const nextLinked = (v.linkedBlueprintIds ?? []).filter(Boolean) as string[];
+      if (!nextLinked.length) {
+        message.error('Select at least one task type for this project.');
+        return;
+      }
+
+      const { data: taskBpRows, error: tbErr } = await supabase
+        .from('tasks')
+        .select('blueprint_id')
+        .eq('project_id', projectId)
+        .is('deleted_at', null);
+      if (tbErr) throw tbErr;
+      const inUse = new Set((taskBpRows ?? []).map((t) => t.blueprint_id as string).filter(Boolean));
+      for (const bid of inUse) {
+        if (!nextLinked.includes(bid)) {
+          message.error(
+            'Cannot remove a task type that is still used by one or more tasks. Reassign those tasks first.',
+          );
+          return;
+        }
+      }
+
+      const { data: existingLinks, error: linkReadErr } = await supabase
+        .from('project_task_blueprints')
+        .select('blueprint_id')
+        .eq('project_id', projectId);
+      if (linkReadErr) throw linkReadErr;
+      const current = new Set((existingLinks ?? []).map((r) => r.blueprint_id as string).filter(Boolean));
+      const next = new Set(nextLinked);
+      for (const bid of current) {
+        if (!next.has(bid)) {
+          const { error: delErr } = await supabase
+            .from('project_task_blueprints')
+            .delete()
+            .eq('project_id', projectId)
+            .eq('blueprint_id', bid);
+          if (delErr) throw delErr;
+        }
+      }
+      for (const bid of next) {
+        if (!current.has(bid)) {
+          const { error: insErr } = await supabase.from('project_task_blueprints').insert({
+            project_id: projectId,
+            blueprint_id: bid,
+          });
+          if (insErr) throw insErr;
+        }
+      }
+
       const { error } = await supabase
         .from('projects')
         .update({
@@ -898,6 +972,7 @@ export function ProjectDetailPage() {
       setProjectSummary(v.summary?.trim() || null);
       setMembersOnlyProject(v.membersOnly);
       setProjectRulesText(JSON.stringify(rules, null, 2));
+      setLinkedTaskTypeIds(nextLinked);
       message.success('Project updated.');
       setSettingsOpen(false);
       await load();
@@ -1376,6 +1451,7 @@ export function ProjectDetailPage() {
                 summary: projectSummary ?? '',
                 membersOnly: membersOnlyProject,
                 projectRulesText,
+                linkedBlueprintIds: linkedTaskTypeIds.length ? linkedTaskTypeIds : [],
               });
               setSettingsOpen(true);
             }}
@@ -1484,9 +1560,32 @@ export function ProjectDetailPage() {
             <Switch />
           </Form.Item>
           <Form.Item
+            name="linkedBlueprintIds"
+            label="Task types for this project"
+            rules={[
+              {
+                validator: async (_, value: string[] | undefined) => {
+                  if (value && value.length > 0) return;
+                  throw new Error('Select at least one task type');
+                },
+              },
+            ]}
+            extra="Only types selected here appear in the task drawer and can be assigned to tasks. New projects start with the default Task type; add other workspace types to allow switching. You cannot remove a type that existing tasks still use."
+          >
+            <Select
+              mode="multiple"
+              placeholder="Select task types"
+              options={workspaceTaskTypeOptions}
+              optionFilterProp="label"
+              showSearch
+              getPopupContainer={getProjectDetailPopupContainer}
+              listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
+            />
+          </Form.Item>
+          <Form.Item
             name="projectRulesText"
             label="Project rules (JSON)"
-            extra='Optional keys: member_scope, org_unit_scope, role_policy, allowed_task_blueprint_ids (uuid[]). Empty object {} is valid.'
+            extra='Optional keys: member_scope, org_unit_scope, role_policy, allowed_task_blueprint_ids (uuid[]; when non-empty, intersects with task types above — use to temporarily tighten which linked types apply). Empty object {} is valid.'
           >
             <Input.TextArea rows={8} className="font-mono text-xs" />
           </Form.Item>

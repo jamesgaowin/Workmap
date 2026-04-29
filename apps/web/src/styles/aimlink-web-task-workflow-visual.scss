@@ -1,0 +1,144 @@
+/* Task type workflow visual editor — fixed-zoom canvas + inspector */
+
+.aimlink-wf-visual {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.aimlink-wf-visual__split {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0;
+  min-height: 520px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+
+/* Left: canvas column (~58%) */
+.aimlink-wf-visual__canvas-wrap {
+  flex: 1 1 58%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #e5e7eb;
+  background: #f8fafc;
+}
+
+.aimlink-wf-visual__canvas-toolbar {
+  flex: 0 0 auto;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #fff;
+}
+
+.aimlink-wf-visual__canvas-scroll {
+  flex: 1 1 auto;
+  overflow: auto;
+  min-height: 440px;
+}
+
+.aimlink-wf-visual__canvas-inner {
+  position: relative;
+}
+
+/* React Flow fills inner measurement box */
+.aimlink-wf-visual__canvas-inner .react-flow {
+  width: 100%;
+  height: 100%;
+}
+
+/* Right: inspector (~42%) */
+.aimlink-wf-visual__inspector {
+  flex: 0 0 42%;
+  width: 42%;
+  max-width: 440px;
+  min-width: 300px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+}
+
+.aimlink-wf-visual__inspector-card {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  max-height: calc(100vh - 220px);
+}
+
+.aimlink-wf-visual__inspector-title {
+  margin: 0 0 12px !important;
+  font-size: 14px !important;
+}
+
+.aimlink-wf-visual__form {
+  width: 100%;
+}
+
+.aimlink-wf-visual__hint {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+
+.aimlink-wf-visual__empty {
+  padding: 8px 0;
+}
+
+.aimlink-wf-visual__out-label {
+  font-weight: 600;
+  font-size: 13px;
+  color: #0f172a;
+}
+
+.aimlink-wf-visual__out-meta {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.aimlink-wf-visual__out-roles {
+  color: #94a3b8;
+}
+
+.aimlink-wf-visual__out-item--active {
+  background: #eef2ff !important;
+}
+
+.aimlink-wf-node {
+  min-width: 148px;
+  max-width: 220px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.aimlink-wf-node--selected {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.28);
+}
+
+.aimlink-wf-node__code {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.aimlink-wf-node__label {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.aimlink-wf-handle {
+  width: 10px !important;
+  height: 10px !important;
+  background: #64748b !important;
+  border: 2px solid #fff !important;
+}

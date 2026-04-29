@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   Button,
   Card,
   Checkbox,
+  Collapse,
   Form,
   Input,
   Popconfirm,
@@ -16,6 +18,12 @@ import {
   message,
 } from 'antd';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import {
+  TaskWorkflowVisualEditor,
+  type VisualWorkflowRule,
+  type VisualWorkflowStatus,
+} from '@/components/settings/TaskWorkflowVisualEditor';
+import { ensureDefaultPdcaWorkflow } from '@/lib/task-workflow-default-seed';
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
 
@@ -37,6 +45,9 @@ type WorkflowStatusRow = {
   internal_code: string;
   display_label: string;
   list_position: number;
+  is_start_state?: boolean | null;
+  is_end_state?: boolean | null;
+  canonical_phase_anchor?: string | null;
 };
 
 type WorkflowRuleRow = {
@@ -139,10 +150,15 @@ export function TaskTypesSettingsPage() {
       setRuleRows([]);
       return;
     }
+    try {
+      await ensureDefaultPdcaWorkflow(workspaceId, blueprintId);
+    } catch (e) {
+      console.warn('[loadWorkflowStatuses] ensureDefaultPdcaWorkflow', e);
+    }
     const [{ data: statuses, error: statusErr }, { data: rules, error: ruleErr }] = await Promise.all([
       supabase
         .from('task_workflow_status')
-        .select('id, internal_code, display_label, list_position')
+        .select('id, internal_code, display_label, list_position, is_start_state, is_end_state, canonical_phase_anchor')
         .eq('blueprint_id', blueprintId)
         .order('list_position', { ascending: true }),
       supabase
@@ -164,7 +180,7 @@ export function TaskTypesSettingsPage() {
       setRuleRows((rules ?? []) as WorkflowRuleRow[]);
     }
     setStatusRows((statuses ?? []) as WorkflowStatusRow[]);
-  }, []);
+  }, [workspaceId]);
 
   useEffect(() => {
     void loadBlueprints();
@@ -212,11 +228,19 @@ export function TaskTypesSettingsPage() {
         .select('id')
         .single();
       if (error) throw error;
+      const newId = data?.id as string | undefined;
+      if (newId) {
+        try {
+          await ensureDefaultPdcaWorkflow(workspaceId, newId);
+        } catch (se) {
+          message.warning(toErrorMessage(se, 'Task type created but default workflow seed failed.'));
+        }
+      }
       message.success('Task type created.');
       createForm.resetFields();
       await loadBlueprints();
-      if (data?.id) {
-        setSelectedId(data.id as string);
+      if (newId) {
+        setSelectedId(newId);
         setDetailTab('config');
       }
     } catch (e) {
@@ -275,6 +299,24 @@ export function TaskTypesSettingsPage() {
       message.error(toErrorMessage(e, 'Could not update workflow mode.'));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const mergeWorkflowPreferences = async (patch: Record<string, unknown>) => {
+    if (!selectedBlueprint) return;
+    try {
+      const base = ((selectedBlueprint.preferences ?? {}) as Record<string, unknown>) || {};
+      const nextPrefs = { ...base, ...patch };
+      const { error } = await supabase
+        .from('task_blueprints')
+        .update({ preferences: nextPrefs })
+        .eq('id', selectedBlueprint.id);
+      if (error) throw error;
+      await loadBlueprints();
+      await loadWorkflowStatuses(selectedBlueprint.id);
+    } catch (e) {
+      message.error(toErrorMessage(e, 'Could not save workflow preferences.'));
+      throw e;
     }
   };
 
@@ -525,7 +567,43 @@ export function TaskTypesSettingsPage() {
                 </Form.Item>
               </Form>
 
-              <Table<WorkflowStatusRow>
+              {workflowControl === 'manual' ? (
+                <Alert
+                  className="mb-3"
+                  type="info"
+                  showIcon
+                  message="Visual flow designer is optimized for Auto mode"
+                  description="Switch to Auto to use the drag-and-drop canvas (states + transitions). In Manual mode you can still edit the tables below."
+                />
+              ) : (
+                <Paragraph type="secondary" className="mb-2">
+                  Visual designer (reference: Jiandaoyun-style flow canvas — nodes, connectors, per-transition role
+                  visibility). Default PDCA transitions are seeded for every task type; extend with additional states or
+                  edges as needed.
+                </Paragraph>
+              )}
+
+              {workflowControl === 'auto' && selectedBlueprint ? (
+                <div className="mb-4">
+                  <TaskWorkflowVisualEditor
+                    workspaceId={workspaceId}
+                    blueprintId={selectedBlueprint.id}
+                    blueprintPreferences={selectedPrefs}
+                    statuses={statusRows as VisualWorkflowStatus[]}
+                    rules={ruleRows as VisualWorkflowRule[]}
+                    readOnly={saving}
+                    onReload={async () => {
+                      await loadWorkflowStatuses(selectedBlueprint.id);
+                      await loadBlueprints();
+                    }}
+                    onMergePreferences={mergeWorkflowPreferences}
+                  />
+                </div>
+              ) : null}
+
+              <Collapse ghost defaultActiveKey={workflowControl === 'manual' ? ['tables'] : []}>
+                <Collapse.Panel header="List view (statuses & rules)" key="tables">
+                  <Table<WorkflowStatusRow>
                 rowKey="id"
                 dataSource={statusRows}
                 pagination={false}
@@ -658,40 +736,42 @@ export function TaskTypesSettingsPage() {
                 />
               </Card>
 
-              <Card type="inner" title="Status reachability preview" className="mt-3">
-                <Paragraph type="secondary" className="mb-2">
-                  Graph preview based on workflow rules (direct + indirect reachability).
-                </Paragraph>
-                <Table<WorkflowStatusRow>
-                  rowKey="id"
-                  dataSource={statusRows}
-                  pagination={false}
-                  size="small"
-                  columns={[
-                    {
-                      title: 'From status',
-                      key: 'from',
-                      width: 220,
-                      render: (_v, row) => `${row.display_label} (${row.internal_code})`,
-                    },
-                    {
-                      title: 'Reachable statuses',
-                      key: 'reachable',
-                      render: (_v, row) => {
-                        const reachable = reachableStateIdsByFromId.get(row.id) ?? [];
-                        if (!reachable.length) return <Text type="secondary">None</Text>;
-                        return (
-                          <Space size={[6, 6]} wrap>
-                            {reachable.map((sid) => (
-                              <Tag key={`${row.id}-${sid}`}>{statusLabelById.get(sid) ?? sid}</Tag>
-                            ))}
-                          </Space>
-                        );
-                      },
-                    },
-                  ]}
-                />
-              </Card>
+                  <Card type="inner" title="Status reachability preview" className="mt-3">
+                    <Paragraph type="secondary" className="mb-2">
+                      Graph preview based on workflow rules (direct + indirect reachability).
+                    </Paragraph>
+                    <Table<WorkflowStatusRow>
+                      rowKey="id"
+                      dataSource={statusRows}
+                      pagination={false}
+                      size="small"
+                      columns={[
+                        {
+                          title: 'From status',
+                          key: 'from',
+                          width: 220,
+                          render: (_v, row) => `${row.display_label} (${row.internal_code})`,
+                        },
+                        {
+                          title: 'Reachable statuses',
+                          key: 'reachable',
+                          render: (_v, row) => {
+                            const reachable = reachableStateIdsByFromId.get(row.id) ?? [];
+                            if (!reachable.length) return <Text type="secondary">None</Text>;
+                            return (
+                              <Space size={[6, 6]} wrap>
+                                {reachable.map((sid) => (
+                                  <Tag key={`${row.id}-${sid}`}>{statusLabelById.get(sid) ?? sid}</Tag>
+                                ))}
+                              </Space>
+                            );
+                          },
+                        },
+                      ]}
+                    />
+                  </Card>
+                </Collapse.Panel>
+              </Collapse>
             </Tabs.TabPane>
           </Tabs>
         </Card>

@@ -5,6 +5,17 @@
 
 ---
 
+### 2026-04-29（工作流可视化编辑器：布局样式与类型检查）
+
+**用户原意 / 摘录**  
+- 会话接力：将 **`aimlink-web-task-workflow-visual.scss`** 与新版左右分栏 DOM 对齐；修复 **`TaskWorkflowVisualEditor`** 中 **`setNodes` / `setEdges`** 回调隐式 **any**；移除未使用的 **`selectNodeOnCanvas`**。
+
+**Assistant（实现后）**  
+- 已补充 **`aimlink-wf-visual__canvas-wrap` / `__canvas-toolbar` / `__canvas-scroll` / `__canvas-inner` / `__inspector-*`** 等样式，保证左侧画布列可滚动、右侧配置区宽度与溢出；**`clearCanvasSelection`** 与 **`selectEdgeOnCanvas`** 内参数标注 **`Node[]` / `Edge[]`**。**`npm run typecheck`**（`apps/web`）通过。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-workflow-visual.scss`、`apps/web/src/components/settings/TaskWorkflowVisualEditor.tsx`
+
 ### 2026-04-29（任务类型标签：右端留白与左侧对称）
 
 **用户原意 / 摘录**  
@@ -8430,3 +8441,41 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 
 **关联**  
 - `supabase/migrations/20260430180000_role_storage_naming_alignment.sql`、`docs/PRD.md`、`docs/DATABASE-SCHEMA.md`、`docs/DATA-MODEL-RETENTION.md`、`.cursor/rules/aimlink-domain-model.mdc`、`apps/web/README.md`、`supabase/README.md`
+
+---
+
+### 2026-04-30（已有任务改不了任务类型：项目与蓝本关联 + 项目设置）
+
+**用户原意 / 摘录**  
+- 现在已有任务为何更改不了任务类型，任务类型跟项目之间有关联约束关系是么？如果是，在项目管理浮窗中应增加配置项。
+
+**Assistant（实现前）**  
+- 确认：**`TaskDetailDrawer`** 的类型下拉数据来自 **`project_task_blueprints`**（项目允许使用的 **`task_blueprints`**）；新建项目通常只关联默认 **general**，故下拉仅一项，表现为无法切换。另：**`project_rules.allowed_task_blueprint_ids`** 非空时与关联表取交集（**`pickTaskBlueprintOpenState`** 已遵守），抽屉侧原先未过滤，可能与规则不一致。  
+- 计划：**`ProjectDetailPage`** 项目设置 Modal 增加 **Task types for this project** 多选并写回 **`project_task_blueprints`**（保存前校验不得移除仍有任务使用的类型）；**`TaskDetailDrawer`** 拉 **`project_rules`** 并对选项做与新建任务一致的交集处理，且保证当前任务类型始终在选项中。
+
+**Assistant（实现后）**  
+- **`apps/web/src/pages/ProjectDetailPage.tsx`**：`load` 拉取 **`project_task_blueprints`** 与 workspace **`task_blueprints`**；设置里 **`linkedBlueprintIds`** + **`saveProjectSettings`** 同步增删链接并校验。  
+- **`apps/web/src/components/TaskDetailDrawer.tsx`**：项目查询含 **`project_rules`**；组装 **`blueprintOptions`** 时应用 **`parseAllowedTaskBlueprintIds`** 交集；无选项时回退为当前类型一行。  
+- **`docs/PRD.md`** REQ-PROJ-001 与变更记录；**`docs/PROMPTS-LOG.md`** 本条。  
+- 验证：**`npm run typecheck -w @aimlink/web`** 通过。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`、`apps/web/src/components/TaskDetailDrawer.tsx`、`docs/PRD.md`
+
+---
+
+### 2026-04-30（简道云式：任务类型自动流程可视化配置 + 默认 PDCA 种子）
+
+**用户原意 / 摘录**  
+- 搜索「简道云」的文档和配图，按照简道云低代码的方式把任务类型配置中的自动流程配置部分做个可视化的配置页，包括拖拉新的基本状态节点，修改节点名称、修改节点责任人（不同角色的按钮配置），以及按钮操作后的行为。前述默认的流程应在每个新建任务类型中保留。
+
+**Assistant（实现前）**  
+- 参考公开文档：[流程设计](https://hc.jiandaoyun.com/zh_cn/doc/9049)、[节点属性](https://hc.jiandaoyun.com/doc/12424)、[流程简介](https://hc.jiandaoyun.com/doc/11641)（节点、连线、负责人/操作/流转）。库表侧 **`task_workflow_status.internal_code`** 仍约束为四基本态；**「新节点」**实现为**同基本态下的新增场景状态行**（可多行同 `internal_code`）。**转移与按钮语义**落在 **`task_workflow_rules.conditions`**（如 **`visible_roles`**、**`require_comment`**）+ **`rule_label`**；画布坐标写入 **`task_blueprints.preferences.workflow_visual.positions`**。新建类型用 **`ensureDefaultPdcaWorkflow`** 补齐与 **REQ-WORKFLOW-PDCA-001** 一致的默认四态与四条默认边。
+
+**Assistant（实现后）**  
+- 新增 **`apps/web/src/lib/task-workflow-default-seed.ts`**、**`apps/web/src/components/settings/TaskWorkflowVisualEditor.tsx`**、**`apps/web/src/styles/aimlink-web-task-workflow-visual.scss`**；**`TaskTypesSettingsPage`**：加载/创建时 **`ensureDefaultPdcaWorkflow`**；**Auto** 模式展示 **`TaskWorkflowVisualEditor`**（**`@xyflow/react`**：拖节点、连线增删规则、右侧 Inspector 编辑状态名/基本态、转移的 label 与角色可见性/评论要求）；**Manual** 模式提示并保留折叠 **List view** 表格。  
+- **`docs/PRD.md`** REQ-WORKFLOW-PDCA-001 与变更记录、**`docs/COMPONENT-LIBRARY.md`** 登记。  
+- 验证：**`npm run typecheck -w @aimlink/web`** 通过。任务详情抽屉**尚未**消费 `conditions`（仍为硬编码 PDCA），在 PRD 中注明为后续运行时。
+
+**关联**  
+- `apps/web/src/lib/task-workflow-default-seed.ts`、`apps/web/src/components/settings/TaskWorkflowVisualEditor.tsx`、`apps/web/src/pages/settings/TaskTypesSettingsPage.tsx`、`docs/PRD.md`、`docs/COMPONENT-LIBRARY.md`

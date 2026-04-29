@@ -30,6 +30,7 @@ import {
   getDefaultListId,
   getGeneralBlueprintForProject,
 } from '@/lib/project-workflow';
+import { parseAllowedTaskBlueprintIds } from '@/lib/project-rules';
 import { parseMentionedUserIdsFromContent } from '@/lib/task-discussion-mentions';
 import {
   isSupabaseMissingTasksReferenceCodeColumn,
@@ -307,7 +308,7 @@ export function TaskDetailDrawer() {
         trail,
         { data: listRow },
       ] = await Promise.all([
-        supabase.from('projects').select('title').eq('id', row.project_id).maybeSingle(),
+        supabase.from('projects').select('title, project_rules').eq('id', row.project_id).maybeSingle(),
         supabase
           .from('task_workflow_status')
           .select('id, display_label, internal_code, list_position')
@@ -476,7 +477,21 @@ export function TaskDetailDrawer() {
           return { value: id, label: title };
         })
         .filter((v): v is { value: string; label: string } => !!v);
-      setBlueprintOptions(bopts);
+      const projRules = (proj as { project_rules?: Record<string, unknown> | null } | null)?.project_rules ?? null;
+      const allowedIds = parseAllowedTaskBlueprintIds(projRules);
+      let blueprintOpts = bopts;
+      if (allowedIds?.length) {
+        const allow = new Set(allowedIds);
+        blueprintOpts = bopts.filter((o) => allow.has(o.value));
+      }
+      const curBp = row.blueprint_id;
+      if (curBp && !blueprintOpts.some((o) => o.value === curBp)) {
+        blueprintOpts = [{ value: curBp, label: bpTitle }, ...blueprintOpts];
+      }
+      if (!blueprintOpts.length && curBp) {
+        blueprintOpts = [{ value: curBp, label: bpTitle }];
+      }
+      setBlueprintOptions(blueprintOpts);
     } finally {
       if (generation === loadGenerationRef.current) setLoading(false);
     }
