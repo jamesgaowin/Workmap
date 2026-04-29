@@ -86,7 +86,7 @@ export function MessagesPage() {
       ),
     ];
     if (!taskIds.length) return;
-    const { data, error } = await supabase.from('work_tasks').select('id, project_id').in('id', taskIds);
+    const { data, error } = await supabase.from('tasks').select('id, project_id').in('id', taskIds);
     if (error) return;
     setTaskProjectByTaskId((prev) => {
       const m = new Map(prev);

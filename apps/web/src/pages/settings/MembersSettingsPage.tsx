@@ -10,6 +10,7 @@ import {
   type WorkspaceInvitationRole,
   type WorkspaceInvitationRow,
 } from '@/lib/workspace-invitations';
+import { workspaceAccessRoleLabel, workspaceInvitationRoleLabel } from '@/lib/role-labels';
 
 const { Paragraph } = Typography;
 
@@ -162,9 +163,11 @@ export function MembersSettingsPage() {
     <div className="aimlink-web-page aimlink-settings-page">
       <h1>Members & access</h1>
       <Paragraph type="secondary">
-        <strong>Admins:</strong> use <em>Make admin</em> / <em>Make member</em> to assign workspace administrators.
-        Owners and admins can edit per-member feature caps. Feature caps are a JSON map of feature key → boolean;
-        an empty object means all features allowed.
+        <strong>Admins:</strong> use <em>Make admin</em> / <em>Make member</em> to move someone between the{' '}
+        <strong>Admin</strong> and <strong>Member</strong> team roles. The <strong>Admin</strong> label applies to both
+        the workspace creator and promoted administrators (see PRD · REQ-DOMAIN-001 role naming). Admins can edit
+        per-member feature caps. Feature caps are a JSON map of feature key → boolean; an empty object means all
+        features allowed.
       </Paragraph>
       <Card className="mt-4" title="Invite members">
         {meAdmin ? (
@@ -203,7 +206,11 @@ export function MembersSettingsPage() {
           dataSource={rows}
           columns={[
             { title: 'Member', render: (_, r) => names.get(r.member_user_id) ?? r.member_user_id },
-            { title: 'Role', dataIndex: 'access_role' },
+            {
+              title: 'Role',
+              dataIndex: 'access_role',
+              render: (role: string) => workspaceAccessRoleLabel(role),
+            },
             {
               title: 'Promote / demote',
               key: 'prom',
@@ -255,7 +262,7 @@ export function MembersSettingsPage() {
             {
               title: 'Role',
               dataIndex: 'invited_role',
-              render: (role: string) => <Tag>{role.toUpperCase()}</Tag>,
+              render: (role: string) => <Tag>{workspaceInvitationRoleLabel(role)}</Tag>,
             },
             {
               title: 'Status',

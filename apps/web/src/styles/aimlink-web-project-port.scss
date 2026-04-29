@@ -564,7 +564,8 @@ $prefix: aimlink-project-list;
   color: var(--color-text-main);
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  /* Title uses JS middle truncation; clip avoids a second trailing ellipsis. */
+  text-overflow: clip;
 }
 
 .aimlink-project-detail-topbar__title-trigger-icon {

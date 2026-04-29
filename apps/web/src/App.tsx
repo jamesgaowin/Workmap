@@ -25,6 +25,7 @@ import { SettingsLayout } from '@/pages/settings/SettingsLayout';
 import { TagsSettingsPage } from '@/pages/settings/TagsSettingsPage';
 import { TeamSettingsPage } from '@/pages/settings/TeamSettingsPage';
 import { ProjectAccessSettingsPage } from '@/pages/settings/ProjectAccessSettingsPage';
+import { TaskTypesSettingsPage } from '@/pages/settings/TaskTypesSettingsPage';
 
 const LEGACY_WORK_MAP_MIND_ROUTE_ID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -77,6 +78,7 @@ export function App() {
             <Route path="ka-people" element={<KaPeopleSettingsPage />} />
             <Route path="tags" element={<TagsSettingsPage />} />
             <Route path="features" element={<FeaturePermissionsSettingsPage />} />
+            <Route path="task-types" element={<TaskTypesSettingsPage />} />
             <Route path="recycle" element={<RecycleBinSettingsPage />} />
           </Route>
         </Route>

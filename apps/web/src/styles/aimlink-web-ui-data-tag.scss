@@ -1,0 +1,28 @@
+// Unified flat data-tag chips under `.aimlink-pc` (pill, no elevation).
+// Import after `antd/dist/antd.css` and `aimlink-web-global-polish.scss` in `root.tsx`.
+
+.aimlink-pc .ant-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  margin: 0;
+  max-width: 100%;
+  min-height: var(--aimlink-ui-data-tag-height);
+  padding: 0 var(--aimlink-ui-data-tag-padding-x);
+  font-size: var(--aimlink-ui-data-tag-font-size);
+  font-weight: var(--aimlink-ui-data-tag-font-weight);
+  line-height: 1.2;
+  border-radius: var(--aimlink-ui-data-tag-radius);
+  border-width: 1px;
+  border-style: solid;
+  box-shadow: none;
+  vertical-align: middle;
+}
+
+/* Task reference / human-readable id — warm neutral chip (flat). */
+.aimlink-pc .aimlink-ui-data-tag--reference.ant-tag {
+  color: #7c2d12;
+  background: #ffedd5 !important;
+  border-color: #fdba74 !important;
+}

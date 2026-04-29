@@ -21,4 +21,4 @@ React components that keep **`aimlink-*`** layout class names aligned with the a
 
 ## Styling
 
-Scoped SCSS lives beside pages under `apps/web/src/styles/` (e.g. `aimlink-web-app-shell.scss`). The app root imports them from `root.tsx` in a fixed order: theme scope → port bundles → `aimlink-web-global-polish.scss`.
+Scoped SCSS lives beside pages under `apps/web/src/styles/` (e.g. `aimlink-web-app-shell.scss`). The app root imports them from `root.tsx` in a fixed order: theme scope → port bundles → `aimlink-web-global-polish.scss` → `aimlink-web-ui-data-tag.scss` → `aimlink-web-action-buttons.scss` (global `Button type="primary"` parity with left-rail **`aimlink-sidebar-hero-cta`**; sign-in shell excluded).

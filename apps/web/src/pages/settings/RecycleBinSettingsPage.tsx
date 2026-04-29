@@ -45,7 +45,7 @@ export function RecycleBinSettingsPage() {
       .eq('workspace_id', workspaceId)
       .not('deleted_at', 'is', null);
     const { data: dt } = await supabase
-      .from('work_tasks')
+      .from('tasks')
       .select('id, headline, deleted_at')
       .eq('workspace_id', workspaceId)
       .not('deleted_at', 'is', null);
@@ -101,7 +101,7 @@ export function RecycleBinSettingsPage() {
 
   const restoreTask = async (id: string) => {
     const { error } = await supabase
-      .from('work_tasks')
+      .from('tasks')
       .update({ deleted_at: null, deleted_by_user_id: null })
       .eq('id', id);
     if (error) message.error(error.message);
@@ -159,7 +159,7 @@ export function RecycleBinSettingsPage() {
       okText: 'Delete forever',
       okType: 'danger',
       onOk: async () => {
-        const { error } = await supabase.from('work_tasks').delete().eq('id', id);
+        const { error } = await supabase.from('tasks').delete().eq('id', id);
         if (error) message.error(error.message);
         else {
           message.success('Task purged.');

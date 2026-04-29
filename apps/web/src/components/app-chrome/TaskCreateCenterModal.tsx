@@ -25,7 +25,7 @@ function displayName(map: Map<string, { full_name: string | null }>, userId: str
 }
 
 /**
- * Create task from task center (pick project) — persists to `work_tasks`.
+ * Create task from task center (pick project) — persists to `tasks`.
  */
 export function TaskCreateCenterModal({ open, onClose, onCreated }: TaskCreateCenterModalProps) {
   const { session, workspaceId } = useWorkspace();
@@ -104,7 +104,7 @@ export function TaskCreateCenterModal({ open, onClose, onCreated }: TaskCreateCe
         return;
       }
       if (v.confirmerUserId && !participantIds.includes(v.confirmerUserId)) {
-        message.error('Confirmer must be a project participant.');
+        message.error('Reviewer must be a project participant.');
         return;
       }
       setSubmitting(true);
@@ -169,10 +169,10 @@ export function TaskCreateCenterModal({ open, onClose, onCreated }: TaskCreateCe
         <Form.Item name="dueOn" label="Due date (optional)">
           <Input type="date" />
         </Form.Item>
-        <Form.Item name="assigneeUserId" label="Responsible (optional)">
+        <Form.Item name="assigneeUserId" label="Assignee (optional)">
           <Select allowClear showSearch optionFilterProp="label" options={participantOptions} />
         </Form.Item>
-        <Form.Item name="confirmerUserId" label="Confirmer (optional)">
+        <Form.Item name="confirmerUserId" label="Reviewer (optional)">
           <Select allowClear showSearch optionFilterProp="label" options={participantOptions} />
         </Form.Item>
       </Form>

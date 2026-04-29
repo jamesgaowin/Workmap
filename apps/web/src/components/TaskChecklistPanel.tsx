@@ -1,19 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Checkbox, Input, Typography, message } from 'antd';
+import { Button, Checkbox, Input, Select, Typography, message } from 'antd';
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
 
 const { Text } = Typography;
 
-type Item = { id: string; title: string; is_done: boolean; list_position: number };
+export type ChecklistItemRow = {
+  id: string;
+  title: string;
+  is_done: boolean;
+  list_position: number;
+  assignee_user_id: string | null;
+};
 
 type Props = {
   workspaceId: string;
   taskId: string;
+  members: { userId: string; label: string }[];
+  onAssigneeSet?: () => void;
 };
 
-export function TaskChecklistPanel({ workspaceId, taskId }: Props) {
-  const [items, setItems] = useState<Item[]>([]);
+export function TaskChecklistPanel({ workspaceId, taskId, members, onAssigneeSet }: Props) {
+  const [items, setItems] = useState<ChecklistItemRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
@@ -22,12 +30,12 @@ export function TaskChecklistPanel({ workspaceId, taskId }: Props) {
     setLoading(true);
     const { data, error } = await supabase
       .from('task_checklist_items')
-      .select('id, title, is_done, list_position')
+      .select('id, title, is_done, list_position, assignee_user_id')
       .eq('task_id', taskId)
       .order('list_position', { ascending: true });
     setLoading(false);
     if (error) {
-      if (error.message.includes('task_checklist_items')) {
+      if (error.message.includes('task_checklist_items') || error.message.includes('assignee_user_id')) {
         setItems([]);
         return;
       }
@@ -35,7 +43,7 @@ export function TaskChecklistPanel({ workspaceId, taskId }: Props) {
       setItems([]);
       return;
     }
-    setItems((data ?? []) as Item[]);
+    setItems((data ?? []) as ChecklistItemRow[]);
   }, [taskId]);
 
   useEffect(() => {
@@ -65,10 +73,20 @@ export function TaskChecklistPanel({ workspaceId, taskId }: Props) {
     }
   };
 
-  const toggle = async (row: Item, checked: boolean) => {
+  const toggle = async (row: ChecklistItemRow, checked: boolean) => {
     const { error } = await supabase.from('task_checklist_items').update({ is_done: checked }).eq('id', row.id);
     if (error) message.error(toErrorMessage(error, 'Could not update item.'));
     else setItems((prev) => prev.map((i) => (i.id === row.id ? { ...i, is_done: checked } : i)));
+  };
+
+  const setAssignee = async (row: ChecklistItemRow, userId: string | null) => {
+    const { error } = await supabase.from('task_checklist_items').update({ assignee_user_id: userId }).eq('id', row.id);
+    if (error) {
+      message.error(toErrorMessage(error, 'Could not set check item owner.'));
+      return;
+    }
+    setItems((prev) => prev.map((i) => (i.id === row.id ? { ...i, assignee_user_id: userId } : i)));
+    if (userId) onAssigneeSet?.();
   };
 
   if (loading) {
@@ -82,7 +100,9 @@ export function TaskChecklistPanel({ workspaceId, taskId }: Props) {
 
   return (
     <div>
-      <Text type="secondary">Checklist</Text>
+      <Text type="secondary" className="text-xs">
+        Check item owners sync to the task reviewer when set.
+      </Text>
       <div className="mt-2 space-y-2">
         {items.length === 0 ? (
           <Text type="secondary" className="text-sm">
@@ -90,13 +110,26 @@ export function TaskChecklistPanel({ workspaceId, taskId }: Props) {
           </Text>
         ) : (
           items.map((it) => (
-            <div key={it.id} className="flex items-start gap-2">
+            <div key={it.id} className="flex flex-wrap items-center gap-2 border-b border-neutral-100 py-2 last:border-0">
               <Checkbox checked={it.is_done} onChange={(e) => void toggle(it, e.target.checked)} />
-              <span className={it.is_done ? 'text-sm text-neutral-400 line-through' : 'text-sm'}>{it.title}</span>
+              <span className={it.is_done ? 'min-w-0 flex-1 text-sm text-neutral-400 line-through' : 'min-w-0 flex-1 text-sm'}>
+                {it.title}
+              </span>
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                size="small"
+                className="min-w-[140px]"
+                placeholder="Reviewer"
+                value={it.assignee_user_id ?? undefined}
+                options={members.map((m) => ({ value: m.userId, label: m.label }))}
+                onChange={(v) => void setAssignee(it, (v as string | undefined) ?? null)}
+              />
             </div>
           ))
         )}
-        <div className="flex w-full gap-2">
+        <div className="flex w-full gap-2 pt-1">
           <Input
             className="min-w-0 flex-1"
             placeholder="New check item…"

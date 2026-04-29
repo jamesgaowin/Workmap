@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type Key } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Select, Spin, Table, Tag, Typography, message } from 'antd';
+import { Button, Card, Select, Spin, Table, Typography, message } from 'antd';
 import { TaskCreateCenterModal } from '@/components/app-chrome/TaskCreateCenterModal';
 import { TaskOperateBlock, type TaskCenterViewMode } from '@/components/app-chrome/TaskOperateBlock';
 import { TasksLeftRail, type TasksMenuKey } from '@/components/app-chrome/TasksLeftRail';
 import { useTaskDrawer } from '@/context/TaskDrawerContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { DATE_BUCKET_LABEL, DATE_BUCKET_ORDER, bucketForDueOn } from '@/lib/date-buckets';
-import { canonicalPhaseLabel } from '@/lib/domain-model';
 import { fetchProfilesMap } from '@/lib/project-workflow';
 import { supabase } from '@/lib/supabase';
 
@@ -18,7 +17,6 @@ type Row = {
   headline: string;
   project_id: string;
   blueprint_id: string;
-  canonical_phase: string;
   assignee_user_id: string | null;
   confirmer_user_id: string | null;
   created_by_user_id: string | null;
@@ -50,9 +48,9 @@ export function TasksPage() {
     setLoading(true);
     const uid = session.user.id;
     let q = supabase
-      .from('work_tasks')
+      .from('tasks')
       .select(
-        'id, headline, project_id, blueprint_id, canonical_phase, assignee_user_id, confirmer_user_id, created_by_user_id, workflow_state_id, due_on, created_at, updated_at, projects(title)',
+        'id, headline, project_id, blueprint_id, assignee_user_id, confirmer_user_id, created_by_user_id, workflow_state_id, due_on, created_at, updated_at, projects(title)',
       )
       .eq('workspace_id', workspaceId)
       .is('deleted_at', null);
@@ -82,7 +80,6 @@ export function TasksPage() {
         headline: r.headline as string,
         project_id: r.project_id as string,
         blueprint_id: r.blueprint_id as string,
-        canonical_phase: String(r.canonical_phase ?? 'planning'),
         assignee_user_id: (r.assignee_user_id as string | null) ?? null,
         confirmer_user_id: (r.confirmer_user_id as string | null) ?? null,
         created_by_user_id: (r.created_by_user_id as string | null) ?? null,
@@ -104,7 +101,7 @@ export function TasksPage() {
     const sids = [...new Set(list.map((r) => r.workflow_state_id).filter((x): x is string => !!x))];
     if (sids.length) {
       const { data: states } = await supabase
-        .from('task_workflow_states')
+        .from('task_workflow_status')
         .select('id, display_label, list_position')
         .in('id', sids)
         .order('list_position', { ascending: true });
@@ -227,7 +224,7 @@ export function TasksPage() {
         return;
       }
       const { data, error } = await supabase
-        .from('task_workflow_states')
+        .from('task_workflow_status')
         .select('id, display_label, list_position')
         .eq('blueprint_id', bulkBlueprintId)
         .order('list_position', { ascending: true });
@@ -256,7 +253,7 @@ export function TasksPage() {
       return;
     }
     const { error } = await supabase
-      .from('work_tasks')
+      .from('tasks')
       .update({ workflow_state_id: bulkStateId })
       .in('id', selectedRowKeys as string[])
       .eq('workspace_id', workspaceId)
@@ -287,7 +284,6 @@ export function TasksPage() {
             {t}
           </Button>
           <div className="aimlink-task-list-title-meta">
-            <Tag className="aimlink-task-list-chip m-0">{canonicalPhaseLabel(r.canonical_phase)}</Tag>
             {r.workflow_state_id ? (
               <span className="aimlink-task-list-chip">{stateLabels.get(r.workflow_state_id) ?? 'State'}</span>
             ) : null}
@@ -319,8 +315,8 @@ export function TasksPage() {
       render: (_: unknown, r: Row) =>
         r.workflow_state_id ? stateLabels.get(r.workflow_state_id) ?? '—' : '—',
     },
-    { title: 'Responsible', key: 'a', render: (_: unknown, r: Row) => dn(r.assignee_user_id) },
-    { title: 'Confirmer', key: 'c', render: (_: unknown, r: Row) => dn(r.confirmer_user_id) },
+    { title: 'Assignee', key: 'a', render: (_: unknown, r: Row) => dn(r.assignee_user_id) },
+    { title: 'Reviewer', key: 'c', render: (_: unknown, r: Row) => dn(r.confirmer_user_id) },
   ];
 
   return (

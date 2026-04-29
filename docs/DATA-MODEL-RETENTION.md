@@ -17,15 +17,16 @@ This maps **user-visible modules** from `aim-link-v2-feature-inventory.csv` (row
 |------------|-----------------|
 | Project | `projects` (`workspace_id`, `title`, `summary`, `lifecycle_phase_id`, `archived_at`, `deleted_at`, `primary_responsible_user_id`, …) |
 | Project list (清单) | `project_lists` (`project_id`, `workspace_id`, `title`, `sort_order`, `is_default`, `archived_at`, `deleted_at`) |
-| Task | `work_tasks` (`project_id`, `workspace_id`, `blueprint_id`, `list_id`, `parent_task_id`, `headline`, `body`, `workflow_state_id`, `assignee_user_id` **责任人**, `confirmer_user_id` **确认人**, `reporter_user_id`, `due_on`, `deleted_at`, …) |
-| Workflow states | `task_workflow_states`, `task_blueprints`, `project_task_blueprints`, `task_workflow_rules`, `task_workflow_history` |
+| Task | `tasks` (`project_id`, `workspace_id`, `blueprint_id`, `list_id`, `parent_task_id`, `headline`, `body`, **`reference_code`** readable id, `workflow_state_id`, `assignee_user_id` **责任人**, `confirmer_user_id` **确认人**, `reporter_user_id`, `due_on`, `deleted_at`, …) |
+| Task checklist | `task_checklist_items` (`task_id`, `title`, `is_done`, optional **`assignee_user_id`** row owner; DB trigger may set parent **`tasks.confirmer_user_id`**) |
+| Workflow states | `task_workflow_status`, `task_blueprints`, `project_task_blueprints`, `task_workflow_rules`, `task_workflow_history` |
 | Dependencies | `task_precedence_links` |
 
 ## Collaboration & timeline
 
 | Capability | Tables & fields |
 |------------|-----------------|
-| Task discussion (专项讨论) | `task_thread_messages` (`task_id`, `author_user_id`, `content`, `reply_to_message_id`), `task_thread_mentions` |
+| Task discussion (专项讨论) | `task_thread_messages` (`task_id`, `author_user_id`, `content`, `reply_to_message_id`, **`message_scope`** `discussion` \| `workflow_outcome`), `task_thread_mentions` |
 | Activity / Dynamic | `activity_timeline_events` (`workspace_id`, `project_id`, `task_id`, `actor_user_id`, `action_code`, `summary`, `detail`, `created_at`) — populated by triggers on task/project/message changes |
 | In-app messages / bell | `user_alert_feed` (`recipient_user_id`, `subject`, `detail`, `seen_at`, …) |
 | To-do / workbench | `personal_inbox_items` (`owner_user_id`, `linked_task_id`, `linked_project_id`, `progress`, …) |
@@ -57,7 +58,7 @@ This maps **user-visible modules** from `aim-link-v2-feature-inventory.csv` (row
 
 | Capability | Tables & fields |
 |------------|-----------------|
-| Soft delete | `projects.deleted_at`, `work_tasks.deleted_at`, `project_lists.deleted_at`, `uploaded_assets.deleted_at`, `project_asset_links.deleted_at` |
+| Soft delete | `projects.deleted_at`, `tasks.deleted_at`, `project_lists.deleted_at`, `uploaded_assets.deleted_at`, `project_asset_links.deleted_at` |
 | Restore / purge | Rows visible to workspace admins via RLS; client sets `deleted_at` / `deleted_by_user_id` to restore or clear |
 
 ## Auth (weblogin scope)

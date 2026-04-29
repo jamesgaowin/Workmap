@@ -117,10 +117,10 @@ export async function pickTaskBlueprintOpenState(
   const blueprintId = generalId && ids.includes(generalId) ? generalId : ids[0]!;
 
   const { data: openRow } = await supabase
-    .from('task_workflow_states')
+    .from('task_workflow_status')
     .select('id')
     .eq('blueprint_id', blueprintId)
-    .eq('internal_code', 'open')
+    .eq('internal_code', 'planning')
     .maybeSingle();
 
   if (!openRow?.id) return null;
@@ -144,7 +144,6 @@ export type CreatedWorkTaskRow = {
   parent_task_id: string | null;
   assignee_user_id: string | null;
   confirmer_user_id: string | null;
-  canonical_phase: string;
   workflow_state_id: string | null;
   due_on: string | null;
 };
@@ -169,7 +168,7 @@ export async function createWorkTask(params: {
   if (!headline) throw new Error('Task title is required.');
 
   const { data, error } = await supabase
-    .from('work_tasks')
+    .from('tasks')
     .insert({
       workspace_id: params.workspaceId,
       project_id: params.projectId,
@@ -185,9 +184,7 @@ export async function createWorkTask(params: {
       due_on: params.dueOn?.trim() || null,
       planned_start_on: params.plannedStartOn?.trim() || null,
     })
-    .select(
-      'id, headline, list_id, parent_task_id, assignee_user_id, confirmer_user_id, canonical_phase, workflow_state_id, due_on',
-    )
+    .select('id, headline, list_id, parent_task_id, assignee_user_id, confirmer_user_id, workflow_state_id, due_on')
     .single();
 
   if (error) throw error;

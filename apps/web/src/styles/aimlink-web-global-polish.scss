@@ -47,14 +47,7 @@
     padding: 16px;
   }
 
-  /* --- Tags & small chips --- */
-  .ant-tag {
-    border-radius: 2px;
-    font-size: calc(var(--font-size-xs) - 2px);
-    line-height: 17px;
-    padding: 0 5px;
-    margin: 0;
-  }
+  /* --- Tags: geometry / pill unified in `aimlink-web-ui-data-tag.scss` --- */
 
   /* --- Buttons / inputs: single radius step --- */
   .ant-btn {

@@ -1,0 +1,755 @@
+// Task detail drawer: structured sections + Vouchap-style pills / toolbar buttons.
+
+.aimlink-task-drawer.ant-drawer .ant-drawer-body {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 55px);
+  max-height: 100%;
+  position: relative;
+  z-index: 1;
+  /* No tinted strip behind the discussion card; only the inset card reads as “pinned”. */
+  background: #fff;
+}
+
+.aimlink-task-drawer.ant-drawer .ant-drawer-header {
+  border-bottom: none;
+  position: relative;
+  z-index: 100;
+  overflow: visible;
+  /* Ant default header padding is tall; tighten bottom gap under the pinned block */
+  padding: 8px 20px 2px !important;
+  transition: box-shadow 0.16s ease;
+}
+
+.aimlink-task-drawer.ant-drawer .ant-drawer-header-title {
+  flex: 1;
+  align-items: flex-start;
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.aimlink-task-drawer.ant-drawer .ant-drawer-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+.aimlink-task-drawer--header-elevated .ant-drawer-header {
+  /* Fallback shadow directly on header for theme/DOM variations */
+  box-shadow: 0 8px 18px -12px rgba(15, 23, 42, 0.22);
+}
+
+.aimlink-task-drawer--header-elevated .ant-drawer-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -10px;
+  height: 10px;
+  pointer-events: none;
+  z-index: 101;
+  box-shadow: 0 8px 18px -12px rgba(15, 23, 42, 0.32);
+}
+
+.aimlink-task-drawer__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 20px 16px;
+  background: #fff;
+}
+
+/* Body: keep collapse + footer frame while refetching; overlay blocks interaction until secondary data is ready. */
+.aimlink-task-drawer__body-stack {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.aimlink-task-drawer__body-loading-only {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 20px;
+}
+
+.aimlink-task-drawer__body-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.72);
+  pointer-events: all;
+}
+
+.aimlink-task-drawer__header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #fff;
+  padding: 0;
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+/* Breadcrumb, headline, and type row share one left edge. */
+.aimlink-task-drawer__header-main {
+  padding: 6px 0 0;
+  min-width: 0;
+}
+
+/* Corner ribbon: horizontal clearance (left: header block; right: title row + tag row action buttons). */
+.aimlink-task-drawer--has-ribbon.ant-drawer {
+  --aimlink-task-drawer-header-ribbon-inset: 46px;
+}
+
+/* When the corner ribbon is shown, inset breadcrumb / title / tags from the left (lighter than prior 58px). */
+.aimlink-task-drawer--has-ribbon .aimlink-task-drawer__header-main {
+  padding-left: var(--aimlink-task-drawer-header-ribbon-inset);
+}
+
+/* Title row: right inset matches ribbon clearance (align with headline text block). */
+.aimlink-task-drawer--has-ribbon .aimlink-task-drawer__title-row {
+  padding-right: var(--aimlink-task-drawer-header-ribbon-inset);
+  box-sizing: border-box;
+}
+
+/* Tag row + Take On (etc.): same right inset so controls align with title right edge. */
+.aimlink-task-drawer--has-ribbon .aimlink-task-drawer__title-tags {
+  padding-right: var(--aimlink-task-drawer-header-ribbon-inset);
+  box-sizing: border-box;
+}
+
+/* 45° ribbon on drawer outer shell (pseudo). Clip overflow only — do NOT set `position` here: antd uses
+   `position: absolute` + `right: 0` on this node for right-side drawers; `position: relative` breaks that
+   and the panel can jump to the left after the open animation. */
+.aimlink-task-drawer--has-ribbon.ant-drawer .ant-drawer-content-wrapper {
+  overflow: hidden;
+}
+
+.aimlink-task-drawer--has-ribbon.ant-drawer .ant-drawer-content-wrapper::before {
+  content: var(--aimlink-task-ribbon-label, "Status");
+  position: absolute;
+  top: 20px;
+  left: -38px;
+  width: 132px;
+  padding: 5px 0;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: #fff;
+  background: #39ae4e;
+  transform: rotate(-45deg);
+  transform-origin: center;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18);
+  pointer-events: none;
+  z-index: 140;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aimlink-task-drawer--ribbon-planning.ant-drawer .ant-drawer-content-wrapper::before {
+  background: #39ae4e;
+}
+
+.aimlink-task-drawer--ribbon-doing.ant-drawer .ant-drawer-content-wrapper::before {
+  background: #3b82f6;
+}
+
+.aimlink-task-drawer--ribbon-checking.ant-drawer .ant-drawer-content-wrapper::before {
+  background: #8b5cf6;
+}
+
+.aimlink-task-drawer--ribbon-archived.ant-drawer .ant-drawer-content-wrapper::before {
+  background: #6b7280;
+}
+
+.aimlink-task-drawer--ribbon-empty.ant-drawer .ant-drawer-content-wrapper::before {
+  color: #4b5563;
+  background: #f3f4f6;
+  box-shadow: none;
+}
+
+.aimlink-task-drawer__breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 2px;
+  font-size: 11px;
+  line-height: 1.25;
+  color: #94a3b8;
+  margin-bottom: 6px;
+  row-gap: 2px;
+}
+
+.aimlink-task-drawer__crumb {
+  /* Middle truncation is done in JS (≤15 scalars, ends 7+7); avoid CSS end-ellipsis clipping the tail. */
+  max-width: min(100%, 14rem);
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.aimlink-task-drawer__crumb--project {
+  font-weight: 500;
+  color: #64748b;
+}
+
+.aimlink-task-drawer__crumb--section {
+  color: #94a3b8;
+}
+
+.aimlink-task-drawer__crumb--link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.25;
+  color: #64748b;
+  cursor: pointer;
+  text-align: left;
+  max-width: min(100%, 14rem);
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.aimlink-task-drawer__crumb--link:hover {
+  color: #2563eb;
+  text-decoration: underline;
+}
+
+.aimlink-task-drawer__crumb-sep {
+  font-size: 9px;
+  color: #cbd5e1;
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+.aimlink-task-drawer__title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.aimlink-task-drawer__title-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.aimlink-task-drawer__title-tags {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 4px;
+  margin-bottom: 4px;
+}
+
+.aimlink-task-drawer__workflow-actions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* PDCA single-button rows: wider minimum; pair modifier overrides below. */
+.aimlink-task-drawer__workflow-actions .ant-btn.ant-btn-sm {
+  min-width: 108px;
+}
+
+/* Dual PDCA (Recall+Urge / Confirm+Reject): identical fixed width × height. */
+.aimlink-task-drawer__workflow-actions--pair {
+  gap: 10px;
+}
+
+.aimlink-task-drawer__workflow-actions--pair .ant-btn.ant-btn-sm {
+  flex: 0 0 128px;
+  width: 128px;
+  min-width: 128px !important;
+  max-width: 128px;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 0 12px !important;
+  box-sizing: border-box;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aimlink-task-drawer__title-tags-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+/*
+ * Task reference id (`Tag`): frozen warm pill — same as unified data-tag + `--reference`.
+ * Drawer content may portal outside `.aimlink-pc`, so do not rely on `aimlink-web-ui-data-tag.scss` alone.
+ * Intentionally separate from `.aimlink-task-drawer__workflow-actions` button rules; do not merge.
+ */
+.aimlink-task-drawer .aimlink-task-drawer__meta-tag.aimlink-ui-data-tag--reference.ant-tag,
+.aimlink-task-drawer__meta-tag.aimlink-ui-data-tag--reference.ant-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  margin: 0;
+  width: max-content;
+  max-width: 100%;
+  min-height: 24px;
+  height: 24px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  border-radius: 999px;
+  border: 1px solid #fdba74 !important;
+  color: #7c2d12;
+  background: #ffedd5 !important;
+  box-shadow: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.aimlink-task-drawer__type-tag-select.ant-select {
+  display: inline-block !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100%;
+}
+
+.aimlink-task-drawer__type-tag-shell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+  max-width: 100%;
+}
+
+/* Hover / focus: expand chevron (dropdown affordance), not shown until interaction hint. */
+.aimlink-task-drawer__type-tag-expand-icon {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 12px;
+  height: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  line-height: 1;
+  color: #2563eb;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.aimlink-task-drawer__type-tag-shell:hover .aimlink-task-drawer__type-tag-expand-icon,
+.aimlink-task-drawer__type-tag-shell:focus-within .aimlink-task-drawer__type-tag-expand-icon {
+  opacity: 1;
+}
+
+/* Type pill: width hugs blueprint label; flat (not raised like workflow buttons). */
+.aimlink-task-drawer__type-tag-select .ant-select-selector {
+  display: inline-flex !important;
+  align-items: center;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100%;
+  border-radius: var(--aimlink-ui-data-tag-radius, 999px) !important;
+  height: var(--aimlink-ui-data-tag-height, 24px) !important;
+  min-height: var(--aimlink-ui-data-tag-height, 24px) !important;
+  padding-inline: var(--aimlink-ui-data-tag-padding-x, 10px) !important;
+  /* Left inset reserves space for hover chevron; match right for symmetry when icon is hidden. */
+  padding-left: 22px !important;
+  padding-right: 22px !important;
+  border-color: #93c5fd !important;
+  background: #dbeafe !important;
+  box-shadow: none !important;
+}
+
+.aimlink-task-drawer__type-tag-select .ant-select-selection-item,
+.aimlink-task-drawer__type-tag-select .ant-select-selection-placeholder {
+  font-size: var(--aimlink-ui-data-tag-font-size, 11px);
+  line-height: calc(var(--aimlink-ui-data-tag-height, 24px) - 2px) !important;
+  font-weight: var(--aimlink-ui-data-tag-font-weight, 600);
+  color: #1d4ed8;
+  padding-right: 0 !important;
+}
+
+.aimlink-task-drawer__type-tag-select.ant-select-single .ant-select-selector .ant-select-selection-search {
+  min-width: 0 !important;
+}
+
+/* Headline: soft-wrap for long titles (visual overflow); Enter does not insert a newline (handled in TS). */
+.aimlink-task-drawer__headline-input.ant-input {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 4px 8px 4px 0;
+  border-radius: 8px;
+  resize: none;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* PDCA / workflow: non-primary small actions stay raised; primary matches global CTA (`aimlink-web-action-buttons.scss`). */
+.aimlink-task-drawer__workflow-actions .ant-btn.ant-btn-sm:not(.ant-btn-primary) {
+  position: relative;
+  border-radius: 10px;
+  font-weight: 600;
+  flex-shrink: 0;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.65) inset,
+    0 1px 2px rgba(15, 23, 42, 0.1),
+    0 3px 8px rgba(15, 23, 42, 0.07);
+  transition: box-shadow 0.18s ease, transform 0.15s ease, border-color 0.15s ease,
+    background-color 0.15s ease, color 0.15s ease;
+}
+
+.aimlink-task-drawer__workflow-actions
+  .ant-btn.ant-btn-sm:not(.ant-btn-primary):not(:disabled):not(.ant-btn-disabled):hover {
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.78) inset,
+    0 2px 5px rgba(15, 23, 42, 0.12),
+    0 8px 16px rgba(15, 23, 42, 0.1);
+  transform: translateY(-1px);
+}
+
+.aimlink-task-drawer__workflow-actions
+  .ant-btn.ant-btn-sm:not(.ant-btn-primary):not(:disabled):not(.ant-btn-disabled):active {
+  transform: translateY(0);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.12) inset,
+    0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.aimlink-task-drawer__workflow-actions
+  .ant-btn.ant-btn-dangerous.ant-btn-default.ant-btn-sm:not(:disabled):not(.ant-btn-disabled) {
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.85) inset,
+    0 1px 2px rgba(225, 37, 47, 0.14),
+    0 3px 8px rgba(15, 23, 42, 0.06);
+}
+
+.aimlink-task-drawer__workflow-actions .ant-btn.ant-btn-sm:disabled,
+.aimlink-task-drawer__workflow-actions .ant-btn.ant-btn-sm.ant-btn-disabled {
+  transform: none !important;
+  box-shadow: none !important;
+  opacity: 0.55;
+}
+
+.aimlink-task-drawer__section-collapse.ant-collapse {
+  background: transparent;
+  border: none;
+}
+
+.aimlink-task-drawer__section-collapse .ant-collapse-item {
+  margin-bottom: 14px;
+  border: 1px solid #e8e8ef;
+  border-radius: 12px;
+  background: #fafbfc;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+}
+
+.aimlink-task-drawer__section-collapse .ant-collapse-item:last-child {
+  margin-bottom: 0;
+}
+
+/* Ant Design default: last collapse item uses `border-radius: 0 0 2px 2px` → square top. Match other panels. */
+.aimlink-task-drawer__section-collapse.ant-collapse > .ant-collapse-item:last-child {
+  border-radius: 12px !important;
+}
+
+.aimlink-task-drawer__section-collapse.ant-collapse > .ant-collapse-item:last-child > .ant-collapse-header {
+  border-radius: 12px !important;
+}
+
+.aimlink-task-drawer__section-collapse.ant-collapse
+  > .ant-collapse-item:last-child.ant-collapse-item-active
+  > .ant-collapse-header {
+  border-radius: 12px 12px 0 0 !important;
+}
+
+.aimlink-task-drawer__section-collapse.ant-collapse > .ant-collapse-item:last-child > .ant-collapse-content {
+  border-radius: 0 0 12px 12px !important;
+}
+
+.aimlink-task-drawer__section-collapse .ant-collapse-header {
+  padding: 6px 12px !important;
+  line-height: 1.25 !important;
+  font-weight: 500;
+  font-size: 12px;
+  color: #94a3b8;
+  background: #fff;
+  /* Single soft separator: avoid stacking with `.ant-collapse-content` default `border-top`. */
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.aimlink-task-drawer__section-collapse .ant-collapse-content {
+  border-top: none !important;
+}
+
+.aimlink-task-drawer__panel-header-text {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: #94a3b8;
+}
+
+.aimlink-task-drawer__section-collapse .ant-collapse-content-box {
+  padding: 10px 14px 12px !important;
+  background: #fafbfc;
+}
+
+.aimlink-task-drawer__panel-body {
+  /* Content only: outer frame is the collapse item. */
+}
+
+.aimlink-task-drawer__discussion-textarea {
+  width: 100%;
+  min-height: 5.5rem;
+  resize: vertical;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.aimlink-task-drawer__meta-label {
+  font-size: 12px;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.aimlink-task-drawer__link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #f5f5f5;
+  font-size: 13px;
+}
+
+.aimlink-task-drawer__link-row:last-child {
+  border-bottom: none;
+}
+
+/* Outer slot: full width, transparent — only the inner card is visually “pinned”. */
+.aimlink-task-drawer__footer-shell {
+  flex-shrink: 0;
+  padding: 0 20px 16px;
+  background: transparent;
+  position: relative;
+  z-index: 60;
+}
+
+.aimlink-task-drawer__footer-card {
+  padding: 10px 16px 14px;
+  border-radius: 12px;
+  border: 1px solid #e8e8ef;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+/* Main scroll: remove bottom gap when discussion footer visually merges with Task log. */
+.aimlink-task-drawer--log-footer-fused .aimlink-task-drawer__scroll {
+  padding-bottom: 0;
+}
+
+.aimlink-task-drawer--log-footer-fused
+  .aimlink-task-drawer__section-collapse.ant-collapse
+  > .ant-collapse-item:last-child {
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+
+.aimlink-task-drawer--log-footer-fused
+  .aimlink-task-drawer__section-collapse.ant-collapse
+  > .ant-collapse-item:last-child
+  > .ant-collapse-content {
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+
+.aimlink-task-drawer--log-footer-fused .aimlink-task-drawer__footer-card {
+  margin-top: -1px;
+  border-top: none;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  background: #fafbfc;
+  box-shadow: none;
+}
+
+.aimlink-task-drawer__log-tabs {
+  margin-bottom: 8px;
+}
+
+/* Ant Design Tabs inside Task log: no inner “card” rounding — outer frame stays the 12px collapse item. */
+.aimlink-task-drawer__log-tabs.ant-tabs {
+  overflow: visible;
+}
+
+.aimlink-task-drawer__log-tabs.ant-tabs .ant-tabs-bar {
+  margin: 0 0 8px;
+  border-bottom: 1px solid #eef0f4;
+}
+
+.aimlink-task-drawer__log-tabs.ant-tabs .ant-tabs-nav-container {
+  margin-bottom: 0;
+}
+
+.aimlink-task-drawer__log-tabs.ant-tabs .ant-tabs-tab {
+  border-radius: 0 !important;
+}
+
+.aimlink-task-drawer__log-tabs.ant-tabs .ant-tabs-tab-btn {
+  border-radius: 0 !important;
+}
+
+.aimlink-task-drawer__log-stream {
+  max-height: 180px;
+  overflow-y: auto;
+  margin-bottom: 0;
+  padding: 4px 0;
+  font-size: 13px;
+  border-radius: 0;
+}
+
+.aimlink-task-drawer__log-line {
+  padding: 6px 0;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.aimlink-task-drawer__log-line:last-child {
+  border-bottom: none;
+}
+
+.aimlink-task-drawer__composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.aimlink-task-drawer__composer-input {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0 !important;
+}
+
+/* @mention portal (body-mounted; scoped class so we do not depend on mind map page CSS). */
+.aimlink-task-drawer-mention-dropdown.mm-dropdown {
+  background-color: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 10px;
+  box-shadow: 0 14px 36px rgba(2, 6, 23, 0.18), 0 2px 8px rgba(2, 6, 23, 0.1);
+  min-width: 220px;
+  overflow: hidden;
+  z-index: 100020 !important;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #0f172a;
+}
+.aimlink-task-drawer-mention-dropdown .mm-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  background: transparent;
+  border: none;
+  color: #0f172a;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.aimlink-task-drawer-mention-dropdown .mm-dropdown-item:hover,
+.aimlink-task-drawer-mention-dropdown .mm-dropdown-item--active {
+  background: rgba(95, 110, 234, 0.14);
+}
+.aimlink-task-drawer-mention-dropdown .mm-dropdown-item--active {
+  color: #5f6eea;
+  box-shadow: inset 3px 0 0 #5f6eea;
+}
+.aimlink-task-drawer-mention-dropdown .mm-mention-item-indicator {
+  margin-left: auto;
+  min-width: 1rem;
+  text-align: right;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #5f6eea;
+}
+.aimlink-task-drawer-mention-dropdown .mm-mention-item-main {
+  display: inline;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.aimlink-task-drawer-mention-dropdown .mm-mention-item-sub {
+  display: inline;
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: #a1a9bb;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.aimlink-task-drawer-mention-dropdown .mm-mention-item-main + .mm-mention-item-sub::before {
+  content: '·';
+  display: inline-block;
+  margin: 0 0.125rem;
+  color: #e8e8ef;
+}
+.aimlink-task-drawer-mention-dropdown .mm-dropdown-item--active .mm-mention-item-main {
+  color: #5f6eea;
+}
+.aimlink-task-drawer-mention-dropdown .mm-dropdown-item--active .mm-mention-item-sub {
+  color: #a1a9bb;
+}
+.aimlink-task-drawer-mention-dropdown .mm-dropdown-title {
+  display: block;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgba(15, 23, 42, 0.58);
+  background: rgba(15, 23, 42, 0.04);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+.aimlink-task-drawer-mention-dropdown .mm-dropdown-empty {
+  padding: 0.75rem;
+  font-size: 0.8rem;
+  color: #94a3b8;
+}

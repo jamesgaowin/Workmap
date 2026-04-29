@@ -1,6 +1,21 @@
 // Ported from legacy Aim.link desktop `theme.scss` — design tokens (scoped under `.aimlink-pc`).
 // Baseline typography matches legacy `theme.scss`. On large viewports, `.aimlink-pc` uses `--aimlink-ui-scale` 1 → 1.25 (~125% browser-zoom feel). `/signin` (`aimlink-auth-shell` in `login-new-shell.scss`) keeps scale fixed at 1.
 
+/* Primary CTA tokens: portaled UI may sit outside `.aimlink-pc` — baseline on `:root`; scaled sizes on `.aimlink-pc` (second block). */
+:root {
+  --aimlink-action-primary-gradient: linear-gradient(135deg, #4f46e5 0%, #6366f1 42%, #4338ca 100%);
+  --aimlink-action-primary-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 4px 14px rgba(79, 70, 229, 0.28);
+  --aimlink-action-primary-shadow-hover: 0 2px 4px rgba(15, 23, 42, 0.1), 0 6px 18px rgba(79, 70, 229, 0.38);
+  --aimlink-action-primary-radius: 10px;
+  --aimlink-action-primary-font-weight: 700;
+  --aimlink-action-primary-letter-spacing: 0.02em;
+  --aimlink-action-primary-min-height: 40px;
+  --aimlink-action-primary-min-height-sm: 32px;
+  --aimlink-action-primary-padding-x: 12px;
+  --aimlink-action-primary-font-size: 13px;
+  --aimlink-action-primary-font-size-sm: 12px;
+}
+
 /* 默认主题 - 基础 */
 .aimlink-pc {
   // 灰色系 - 文字等
@@ -145,6 +160,20 @@
 
   --float-shadow: 0px 1px 2px -2px rgba(0, 0, 0, 0.16), 0px 3px 6px -4px rgba(0, 0, 0, 0.12),
     0px 6px 16px -8px rgba(0, 0, 0, 0.08);
+
+  /* Flat "data tag" chips (pill); no drop shadow — contrast with actionable `.ant-btn`. */
+  --aimlink-ui-data-tag-height: calc(24px * var(--aimlink-ui-scale));
+  --aimlink-ui-data-tag-radius: 999px;
+  --aimlink-ui-data-tag-font-size: calc(11px * var(--aimlink-ui-scale));
+  --aimlink-ui-data-tag-font-weight: 600;
+  --aimlink-ui-data-tag-padding-x: calc(10px * var(--aimlink-ui-scale));
+
+  /* Primary CTA — same indigo ramp as `.aimlink-sidebar-hero-cta` (`aimlink-web-app-shell.scss`). */
+  --aimlink-action-primary-min-height: calc(40px * var(--aimlink-ui-scale));
+  --aimlink-action-primary-min-height-sm: calc(32px * var(--aimlink-ui-scale));
+  --aimlink-action-primary-padding-x: calc(12px * var(--aimlink-ui-scale));
+  --aimlink-action-primary-font-size: calc(13px * var(--aimlink-ui-scale));
+  --aimlink-action-primary-font-size-sm: calc(12px * var(--aimlink-ui-scale));
 }
 
 .aimlink-pc {

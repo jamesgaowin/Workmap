@@ -360,32 +360,28 @@
 .aimlink-pc .aimlink-sidebar-hero-cta {
   width: 100%;
   max-width: 200px;
-  min-height: 40px;
-  padding: 0 12px;
+  min-height: var(--aimlink-action-primary-min-height, 40px);
+  padding: 0 var(--aimlink-action-primary-padding-x, 12px);
   border: none;
-  border-radius: 10px;
+  border-radius: var(--aimlink-action-primary-radius, 10px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-size: var(--aimlink-action-primary-font-size, 13px);
+  font-weight: var(--aimlink-action-primary-font-weight, 700);
+  letter-spacing: var(--aimlink-action-primary-letter-spacing, 0.02em);
   color: #fff;
-  background: linear-gradient(135deg, #4f46e5 0%, #6366f1 42%, #4338ca 100%);
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.08),
-    0 4px 14px rgba(79, 70, 229, 0.28);
+  background: var(--aimlink-action-primary-gradient);
+  box-shadow: var(--aimlink-action-primary-shadow);
   transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
   line-height: 1;
 }
 
 .aimlink-pc .aimlink-sidebar-hero-cta:hover:not(:disabled) {
   filter: brightness(1.05);
-  box-shadow:
-    0 2px 4px rgba(15, 23, 42, 0.1),
-    0 6px 18px rgba(79, 70, 229, 0.38);
+  box-shadow: var(--aimlink-action-primary-shadow-hover);
 }
 
 .aimlink-pc .aimlink-sidebar-hero-cta:active:not(:disabled) {
@@ -400,7 +396,7 @@
 }
 
 .aimlink-pc .aimlink-sidebar-hero-cta .anticon {
-  font-size: 13px;
+  font-size: var(--aimlink-action-primary-font-size, 13px);
   color: #fff;
 }
 

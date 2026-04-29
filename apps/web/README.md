@@ -70,8 +70,8 @@ After login, **`/app`** index redirects to **`/app/todo`** (default module). Flo
 
 1. **New project** — creates a `projects` row, links the workspace **general** task blueprint (`internal_code = general`), and grants the creator **owner** on `project_access_grants` (DB trigger).
 2. **Participants** — add users who are already in **`workspace_memberships`** as `project_access_grants` (contributor by default).
-3. **Project lead** — optional `projects.primary_responsible_user_id` (maps to legacy **项目负责人**); must be a current participant.
-4. **Tasks** — create **`work_tasks`** with optional **`assignee_user_id`** (maps to legacy **任务负责人**).
+3. **Project Manager (designation)** — optional `projects.primary_responsible_user_id` (product UI: **Project Manager** person; not the same as `project_access_grants.access_level`); must be a current participant.
+4. **Tasks** — create **`tasks`** with optional **`assignee_user_id`** (maps to legacy **任务负责人**).
 
 Apply migration **`20260409140000_workspace_default_blueprint_project_lead.sql`** so each workspace gets the default **Open → Done** blueprint (new workspaces via trigger; existing workspaces backfilled).
 
@@ -111,7 +111,7 @@ From the **monorepo root**, use `npm run dev` (workspace) or `npm run dev -w @ai
 Per **`docs/PRD.md` · REQ-DOMAIN-001**, structured custom data uses **`workspace_field_definitions`** + **`workspace_field_values`** (no separate “form” table).
 
 1. **Schema** (`workspace_field_definitions`): per workspace, **`applies_to`** = **`task`**, **`project`**, or **`task_comment`** (message row). Each field has **`internal_code`**, **`display_label`**, **`data_shape`** (`text`, `number`, `boolean`, `date`, `select`, `multi_select`, `url`, `json`, **`subform`**), **`choice_options`** where needed, **`list_position`**, optional **`parent_definition_id`** (child fields nested under a **`subform`** root).
-2. **Values** (`workspace_field_values`): one row per `(workspace_id, applies_to, definition_id, host_record_id)` — **`host_record_id`** is **`work_tasks.id`**, **`projects.id`**, or **`task_thread_messages.id`** matching **`applies_to`**; payload in **`value` (jsonb)**. For a **`subform`** root definition, store nested answers as **`{ "fields": { "<child_internal_code>": <jsonb> } }`** (one **`workspace_field_values`** row for the subform root).
+2. **Values** (`workspace_field_values`): one row per `(workspace_id, applies_to, definition_id, host_record_id)` — **`host_record_id`** is **`tasks.id`**, **`projects.id`**, or **`task_thread_messages.id`** matching **`applies_to`**; payload in **`value` (jsonb)**. For a **`subform`** root definition, store nested answers as **`{ "fields": { "<child_internal_code>": <jsonb> } }`** (one **`workspace_field_values`** row for the subform root).
 3. **UI** (`WorkspaceCustomFieldsPanel`): shared panel; **`TaskCustomFieldsPanel`** wraps **`applies_to = task`**. **`TaskDetailDrawer`** also mounts comment fields (**`task_comment`**) per message; **Project Overview** mounts **`applies_to = project`**.
 
 Workspace admins can insert definitions via SQL or a future **Settings → Custom fields** screen; until then, use Supabase SQL or Table Editor. After **`20260420200000_custom_field_subform_and_task_comment_host.sql`**, enum and **`subform`** / **`parent_definition_id`** are available.

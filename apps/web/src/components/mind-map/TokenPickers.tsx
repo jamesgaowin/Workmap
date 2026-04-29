@@ -9,6 +9,10 @@ interface MentionPickerProps {
   listRef?: { current: HTMLDivElement | null };
   onHover: (idx: number) => void;
   onSelect: (member: WorkspaceMemberMention) => void;
+  /** Override dropdown header (default: assignee-oriented copy for mind map nodes). */
+  headerTitle?: string;
+  /** Extra class on the root dropdown (e.g. task drawer–scoped skin). */
+  className?: string;
 }
 
 interface DatePickerProps {
@@ -28,6 +32,8 @@ export function MentionPicker({
   listRef,
   onHover,
   onSelect,
+  headerTitle = 'Assignee (ENTER to confirm)',
+  className,
 }: MentionPickerProps) {
   const safeActiveIndex =
     members.length === 0 ? -1 : Math.min(Math.max(activeIndex, 0), members.length - 1);
@@ -35,13 +41,13 @@ export function MentionPicker({
   return (
     <div
       ref={listRef}
-      className="mm-dropdown mm-mention-list"
+      className={['mm-dropdown', 'mm-mention-list', className].filter(Boolean).join(' ')}
       style={style}
       tabIndex={-1}
       role="listbox"
       aria-label="Assignee options"
     >
-      <div className="mm-dropdown-title">Assignee (ENTER to confirm)</div>
+      <div className="mm-dropdown-title">{headerTitle}</div>
       {members.length === 0 ? (
         <div className="mm-dropdown-empty">No matching members</div>
       ) : (

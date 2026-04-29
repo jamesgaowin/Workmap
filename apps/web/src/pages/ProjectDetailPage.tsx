@@ -50,7 +50,8 @@ import {
   getDefaultListId,
   pickTaskBlueprintOpenState,
 } from '@/lib/project-workflow';
-import { canonicalPhaseLabel, canonicalPhaseLetter } from '@/lib/domain-model';
+import { truncateBreadcrumbSegment } from '@/lib/breadcrumb-label';
+import { projectAccessLevelLabel } from '@/lib/role-labels';
 import { parseAllowedTaskBlueprintIds } from '@/lib/project-rules';
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
@@ -70,18 +71,10 @@ type TaskRow = {
   parent_task_id: string | null;
   assignee_user_id: string | null;
   confirmer_user_id: string | null;
-  canonical_phase: string;
   workflow_state_id: string | null;
   due_on: string | null;
 };
 type RecentProjectRow = { id: string; title: string };
-
-const ACCESS_LABELS: Record<string, string> = {
-  owner: 'Owner',
-  lead: 'Lead',
-  contributor: 'Contributor',
-  observer: 'Observer',
-};
 
 function displayName(map: Map<string, { full_name: string | null }>, userId: string): string {
   const n = map.get(userId)?.full_name;
@@ -116,15 +109,14 @@ function getProjectDetailPopupContainer(triggerNode: HTMLElement): HTMLElement {
 const PROJECT_DETAIL_SELECT_LIST_HEIGHT = 240;
 
 type ProjectDetailTab = 'table' | 'mind';
-type TableGroupBy = 'none' | 'section' | 'executor' | 'reviewer' | 'state' | 'phase';
+type TableGroupBy = 'none' | 'section' | 'executor' | 'reviewer' | 'state';
 
 const PROJECT_DETAIL_TABLE_GROUP_OPTIONS: { value: TableGroupBy; label: string }[] = [
   { value: 'none', label: 'No grouping' },
   { value: 'section', label: 'Section' },
-  { value: 'executor', label: 'Executor' },
+  { value: 'executor', label: 'Assignee' },
   { value: 'reviewer', label: 'Reviewer' },
   { value: 'state', label: 'State' },
-  { value: 'phase', label: 'Status' },
 ];
 
 function compareDataTableSortValues(
@@ -169,7 +161,6 @@ export function ProjectDetailPage() {
   const [listFilter, setListFilter] = useState<string | 'all'>('all');
   const [taskSearch, setTaskSearch] = useState('');
   const [tableGroupBy, setTableGroupBy] = useState<TableGroupBy>('none');
-  const [phaseFilterValues, setPhaseFilterValues] = useState<string[]>([]);
   const [stateFilterValues, setStateFilterValues] = useState<string[]>([]);
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [tableSortKey, setTableSortKey] = useState<string>('headline');
@@ -396,7 +387,7 @@ export function ProjectDetailPage() {
 
     if (bp) {
       const { data: states } = await supabase
-        .from('task_workflow_states')
+        .from('task_workflow_status')
         .select('id, display_label')
         .eq('blueprint_id', bp.blueprintId)
         .order('list_position', { ascending: true });
@@ -405,9 +396,9 @@ export function ProjectDetailPage() {
       setStateOrder(st.map((s) => s.id));
 
       const { data: taskRows, error: tErr } = await supabase
-        .from('work_tasks')
+        .from('tasks')
         .select(
-          'id, headline, list_id, parent_task_id, assignee_user_id, confirmer_user_id, canonical_phase, workflow_state_id, due_on',
+          'id, headline, list_id, parent_task_id, assignee_user_id, confirmer_user_id, workflow_state_id, due_on',
         )
         .eq('project_id', projectId)
         .is('deleted_at', null)
@@ -525,7 +516,6 @@ export function ProjectDetailPage() {
     const q = taskSearch.trim().toLowerCase();
     const searched = !q ? filteredTasks : filteredTasks.filter((t) => t.headline.toLowerCase().includes(q));
     return searched.filter((t) => {
-      if (phaseFilterValues.length && !phaseFilterValues.includes(t.canonical_phase)) return false;
       if (stateFilterValues.length) {
         const sid = t.workflow_state_id ?? '__none__';
         if (!stateFilterValues.includes(sid)) return false;
@@ -533,7 +523,7 @@ export function ProjectDetailPage() {
       if (!overdueOnly) return true;
       return Boolean(formatOverdue(t.due_on));
     });
-  }, [filteredTasks, overdueOnly, phaseFilterValues, stateFilterValues, taskSearch]);
+  }, [filteredTasks, overdueOnly, stateFilterValues, taskSearch]);
 
   const projectDetailDataTableColumns = useMemo((): DataTableColumn<TaskRow>[] => {
     return [
@@ -561,7 +551,7 @@ export function ProjectDetailPage() {
       },
       {
         id: 'assignee',
-        label: 'Executor',
+        label: 'Assignee',
         getSortValue: (row) =>
           row.assignee_user_id
             ? displayName(profileMap, row.assignee_user_id).toLowerCase()
@@ -591,44 +581,26 @@ export function ProjectDetailPage() {
         id: 'status',
         label: 'Status',
         minWidth: 88,
-        getSortValue: (row) => row.canonical_phase,
-        getValue: (row) => {
-          const p = row.canonical_phase;
-          const letter = canonicalPhaseLetter(p);
-          const mod =
-            p === 'planning'
-              ? 'aimlink-project-detail-status-pill--p'
-              : p === 'doing'
-                ? 'aimlink-project-detail-status-pill--d'
-                : p === 'checking'
-                  ? 'aimlink-project-detail-status-pill--c'
-                  : p === 'archived'
-                    ? 'aimlink-project-detail-status-pill--a'
-                    : 'aimlink-project-detail-status-pill--unknown';
-          return (
-            <span
-              className={cn('aimlink-project-detail-status-pill', mod)}
-              title={canonicalPhaseLabel(p)}
-            >
-              {letter}
-            </span>
-          );
-        },
-      },
-      {
-        id: 'state',
-        label: 'State',
-        minWidth: 120,
         getSortValue: (row) =>
           row.workflow_state_id
             ? (stateLabels.get(row.workflow_state_id) ?? row.workflow_state_id).toLowerCase()
             : '\uffff',
-        getValue: (row) =>
-          row.workflow_state_id ? (
-            (stateLabels.get(row.workflow_state_id) ?? row.workflow_state_id.slice(0, 8))
-          ) : (
-            <span className="text-neutral-400">—</span>
-          ),
+        getValue: (row) => {
+          const label = row.workflow_state_id ? (stateLabels.get(row.workflow_state_id) ?? row.workflow_state_id) : '—';
+          const low = label.toLowerCase();
+          const tone =
+            low.includes('plan')
+              ? 'aimlink-project-detail-state-chip--planning'
+              : low.includes('do') || low.includes('progress') || low.includes('active')
+                ? 'aimlink-project-detail-state-chip--doing'
+                : low.includes('check') || low.includes('review') || low.includes('verify')
+                  ? 'aimlink-project-detail-state-chip--checking'
+                  : low.includes('archiv') || low.includes('done') || low.includes('complete') || low.includes('closed')
+                    ? 'aimlink-project-detail-state-chip--archived'
+                    : 'aimlink-project-detail-state-chip--planning';
+          const chipClass = label === '—' ? 'aimlink-project-detail-state-chip aimlink-project-detail-state-chip--empty' : `aimlink-project-detail-state-chip ${tone}`;
+          return <span className={chipClass} title={label}>{label}</span>;
+        },
       },
       {
         id: 'due',
@@ -668,13 +640,10 @@ export function ProjectDetailPage() {
         label = row.assignee_user_id ? displayName(profileMap, row.assignee_user_id) : 'Unassigned';
       } else if (tableGroupBy === 'reviewer') {
         key = row.confirmer_user_id ?? '__none__';
-        label = row.confirmer_user_id ? displayName(profileMap, row.confirmer_user_id) : 'No reviewer';
+        label = row.confirmer_user_id ? displayName(profileMap, row.confirmer_user_id) : 'No Reviewer';
       } else if (tableGroupBy === 'state') {
         key = row.workflow_state_id ?? '__none__';
-        label = row.workflow_state_id ? (stateLabels.get(row.workflow_state_id) ?? row.workflow_state_id) : 'No state';
-      } else {
-        key = row.canonical_phase;
-        label = canonicalPhaseLabel(row.canonical_phase);
+        label = row.workflow_state_id ? (stateLabels.get(row.workflow_state_id) ?? row.workflow_state_id) : 'No status';
       }
       const existing = groups.get(key);
       if (existing) existing.rows.push(row);
@@ -686,7 +655,7 @@ export function ProjectDetailPage() {
   const savePrimaryResponsible = async (userId: string | null) => {
     if (!projectId) return;
     if (userId && !grantedSet.has(userId)) {
-      message.error('Project lead must be a project participant.');
+      message.error('Project Manager must be a project participant.');
       return;
     }
     const { error } = await supabase
@@ -694,12 +663,12 @@ export function ProjectDetailPage() {
       .update({ primary_responsible_user_id: userId })
       .eq('id', projectId);
     if (error) {
-      message.error(toErrorMessage(error, 'Could not update project lead.'));
+      message.error(toErrorMessage(error, 'Could not update Project Manager.'));
       await load();
       return;
     }
     setPrimaryResponsible(userId);
-    message.success('Project lead updated.');
+    message.success('Project Manager updated.');
   };
 
   const onAddParticipant = async () => {
@@ -810,7 +779,7 @@ export function ProjectDetailPage() {
         try {
           const deletedAt = new Date().toISOString();
           const { error: taskDeleteError } = await supabase
-            .from('work_tasks')
+            .from('tasks')
             .update({
               deleted_at: deletedAt,
               deleted_by_user_id: session.user.id,
@@ -864,7 +833,7 @@ export function ProjectDetailPage() {
         return;
       }
       if (v.confirmerUserId && !grantedSet.has(v.confirmerUserId)) {
-        message.error('Confirmer must be a project participant.');
+        message.error('Reviewer must be a project participant.');
         return;
       }
       setTaskCreating(true);
@@ -1169,6 +1138,33 @@ export function ProjectDetailPage() {
   const projectTaskToolbarUnified = showTaskOperateShell ? (
     <div className="aimlink-project-detail-task-toolbar-unified" role="toolbar" aria-label="Task table controls">
       <div className="aimlink-project-detail-task-toolbar-unified__main">
+        <Dropdown
+          overlay={
+            <Menu
+              selectedKeys={[tableGroupBy]}
+              onClick={({ key }) => setTableGroupBy(key as TableGroupBy)}
+            >
+              {PROJECT_DETAIL_TABLE_GROUP_OPTIONS.map((opt) => (
+                <Menu.Item key={opt.value}>{opt.label}</Menu.Item>
+              ))}
+            </Menu>
+          }
+          trigger={['click']}
+          getPopupContainer={getProjectDetailPopupContainer}
+        >
+          <Button
+            size="small"
+            type="default"
+            className="aimlink-project-detail-task-toolbar-unified__compact-btn"
+            aria-label="Group tasks by"
+            icon={<GroupOutlined className="aimlink-project-detail-toolbar-accent-icon" aria-hidden />}
+          >
+            <span className="aimlink-project-detail-task-toolbar-unified__btn-tag">
+              {PROJECT_DETAIL_TABLE_GROUP_OPTIONS.find((opt) => opt.value === tableGroupBy)?.label ?? 'Group'}
+            </span>
+            <CaretDownOutlined className="aimlink-project-detail-task-toolbar-unified__btn-chevron" aria-hidden />
+          </Button>
+        </Dropdown>
         <Button
           size="small"
           type="default"
@@ -1177,30 +1173,9 @@ export function ProjectDetailPage() {
           disabled
           title="Coming soon — sort order and multi-column sorting"
         >
-          Sort
+          <span className="aimlink-project-detail-task-toolbar-unified__btn-tag">Sort</span>
+          <CaretDownOutlined className="aimlink-project-detail-task-toolbar-unified__btn-chevron" aria-hidden />
         </Button>
-        <Select<TableGroupBy>
-          size="middle"
-          value={tableGroupBy}
-          options={PROJECT_DETAIL_TABLE_GROUP_OPTIONS}
-          onChange={(value) => setTableGroupBy(value)}
-          aria-label="Group tasks by"
-          getPopupContainer={getProjectDetailPopupContainer}
-          listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
-          className="aimlink-project-detail-task-toolbar-unified__group-select"
-          suffixIcon={<GroupOutlined className="aimlink-project-detail-toolbar-accent-icon" aria-hidden />}
-        />
-        <div className="aimlink-project-detail-toolbar-search-wrap">
-          <Input
-            allowClear
-            prefix={<SearchOutlined className="aimlink-project-detail-toolbar-search-icon" aria-hidden />}
-            placeholder="Search tasks…"
-            value={taskSearch}
-            onChange={(e) => setTaskSearch(e.target.value)}
-            className="aimlink-project-detail-toolbar-search-input"
-            aria-label="Search task titles in current list"
-          />
-        </div>
         <Popover
           trigger="click"
           visible={tableFilterPopoverOpen}
@@ -1209,25 +1184,9 @@ export function ProjectDetailPage() {
           getPopupContainer={getProjectDetailPopupContainer}
           content={
             <div className="aimlink-project-detail-filter-popover">
+              <div className="aimlink-project-detail-filter-popover__title">Filter</div>
               <div className="aimlink-project-detail-filter-popover__row">
                 <span>Status</span>
-                <Select<string[]>
-                  mode="multiple"
-                  size="small"
-                  allowClear
-                  value={phaseFilterValues}
-                  className="aimlink-project-detail-filter-popover__select"
-                  onChange={setPhaseFilterValues}
-                  options={[
-                    { value: 'planning', label: 'Planning' },
-                    { value: 'doing', label: 'Doing' },
-                    { value: 'checking', label: 'Checking' },
-                    { value: 'archived', label: 'Archived' },
-                  ]}
-                />
-              </div>
-              <div className="aimlink-project-detail-filter-popover__row">
-                <span>State</span>
                 <Select<string[]>
                   mode="multiple"
                   size="small"
@@ -1236,7 +1195,7 @@ export function ProjectDetailPage() {
                   className="aimlink-project-detail-filter-popover__select"
                   onChange={setStateFilterValues}
                   options={[
-                    { value: '__none__', label: 'No state' },
+                    { value: '__none__', label: 'No status' },
                     ...stateOrder.map((sid) => ({ value: sid, label: stateLabels.get(sid) ?? sid })),
                   ]}
                 />
@@ -1253,11 +1212,23 @@ export function ProjectDetailPage() {
             type="default"
             className="aimlink-project-detail-task-toolbar-unified__compact-btn"
             aria-label="Filter tasks"
+            icon={<FilterOutlined className="aimlink-project-detail-toolbar-accent-icon" aria-hidden />}
           >
-            <FilterOutlined />
-            <span>Filter</span>
+            <span className="aimlink-project-detail-task-toolbar-unified__btn-tag">Filter</span>
+            <CaretDownOutlined className="aimlink-project-detail-task-toolbar-unified__btn-chevron" aria-hidden />
           </Button>
         </Popover>
+        <div className="aimlink-project-detail-toolbar-search-wrap">
+          <Input
+            allowClear
+            prefix={<SearchOutlined className="aimlink-project-detail-toolbar-search-icon" aria-hidden />}
+            placeholder="Search tasks…"
+            value={taskSearch}
+            onChange={(e) => setTaskSearch(e.target.value)}
+            className="aimlink-project-detail-toolbar-search-input"
+            aria-label="Search task titles in current list"
+          />
+        </div>
         <Dropdown
           overlay={
             <Menu>
@@ -1280,8 +1251,10 @@ export function ProjectDetailPage() {
             type="default"
             className="aimlink-project-detail-task-toolbar-unified__compact-btn"
             aria-label="More task actions"
+            icon={<MoreOutlined className="aimlink-project-detail-toolbar-accent-icon" aria-hidden />}
           >
-            More
+            <span className="aimlink-project-detail-task-toolbar-unified__btn-tag">More</span>
+            <CaretDownOutlined className="aimlink-project-detail-task-toolbar-unified__btn-chevron" aria-hidden />
           </Button>
         </Dropdown>
       </div>
@@ -1383,8 +1356,11 @@ export function ProjectDetailPage() {
                 type="button"
                 className="aimlink-project-detail-topbar__title-trigger"
                 aria-label="Switch recent project"
+                title={(projectTitle ?? '').trim() || undefined}
               >
-                <h1 className="aimlink-project-detail-topbar__title-text">{projectTitle}</h1>
+                <h1 className="aimlink-project-detail-topbar__title-text">
+                  {(projectTitle ?? '').trim() ? truncateBreadcrumbSegment(projectTitle) : projectTitle}
+                </h1>
                 <CaretDownOutlined className="aimlink-project-detail-topbar__title-trigger-icon" aria-hidden />
               </button>
             </Dropdown>
@@ -1516,7 +1492,7 @@ export function ProjectDetailPage() {
           </Form.Item>
         </Form>
         <section className="aimlink-project-detail-settings-section">
-          <h3>Project lead</h3>
+          <h3>Project Manager</h3>
           <Space wrap>
             <Select
               allowClear
@@ -1564,7 +1540,7 @@ export function ProjectDetailPage() {
                   title: 'Access',
                   dataIndex: 'access_level',
                   width: 160,
-                  render: (lvl: string) => ACCESS_LABELS[lvl] ?? lvl,
+                  render: (lvl: string) => projectAccessLevelLabel(lvl),
                 },
               ]}
             />
@@ -1632,7 +1608,7 @@ export function ProjectDetailPage() {
               }))}
             />
           </Form.Item>
-          <Form.Item name="assigneeUserId" label="Executor (assignee)">
+          <Form.Item name="assigneeUserId" label="Assignee">
             <Select
               allowClear
               placeholder="Optional"
@@ -1642,7 +1618,7 @@ export function ProjectDetailPage() {
               listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
             />
           </Form.Item>
-          <Form.Item name="confirmerUserId" label="Reviewer (confirmer)">
+          <Form.Item name="confirmerUserId" label="Reviewer">
             <Select
               allowClear
               placeholder="Optional"

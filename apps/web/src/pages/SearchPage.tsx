@@ -73,7 +73,7 @@ export function SearchPage() {
 
       const baseSelect = 'id, headline, project_id, projects(title)';
       const { data: th, error: e2 } = await supabase
-        .from('work_tasks')
+        .from('tasks')
         .select(baseSelect)
         .eq('workspace_id', workspaceId)
         .is('deleted_at', null)
@@ -81,7 +81,7 @@ export function SearchPage() {
         .limit(40);
       if (e2) throw e2;
       const { data: tb, error: e3 } = await supabase
-        .from('work_tasks')
+        .from('tasks')
         .select(baseSelect)
         .eq('workspace_id', workspaceId)
         .is('deleted_at', null)
@@ -101,7 +101,7 @@ export function SearchPage() {
       let tp: Record<string, unknown>[] = [];
       if (pids.length > 0) {
         const { data: byProj, error: e5 } = await supabase
-          .from('work_tasks')
+          .from('tasks')
           .select(baseSelect)
           .eq('workspace_id', workspaceId)
           .is('deleted_at', null)

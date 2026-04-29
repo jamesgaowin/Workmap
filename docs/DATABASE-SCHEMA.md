@@ -2,6 +2,8 @@
 
 Business-oriented table and column names. App UI copy stays English.
 
+**`work_tasks` → `tasks`:** If discussion insert fails with `relation "public.work_tasks" does not exist`, apply **`20260429183000_fix_work_tasks_references_after_rename.sql`** (replaces trigger bodies and RLS subqueries that still named `work_tasks`).
+
 **Upgrading from legacy `20260408120000_*`:** Do **not** only run `20260408210000_*` on a DB that already has the old tables. Apply migrations in repo order:  
 1) `20260408200000_drop_legacy_aimlink_schema_20260408120000.sql` — removes old tables, triggers (`on_auth_user_created`), and helper functions  
 2) `20260408210000_aimlink_domain_schema.sql` — creates the business-named schema  
@@ -14,7 +16,7 @@ Or reset the Supabase project (dev) and run `supabase db push` from scratch (**a
 |-------|---------|
 | `user_profiles` | One row per `auth.users`: `full_name`, `email`, `avatar_url`, `default_workspace_id`. |
 | `workspaces` | Tenant (company) root; `public_slug`, `preferences`, `created_by_user_id`. |
-| `workspace_memberships` | `(workspace_id, member_user_id)` with `access_role`: owner \| admin \| member \| guest; optional `external_sync` jsonb for directory / external system linkage. |
+| `workspace_memberships` | `(workspace_id, member_user_id)` with `access_role`: owner \| admin \| member \| guest; optional `external_sync` jsonb for directory / external system linkage. **Product UI labels** map as: owner+admin → **Admin**, member → **Member**, guest → **Guest**（见 **`docs/PRD.md`** · REQ-DOMAIN-001「角色 UI 与数据库对应」）。 |
 | `workspace_invitations` | Workspace invite lifecycle: `invited_email`, `invited_role`, `invitation_token`, `status` (`pending/accepted/declined/cancelled/expired`), `expires_at`, accepted/declined/cancelled timestamps. |
 
 Triggers: new workspace → owner row in memberships; new auth user → `user_profiles` row.
@@ -37,15 +39,15 @@ Triggers: new workspace → owner row in memberships; new auth user → `user_pr
 | Table | Purpose |
 |-------|---------|
 | `workspace_field_definitions` | Schema per workspace; `applies_to` = `project` \| `task` \| `task_comment` (enum `custom_field_host_kind`). Optional **`parent_definition_id`** groups nested fields under a root with **`data_shape = subform`**. Shapes include `text` … `json` and **`subform`** (container). |
-| `workspace_field_values` | `host_record_id` points at `projects.id`, `work_tasks.id`, or `task_thread_messages.id` (matching `applies_to`); `value` jsonb. For **subform** roots, nested cell values are stored as **`{"fields": { "<child_internal_code>": … } }`**. |
+| `workspace_field_values` | `host_record_id` points at `projects.id`, `tasks.id`, or `task_thread_messages.id` (matching `applies_to`); `value` jsonb. For **subform** roots, nested cell values are stored as **`{"fields": { "<child_internal_code>": … } }`**. |
 
 ## Projects
 
 | Table | Purpose |
 |-------|---------|
 | `project_lifecycle_phases` | Workspace-level phase catalog for projects (`closes_project`). |
-| `projects` | `title`, `summary`, `lifecycle_phase_id`, `is_members_only`（成员制项目 vs 对全 workspace 可见）、`preferences`, **`project_rules`** jsonb（人员范围、角色策略、**`allowed_task_blueprint_ids`** 等；见 PRD REQ-DOMAIN-001）, optional `primary_responsible_user_id` (project lead / 项目负责人). |
-| `project_access_grants` | `granted_user_id` + `access_level`: owner \| lead \| contributor \| observer. |
+| `projects` | `title`, `summary`, `lifecycle_phase_id`, `is_members_only`（成员制项目 vs 对全 workspace 可见）、`preferences`, **`project_rules`** jsonb（人员范围、角色策略、**`allowed_task_blueprint_ids`** 等；见 PRD REQ-DOMAIN-001）, optional **`primary_responsible_user_id`**（UI：**Project Manager** 人选，须为项目参与者）. |
+| `project_access_grants` | `granted_user_id` + `access_level`: owner \| lead \| contributor \| observer. **Product UI labels**: owner → **Project Manager**, lead → **Project Assistant**, contributor \| observer → **Project Member**（observer 只读；见 **`docs/PRD.md`** · REQ-DOMAIN-001）。 |
 
 Trigger: new project → creator gets `owner` grant.
 
@@ -86,17 +88,17 @@ Web: `apps/web/src/lib/workmap.ts`, list + folders on **`/app/project-map`** tab
 
 | Table | Purpose |
 |-------|---------|
-| `task_blueprints` | Workspace-level task **type** (`internal_code`, `title`); **`is_system_blueprint`** marks seeded foundation types (e.g. `general`). |
+| `task_blueprints` | Workspace-level task **type** (`internal_code`, `title`); **`is_system_blueprint`** marks seeded foundation types (e.g. `internal_code` **`general`** with default display **`title` = Task**). **`preferences`** jsonb may include **`workflow_state_control`**: `manual` (default; status editable in task UI) \| `auto` (status driven by rules/automation; task detail hides manual status control). |
 | `project_task_blueprints` | Which blueprints are allowed in a project. |
-| `task_workflow_states` | States per blueprint (`is_start_state`, `is_end_state`); optional **`canonical_phase_anchor`** ties a custom scenario state to one base phase. |
+| `task_workflow_status` | States per blueprint (`is_start_state`, `is_end_state`); normalized to `planning` \| `doing` \| `checking` \| `archived`. |
 | `task_workflow_rules` | Allowed transitions (`from_state_id` → `to_state_id`, `conditions` jsonb). |
 
-## Work tasks
+## Tasks
 
 | Table | Purpose |
 |-------|---------|
-| `work_tasks` | Unit of work: `headline`, `body` / `body_document`, `workflow_state_id`, `canonical_phase` (`planning` \| `doing` \| `checking` \| `archived` — product rollup alongside blueprint states), assignee/reporter, `assigned_by_user_id` (assigner), `confirmer_user_id` (reviewer), `supervisor_user_id`, dates, `parent_task_id`. |
-| `task_checklist_items` | Checklist rows bound to a task (`title`, `is_done`, `list_position`). |
+| `tasks` | Unit of work: `headline`, `body` / `body_document`, **`reference_code`** (optional human-readable id per project; unique when set — migration **`20260429200000_task_reference_code.sql`**), `workflow_state_id`, **`assignee_user_id`**（UI **Assignee**；域 **executor**）, `created_by_user_id`（**Creator**）, **`assigned_by_user_id`**（**Assigner**）, **`confirmer_user_id`**（UI **Reviewer**）, **`supervisor_user_id`**（UI **Observer**；域 **supervisor**）, dates, `parent_task_id`. |
+| `task_checklist_items` | Checklist rows bound to a task (`title`, `is_done`, `list_position`, optional **`assignee_user_id`** check-item owner). When set, trigger syncs parent **`tasks.confirmer_user_id`** (reviewer). Migration **`20260429140000_task_detail_info_structure.sql`**. |
 | `task_precedence_links` | Planning links: `upstream_task_id` → `downstream_task_id`, enum `task_precedence_mode`. |
 | `task_workflow_history` | Status change audit. |
 | `task_change_events` | General event log (`event_kind`, `details`). |
@@ -105,14 +107,14 @@ Web: `apps/web/src/lib/workmap.ts`, list + folders on **`/app/project-map`** tab
 
 | Table | Purpose |
 |-------|---------|
-| `task_thread_messages` | Threaded posts on a task (`reply_to_message_id`). |
+| `task_thread_messages` | Threaded posts on a task (`reply_to_message_id`). **`message_scope`**: `discussion` (task log / chat) \| `workflow_outcome` (shown under task outcomes). Default `discussion`. Migration **`20260429140000_task_detail_info_structure.sql`**. |
 | `task_thread_mentions` | `(message_id, mentioned_user_id)`. |
 
 ## Timeline (aggregated activity)
 
 | Table | Purpose |
 |-------|---------|
-| `activity_timeline_events` | Workspace feed of task/project/discussion actions (`action_code`, `summary`, `detail` jsonb) for the **Timeline** surface. After **`20260421100000_timeline_include_domain_task_updates.sql`**, **`task.updated`** **`detail`** may include **`prior_phase` / `next_phase`** (and workflow state ids). After **`20260421120000_timeline_task_soft_delete_events.sql`**, **`task.deleted`** / **`task.restored`** fire on **`work_tasks.deleted_at`** toggle. After **`20260422100000_timeline_workmap_mind_map_events.sql`**, **`workmap.mind_map.created`** / **`workmap.mind_map.renamed`** append from **`workmap.mind_maps`** with **`detail.mind_map_id`** / **`mind_map_name`** (and **`prior_name`** on rename). |
+| `activity_timeline_events` | Workspace feed of task/project/discussion actions (`action_code`, `summary`, `detail` jsonb) for the **Timeline** surface. `task.updated` detail includes workflow state deltas (`prior_state` / `next_state`). `task.deleted` / `task.restored` fire on **`tasks.deleted_at`** toggle. After **`20260422100000_timeline_workmap_mind_map_events.sql`**, **`workmap.mind_map.created`** / **`workmap.mind_map.renamed`** append from **`workmap.mind_maps`** with **`detail.mind_map_id`** / **`mind_map_name`** (and **`prior_name`** on rename). |
 
 ## Files
 
@@ -133,7 +135,7 @@ RLS: `owner_user_id = auth.uid()` only.
 
 | Table | Purpose |
 |-------|---------|
-| `user_alert_feed` | In-app alerts for `recipient_user_id`; optional `audience_task_role` hint for task-centric Message routing. |
+| `user_alert_feed` | In-app alerts for `recipient_user_id`; optional `audience_task_role` hint for task-centric Message routing. **Peer insert**：除 **`user_alert_rw`**（本人收件）外，迁移 **`20260429203000_user_alert_feed_task_urge_insert.sql`** 增加 **`user_alert_task_peer_insert`**，允许 **`category = task_urge`**、`about_kind = task` 且发送者对 **`about_id`** 任务 **`may_open_project`**、收件人与发送人同属 **`workspace_id`** 时向**他人**插入提醒（任务 **Urge**）。 |
 | `outbound_message_jobs` | Async delivery (authenticated denied; use `service_role`). |
 | `workspace_activity_feed` | Append-only feed for realtime / websocket fanout. |
 

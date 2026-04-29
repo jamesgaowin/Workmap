@@ -5,6 +5,1138 @@
 
 ---
 
+### 2026-04-29（任务类型标签：右端留白与左侧对称）
+
+**用户原意 / 摘录**  
+- 任务类型的标签，看来右端还得留白，以便在切换 icon 没有显示时视觉对称。
+
+**Assistant（实现前）**  
+- 计划：类型 **Select** 胶囊已有 **`padding-left: 22px`** 为左侧 **DownOutlined** 预留位；为 **`ant-select-selector`** 增加对称 **`padding-right: 22px`**，与 **`aimlink-web-task-detail-drawer.scss`** 注释说明意图。
+
+**Assistant（实现后）**  
+- 已改 SCSS；**`npm run typecheck`** 无涉 TS。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（规范统一默认角色名称与 PRD–DB 对应）
+
+**用户原意 / 摘录**  
+- 再次规范统一默认的角色名称：**Project**：Project Manager，Project Assistant，Project Member。**Task**：Creator，Assigner，Assignee，Reviewer，Observer。**Team**：Admin，Member，Guest。修订 UI 文案，并在 PRD 中注明与后端数据库结构的对应关系。
+
+**Assistant（实现前）**  
+- 计划：新增 **`apps/web/src/lib/role-labels.ts`**（项目 `access_level`、团队 `access_role`、**`audience_task_role`**）；替换各页硬编码；**`primary_responsible_user_id`** 区块与提示改为 **Project Manager**；**`message-feed`** 改为 re-export；**`domain-model`** 默认问责文案 **Creator, Assigner** / **Assignee**；**PRD** 增补对照表、**`DATABASE-SCHEMA`** / **域模型规则** 互链；不改 DB 枚举字面量。
+
+**Assistant（实现后）**  
+- 已落地上述文件与 **`ProjectDetailPage` / `TaskDetailDrawer` / `TaskCreateCenterModal` / `TasksPage` / `TaskTypesSettingsPage` / `TaskChecklistPanel` / `MembersSettingsPage` / `AdministratorsSettingsPage`** 等；**`contributor` 与 `observer`** 在项目上均显示 **Project Member**（只读差异见 PRD）；**`owner` 与 `admin`** 在团队上均显示 **Admin**。验证：**`npm run typecheck`**（`apps/web`）。
+
+**关联**  
+- `apps/web/src/lib/role-labels.ts`、`apps/web/src/lib/message-feed.ts`、`docs/PRD.md`、`docs/DATABASE-SCHEMA.md`、`.cursor/rules/aimlink-domain-model.mdc`
+
+### 2026-04-29（默认任务类型展示名：General → Task）
+
+**用户原意 / 摘录**  
+- 把默认的任务类型名称改为 **Task**，而不是现在的 **General**。
+
+**Assistant（实现前）**  
+- 计划：不改 **`internal_code`**（仍为 **`general`**）；**`task_blueprints.title`** 与新建 workspace 触发器 **`after_workspace_insert_default_task_blueprint`** 种子改为 **Task**；对已存在库做 **`UPDATE … WHERE internal_code = 'general' AND title = 'General'`**；同步 **`docs/DATABASE-SCHEMA.md`**、**`docs/PRD.md`**；**不**改 **`project_lists`** 默认 section **General**。
+
+**Assistant（实现后）**  
+- 新增迁移 **`supabase/migrations/20260429233000_task_blueprint_general_display_title_task.sql`**；文档已更新；**`npm run typecheck`**（`apps/web`）通过。
+
+**关联**  
+- `supabase/migrations/20260429233000_task_blueprint_general_display_title_task.sql`  
+- `docs/DATABASE-SCHEMA.md`、`docs/PRD.md`
+
+### 2026-04-29（任务类型标签：宽度随名称 + 左标改下箭头）
+
+**用户原意 / 摘录**  
+- 任务类型的标签，右端的宽度根据类型名称长度自适应。左侧触摸出现的 icon 更换一个，「展开」的下箭头即可。
+
+**Assistant（实现前）**  
+- 计划：**`TaskDetailDrawer`** 左提示 **`SwapOutlined` → `DownOutlined`**；类名 **`type-tag-switch-icon` → `type-tag-expand-icon`**；**`Select`** 增加 **`style={{ width:'max-content', maxWidth:'100%' }}`**；**SCSS**：**`.ant-select` / `.ant-select-selector`** 设 **`width:auto`、 `min-width:0`、`display:inline-flex`**，弱化 **`selection-search`** 的 **`min-width`** 以免 Ant 默认撑开；**`padding-left`** 略收以配 **10px** 下箭头。
+
+**Assistant（实现后）**  
+- 已改 **`TaskDetailDrawer.tsx`**、**`aimlink-web-task-detail-drawer.scss`**；**`npm run typecheck`** 通过。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务编号标签：维持暖色胶囊、与流程按钮样式隔离）
+
+**用户原意 / 摘录**  
+- 任务编号的标签样式维持刚才的设计别动。
+
+**Assistant（实现前）**  
+- 计划：在 **`aimlink-web-task-detail-drawer.scss`** 内为 **`aimlink-task-drawer__meta-tag` + `aimlink-ui-data-tag--reference`** 写全量「暖色扁平胶囊」规格，**挂在 `.aimlink-task-drawer` 下**，避免抽屉 **portal** 脱离 **`.aimlink-pc`** 时丢失 **`aimlink-web-ui-data-tag.scss`** 几何/色；注释标明**勿与 `workflow-actions` 按钮规则合并**。
+
+**Assistant（实现后）**  
+- 已替换原仅布局片段为完整冻结块；**`npm run build`** 通过。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情 PDCA 双按钮固定等宽等高）
+
+**用户原意 / 摘录**  
+- 任务详情的流程操作按钮宽度需增加，保持双按钮的宽高尺寸固定一样。
+
+**Assistant（实现前）**  
+- 计划：在 **`checking`** 且（执行人或审核人）双钮场景为 **`workflow-actions`** 增加修饰类 **`--pair`**；SCSS 中双钮 **`128×36`** 固定、`flex:0 0 128px`**；单钮行 **`min-width:108px`**；**`ellipsis`** 防溢出。
+
+**Assistant（实现后）**  
+- 已改 **`TaskDetailDrawer.tsx`**、**`aimlink-web-task-detail-drawer.scss`**；**`npm run typecheck`** 通过。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（主操作按钮：对齐左栏三 CTA）
+
+**用户原意 / 摘录**  
+- 需根据 **+ New task / + Work map / + New project** 这三个按钮为蓝本，遍历各处操作按钮，统一规范样式。
+
+**Assistant（实现前）**  
+- 计划：将三 CTA 的渐变与阴影提炼为 **`:root` + `.aimlink-pc`** CSS 变量；**`aimlink-sidebar-hero-cta`** 改为引用变量；新增 **`aimlink-web-action-buttons.scss`**，对全局 **`antd` `Button type="primary"`**（排除 **link / text / ghost / danger primary**）应用与左栏一致的主操作样式；**`/signin`** 在 **`aimlink-auth-shell` / `aimlink-signin-root`** 下恢复 legacy 蓝扁平主按钮；任务抽屉 **PDCA** 中非 **`primary`** 小号按钮保留独立「浅浮起」样式、去掉与全局 **`primary`** 冲突的阴影；项目 Table 工具栏 **New task** 去掉局部高度/圆角覆盖；次要 **`compact-btn`** 圆角与 CTA 的 **`10px`** token 对齐。
+
+**Assistant（实现后）**  
+- 已新增/调整上述样式与 **`root.tsx`** 引入顺序；**`npm run build`**（**`@aimlink/web`**）通过。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-theme-scope.scss`  
+- `apps/web/src/styles/aimlink-web-app-shell.scss`  
+- `apps/web/src/styles/aimlink-web-action-buttons.scss`  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`  
+- `apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`  
+- `apps/web/src/root.tsx`  
+- `docs/COMPONENT-LIBRARY.md`  
+- `apps/web/src/components/app-chrome/README.md`
+
+### 2026-04-29（任务抽屉：按钮深度感 + 标签统一）
+
+**用户原意 / 摘录**  
+- 按钮的样式需要更突出，区别于标签，增加一点阴影等效果，表示有点击的「深度」。各处标签需要采用规范统一的样式。
+
+**Assistant（实现前）**  
+- 计划：在 **`aimlink-web-theme-scope.scss`** 增加数据标签 **CSS 变量**；新增 **`aimlink-web-ui-data-tag.scss`**，在 **`.aimlink-pc`** 下统一 **`antd` `Tag`** 胶囊尺寸与**无投影**（扁平标签）；任务详情 **reference** 用 **`aimlink-ui-data-tag--reference`**；**`aimlink-web-task-detail-drawer.scss`** 内 **PDCA** 小号按钮加**分层阴影、hover 微抬起、active 按下**；类型 **Select** 与标签同 token、**`box-shadow: none`**；**`global-polish`** 移除旧 **`Tag`** 直角规则；**`/handle-invitations`** 根节点补 **`aimlink-pc`** 以套用标签规范。
+
+**Assistant（实现后）**  
+- 已落地上述文件；**`npm run typecheck`**（**`@aimlink/web`**）通过。
+
+**关联**  
+- `apps/web/src/root.tsx`  
+- `apps/web/src/styles/aimlink-web-theme-scope.scss`  
+- `apps/web/src/styles/aimlink-web-ui-data-tag.scss`  
+- `apps/web/src/styles/aimlink-web-global-polish.scss`  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/pages/HandleInvitationsPage.tsx`  
+- `apps/web/src/components/app-chrome/README.md`
+
+### 2026-04-29（PDCA 默认流程与可配置）
+
+**用户原意 / 摘录**  
+- 默认任务类型中各状态操作按钮：**planning** 全员 **Take on**（executor 为自己）；**doing** executor **Mark as Done**（评论浮窗确认→**checking**），他人 **Urge** 通知 executor；**checking** executor **Recall**（评论→**doing**）/**Urge** 通知 reviewer；reviewer **Confirm**（→**archived**）/**Reject**（→**doing**），均需评论浮窗。默认流程；新建类型默认同流程；用户可后续改（增态、责任人、文案、行为）。基本态为 **PDCA**，扩展节点从四种基本状态选锚定。
+
+**Assistant（实现前）**  
+- 计划：新增 **REQ-WORKFLOW-PDCA-001** + 迁移 **`user_alert_feed`** 同 workspace **Urge** 插入策略；**`task-pdca-workflow.ts`** 解析 `internal_code` 与目标态 id；**`TaskDetailDrawer`** 头部 **workflow-actions** 条渲染按钮、**Modal + TextArea** 走 **`workflow_outcome` + `task_workflow_history` + `tasks.workflow_state_id`**；**Urge** 写 **`user_alert_feed`**（`task_urge`）。新建蓝本默认流程的配置化留 **`preferences.workflow_actions`** 占位于 PRD。
+
+**Assistant（实现后）**  
+- 已实现默认硬编码路径 + 迁移 + 文档 / **`aimlink-domain-model.mdc`**；**`npm run typecheck`**。
+
+**关联**  
+- `supabase/migrations/20260429203000_user_alert_feed_task_urge_insert.sql`  
+- `apps/web/src/lib/task-pdca-workflow.ts`  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`  
+- `docs/PRD.md` · **REQ-WORKFLOW-PDCA-001**  
+- `docs/DATABASE-SCHEMA.md`
+
+### 2026-04-29（PDCA 按钮与标签同行 + 双按钮主次）
+
+**用户原意 / 摘录**  
+- 流程按钮保持在跟两个标签同一行；双按钮时按照主次按钮设置分别的样式。
+
+**Assistant（实现前）**  
+- 计划：将 **`workflow-actions`** 移入 **`aimlink-task-drawer__title-tags`** 内，与 **`title-tags-left`** 并列（**`space-between`**）；**`title-tags-left`** 设 **`flex:1; min-width:0`**，右侧按钮组 **`flex-shrink:0`**、**`nowrap`**；**Recall + Urge**：**Urge** `primary`、**Recall** `default`；**Confirm + Reject**：保持 **Confirm** `primary`、**Reject** `danger`+`default`；单钮与 **Mark as Done / Take On / Urge（doing 非执行人）** 统一 **`size="small"`**。
+
+**Assistant（实现后）**  
+- 已调整 **`TaskDetailDrawer.tsx`** 结构与 **`aimlink-web-task-detail-drawer.scss`**；**`npm run typecheck`**（**`@aimlink/web`**）通过。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（Task description 去除 status）
+
+**用户原意 / 摘录**  
+- 现在去除 task description 模块中的 status。
+
+**Assistant（实现前）**  
+- 计划：从 **`TaskDetailDrawer`** 的 **Task description** **`Panel`** 中删除 **Workflow status** 整块（**`auto`** 只读说明 + **`manual`** 下 **`Select`**）；删除仅服务于该块的 **`blueprintWorkflowControl`** state、**`setBlueprintWorkflowControl`**、**`onWorkflowStateChange`**；保留 **`states` / `task_workflow_status`** 数据供头角绶带与 **Task log** 文案使用。
+
+**Assistant（实现后）**  
+- 已移除上述 UI 与死代码；**`npm run typecheck`**；同步 **`docs/PRD.md`**。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+
+### 2026-04-29（任务详情：类型/选人不应先 UUID 再变名称；减少多段渲染）
+
+**用户原意 / 摘录**  
+- 任务类型不应先加载 id 再变成名称，应直接名称。其他内容也一样，不应多次渲染内容。
+
+**Assistant（实现前）**  
+- 根因：原在 **`Promise.all`** 末尾才写 **`blueprintOptions`**，但 **`setTask(row)`** 较早执行，**`Select`** 在 **options 为空**时短暂展示 **`blueprint_id`**；成员 **Select** 同理依赖后置 **`fetchProfilesMap`**。  
+- 计划：将 **`load`** 拆为 **壳阶段**（项目标题、**`task_blueprints` 标题+偏好**、**`task_workflow_status`**、**`project_lists`**、**父链**、**grants + profiles + mention**）与 **内容阶段**（讨论/时间线/子任务等）；在 **`setTask(row)`** 之前写入 **`blueprintOptions`（含当前类型 `label`）**、**`states`**、**`members`**；同任务 **`load` 刷新**用 **`shouldPrimeBlueprintPicker`** 避免把已展开的蓝本列表压成单条再扩回；类型/工作流 **`Select`** 增加 **`optionFilterProp="label"`**。
+
+**Assistant（实现后）**  
+- 已改 **`TaskDetailDrawer.tsx`**；**`npm run typecheck`**。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+
+### 2026-04-29（任务详情抽屉：先框架后填内容，减少加载后抖动）
+
+**用户原意 / 摘录**  
+- 每次加载新任务时应先加载并保持框架，再填充内容；避免已加载内容后续抖动。
+
+**Assistant（实现前）**  
+- 根因：原 **`load`** 在 **`Promise.all`** 全部结束才 **`setTask`**，中间 **`task === null`** 时整页只有 **`Spin`**，数据到齐后整块 **`Collapse`** 一次性挂载导致布局跳变；切换任务时旧列表与新任务短暂错配。  
+- 计划：首包 **`tasks`** 行返回后立即 **`setTask(row)`**；切换任务时清空附属 state 并 **`setTask(null)`** 短窗；**`loadGenerationRef`** 防竞态；**`loading`** 期间保留 **`Collapse` + footer** 骨架，**半透明遮罩 + `Spin`** 挡住交互；同任务 **`load()`** 刷新不清 **`task`**；**`TaskDiscussionComposer`** 支持 **`disabled`**；**`postMessage`** 在 **`loading`** 时短路。
+
+**Assistant（实现后）**  
+- 已改 **`TaskDetailDrawer.tsx`**、**`TaskDiscussionComposer.tsx`**、**`aimlink-web-task-detail-drawer.scss`**（**`__body-stack` / `__body-loading-overlay` / `__body-loading-only`**）。  
+- 验证：**`npm run typecheck`**。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/components/TaskDiscussionComposer.tsx`  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（面包屑首尾：各 7 汉字非 14）
+
+**用户原意 / 摘录**  
+- 首尾「14 个字符」应对应为**各 7 个汉字**；当前显示成了首尾各 14 个汉字。
+
+**Assistant（实现前）**  
+- 将 **`truncateBreadcrumbSegment`** 默认由 **≤30 / 前后 14** 改为 **≤15 / 前后 7**（**`Array.from`** 标量：中文一字一算，与「各 7 汉字」一致）；**`aimlink-web-task-detail-drawer.scss`** crumb **`max-width`** 收窄为 **`14rem`** 以匹配更短展示。
+
+**Assistant（实现后）**  
+- **`apps/web/src/lib/breadcrumb-label.ts`** 默认 **`maxLen=15`**, **`edge=7`**；PRD 面包屑描述与变更记录已对齐。  
+- 验证：**`npm run typecheck`**。
+
+**关联**  
+- `apps/web/src/lib/breadcrumb-label.ts`  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`  
+- `docs/PRD.md`
+
+### 2026-04-29（面包屑：项目顶栏同名规则；去掉 CSS 尾部省略号挡后 14 字）
+
+**用户原意 / 摘录**  
+- 项目名称也按同样缩略规则。  
+- 按规则缩略后末尾不应再出现省略号；当前未显示末尾 14 字，仍有末尾省略号。
+
+**Assistant（实现前）**  
+- 判断：抽屉内 **`.aimlink-task-drawer__crumb`** / **`__crumb--link`** 与项目页 **`.aimlink-project-detail-topbar__title-text`** 使用 **`text-overflow: ellipsis`**，在 JS 已做「前 14 + … + 后 14」后再次被裁切，浏览器在**行尾**加 **`…`**；**`__crumb--link` 的 `max-width: 220px`** 对中文过窄。  
+- 计划：抽 **`@/lib/breadcrumb-label`**；抽屉 crumb 与链接 crumb 改为 **`text-overflow: clip`**、放宽 **`max-width`**、**`flex-shrink: 0`**；顶栏标题同规则 + **`title`** 全文；顶栏样式改 **clip**。
+
+**Assistant（实现后）**  
+- 新增 **`apps/web/src/lib/breadcrumb-label.ts`**；**`TaskDetailDrawer`** 改为 import；**`ProjectDetailPage`** 顶栏 **`<h1>`** 使用 **`truncateBreadcrumbSegment`**；**`aimlink-web-task-detail-drawer.scss`**、**`aimlink-web-project-port.scss`** 如上。  
+- 验证：**`npm run typecheck`**。
+
+**关联**  
+- `apps/web/src/lib/breadcrumb-label.ts`  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`  
+- `apps/web/src/styles/aimlink-web-project-port.scss`
+
+### 2026-04-29（任务详情抽屉面包屑：每段 ≤30 字；超长中间省略，前后各 14）
+
+**用户原意 / 摘录**  
+- 面包屑每一段展示不超过 30 字符（约 15 汉字）；过长则中间缩略，保留前 14、后 14，中间省略号。
+
+**Assistant（实现前）**  
+- 计划：在 **`TaskDetailDrawer.tsx`** 增加 **`truncateBreadcrumbSegment`**（**`Array.from`** 计 Unicode 标量，避免拆 surrogate）；项目名、section、父链按钮三处统一截断；**`title`** 挂完整原文便于悬停查看。
+
+**Assistant（实现后）**  
+- 已接入上述三处及加载态项目 crumb；**`npm run typecheck`** 通过。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+
+### 2026-04-29（任务详情标题：展示自动换行；编辑时 Enter 不换行仅确认）
+
+**用户原意 / 摘录**  
+- 任务标题**显示**时应为溢出时自动换行。  
+- 刚是说在**编辑**任务标题时，不需支持 Enter 换行。
+
+**Assistant（实现前）**  
+- 计划：恢复 **`Input.TextArea`** + **`autoSize`** 以实现长标题软换行展示；**`onKeyDown`** 在 **`Enter`** 且非 **IME 组字**时 **`preventDefault` + `blur`**，避免插入换行并触发与 **`onBlur`** 一致的规范化保存（换行/连续空白压成空格）。
+
+**Assistant（实现后）**  
+- **`TaskDetailDrawer.tsx`**：**`TextArea`** + **`onKeyDown`**（不再用单行 **`Input`**）。  
+- **`aimlink-web-task-detail-drawer.scss`**：**`overflow-wrap` / `word-break`**，去掉单行 **ellipsis**。  
+- 验证：`npm run typecheck`；长标题多行展示；编辑时 Enter 失焦保存且无新行。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情：标题改为单行；Enter 确认）
+
+**用户原意 / 摘录**  
+- 任务标题为单行文本，不需支持编辑时手动换行，enter 即确认。
+
+**Assistant（实现前）**  
+- 计划：将 **`Input.TextArea`** 改为 **`Input`**；**`onPressEnter`** **`preventDefault` + `blur`** 触发与 **`onBlur`** 相同的保存逻辑；**`onBlur`** 内将换行压成空格再 **`trim`**；样式改为单行 **ellipsis**。
+
+**Assistant（实现后）**  
+- **`TaskDetailDrawer.tsx`**：标题 **`Input`** + **`onPressEnter`**。  
+- **`aimlink-web-task-detail-drawer.scss`**：**`__headline-input`** 单行省略。  
+- 验证：`npm run typecheck`；抽屉内改标题、Enter 应落库并失焦。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情头部：操作按钮行右侧与标题右端对齐）
+
+**用户原意 / 摘录**  
+- 操作按钮也增加右侧间距，与 title 右端对齐。
+
+**Assistant（实现前）**  
+- 计划：在 **`--has-ribbon`** 下为 **`__title-tags`** 增加与 **`__title-row`** 相同的 **`padding-right: var(--aimlink-task-drawer-header-ribbon-inset)`**，使 **Take On** 等与标题输入区右缘一致。
+
+**Assistant（实现后）**  
+- **`aimlink-web-task-detail-drawer.scss`**：新增 **`__title-tags`** 规则；注释收紧。  
+- 验证：有绶带且展示 **Take On** 时对齐；`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情头部：绶带左缩进略减；标题行对称右侧缩进）
+
+**用户原意 / 摘录**  
+- 面包屑、任务标题、标签三行的左侧缩进太大了一点。  
+- 同时标题行需增加一样宽的右侧缩进。
+
+**Assistant（实现前）**  
+- 计划：将 **`--has-ribbon`** 下 **`__header-main`** 左内边距从 **58px** 略减；用 CSS 变量 **`--aimlink-task-drawer-header-ribbon-inset`** 统一数值；仅 **`__title-row`** 增加 **`padding-right`** 与左避让同宽；**`box-sizing: border-box`** 避免 flex 行宽溢出。
+
+**Assistant（实现后）**  
+- **`aimlink-web-task-detail-drawer.scss`**：左 **46px**（变量）；**`__title-row`** **`padding-right`** 同变量。  
+- 验证：打开任务抽屉目视三行左缘与标题行右缘；`npm run typecheck`（样式-only）。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情 Drawer：修复绶带样式后面板停到屏幕左侧）
+
+**用户原意 / 摘录**  
+- 任务详情从右侧抽屉拉出，完整打开后却显示在屏幕左侧，应仍在右侧。
+
+**Assistant（实现前）**  
+- 计划：排查 **`--has-ribbon`** 下对 **`ant-drawer-content-wrapper`** 的覆盖；antd 右侧抽屉依赖该节点 **`position: absolute` + `right: 0`**；此前为绶带增加 **`position: relative`** 会破坏锚定，去掉 **`position`** 仅保留 **`overflow: hidden`** 做裁剪。
+
+**Assistant（实现后）**  
+- **`aimlink-web-task-detail-drawer.scss`**：删除 **`ant-drawer-content-wrapper`** 上的 **`position: relative`**，注释说明原因。  
+- 验证：`npm run typecheck`；打开任务抽屉确认停驻在屏幕右侧。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情 Drawer：显式 `placement="right"`）
+
+**用户原意 / 摘录**  
+- 怎么把右抽屉放到屏幕左端了（侧栏/任务抽屉应从右侧滑出，却出现在左侧或需说明如何控制）。
+
+**Assistant（实现前）**  
+- 计划：在 **`TaskDetailDrawer`** 的 **`Drawer`** 上显式 **`placement="right"`**，与 Ant Design 默认一致但避免被全局/版本差异或误读；在回复中说明若要从左侧打开应使用 **`placement="left"`**。
+
+**Assistant（实现后）**  
+- **`TaskDetailDrawer.tsx`**：增加 **`placement="right"`**。  
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+
+### 2026-04-29（任务详情：绶带裁剪 + 标题三行左侧缩进避让）
+
+**用户原意 / 摘录**  
+- 绶带显示不正常，左下没有裁剪。  
+- 需增加面包屑和名称、标签三行的左侧缩进，以避免被绶带覆盖。
+
+**Assistant（实现前）**  
+- 计划：外层 **`ant-drawer-content-wrapper`** 先前为 **`overflow: visible`** 导致旋转绶带在左下角外溢；改为 **`overflow: hidden`** + **`position: relative`** 裁切；**`--has-ribbon`** 时对 **`__header-main`** 恢复 **`padding-left: 58px`**；微调 **`::before`** 的 **top/left/width** 使角区更干净。
+
+**Assistant（实现后）**  
+- **`aimlink-web-task-detail-drawer.scss`**：如上。  
+- 验证：`npm run typecheck`；展开抽屉目视绶带角区与标题三行不与绶带重叠。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情折叠区：标题下分割线双层弱化）
+
+**用户原意 / 摘录**  
+- 每个内容模块的标题行下侧框线似乎是两层，应弱化一点。
+
+**Assistant（实现前）**  
+- 计划：展开时 **header `border-bottom`** 与 antd **`.ant-collapse-content` 默认 `border-top`** 叠成双线；对 **`__section-collapse`** 去掉 content 顶边框，并把 header 底边改为更轻的 **alpha 灰**。
+
+**Assistant（实现后）**  
+- **`aimlink-web-task-detail-drawer.scss`**：**`.ant-collapse-content { border-top: none !important; }`**；header **`border-bottom`** 改为 **`rgba(15, 23, 42, 0.06)`**。  
+- 验证：肉眼检查展开各 Panel；`npm run typecheck`（样式-only 仍跑一遍）。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情：绶带移至抽屉最外层，避免遮挡面包屑）
+
+**用户原意 / 摘录**  
+- 绶带套在抽屉的最外层，避免遮挡面包屑。
+
+**Assistant（实现前）**  
+- 计划：把绶带从标题 DOM 内移除，改为挂在 Drawer 外层（`ant-drawer-content-wrapper`）伪元素；颜色仍由 `workflow tone` 控制，文案通过 CSS 变量注入；标题区取消为绶带预留的左侧内缩，恢复正常左对齐。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer.tsx`：删除标题内 `__ribbon` 节点；Drawer 根 class 增加 `--has-ribbon` 与 `--ribbon-*`；通过 style 传递 `--aimlink-task-ribbon-label`。  
+- `aimlink-web-task-detail-drawer.scss`：改为 `.ant-drawer-content-wrapper::before` 绘制 45° 绶带（外层）；`__header-main` 左缩进从 `52px` 回到 `0`，避免遮挡面包屑。  
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情抽屉：去标题左侧关闭钮；三行左对齐；左上角 workflow 绶带）
+
+**用户原意 / 摘录**  
+- 任务名称左侧关闭按钮去除。  
+- 面包屑、任务名称、任务类型标签三行左端对齐。  
+- 抽屉左上角增加 45° 绶带显示 workflow status，色系与任务表格标签一致。
+
+**Assistant（实现前）**  
+- 计划：**`Drawer closable={false}`** 去掉 **`ant-drawer-close`**；标题区包 **`__header-main`** 统一 **`padding-left`** 避让左上角 **`__ribbon`**（**`-45deg`** 条 + **`task_workflow_status.internal_code`** 映射色）；**`ant-drawer-header-title` / `title`** 左对齐；**`headline-input`** 左内边距与面包屑对齐；绶带色与 **`aimlink-project-detail-state-chip--*`** / **`aimlink-task-list-chip`** 同源（planning 绿、doing 蓝、checking 紫、archived 灰、无状态浅灰）。
+
+**Assistant（实现后）**  
+- **`TaskDetailDrawer.tsx`**：拉状态 **`internal_code`**；**`workflowRibbonToneFromState`** + **`drawerWorkflowRibbonLabel`**；标题 DOM 重组；**`closable={false}`**。  
+- **`aimlink-web-task-detail-drawer.scss`**：ribbon、**`__header-main`**、drawer header title 覆盖。  
+- 验证：`npm run typecheck`。关闭仍可用遮罩 / Esc（及既有路由同步 **`onClose`**）。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情：Task log 顶角圆角修复；讨论区去掉全宽底条只保留圆角卡片）
+
+**用户原意 / 摘录**  
+- Task log 模块仍没有圆角（相对 Task outcomes）。  
+- Task discussion 只置顶圆角框，不要「通行」的全宽背景置顶条。
+
+**Assistant（实现前）**  
+- 计划：确认 **antd Collapse** 对 **`:last-child`** 的默认 **`border-radius: 0 0 2px 2px`** 覆盖本仓库的 12px，导致最后一格（Task log）**顶角为方角**；用更高优先级规则恢复 **12px**（展开时 header / content 分段圆角）。讨论区拆为 **`__footer-shell`**（透明、仅水平 padding）+ **`__footer-card`**（白底圆角边框阴影），去掉原先易形成全宽条的大上阴影；**`ant-drawer-body` / `__scroll`** 显式 **白底** 避免缝露灰。
+
+**Assistant（实现后）**  
+- **`aimlink-web-task-detail-drawer.scss`**：最后一项 **`:last-child`** 与 **`.ant-collapse-item-active`** 组合覆盖；**`__footer` → `__footer-shell` + `__footer-card`**；fused 态改指向 **`__footer-card`**。  
+- **`TaskDetailDrawer.tsx`**：footer DOM 同上。  
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+
+### 2026-04-29（任务详情：Task log 圆角对齐；滚到底后讨论区与 Task log 视觉合一）
+
+**用户原意 / 摘录**  
+- Task log 模块圆角与其他折叠模块不一致。  
+- 滚动到底部后，discussion 输入框应融入 Task log 模块（与底栏分离感消除）。
+
+**Assistant（实现前）**  
+- 计划：`__log-tabs` 内 Ant Tabs 去额外圆角/卡片感，与外层 **12px** collapse 项一致；主滚动触底检测（阈值 8px）为根级 modifier **`aimlink-task-drawer--log-footer-fused`**：收掉 scroll 下内边距、末项底圆角与 footer 顶圆角/顶边框，footer 背景改与折叠内容区 **`#fafbfc`** 连续；`resize` 与内容依赖 **`useLayoutEffect`** 复算触底。
+
+**Assistant（实现后）**  
+- **`TaskDetailDrawer.tsx`**：`scrollRef`、`logFooterFused`、`syncLogFooterFused`，滚动与布局依赖同步；Drawer 根 class 串联 **`--log-footer-fused`**。  
+- **`aimlink-web-task-detail-drawer.scss`**：fused 态 scroll/footer/末项样式；**`__log-tabs`** 下 **`.ant-tabs-bar` / `.ant-tabs-tab`** 等收口；**`__log-stream`** 显式 **`border-radius: 0`**、去掉多余底距。  
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情抽屉：宽度与分区样式、面包屑、可读编号、@ 讨论、状态自动/手动）
+
+**用户原意 / 摘录**  
+- 任务详情更贴设计图：加宽、各板块样式更独立；面包屑不要 `Project/`；任务编号不用数据库 id，应支持用户按规则生成可识读编号；讨论区 mention 不要单独选框，用脑图式 `@` 与选人组件插入正文；status 应由任务类型按条件自动流转，自动模式下详情不可手动改状态（类型里支持手动/自动）。
+
+**Assistant（实现前）**  
+- 计划：迁移 **`tasks.reference_code`** + 项目内唯一索引；**`task_blueprints.preferences.workflow_state_control`**（`manual` \| `auto`）约定；抽屉宽度 900px、折叠项卡片化、底栏卡片化；面包屑仅项目名；**`TaskDiscussionComposer`** 复用 **`MentionPicker`** 与脑图锚点逻辑，发帖时从正文解析 `@` 写 **`task_thread_mentions`**；自动流时隐藏状态 **Select** 并展示说明。
+
+**Assistant（实现后）**  
+- 迁移：**`20260429200000_task_reference_code.sql`**。  
+- Web：**`TaskDetailDrawer.tsx`**、**`aimlink-web-task-detail-drawer.scss`**、**`TaskDiscussionComposer.tsx`**、**`task-discussion-mentions.ts`**、**`TokenPickers`**（`MentionPicker` 支持 `headerTitle` / `className`）；**`COMPONENT-LIBRARY.md`** 登记。  
+- 规则编号生成：当前为**手填** `reference_code`；自动化按蓝本规则生成可在后续（触发器/Edge/批处理）接同一列。  
+- 验证：`npm run typecheck`；`db push` 后编辑 reference、蓝本 `preferences` JSON、`@` 发帖与 mentions。
+
+**关联**  
+- `supabase/migrations/20260429200000_task_reference_code.sql`  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/components/TaskDiscussionComposer.tsx`
+
+### 2026-04-29（`tasks.reference_code` 列不存在：查询降级 + 默认编号 `YYYYMMDD00` + 后缀）
+
+**用户原意 / 摘录**  
+- 报错：`column tasks.reference_code does not exist`；先用默认值替代：**yyyymmdd00\***。
+
+**Assistant（实现前）**  
+- 首次 `select` 含 **`reference_code`**；若 PostgREST 报列不存在 / schema cache，则**不带该列重试**；展示用 **`YYYYMMDD` + `00` + 任务 UUID 去横线后 6 位十六进制（大写）**；无列时输入框只读且不向 **`update`** 写入 **`reference_code`**；有列且库中为空时，用户未改则不把「与默认相同」的值写库。
+
+**Assistant（实现后）**  
+- 新增 **`apps/web/src/lib/task-reference-display.ts`**；**`TaskDetailDrawer`** 拉任务时 **`created_at`** 参与日期段、双次查询与 **`referenceCodeColumnSupported`** 状态；**`saveField`** 在无列时剥离 **`reference_code`** patch。  
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/lib/task-reference-display.ts`  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+
+### 2026-04-29（任务抽屉：面包屑含 section 与父任务链、标题下 Tag 行、弱化分区标题、去内层套框）
+
+**用户原意 / 摘录**  
+- 面包屑应包括任务所在 **section** 与逐级父任务；默认任务类型为 **Task**；任务类型与编号用 **标签** 放在 **title 下一行**；各模块独立套框后内部**不再**套一层框；**弱化**各模块标题行（行高、字号、字色）。
+
+**Assistant（实现前）**  
+- 拉 **`parent_task_id`** 链与 **`project_lists.title`**（`list_id`）；面包屑 **项目 → section → 父…→ 当前不重复**（当前在标题）；**`task_blueprints.title`** 空则 **Task**；**`Tag` + 小号 `Input`** 作编号行；去掉 **`aimlink-task-drawer-section-card`**；折叠 **header** 降视觉权重；**`aimlink-web-task-detail-drawer.scss`** 同步。
+
+**Assistant（实现后）**  
+- **`TaskDetailDrawer.tsx`**：并行 **`resolveParentTrail`**、**`project_lists`**；加载切换任务时 **`setTask`** 在 **`openTaskId` 不一致时置空** 避免标题串台；**`setTask(row)`** 移至 **`load`** 末尾与其它 state 同事务提交感。  
+- **`aimlink-web-task-detail-drawer.scss`**：**breadcrumb / crumb-link / meta-tag / ref-tag-input**；collapse **header** 收紧；**footer** 单框；**log-stream** 去内框。  
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务类型设置页：新建、浏览编辑、字段/模块配置与流程配置）
+
+**用户原意 / 摘录**  
+- 增加任务类型设置页面，可新建任务类型并浏览/编辑已有任务类型；设置分为两部分：**字段/模块配置** 与 **流程配置**。
+
+**Assistant（实现前）**  
+- 在 `/app/settings` 新增 `task-types` 路由与菜单；页面对接 `task_blueprints` 与 `task_workflow_status`：上半区新建任务类型，下半区选择并编辑；拆成两块配置卡片。
+
+**Assistant（实现后）**  
+- 新增 `apps/web/src/pages/settings/TaskTypesSettingsPage.tsx`：
+  - 新建：`title` + `internal_code`（可自动规范化），写入 `task_blueprints`。
+  - 浏览/编辑：选择既有类型，显示 system 标记。
+  - 字段/模块配置：写入 `task_blueprints.preferences.ui_config.enabled_modules / enabled_fields`。
+  - 流程配置：`preferences.workflow_state_control` 手动/自动切换；可编辑 `task_workflow_status.display_label`。
+- 接入：`App.tsx` 路由 `settings/task-types`，`SettingsLayout.tsx` 菜单项 `Task types`。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/pages/settings/TaskTypesSettingsPage.tsx`  
+- `apps/web/src/App.tsx`  
+- `apps/web/src/pages/settings/SettingsLayout.tsx`
+
+### 2026-04-29（任务类型设置页续作：删除/保护与流程规则编辑）
+
+**用户原意 / 摘录**  
+- 很好，继续补充（在既有任务类型设置页上继续完善）。
+
+**Assistant（实现前）**  
+- 补两项：1) 任务类型删除能力并对 system 类型保护；2) 流程规则编辑（`task_workflow_rules` 的 from/to、label、conditions JSON、新增与删除）。
+
+**Assistant（实现后）**  
+- `TaskTypesSettingsPage.tsx` 新增：
+  - **Delete type**（仅非 system 可见）；若被任务/项目/规则引用，按外键错误提示“先清理依赖”。
+  - **Workflow rules**：新增规则（from/to + label + conditions JSON）；列表内联编辑 label 与 conditions JSON；支持删除规则。
+  - 同步加载 `task_workflow_status` + `task_workflow_rules`；状态名映射用于规则表展示。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/pages/settings/TaskTypesSettingsPage.tsx`
+
+### 2026-04-29（Task types 结构重构：列表页 + 详情双页签）
+
+**用户原意 / 摘录**  
+- Task types 需要一个已有任务类型的列表页，每行可进入编辑详情；编辑详情分两个页签：**字段/模块配置**、**流程配置**。
+
+**Assistant（实现前）**  
+- 将当前“下拉选择 + 同页编辑”重构为两层结构：列表页（Table）与详情页（Back to list）；详情页使用 Tabs 拆两块配置，并保留既有删除/流程规则编辑能力。
+
+**Assistant（实现后）**  
+- `TaskTypesSettingsPage.tsx`：
+  - 列表页：`Existing task types` 表格，每行 `Edit` 进入详情。
+  - 详情页：顶部返回列表 + 基本标签；`Tabs` 两页签：`Field / module configuration`、`Workflow configuration`。
+  - 保留流程规则编辑、状态标签编辑与非 system 删除逻辑。
+  - `loadBlueprints` 不再默认自动选第一条，进入页面默认展示列表。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/pages/settings/TaskTypesSettingsPage.tsx`
+
+### 2026-04-29（Task types 续作：规则顺序调整 + 状态可达性预览）
+
+**用户原意 / 摘录**  
+- 继续补：规则顺序拖拽/上下移动；状态间可达性预览图。
+
+**Assistant（实现前）**  
+- 在流程配置中加入规则顺序调整（先实现上下移动并持久化 `list_position`）；再基于 `task_workflow_rules` 计算状态图的可达集合，提供可视化预览。
+
+**Assistant（实现后）**  
+- `TaskTypesSettingsPage.tsx`：
+  - **规则顺序**：每条规则增加 `Up / Down`，并批量写回 `task_workflow_rules.list_position`。
+  - **可达性预览**：新增 `Status reachability preview`，按规则边计算每个状态可达的状态集合（含间接可达）并以标签展示。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/pages/settings/TaskTypesSettingsPage.tsx`
+
+### 2026-04-29（任务详情续作：类型标签可切换；编号标签只读）
+
+**用户原意 / 摘录**  
+- 回到任务详情页：任务类型标签需支持切换类型；任务编号也采用标签，不可直接编辑（只能按规则自动生成）。
+
+**Assistant（实现前）**  
+- 在抽屉标题标签行把“类型标签”改为可选（基于项目允许蓝本）；切换时同步更新 `tasks.blueprint_id`，并重置到目标类型默认起始状态；编号改纯只读 Tag，不再提供输入。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer.tsx`：
+  - 加载 `project_task_blueprints` 生成类型选项；标题标签行使用 `Select` 切换类型。
+  - 切换类型时更新 `blueprint_id`，并将 `workflow_state_id` 设为目标蓝本优先 `planning`（其次 `doing` 或首状态），随后 reload。
+  - 编号改为只读 `Tag`，文案明确“由规则生成，详情页不可编辑”。
+  - 移除旧的编号可编辑逻辑与相关无用状态。
+- `aimlink-web-task-detail-drawer.scss`：新增类型选择器胶囊样式 `aimlink-task-drawer__type-tag-select`。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情：切换任务类型增加二次确认）
+
+**用户原意 / 摘录**  
+- 加上二次确认。
+
+**Assistant（实现前）**  
+- 在任务详情标题区切换任务类型时弹确认框，确认后才执行 `blueprint_id` / `workflow_state_id` 更新。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer.tsx` 的 `onBlueprintChange` 增加 `Modal.confirm`：
+  - 文案提示将重绑到目标类型流程状态。
+  - 点击 `Switch` 后才执行原有更新逻辑与 reload。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+
+### 2026-04-29（任务详情头部视觉收口：去提示文案与分割感，类型/编号标签彩色）
+
+**用户原意 / 摘录**  
+- 去掉“Reference code is generated...”文案及其下方分割线感，保留合适留白；任务类型与任务编号两个标签采用彩色样式。
+
+**Assistant（实现前）**  
+- 删除标题标签行下的提示文本节点与相关样式，改用 margin 控制留白；将类型选择器与编号 Tag 调整为彩色胶囊风格。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer.tsx`：移除提示文案 `Text`。  
+- `aimlink-web-task-detail-drawer.scss`：`title-tags` 增加上下留白；类型标签（Select）改蓝色胶囊；编号标签（Tag）改橙色胶囊；删除 `ref-hint` 样式段。  
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情头部二次收口：标签等高，去分割线与空行）
+
+**用户原意 / 摘录**  
+- 两个标签高度需一致；其下仍有分割线和空行，应删除。
+
+**Assistant（实现前）**  
+- 统一类型选择器与编号标签胶囊高度（24px）；去掉标题区下边线与底部空白；压缩标签行底部留白。
+
+**Assistant（实现后）**  
+- `aimlink-web-task-detail-drawer.scss`：
+  - `__header` 移除 `border-bottom`，并清零底部 margin/padding 分割感。
+  - `__title-tags` 底部 margin 改为 0。
+  - `__meta-tag` 设 `height:24px` + `inline-flex` 居中。
+  - `__type-tag-select .ant-select-selector` 固定 `height:24px`；selection item 行高同步。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情：任务名称超长改为自动换行）
+
+**用户原意 / 摘录**  
+- 任务名称长度溢出按换行处理。
+
+**Assistant（实现前）**  
+- 将标题输入由单行 `Input` 改为 `Input.TextArea` 自动高度；样式补充断词与禁手动 resize，保持视觉一致。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer.tsx`：标题改为 `Input.TextArea`，`autoSize: { minRows: 1, maxRows: 4 }`。  
+- `aimlink-web-task-detail-drawer.scss`：`headline-input` 增加 `resize: none`、`overflow-wrap: anywhere`。  
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情：类型标签文案仅名称 + 宽度自适应）
+
+**用户原意 / 摘录**  
+- 任务类型标签宽度自适应，标签文案只显示类型名称。
+
+**Assistant（实现前）**  
+- 将类型选项 label 从 `title (internal_code)` 改为仅 `title`；Select 改为内容驱动宽度并关闭下拉与触发器同宽限制。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer.tsx`：`blueprintOptions` 的 `label` 改为仅类型名称；`Select` 增加 `dropdownMatchSelectWidth={false}`。  
+- `aimlink-web-task-detail-drawer.scss`：类型 Select 容器与 selector 改 `fit-content` 宽度，保留上限宽度。  
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情：类型标签左端切换 icon，hover/focus 才显示）
+
+**用户原意 / 摘录**  
+- 切换 icon 放在左端，鼠标触摸再出现。
+
+**Assistant（实现前）**  
+- 在类型标签外包一层 shell，左侧放 `Swap` icon；默认隐藏，仅 hover（及 focus-within）时显示；为 selector 左内边距预留 icon 空间。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer.tsx`：类型标签改为 `type-tag-shell` 包裹，新增左端 `SwapOutlined`。  
+- `aimlink-web-task-detail-drawer.scss`：icon 默认 `opacity: 0`，`hover/focus-within` 时显示；selector 增加 `padding-left` 对齐文案。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情：移除类型标签右端默认下拉箭头）
+
+**用户原意 / 摘录**  
+- 右端原有的下拉 icon 去除。
+
+**Assistant（实现前）**  
+- 对任务类型 `Select` 设置无 suffix icon，仅保留左端 hover/focus 出现的切换 icon。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer.tsx`：任务类型 `Select` 新增 `suffixIcon={null}`，去除右端默认箭头。  
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+
+### 2026-04-29（任务详情：标签宽度再收口为内容自适应）
+
+**用户原意 / 摘录**  
+- 标签宽度自适应。
+
+**Assistant（实现前）**  
+- 强化类型标签 shell/select 与编号 tag 的 `width: auto/max-content` 规则，去除潜在固定宽度约束。
+
+**Assistant（实现后）**  
+- `aimlink-web-task-detail-drawer.scss`：
+  - 编号 Tag 增加 `width: max-content`。
+  - 类型标签 shell/select 改为 `inline-block + width:auto/max-content`，selector 设 `min-width:0` 避免被默认最小宽度撑开。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情头部布局：去标题区下边线，操作按钮移至标签行右端）
+
+**用户原意 / 摘录**  
+- 任务标题区下边框线去除；任务操作按钮放在两个标签一行的右端。
+
+**Assistant（实现前）**  
+- 去掉 Drawer header 默认 border-bottom；将 `Take On` 从标题输入行移动到标签行，并在标签行做左右布局。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer.tsx`：`Take On` 按钮移动到 `title-tags` 行右端。  
+- `aimlink-web-task-detail-drawer.scss`：
+  - `.ant-drawer-header` 去底边线。
+  - `title-tags` 改为 `justify-content: space-between`，新增 `title-tags-left` 容器承载两个标签。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情头部：标签行下空微调 + 滚动后下缘阴影）
+
+**用户原意 / 摘录**  
+- 标签和按钮行的下空减小一点；滚动后标题区下缘应有阴影。
+
+**Assistant（实现前）**  
+- 将标签行上边距进一步收紧；滚动容器监听 `scrollTop`，仅在滚动后给标题区添加阴影 class。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer.tsx`：新增 `headerElevated` 状态；`__scroll` onScroll 时按 `scrollTop > 4` 切换标题区阴影 class。  
+- `aimlink-web-task-detail-drawer.scss`：
+  - `title-tags` `margin-top` 从 8/6 收紧到 4；
+  - 新增 `__header--elevated` 阴影样式与过渡。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情头部阴影与留白微调）
+
+**用户原意 / 摘录**  
+- 按钮下方留白保留 4px（现在是 0）；阴影应是抽屉通宽，不需分割线。
+
+**Assistant（实现前）**  
+- 将标签/按钮行底部留白调为 `4px`；滚动阴影改为单层通宽阴影并去掉任何 1px 分割线视觉。
+
+**Assistant（实现后）**  
+- `aimlink-web-task-detail-drawer.scss`：
+  - `title-tags` `margin-bottom` 改为 `4px`；
+  - `__header--elevated` 改为单一 `box-shadow`（无分割线叠层）。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情阴影位置修正：移到抽屉置顶区下缘）
+
+**用户原意 / 摘录**  
+- 阴影加错位置，应加在整个置顶区下缘，而非任务标题容器。
+
+**Assistant（实现前）**  
+- 将滚动阴影触发 class 从内部标题容器移到 Drawer 根节点，并把阴影样式挂到 `.ant-drawer-header`，保证整条通宽。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer.tsx`：`headerElevated` class 挂载到 Drawer 根 class。  
+- `aimlink-web-task-detail-drawer.scss`：阴影样式迁移到 `.aimlink-task-drawer--header-elevated .ant-drawer-header`；移除内部 `__header--elevated` 阴影。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情置顶区：收紧下留白 + 阴影层级盖住内容区）
+
+**用户原意 / 摘录**  
+- 置顶区下侧留白太大；阴影应置顶，下方白色输入区会遮住阴影。
+
+**Assistant（实现前）**  
+- 收紧 `.ant-drawer-header` 内边距与内部 `__header` 上内边距；为 header/body 设明确 `z-index`；滚动阴影改由 `header::after` 投射，避免被 `ant-drawer-body` 盖住。
+
+**Assistant（实现后）**  
+- `aimlink-web-task-detail-drawer.scss`：
+  - `ant-drawer-header`：`padding` 收紧（尤其底部）、`z-index:100`、`overflow:visible`。
+  - `ant-drawer-body`：`z-index:1`。
+  - 滚动态：`header` 本体不再 `box-shadow`，改用 `::after` + 更高 `z-index` 投射阴影。
+  - `__header` 上 padding 略减。
+- 验证：`npm run typecheck`（仅样式无 TS 变更亦跑过）。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务详情：修复置顶区下缘阴影未显示）
+
+**用户原意 / 摘录**  
+- 现在任务标题置顶区的下缘阴影没有了。
+
+**Assistant（实现前）**  
+- 调整阴影选择器匹配范围（避免依赖 `.ant-drawer` 同层 class 组合）；增加 header 直接阴影兜底，确保滚动态可见。
+
+**Assistant（实现后）**  
+- `aimlink-web-task-detail-drawer.scss`：
+  - 阴影选择器改为 `.aimlink-task-drawer--header-elevated .ant-drawer-header` 与其 `::after`。
+  - 增加 header 本体 `box-shadow` 作为 fallback。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（底部讨论区：加上缘阴影并精简交互）
+
+**用户原意 / 摘录**  
+- 底部置顶讨论录入区上侧加同样阴影；去除 `Record as workflow outcome`；去除 attachments 说明；Post 按钮放输入框右端。
+
+**Assistant（实现前）**  
+- 讨论发帖固定为 `discussion`；移除 outcome 复选框与提示文案；布局改为输入框与 Post 同一行；footer 加上缘阴影。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer.tsx`：
+  - 移除 `postAsOutcome` 状态与 `Checkbox`。
+  - 发帖 `message_scope` 固定为 `discussion`。
+  - 移除 attachments 说明。
+  - 底部改为 `composer-row`，Post 在输入框右侧。
+  - `Task outcomes` 空态文案同步移除「Record as workflow outcome」引导。
+- `aimlink-web-task-detail-drawer.scss`：
+  - footer 增加上缘阴影（顶部方向）。
+  - 新增 `composer-row` / `composer-input` 布局样式。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`
+
+### 2026-04-29（任务日志过滤：隐藏讨论发帖系统行）
+
+**用户原意 / 摘录**  
+- `New discussion message on task` 这条日志不需要。
+
+**Assistant（实现前）**  
+- 在任务日志聚合时过滤该类 timeline 系统摘要，不影响 discussion tab 的真实消息显示。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer.tsx`：新增 `shouldHideTimelineEventFromTaskLog`，在 `mergedLog` 与 `activityOnlyLog` 构建时过滤 `summary = New discussion message on task`（含前缀匹配）。
+- 验证：`npm run typecheck`。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+
+### 2026-04-29（修复：发帖报 `work_tasks` 不存在）
+
+**用户原意 / 摘录**  
+- 提交讨论并勾选「记录为流程成果」时报错：`relation "public.work_tasks" does not exist`。
+
+**Assistant（实现前）**  
+- 判断为表已改名为 `tasks` 后，**触发器函数 / RLS 表达式**仍硬编码 `public.work_tasks`；插入 `task_thread_messages` 会执行 `trg_timeline_after_task_message` 等路径。
+
+**Assistant（实现后）**  
+- 新增迁移 **`20260429183000_fix_work_tasks_references_after_rename.sql`**：`trg_timeline_after_task_message`、`trg_inbox_after_thread_mention` 改为查询 **`tasks`**；并重写依赖 `work_tasks` 子查询的 RLS（**`task_precedence_links`**、**`task_workflow_history`**、**`task_change_events`**、**`task_thread_messages`**、**`task_thread_mentions`**、**`task_asset_bindings`**、**`task_tag_assignments`**）。  
+- 验证：部署迁移后，勾选 workflow outcome 发帖应成功；普通讨论、@mention 同路径。
+
+**关联**  
+- `supabase/migrations/20260429183000_fix_work_tasks_references_after_rename.sql`
+
+### 2026-04-29（任务信息结构：六块 + 抽屉 UI；检查项负责人；成果与日志）
+
+**用户原意 / 摘录**  
+- 规范任务信息结构：任务描述、检查清单、子任务、协作任务、任务成果、任务日志；描述含名称/编号/起止/执行人/检查人/类型子表单；检查项负责人即检查人；子任务为关联任务；协作任务为前序与后序；成果为流转中的意见与附件；日志为操作记录、讨论、状态记录。  
+- 按附图优化数据结构与任务详情抽屉 UI。
+
+**Assistant（实现前）**  
+- 计划：`task_checklist_items.assignee_user_id` + 触发器同步 `tasks.confirmer_user_id`；`task_thread_messages.message_scope`（`discussion` | `workflow_outcome`）区分讨论与成果；抽屉用折叠分区加载 `tasks` 子任务、`task_precedence_links`、`activity_timeline_events`、`task_workflow_history`；样式独立 scss；`task_checklist_items` RLS 子查询改为 `tasks`。
+
+**Assistant（实现后）**  
+- 迁移：`supabase/migrations/20260429140000_task_detail_info_structure.sql`。  
+- Web：`TaskDetailDrawer.tsx` 重组为 Task description / Checklist / Subtasks / Collaborative tasks / Task outcomes / Task log + 底栏讨论与「Record as workflow outcome」；`TaskChecklistPanel` 支持每行 Owner；`aimlink-web-task-detail-drawer.scss` + `root.tsx` 引入；`npm run typecheck` 通过。  
+- 验证：执行 `supabase db push` 后检查清单 Owner 写入应更新 Reviewer；发帖勾选 outcome 应在 Task outcomes 区可见。  
+- 残留：附件仍依赖评论自定义字段；`@Me`/Files 标签未做；工作流系统自动写入 `workflow_outcome` 待后续触发器/Edge。
+
+**关联**  
+- `supabase/migrations/20260429140000_task_detail_info_structure.sql`  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/components/TaskChecklistPanel.tsx`  
+- `docs/DATABASE-SCHEMA.md` · `docs/PRD.md`
+
+### 2026-04-28（数据库重构：tasks 与 workflow status 命名收口）
+
+**用户原意 / 摘录**  
+- 「后端数据库需要修改：`work_tasks` 更名为 `tasks`；`task_workflow_states` 改为 `task_workflow_status`（数据 `planning/doing/checking/archived`）；`tasks.canonical_phase` 取消；确认 `task_blueprints` 是否应改成 `task_sections`。」
+
+**Assistant（实现前）**  
+- 先在 Supabase 新迁移中落地物理表重命名与字段下线，再补齐状态表的约束与重置；`task_blueprints` 先核定义与实际用途后再决定是否改名，避免把“任务类型模板”误改成“分组 section”。
+
+**Assistant（实现后）**  
+- 新增迁移：`supabase/migrations/20260428112000_task_table_and_status_refactor.sql`。  
+- 已实现：`work_tasks -> tasks`、`task_workflow_states -> task_workflow_status`、删除 `tasks.canonical_phase`。  
+- 已实现：`task_workflow_status.internal_code` 约束为 `planning/doing/checking/archived`，并按每个 blueprint 重建四个状态行。  
+- 同步最小代码适配：`apps/web/src/lib/project-workflow.ts` 已改用新表名与 `planning` 初始状态；`npm run typecheck -w @aimlink/web` 通过。  
+- 结论：`task_blueprints` 语义是“任务类型/模板（type blueprint）”，不是 section，当前不建议改为 `task_sections`。
+
+**关联**  
+- `supabase/migrations/20260428112000_task_table_and_status_refactor.sql`  
+- `apps/web/src/lib/project-workflow.ts`  
+- `docs/PRD.md`
+
+### 2026-04-28（db push 报错修复：约束添加顺序）
+
+**用户原意 / 摘录**  
+- `supabase db push` 时报错：`task_workflow_status_internal_code_check ... is violated by some row`。
+
+**Assistant（实现前）**  
+- 判断为迁移中“先加 check，再清理旧状态数据”导致；计划改为“先重建数据，再加 check 约束”。
+
+**Assistant（实现后）**  
+- 已修复 `20260428112000_task_table_and_status_refactor.sql`：先 `DELETE` 旧状态并插入四个标准状态，最后再 `ADD CONSTRAINT task_workflow_status_internal_code_check`，避免远端已有旧值导致迁移中断。
+
+**关联**  
+- `supabase/migrations/20260428112000_task_table_and_status_refactor.sql`
+
+### 2026-04-28（db push 二次报错修复：触发器与状态归一化）
+
+**用户原意 / 摘录**  
+- 再次 `supabase db push` 报错：`record "old" has no field "canonical_phase"`（发生在处理 `task_workflow_status` 数据时）。
+
+**Assistant（实现前）**  
+- 判断为 `tasks` 更新触发器函数仍引用 `OLD/NEW.canonical_phase`，而本次迁移已删除该字段；同时避免通过 `DELETE` 全量清空状态表触发级联更新。计划先重定义触发器函数，再改用“归一化 + 补齐缺失状态”的策略。
+
+**Assistant（实现后）**  
+- 在迁移中重写 `public.trg_timeline_after_task_update()`，去除 `canonical_phase` 读写，仅记录 workflow state 变化。  
+- 状态表改造从“全删重灌”改为：**映射归一化旧状态 → 去重 → 更新标准展示/排序 → 为每个 blueprint 补齐缺失的四个状态**，最后添加 check 约束。  
+- 这样可避免触发器引用已删除字段，也避免删除状态行引发的大量级联更新副作用。
+
+**关联**  
+- `supabase/migrations/20260428112000_task_table_and_status_refactor.sql`
+
+### 2026-04-28（迁移后前端配套：切换 tasks / task_workflow_status）
+
+**用户原意 / 摘录**  
+- 「已经迁移，需要配套修改前端代码。Could not find the table `public.work_tasks` in the schema cache。」
+
+**Assistant（实现前）**  
+- 计划把 `apps/web` 内对 `work_tasks`、`task_workflow_states` 与 `canonical_phase` 的运行时依赖改到新模型，优先修复会直接报错的查询与更新，再跑类型检查。
+
+**Assistant（实现后）**  
+- 已将前端 Supabase 查询主路径切换到 **`tasks`** 与 **`task_workflow_status`**（项目详情、任务页、搜索、消息、活动、回收站、项目列表等）。  
+- 因数据库已删除 `tasks.canonical_phase`，已移除任务详情抽屉与任务列表/项目详情中的该字段依赖，状态展示改为基于 `workflow_state_id` + 状态标签。  
+- `npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/pages/TasksPage.tsx`  
+- `apps/web/src/pages/ProjectListPage.tsx`  
+- `apps/web/src/pages/SearchPage.tsx`  
+- `apps/web/src/pages/ActivityPage.tsx`  
+- `apps/web/src/pages/settings/RecycleBinSettingsPage.tsx`  
+- `apps/web/src/pages/MessagesPage.tsx`
+
+### 2026-04-29（彻底清理：旧命名残留文档与注释）
+
+**用户原意 / 摘录**  
+- 「继续彻底清理」。
+
+**Assistant（实现前）**  
+- 计划在不改历史迁移链的前提下，清理运行时代码注释、README、数据库文档、对照清单与规则文档中的旧命名（`work_tasks` / `task_workflow_states` / `canonical_phase`），确保后续实现与维护语义一致。
+
+**Assistant（实现后）**  
+- 已更新代码注释：`TaskCreateCenterModal`、`WorkspaceCustomFieldsPanel`、`TaskCustomFieldsPanel`、`domain-model` 注释统一到 `tasks` 与当前语义。  
+- 已更新文档：`apps/web/README.md`、`docs/DATABASE-SCHEMA.md`、`docs/DATA-MODEL-RETENTION.md`、`docs/PROJECT-DETAIL-PARITY-CHECKLIST.md`。  
+- 已更新规则：`.cursor/rules/aimlink-domain-model.mdc` 核心实体与状态表改为 `tasks` / `task_workflow_status`，并移除对 `work_tasks.canonical_phase` 的执行依赖描述。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过。  
+- 说明：旧命名仍存在于 **历史迁移** 与 **历史日志/PRD条目**，属于可追溯记录，未做破坏性回写。
+
+**关联**  
+- `apps/web/src/components/app-chrome/TaskCreateCenterModal.tsx`  
+- `apps/web/src/components/WorkspaceCustomFieldsPanel.tsx`  
+- `apps/web/src/components/TaskCustomFieldsPanel.tsx`  
+- `apps/web/src/lib/domain-model.ts`  
+- `apps/web/README.md`  
+- `docs/DATABASE-SCHEMA.md`  
+- `docs/DATA-MODEL-RETENTION.md`  
+- `docs/PROJECT-DETAIL-PARITY-CHECKLIST.md`  
+- `.cursor/rules/aimlink-domain-model.mdc`
+
+### 2026-04-29（Task 表格操作行：筛选/搜索换位 + 四按钮 icon+tag 统一）
+
+**用户原意 / 摘录**  
+- 「task表格的操作行样式进一步规范优化。筛选与搜索交换位置。四个按钮采用同样风格的icon+tag。」
+
+**Assistant（实现前）**  
+- 计划在 `ProjectDetailPage` 的表格操作行统一四个操作入口（Sort/Group/Filter/More）为同样的图标+tag 结构，并将 Filter 放到 Search 之前；样式在 task shell scss 中增加统一 tag 子样式。
+
+**Assistant（实现后）**  
+- `ProjectDetailPage.tsx`：  
+  - 将 Group 从 `Select` 改为下拉按钮（与 Sort/Filter/More 同风格，按钮内 `icon + tag`）。  
+  - 将 Filter 与 Search 交换顺序（Filter 在前，Search 在后）。  
+  - 四个按钮统一为 `icon + tag` 文本结构。  
+- `aimlink-web-project-detail-task-shell.scss`：  
+  - 新增 `__btn-tag` 样式（圆角胶囊、边框、字重、hover/focus 统一反馈），确保四按钮视觉一致。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，相关文件 lint 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`
+
+### 2026-04-29（Task 操作行：分组与排序交换位置）
+
+**用户原意 / 摘录**  
+- 「参考Vouchap的web表格的操作行的样式。分组和排序交换位置」。
+
+**Assistant（实现前）**  
+- 在已统一为 icon+tag 的操作行上，仅调整按钮顺序，保证交互与样式稳定：`Group` 放在 `Sort` 前，保持其余 Filter/Search/More 与当前规范一致。
+
+**Assistant（实现后）**  
+- `ProjectDetailPage.tsx`：操作行顺序改为 **Group → Sort → Filter → Search → More**，完成“分组与排序交换位置”。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过，lint 无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`
+
+### 2026-04-29（Task 操作行对齐 Vouchap：无框标签 + 字号层级）
+
+**用户原意 / 摘录**  
+- 「Vouchap的操作按钮tag没有加框，文字字号不同」（附 Expenses 操作行参考图）。
+
+**Assistant（实现前）**  
+- 去掉操作行 `__btn-tag` 的胶囊边框/灰底，改为 Vouchap 式「图标 + 纯文字 + 小下箭头」；工具栏主文案约 **15px**，筛选浮层标题与行内标签保持更小字号以形成层级。
+
+**Assistant（实现后）**  
+- `aimlink-web-project-detail-task-shell.scss`：重写 `__compact-btn` / `__btn-tag`（无边框、无背景），新增 `__btn-chevron`、禁用态弱化；hover 为轻透明底。  
+- `ProjectDetailPage.tsx`：Group / Sort / Filter / More 增加 **`CaretDownOutlined`**；筛选 **`Popover`** 内增加 **`Filter`** 小标题（`filter-popover__title`）。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`
+
+### 2026-04-29（Project Detail 表格状态列收口：去 State 留 Status）
+
+**用户原意 / 摘录**  
+- 「表格中status去除，state现在已经改为status。采用跟vouchap的engagement的todo列表上一样风格的状态标签样式。」
+
+**Assistant（实现前）**  
+- 收口为单一 `Status` 列（删除重复 `State` 列），并将状态显示改为 Vouchap todo 同风格的小矩形实底标签；筛选与分组中的 `State` 文案同步改为 `Status`。
+
+**Assistant（实现后）**  
+- `ProjectDetailPage.tsx`：删除 DataTable `state` 列，仅保留 `status` 列；`Status` 渲染改为状态名标签（不再是 P/D/C/A 圆胶囊）；分组空态文案由 `No state` 改为 `No status`；Filter 弹层文案同步 `Status` / `No status`。  
+- `aimlink-web-project-detail-task-shell.scss`：新增 `aimlink-project-detail-state-chip`（对齐 Vouchap todo 标签：小矩形、实底、白字）与空值态 `--empty`。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`
+
+### 2026-04-29（Status 标签色系回归：四状态配色）
+
+**用户原意 / 摘录**  
+- 「维持此前给你提的四种标签的色系。」
+
+**Assistant（实现前）**  
+- 保持当前矩形状态标签样式不变，仅恢复四态配色：planning / doing / checking / archived 各自独立底色；未知状态回退到 planning 色，空值保持灰底。
+
+**Assistant（实现后）**  
+- `ProjectDetailPage.tsx`：按状态文案关键词映射标签色阶类（planning/doing/checking/archived）。  
+- `aimlink-web-project-detail-task-shell.scss`：新增 `--planning / --doing / --checking / --archived` 四个色系类。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`
+
+### 2026-04-29（Status/按钮形态收口：圆头标签 + 圆角方形按钮阴影）
+
+**用户原意 / 摘录**  
+- 「标签的样式需与vouchap中的状态标签一致，圆头为状态标签，圆角方形加阴影是按钮。」
+
+**Assistant（实现前）**  
+- 在保留四态配色的前提下，状态标签改为圆头胶囊；操作按钮改为圆角方形+轻阴影容器，区分“标签”与“按钮”语义层。
+
+**Assistant（实现后）**  
+- `aimlink-web-project-detail-task-shell.scss`：  
+  - `aimlink-project-detail-state-chip` 改为圆头胶囊（`border-radius: 999px`，高度/内边距同步调整）。  
+  - `__compact-btn` 改为圆角方形按钮（白底、浅边框、轻阴影；hover/focus 阴影与边框增强；禁用态弱化）。  
+- 校验：`npm run typecheck -w @aimlink/web` 通过。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`
+
 ### 2026-04-27（Task 详情抽屉：点击遮罩关闭）
 
 **用户原意 / 摘录**  

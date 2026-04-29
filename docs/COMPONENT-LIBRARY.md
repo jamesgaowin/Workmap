@@ -49,8 +49,9 @@ apps/mobile/          # 仅组合与数据
 |-------------|------|------------------------|
 | Web `/signin` auth | **`apps/web`** **`AuthLoginPanel`** + **`login-panel.scss`** / **`login-form-native.scss`**（BEM 根 **`aimlink-login-panel`**，壳 **`aimlink-auth-shell`**） | `saas-weblogin` `login.new`（Git `origin/master-oversea`）；legacy 前缀已替换 |
 | Web Work Map / Draft maps | **`ProjectMapPage`**（列表 + 新建）+ **`ProjectMapDraftEditorPage`**（**`/app/project-map/drafts/:id`**，`mind_map_document` v1 大纲保存）+ **`mind-map-document.ts`** + **`aimlink-web-project-map-port.scss`** | **Project-map** **`MindMapEditor.tsx`** 导出树结构 / Text 缩进规则；数据 **`workspace_project_maps`** |
+| Web task discussion @mention | **`TaskDiscussionComposer`**（**`apps/web/src/components/TaskDiscussionComposer.tsx`**）+ **`MentionPicker`**（**`headerTitle` / `className`**）；锚点逻辑 **`task-discussion-mentions.ts`** | **`MindMapEditorPage`** 节点标签 `@` 与 **`TokenPickers`** |
 | Tab shell | planned | `saas-mobile-app/App.js` |
-| Primary button / link style | planned | theme primary |
+| Web primary operation `Button` | **`apps/web`**：左栏 **`aimlink-sidebar-hero-cta`**（**+ New Task / + Work Map / + New Project**）为蓝本；**`aimlink-web-action-buttons.scss`** 统一全局 **`type="primary"`**（排除 **`aimlink-auth-shell`** 登录提交）；token 见 **`aimlink-web-theme-scope.scss`** `:root` + **`.aimlink-pc`** | 桌面壳主操作视觉一致 |
 | List row (task/project) | planned | `saas-mobile-app/src/screens/*` |
 | … | … | … |
 

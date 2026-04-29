@@ -1,0 +1,78 @@
+// Global primary `Button type="primary"` — parity with left-rail hero CTAs
+// (`+ New Task` / `+ Work Map` / `+ New Project`, `.aimlink-sidebar-hero-cta` in `aimlink-web-app-shell.scss`).
+// Excludes sign-in shell (legacy blue submit). Import after `antd` + `aimlink-web-global-polish.scss`.
+
+$_aimlink-primary-exclusions: ':not(.ant-btn-link):not(.ant-btn-text):not(.ant-btn-background-ghost):not(.ant-btn-dangerous)';
+
+.ant-btn.ant-btn-primary#{$_aimlink-primary-exclusions} {
+  border: none !important;
+  color: #fff !important;
+  text-shadow: none !important;
+  background: var(--aimlink-action-primary-gradient) !important;
+  box-shadow: var(--aimlink-action-primary-shadow);
+  border-radius: var(--aimlink-action-primary-radius, 10px) !important;
+  font-weight: var(--aimlink-action-primary-font-weight, 700) !important;
+  letter-spacing: var(--aimlink-action-primary-letter-spacing, 0.02em);
+  min-height: var(--aimlink-action-primary-min-height, 40px);
+  height: auto !important;
+  padding-left: var(--aimlink-action-primary-padding-x, 12px) !important;
+  padding-right: var(--aimlink-action-primary-padding-x, 12px) !important;
+  font-size: var(--aimlink-action-primary-font-size, 13px) !important;
+  line-height: 1.15 !important;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease, opacity 0.15s ease;
+}
+
+.ant-btn.ant-btn-primary#{$_aimlink-primary-exclusions}:not(:disabled):not(.ant-btn-disabled):hover {
+  filter: brightness(1.05);
+  box-shadow: var(--aimlink-action-primary-shadow-hover);
+  color: #fff !important;
+}
+
+.ant-btn.ant-btn-primary#{$_aimlink-primary-exclusions}:not(:disabled):not(.ant-btn-disabled):active {
+  transform: translateY(1px);
+}
+
+.ant-btn.ant-btn-primary#{$_aimlink-primary-exclusions}:disabled,
+.ant-btn.ant-btn-primary#{$_aimlink-primary-exclusions}.ant-btn-disabled {
+  opacity: 0.45 !important;
+  filter: grayscale(0.15);
+  box-shadow: none !important;
+  transform: none !important;
+  cursor: not-allowed;
+}
+
+.ant-btn.ant-btn-primary.ant-btn-sm#{$_aimlink-primary-exclusions} {
+  min-height: var(--aimlink-action-primary-min-height-sm, 32px);
+  font-size: var(--aimlink-action-primary-font-size-sm, 12px) !important;
+  padding: 0 12px !important;
+  letter-spacing: 0.01em;
+}
+
+/* Sign-in / register: keep legacy flat blue submit (see `login-form-native.scss`). */
+.aimlink-auth-shell .ant-btn.ant-btn-primary#{$_aimlink-primary-exclusions},
+.aimlink-signin-root .ant-btn.ant-btn-primary#{$_aimlink-primary-exclusions} {
+  background: #1890ff !important;
+  background-image: none !important;
+  border: 1px solid #1890ff !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  font-weight: 400 !important;
+  letter-spacing: normal !important;
+  min-height: 42px;
+  filter: none;
+  font-size: 18px !important;
+}
+
+.aimlink-auth-shell .ant-btn.ant-btn-primary#{$_aimlink-primary-exclusions}:not(:disabled):not(.ant-btn-disabled):hover,
+.aimlink-signin-root .ant-btn.ant-btn-primary#{$_aimlink-primary-exclusions}:not(:disabled):not(.ant-btn-disabled):hover {
+  background: #40a9ff !important;
+  border-color: #40a9ff !important;
+  color: #fff !important;
+  filter: none;
+  box-shadow: none !important;
+}
+
+.aimlink-auth-shell .ant-btn.ant-btn-primary#{$_aimlink-primary-exclusions}:not(:disabled):not(.ant-btn-disabled):active,
+.aimlink-signin-root .ant-btn.ant-btn-primary#{$_aimlink-primary-exclusions}:not(:disabled):not(.ant-btn-disabled):active {
+  transform: none;
+}

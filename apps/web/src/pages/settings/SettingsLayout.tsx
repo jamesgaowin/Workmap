@@ -18,6 +18,7 @@ const items = [
     key: '/app/settings/features',
     label: <Link to="/app/settings/features">Feature permissions</Link>,
   },
+  { key: '/app/settings/task-types', label: <Link to="/app/settings/task-types">Task types</Link> },
   { key: '/app/settings/recycle', label: <Link to="/app/settings/recycle">Recycle bin</Link> },
 ];
 

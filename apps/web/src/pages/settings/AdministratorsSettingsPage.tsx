@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Card, Table, Typography, message } from 'antd';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { fetchProfilesMap } from '@/lib/project-workflow';
+import { workspaceAccessRoleLabel } from '@/lib/role-labels';
 import { supabase } from '@/lib/supabase';
 
 const { Paragraph } = Typography;
@@ -81,6 +82,7 @@ export function AdministratorsSettingsPage() {
               title: 'Current role',
               dataIndex: 'access_role',
               width: 140,
+              render: (role: string) => workspaceAccessRoleLabel(role),
             },
             {
               title: 'Admin controls',

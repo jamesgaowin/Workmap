@@ -6,7 +6,7 @@ export type TaskCustomFieldsPanelProps = {
   editorUserId: string;
 };
 
-/** Task-level custom fields (`applies_to = task`, `host_record_id = work_tasks.id`). */
+/** Task-level custom fields (`applies_to = task`, `host_record_id = tasks.id`). */
 export function TaskCustomFieldsPanel({ workspaceId, taskId, editorUserId }: TaskCustomFieldsPanelProps) {
   return (
     <WorkspaceCustomFieldsPanel

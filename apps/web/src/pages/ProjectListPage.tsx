@@ -135,7 +135,7 @@ export function ProjectListPage() {
       return;
     }
     const { data: allStates } = await supabase
-      .from('task_workflow_states')
+      .from('task_workflow_status')
       .select('id, display_label');
     const completedStates = new Set(
       ((allStates ?? []) as { id: string; display_label: string }[])
@@ -146,7 +146,7 @@ export function ProjectListPage() {
         .map((s) => s.id),
     );
     const { data: taskRows } = await supabase
-      .from('work_tasks')
+      .from('tasks')
       .select('project_id, due_on, workflow_state_id')
       .in('project_id', projectIds)
       .is('deleted_at', null);

@@ -116,14 +116,14 @@ export function HandleInvitationsPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-neutral-100">
+      <div className="aimlink-pc flex min-h-screen items-center justify-center bg-neutral-100">
         <Spin size="large" />
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-neutral-100 px-4 py-8">
+    <div className="aimlink-pc flex min-h-screen items-center justify-center bg-neutral-100 px-4 py-8">
       <Card style={{ width: 760, maxWidth: '100%' }}>
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
           <div>

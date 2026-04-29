@@ -125,7 +125,7 @@ export function ActivityPage() {
     const nextTasks = new Map<string, string>();
     if (taskIds.length) {
       const { data, error } = await supabase
-        .from('work_tasks')
+        .from('tasks')
         .select('id, headline')
         .eq('workspace_id', workspaceId)
         .in('id', taskIds);

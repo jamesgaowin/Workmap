@@ -24,7 +24,7 @@ type ValRow = { id: string; definition_id: string; value: Json };
 
 export type WorkspaceCustomFieldsPanelProps = {
   workspaceId: string;
-  /** `work_tasks.id` | `projects.id` | `task_thread_messages.id` */
+  /** `tasks.id` | `projects.id` | `task_thread_messages.id` */
   hostRecordId: string;
   appliesTo: CustomFieldHostKind;
   editorUserId: string;

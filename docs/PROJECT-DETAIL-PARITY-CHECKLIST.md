@@ -232,8 +232,8 @@
 
 - [x] **PD-210** `projects` → title, summary, workspace_id, primary_responsible_user_id.
 - [x] **PD-211** `project_lists` → left rail + select options.
-- [x] **PD-212** `project_task_blueprints` + `task_workflow_states` → state order + labels.
-- [x] **PD-213** `work_tasks` → all views; soft delete respected.
+- [x] **PD-212** `project_task_blueprints` + `task_workflow_status` → state order + labels.
+- [x] **PD-213** `tasks` → all views; soft delete respected.
 - [x] **PD-214** `project_access_grants` + `workspace_memberships` → participants + lead options.
 - [x] **PD-215** `project_asset_links` + storage → files tab.
 
