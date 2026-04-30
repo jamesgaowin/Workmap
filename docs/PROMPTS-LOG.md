@@ -5,6 +5,416 @@
 
 ---
 
+### 2026-04-29（项目详情次顶栏：项目名左对齐紧跟面包屑）
+
+**用户原意 / 摘录**  
+- 项目标题不要居中，仍左对齐、紧跟面包屑。
+
+**Assistant（实现后）**  
+- 原因：原生 **`<button>`** 默认 **`text-align: center`**，子级 **`h1`** 继承后在「拉满剩余宽度」布局下看起来像在行中居中。  
+- **`aimlink-web-project-port.scss`**：为 **`.aimlink-project-detail-topbar__title-trigger`** 增加 **`justify-content: flex-start`**、**`text-align: left`**；为 **`.aimlink-project-detail-topbar__title-text`** 明确 **`text-align: left`**。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-project-port.scss`  
+- `docs/PRD.md`（**REQ-WEB-DOMAIN-001** + 变更记录）
+
+### 2026-04-29（项目详情次顶栏：项目名按行宽中部缩略）
+
+**用户原意 / 摘录**  
+- 项目详情页次顶行的项目名称不要过短缩略；不超出所在行时不缩略，超过行宽时在中部缩略。
+
+**Assistant（实现后）**  
+- `ProjectDetailPage` 次顶栏 `h1` 由固定 **`truncateBreadcrumbSegment`** 改为与任务表标题一致的策略：**`ResizeObserver` 测 `h1` 实际 `clientWidth`**，再用 **`truncateMiddleByWidth`** 按像素决定是否中部省略。  
+- `aimlink-web-project-port.scss`：标题容器与触发按钮 **`flex: 1`**，`h1` **`flex:1; min-width:0`** 以便占满 breadcrumb 与 **Project settings** 之间的可用宽度；设置按钮 **`flex-shrink:0`**。  
+- PRD **REQ-WEB-DOMAIN-001** 修订：**项目详情项目名称与面包屑固定 15 标量规则脱钩**。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-port.scss`  
+- `docs/PRD.md`（**REQ-WEB-DOMAIN-001** + 变更记录）
+
+### 2026-04-30（项目任务表：列序与显隐项目级持久化）
+
+**用户原意 / 摘录**  
+- 调整的列序和显隐需要存下来，项目级统一，各项目成员统一。
+
+**Assistant（实现后）**  
+- `DataTable` 新增受控布局能力：`columnLayout` + `onColumnLayoutChange`（列顺序/显隐变更可上抛）。  
+- `ProjectDetailPage` 将布局写入 `projects.project_rules.task_table_layout`，并在加载项目时读取；同项目成员看到统一列序与显隐。  
+- 保存采用 250ms 防抖，减少拖拽排序时的写库频率。
+
+**关联**  
+- `apps/web/src/components/vouchap-web/DataTable.tsx`  
+- `apps/web/src/pages/ProjectDetailPage.tsx`
+
+### 2026-04-30（项目任务表：默认列序调整）
+
+**用户原意 / 摘录**  
+- 默认列序里三个计数列放在右端；`assignee` 和 `reviewer` 左移。
+
+**Assistant（实现后）**  
+- 调整 `ProjectDetailPage` 默认列顺序：`Assignee / Reviewer` 提前，`Subtasks / Predecessors / Discussions` 移到最右端。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`
+
+### 2026-04-30（项目任务表：缩略标题裁剪二次修复）
+
+**用户原意 / 摘录**  
+- 缩略后的 title 仍超列宽，末端被裁剪。
+
+**Assistant（实现后）**  
+- `ProjectTaskTableTitleLink` 改为同时观测包裹容器与按钮本体宽度，按按钮真实 `clientWidth` 计算可用文本宽度，并用按钮实时计算样式字体做测量。  
+- 标题链接样式改为 `display:block; width:100%`，同时移除 CSS `text-overflow: ellipsis`（避免二次裁剪叠加在中部缩略结果上）。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-port.scss`
+
+### 2026-04-30（项目任务表：缩略 title 末端裁剪修复）
+
+**用户原意 / 摘录**  
+- 缩略后的 title 仍超列宽，末端被裁剪。
+
+**Assistant（实现后）**  
+- `ProjectTaskTableTitleLink` 的可用宽度预算由 `-2px` 调整为 `-18px`（给按钮/字体渲染留安全余量）。  
+- 标题链接补 `px-0` 去除默认横向 padding，避免视觉宽度与测量宽度不一致导致裁剪。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`
+
+### 2026-04-30（项目任务表：Title 列约 50 字符上限）
+
+**用户原意 / 摘录**  
+- title 列设置 50 字符左右最大宽度；小于宽度完整显示，超出用中部缩略。
+
+**Assistant（实现后）**  
+- `ProjectDetailPage` 的 `Task title` 列增加 `maxWidth: 420`（按当前表格字体约等于 50 字符左右视觉宽度）。  
+- 仍沿用 `ResizeObserver + truncateMiddleByWidth`：未溢出完整显示，溢出才中间省略。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`
+
+### 2026-04-30（项目任务表：起止/计数列、标题充满列、builtin Task 流转迁移）
+
+**用户原意 / 摘录**  
+- 标题列仍未充满；表格增加起止时间、子任务数、前序任务数、讨论数；去除 deadline 列。  
+- 系统内置 Task 类型任务流转不生效，可能要刷新已有团队数据。
+
+**Assistant（实现后）**  
+- **标题列**：`ResizeObserver` 测可用宽度后再 `truncateMiddleByWidth`；去掉列 `maxWidth`；表格单元格内层容器 `width:100%` + `min-width:0` 使标题占满列宽。  
+- **列**：新增 **Start / end**（`planned_start_on` → `due_on`）、**Subtasks**、**Predecessors**、**Discussions**（讨论消息，`message_scope != workflow_outcome`）；移除 **Deadline** 列。  
+- **数据**：补充任务字段拉取；前序与讨论通过聚合查询计数；列表进度「完成」优先识别 `internal_code = archived`。  
+- **内置 Task 流转**：打开任务抽屉前执行 `ensureDefaultPdcaWorkflow`；种子完成后迁移遗留 **open→planning**、**done→archived** 的任务状态引用。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/lib/task-workflow-default-seed.ts`  
+- `apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`
+
+### 2026-04-30（项目任务表：自定义类型状态显示为 id 的修复）
+
+**用户原意 / 摘录**  
+- 自定义任务类型的状态标签在表格中显示不正确（显示成 id 列了）。
+
+**Assistant（实现后）**  
+- `ProjectDetailPage` 状态标签映射改为基于“当前项目任务实际使用的 `workflow_state_id` 集合”查询 `task_workflow_status.display_label`，不再只按单一默认类型加载状态。  
+- 结果：自定义任务类型的状态在表格中显示正确标签；仅当数据库无对应状态记录时才回退 id。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`
+
+### 2026-04-30（项目任务表标题：按列宽溢出后再中间缩略）
+
+**用户原意 / 摘录**  
+- 根据列宽计算，溢出之后才缩略，不限定最多 15 汉字。
+
+**Assistant（实现后）**  
+- 新增 `truncateMiddleByWidth`（按像素宽度测量文本，超宽才做中间省略）。  
+- `ProjectDetailPage` 的 `Task title` 列改为按列宽预算（`maxWidth` 对应文本宽度）动态中间缩略；未溢出时保持完整标题。
+
+**关联**  
+- `apps/web/src/lib/breadcrumb-label.ts`  
+- `apps/web/src/pages/ProjectDetailPage.tsx`
+
+### 2026-04-30（项目内任务表：Task title 最大宽度 + 中间省略）
+
+**用户原意 / 摘录**  
+- 项目内任务 table：控制 `Task title` 列最大宽度；溢出标题采用与面包屑一致的中间缩略。
+
+**Assistant（实现后）**  
+- `ProjectDetailPage` 的 `Task title` 列增加 `maxWidth: 320`。  
+- 标题显示改为复用 `truncateBreadcrumbSegment`，与面包屑一致采用中间省略（Tooltip 仍显示完整标题）。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`
+
+### 2026-04-30（Task types：停用类型不可用于新建与切换）
+
+**用户原意 / 摘录**  
+- Active 关闭的任务类型，在任务类型切换和新建任务时不可再用；已有任务不受影响。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer`：任务类型候选改为仅保留 `retired_at is null` 的项目已关联类型；当前任务若本身是已停用类型，仍保留当前值显示（不影响存量任务）。  
+- `pickTaskBlueprintOpenState`：新建任务前默认类型解析增加 `retired_at is null` 过滤，避免选中停用类型；若项目仅关联停用类型则返回 `null`（前端进入不可创建态，等待启用至少一种类型）。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`  
+- `apps/web/src/lib/project-workflow.ts`
+
+### 2026-04-30（Task types：System 标签进一步减小）
+
+**用户原意 / 摘录**  
+- `system` 标进一步减小。
+
+**Assistant（实现后）**  
+- `TaskTypesSettingsPage` 的 `System` 标签进一步缩小（字体 `10px`，并收窄左右内边距与行高），保持弱化视觉。
+
+**关联**  
+- `apps/web/src/pages/settings/TaskTypesSettingsPage.tsx`
+
+### 2026-04-30（Task types：强化 Type name，System 回到名称后）
+
+**用户原意 / 摘录**  
+- Task types 列表上，强化 `Type name` 一列；弱化 `System` 标签；`System` 仍放在名称列并紧跟在名称之后。
+
+**Assistant（实现后）**  
+- `TaskTypesSettingsPage`：`Type name` 列加宽并强化名称字重/层级；`System` 标签移回名称后，并改为低对比浅灰样式。  
+- `Creator` 列恢复为仅显示创建人，不再承载 `System` 标签。
+
+**关联**  
+- `apps/web/src/pages/settings/TaskTypesSettingsPage.tsx`
+
+### 2026-04-30（Task types：详情页去 internal_code + 默认 Task 类型码改 task）
+
+**用户原意 / 摘录**  
+- 任务类型详情页的 `internal_code` 去除。  
+- 初始默认的 `Task` 类型，`internal_code` 改为 `task`。
+
+**Assistant（实现后）**  
+- `TaskTypesSettingsPage`：详情头部移除 `internal_code` 标签；新建弹窗移除 `Internal code` 输入，创建时改为由标题自动生成 code。  
+- 新增迁移 `20260430214000_task_blueprint_default_internal_code_task.sql`：系统默认类型 `internal_code` 从 `general` 迁移为 `task`（同 workspace 无 `task` 冲突时），并更新 workspace 默认种子函数优先写入 `task`，同时兼容历史 `general`。  
+- `project-workflow.ts` 默认蓝本查找优先 `task`，兼容回退 `general`。
+
+**关联**  
+- `apps/web/src/pages/settings/TaskTypesSettingsPage.tsx`  
+- `apps/web/src/lib/project-workflow.ts`  
+- `supabase/migrations/20260430214000_task_blueprint_default_internal_code_task.sql`
+
+### 2026-04-30（Task types：Linked tasks 列左对齐）
+
+**用户原意 / 摘录**  
+- `linked tasks` 一列也靠左。
+
+**Assistant（实现后）**  
+- `TaskTypesSettingsPage` 的 `Linked tasks` 列移除右对齐配置，改为左对齐显示。
+
+**关联**  
+- `apps/web/src/pages/settings/TaskTypesSettingsPage.tsx`
+
+### 2026-04-30（Task types：System 标识移到 Creator 列）
+
+**用户原意 / 摘录**  
+- `system` 标识放在 `creator` 一列。
+
+**Assistant（实现后）**  
+- `TaskTypesSettingsPage`：`Type name` 列移除 `System` 标签；`Creator` 列改为「创建人 + System 标签」同列展示（仅系统类型显示标签）。
+
+**关联**  
+- `apps/web/src/pages/settings/TaskTypesSettingsPage.tsx`
+
+### 2026-04-30（Task types：Type name 第二行去掉）
+
+**用户原意 / 摘录**  
+- `type name` 的第二行去掉。
+
+**Assistant（实现后）**  
+- `TaskTypesSettingsPage` 的 `Type name` 列移除第二行 `internal_code` 展示，仅保留类型标题（系统类型 `System` 标签保留）。
+
+**关联**  
+- `apps/web/src/pages/settings/TaskTypesSettingsPage.tsx`
+
+### 2026-04-30（Task types 设置页：列表布局与列）
+
+**用户原意 / 摘录**  
+- **Task types** 整页：去掉 **Create task type** 模块；**Create new** 放页面右上角；去掉 **Existing task types** 表格外容器，标题下直接列表。  
+- 表格列：**类型名**、**创建人**、**创建 / 更新**时间、**当前关联任务数**、**是否活跃**可用开关、**行动**（编辑）等。
+
+**Assistant（实现后）**  
+- **`TaskTypesSettingsPage`**：顶栏 flex + 右上 **Create new**；新建走 **Modal**；列表区无「Existing」Card；**Table** 列含 **Type name**、**Creator**（`user_profiles`）、**Created / Updated**、**Tasks**（按 workspace 内 `tasks.blueprint_id` 计数）、**Active**（`retired_at`；system 类型开关禁用关闭）、**Actions → Edit**。  
+- **DB**：**`task_blueprints.created_by_user_id`**（迁移 **`20260430193000_task_blueprints_created_by_user.sql`**）；创建时写入当前用户。  
+- **`docs/DATABASE-SCHEMA.md`** 已同步 **`created_by_user_id`** / **`retired_at`** 说明。
+
+**关联**  
+- `apps/web/src/pages/settings/TaskTypesSettingsPage.tsx`、`supabase/migrations/20260430193000_task_blueprints_created_by_user.sql`
+
+### 2026-04-29（工作流画布：右侧未到边缘即被限制）
+
+**用户原意 / 摘录**  
+- 画布**右侧**拖动**还未到边缘**就被限制住了。
+
+**Assistant（实现后）**  
+- **`nodeExtent` 的 maxX** 原先用 **`WF_NODE_W`（176）**（贪心锚点用的中间估算），而 DOM **`.aimlink-wf-node`** 为 **`min-width: 148px`**，多数卡片更窄 → **`w - 176`** 过早。**改为 `WF_NODE_EXTENT_W = 148`** 参与 **`maxNX`**，与样式最小宽度一致。
+
+**关联**  
+- `apps/web/src/components/settings/TaskWorkflowVisualEditor.tsx`
+
+### 2026-04-29（工作流画布：限制节点不可拖出画布）
+
+**用户原意 / 摘录**  
+- 左右仍没有滚动条；**改为限制左右不能拖出画布**。
+
+**Assistant（实现后）**  
+- **`ResizeObserver`** 测量 **`.aimlink-wf-visual__canvas-inner`**，按 **`clientWidth/Height - WF_NODE_W/H`** 计算 **`nodeExtent`** 与 **`translateExtent`**（默认回退 **`CANVAS_INNER_*`**）。  
+- **`clampWorkflowNodePosition`**：`initialNodes`、**`autoLayout`** 持久化坐标均钳制。  
+- **`ReactFlow`**：**`nodeExtent`** + **`translateExtent={workflowExtents.translateExtent}`**（替换原先 ±80 大扩散）。  
+- **样式**：内层 **`width/max-width:100%`**，不再用 **`max(100%,960px)`** 依赖横向滚动。
+
+**关联**  
+- `apps/web/src/components/settings/TaskWorkflowVisualEditor.tsx`、`apps/web/src/styles/aimlink-web-task-workflow-visual.scss`
+
+### 2026-04-29（工作流画布：滚轮不滚动 / 无横向滚动条）
+
+**用户原意 / 摘录**  
+- 有**上下滚动条**但**滚不动**（**拖动滚动条**可动画布）；**左右**仍显示不完整也**没有滚动条**。
+
+**Assistant（实现后）**  
+- **根因 1**：`@xyflow/react` 在 **`zoomOnScroll={false}`** 时仍挂 **`wheel.zoom`**；**`preventScrolling` 默认 `true`** 时 handler 会 **`preventDefault`**，**滚轮无法交给外层** **`.aimlink-wf-visual__canvas-scroll`**。**修复**：**`preventScrolling={false}`**（与源码 **`createZoomOnScrollHandler`**：`preventZoom = !preventScrolling && …` → 提前 **`return`**，不 **`preventDefault`**）。  
+- **根因 2**：内层仅用 **`width:100%` + `min-width:960`** 在部分布局下不易稳定撑开 **`scrollWidth`**。**修复**：**`width: max(100%, 960px)`**；滚动区显式 **`overflow-x/y: auto`**、**`scrollbar-gutter: stable`**。
+
+**关联**  
+- `apps/web/src/components/settings/TaskWorkflowVisualEditor.tsx`、`apps/web/src/styles/aimlink-web-task-workflow-visual.scss`
+
+### 2026-04-29（工作流画布：限制溢出或支持滚动）
+
+**用户原意 / 摘录**  
+- 画布需**限制不能溢出**，或者**支持滚动**。
+
+**Assistant（实现后）**  
+- **`aimlink-web-task-workflow-visual.scss`**：**`.aimlink-wf-visual`** 增加 **`max-width:100%`**、**`overflow:hidden`** 包住整块编辑器；**`.aimlink-wf-visual__canvas-wrap`** 增加 **`min-height:0`**、**`overflow:hidden`**；**`.aimlink-wf-visual__canvas-scroll`** 使用 **`flex:1 1 0`** + **`min-width:0`** + **`min-height:0`** + **`overflow:auto`**（去掉与 **`min-height:0`** 冲突的 **`min-height:440px`**，竖向不足由内层 **`min-height:440`** 撑出滚动），并 **`overscroll-behavior:contain`**。**`TaskWorkflowVisualEditor`** 工具栏英文说明补充「在灰色画布区内滚动、不溢出页面」。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-workflow-visual.scss`、`apps/web/src/components/settings/TaskWorkflowVisualEditor.tsx`
+
+### 2026-04-29（工作流画布与屏显区左右错位 / 右侧裁剪感）
+
+**用户原意 / 摘录**  
+- 画布区与**屏显区域**有**左右错位**：实际画布**左侧溢出**，**右侧**不到显示区边缘，内容在**右侧被裁剪**。
+
+**Assistant（实现后）**  
+- **根因**：内层固定 **960×440** 而左列在宽视口下更宽 → 右侧留空；**`flex: 58%` + 侧栏 `42%` + `max-width: 440px` + 重复 `width: 42%`** 易与剩余空间分配叠加。  
+- **修复**：**`aimlink-web-task-workflow-visual.scss`** — 画布列改为 **`flex: 1 1 0; min-width: 0`**；侧栏 **`flex: 0 0 min(440px, 42%)`**，去掉重复 **`width: 42%`**；**`.aimlink-wf-visual__canvas-inner`** 改为 **`width: 100%` + `min-width/min-height` + `height: 100%`**；**`.react-flow`** 增加 **`position: relative`** 与 **`min-height`**。**`TaskWorkflowVisualEditor.tsx`** 去掉内层写死宽高行内样式，尺寸由样式表统一。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-workflow-visual.scss`、`apps/web/src/components/settings/TaskWorkflowVisualEditor.tsx`
+
+### 2026-04-29（拖动连线端点重连锚点）
+
+**用户原意 / 摘录**  
+- 允许用户**自行拖动连线的起终点**，选择节点上的**其他锚点**（与自动贪心分配配合）。
+
+**Assistant（实现前）**  
+- 使用 **`@xyflow/react`** 的 **`onReconnect`** + **`reconnectEdge`**（保持 **edge id** 与 **`task_workflow_rules.id`** 一致）；校验 **source/target 句柄类型**与 **`transitionExists`**（同路径同角色唯一）；**Supabase** 更新 **`from_state_id` / `to_state_id`** 与 **`conditions.source_handle` / `target_handle`**。为使持久化锚点生效，在 **`assignHandlesGreedy`** 结果上叠加 **`parsePersistedHandleOverride`**。
+
+**Assistant（实现后）**  
+- **`TaskWorkflowVisualEditor.tsx`**：新增 **`onReconnect`**、**`edgesReconnectable`/`reconnectRadius`**；**`parsePersistedHandleOverride`** + **`handleAssignments`** 合并逻辑；工具栏英文说明。**`docs/PRD.md`** 变更记录与 **REQ-WORKFLOW-PDCA-001** 正文补充。**验证**：**`npm run typecheck`**（`apps/web`）。
+
+**关联**  
+- `apps/web/src/components/settings/TaskWorkflowVisualEditor.tsx`、`docs/PRD.md`
+
+### 2026-04-29（工作流画布：锚点贪心就近 + 避让）
+
+**用户原意 / 摘录**  
+- **自动配置连线的锚点**，在不与其他连线重叠的情况下，尽量**选择就近的锚点**连线。
+
+**Assistant（实现后）**  
+- **`TaskWorkflowVisualEditor.tsx`**：新增 **`assignHandlesGreedy`** —— 以锚点几何坐标（**`WF_NODE_W` / `WF_NODE_H`**）对 **16** 种 `(sourceHandle, targetHandle)` 评分：**欧氏距离** + **同节点同侧锚点复用**的高额惩罚；先处理**两中心距更长**的边；自环用 **`SELF_LOOP_PAIRS`** 轮换。同一 **from|to** 多规则仍用 **`pathOptions`** 做 **smoothstep** 分离。画布端**不再**用 DB 里存的 **`source_handle`** 固定走线。验证：**`npm run typecheck`**（`apps/web`）。
+
+**关联**  
+- `apps/web/src/components/settings/TaskWorkflowVisualEditor.tsx`
+
+### 2026-04-29（DB：`task_workflow_status` 去掉 blueprint+internal_code 唯一）
+
+**用户原意 / 摘录**  
+- 添加 **node** 时报错：**duplicate key … `task_workflow_states_blueprint_id_internal_code_key`**。
+
+**Assistant（实现前）**  
+- 旧表 **`UNIQUE (blueprint_id, internal_code)`** 与「同一基本态下多业务场景状态」冲突；约束名可能仍为 **`task_workflow_states_*`**（表曾 **rename**）。**`pickTaskBlueprintOpenState`** 在多条 **planning** 时用 **`maybeSingle()`** 无 **`limit(1)`** 会不稳。
+
+**Assistant（实现后）**  
+- 迁移 **`20260430200000_task_workflow_status_drop_unique_blueprint_internal_code.sql`**：删除上述唯一约束，建 **`idx_task_workflow_status_blueprint_phase`**。**`project-workflow.ts`** 对 **planning** 查询 **`order('list_position').limit(1)`**。**`docs/DATABASE-SCHEMA.md`** 已更新。
+
+**关联**  
+- `supabase/migrations/20260430200000_task_workflow_status_drop_unique_blueprint_internal_code.sql`、`apps/web/src/lib/project-workflow.ts`
+
+### 2026-04-29（DB：`task_workflow_rules` 唯一约束与多角色同路径）
+
+**用户原意 / 摘录**  
+- 创建新任务类型报错：**duplicate key value violates unique constraint `task_workflow_rules_blueprint_id_from_state_id_to_state_id_key`**。
+
+**Assistant（实现前）**  
+- 原因：域模型早期 **`UNIQUE (blueprint_id, from_state_id, to_state_id)`**，与「同路径按角色多条规则」冲突；**`ensureDefaultPdcaWorkflow`** 对 **`checking→doing`** 插入两条时第二条失败。
+
+**Assistant（实现后）**  
+- 新增迁移 **`20260429210000_task_workflow_rules_unique_by_path_and_role.sql`**：删除上述约束，建立唯一索引 **`task_workflow_rules_blueprint_path_primary_role_uniq`**（含 **`conditions #>> '{visible_roles,0}'`** 规范化，缺省按 **`participant`**）。已更新 **`docs/DATABASE-SCHEMA.md`**。部署后执行 **`supabase db push`**（或等价迁移）。
+
+**关联**  
+- `supabase/migrations/20260429210000_task_workflow_rules_unique_by_path_and_role.sql`
+
+### 2026-04-29（工作流画布节点色：对齐任务详情状态标签）
+
+**用户原意 / 摘录**  
+- 节点的配色应跟**任务详情**的**状态标签**同色系。
+
+**Assistant（实现后）**  
+- **`aimlink-web-task-workflow-visual.scss`**：在 **`.aimlink-wf-visual`** 定义 **`--aimlink-wf-phase-*`**，与 **`aimlink-project-detail-state-chip--*`** / **`aimlink-task-drawer--ribbon-*`** 一致（**Planning `#39ae4e`**、**Doing `#3b82f6`**、**Checking `#8b5cf6`**、**Archived `#6b7280`**）；图例色块与节点左条/浅底随之统一；注释标明需与 **`aimlink-web-project-detail-task-shell.scss`** / **`aimlink-web-task-detail-drawer.scss`** 同步。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-workflow-visual.scss`
+
+### 2026-04-29（工作流转移：单角色 + 同路径多连线）
+
+**用户原意 / 摘录**  
+- 每一条连线应该只配置**一个角色**的操作；**多角色**同样路径的连线**不重叠**。
+
+**Assistant（实现前）**  
+- UI：**Checkbox** 改为 **`visible_role`** 单选，持久化 **`visible_roles: [one]`**；`(from, to, role)` 三元组唯一；新建连线先 **`Modal`** 选角色；保存与 **`transitionExists`** 校验冲突。画布：同 pair 多条规则时 **`pathOptions`**（**stepPosition / offset**）+ **轮换 `PARALLEL_EDGE_HANDLE_PAIRS`**。种子：**`checking→doing`** 拆成 **assignee / reviewer** 两条 **`ensureDefaultPdcaWorkflow`** 插入逻辑按角色去重。
+
+**Assistant（实现后）**  
+- 已改 **`TaskWorkflowVisualEditor.tsx`**、**`task-workflow-default-seed.ts`**、**`DATABASE-SCHEMA.md`**；**`npm run typecheck`**（`apps/web`）通过。
+
+**关联**  
+- `apps/web/src/components/settings/TaskWorkflowVisualEditor.tsx`、`apps/web/src/lib/task-workflow-default-seed.ts`、`docs/DATABASE-SCHEMA.md`
+
+### 2026-04-29（工作流画布：四锚点叠放、节点相位色、角色边色）
+
+**用户原意 / 摘录**  
+- 为何每个节点 **8 个锚点**？**4 个**应足够。图上用**不同颜色**标识**不同基本状态**的节点，用**不同颜色**区分**不同角色**的连线。
+
+**Assistant（实现前）**  
+- **说明**：React Flow 要求边的两端分别为 **source / target** 类型句柄，故每侧需两个 DOM 句柄；将 **source 与 target 叠在同一坐标**，视觉上仅 **4 个锚点**。节点按 **`internal_code`** 四基本态加 **`aimlink-wf-node--phase-*`** 样式；边线/箭头按 **`conditions.visible_roles` 的首项**映射 **`ROLE_EDGE_STROKE`**；工具栏增加英文 **图例**；**`defaultEdgeOptions`** 去掉固定 stroke 以免覆盖按规则着色。
+
+**Assistant（实现后）**  
+- 已改 **`TaskWorkflowVisualEditor.tsx`**、**`aimlink-web-task-workflow-visual.scss`**；侧栏转移编辑区补充首角色决定线色说明。**`npm run typecheck`**（`apps/web`）通过。
+
+**关联**  
+- `apps/web/src/components/settings/TaskWorkflowVisualEditor.tsx`、`apps/web/src/styles/aimlink-web-task-workflow-visual.scss`
+
+### 2026-04-29（工作流画布：四向连线锚点）
+
+**用户原意 / 摘录**  
+- 每个节点的连线锚点增加**上下**；连线不必拘泥**左进右出**，便于排布清晰美观。
+
+**Assistant（实现前）**  
+- 在 **`WorkflowStateNode`** 上为 **Top / Right / Bottom / Left** 各放 **target + source** 两个 **Handle**（同侧略错位避免重叠）；边类型 **`smoothstep`**；新连线把 **`source_handle` / `target_handle`** 写入 **`task_workflow_rules.conditions`**；无持久锚点时按节点中心向量启发式选边；同步 **`DATABASE-SCHEMA.md`** 与 **PRD 变更记录**。
+
+**Assistant（实现后）**  
+- 已实现 **`TaskWorkflowVisualEditor.tsx`**（常量 **`wf-src-*` / `wf-tgt-*`**）、**`onConnect`** 写入 **conditions**；**`getHandlesForRule`** 优先读库再 **`inferHandlesFromPositions`**；工具条英文说明改为「任意边锚点」。**`npm run typecheck`**（`apps/web`）通过。
+
+**关联**  
+- `apps/web/src/components/settings/TaskWorkflowVisualEditor.tsx`、`docs/DATABASE-SCHEMA.md`、`docs/PRD.md`
+
 ### 2026-04-29（工作流可视化编辑器：布局样式与类型检查）
 
 **用户原意 / 摘录**  

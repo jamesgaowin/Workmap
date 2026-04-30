@@ -425,6 +425,7 @@ $prefix: aimlink-project-list;
   }
 
   .aimlink-project-detail-settings-btn.ant-btn {
+    flex-shrink: 0;
     height: 28px;
     padding: 0 12px;
     font-size: var(--font-size-xs);
@@ -524,6 +525,7 @@ $prefix: aimlink-project-list;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  flex: 1;
 }
 
 .aimlink-project-detail-topbar__breadcrumb {
@@ -543,14 +545,18 @@ $prefix: aimlink-project-list;
 
 .aimlink-project-detail-topbar__title-trigger {
   min-width: 0;
+  flex: 1;
   border: none;
   background: transparent;
   padding: 0;
   display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 6px;
   cursor: pointer;
   color: inherit;
+  /* Native `<button>` defaults to centered text; inherited by `h1` and made title look mid-row. */
+  text-align: left;
 }
 
 .aimlink-project-detail-topbar__title-trigger h1 {
@@ -566,6 +572,10 @@ $prefix: aimlink-project-list;
   overflow: hidden;
   /* Title uses JS middle truncation; clip avoids a second trailing ellipsis. */
   text-overflow: clip;
+  display: block;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
 }
 
 .aimlink-project-detail-topbar__title-trigger-icon {
@@ -1006,11 +1016,11 @@ $prefix: aimlink-project-list;
   }
 
   .aimlink-project-detail-table-title-link.ant-btn-link {
-    display: inline-block;
+    display: block;
+    width: 100%;
     max-width: 100%;
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
     vertical-align: bottom;
     text-align: left;

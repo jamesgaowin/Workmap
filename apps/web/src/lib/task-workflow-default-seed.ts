@@ -32,47 +32,70 @@ const DEFAULT_PHASES = [
   },
 ] as const;
 
-function defaultRuleMeta(
+/** One role per transition (`visible_roles` length 1). */
+function primaryRoleFromConditions(conditions: Record<string, unknown> | null | undefined): string {
+  const raw = conditions?.visible_roles;
+  if (!Array.isArray(raw) || typeof raw[0] !== 'string') return '';
+  return raw[0].toLowerCase();
+}
+
+function defaultRulesForPair(
   from: string,
   to: string,
-): { rule_label: string | null; conditions: Record<string, unknown> } {
+): { rule_label: string | null; conditions: Record<string, unknown> }[] {
   const key = `${from}->${to}`;
-  const base: Record<string, { rule_label: string | null; conditions: Record<string, unknown> }> = {
-    'planning->doing': {
-      rule_label: 'Take on',
-      conditions: {
-        action_key: 'take_on',
-        visible_roles: ['participant'],
-        require_comment: false,
+  const base: Record<string, { rule_label: string | null; conditions: Record<string, unknown> }[]> = {
+    'planning->doing': [
+      {
+        rule_label: 'Take on',
+        conditions: {
+          action_key: 'take_on',
+          visible_roles: ['participant'],
+          require_comment: false,
+        },
       },
-    },
-    'doing->checking': {
-      rule_label: 'Mark as done',
-      conditions: {
-        action_key: 'mark_done',
-        visible_roles: ['assignee'],
-        require_comment: true,
+    ],
+    'doing->checking': [
+      {
+        rule_label: 'Mark as done',
+        conditions: {
+          action_key: 'mark_done',
+          visible_roles: ['assignee'],
+          require_comment: true,
+        },
       },
-    },
-    'checking->archived': {
-      rule_label: 'Confirm',
-      conditions: {
-        action_key: 'confirm',
-        visible_roles: ['reviewer'],
-        require_comment: true,
+    ],
+    'checking->archived': [
+      {
+        rule_label: 'Confirm',
+        conditions: {
+          action_key: 'confirm',
+          visible_roles: ['reviewer'],
+          require_comment: true,
+        },
       },
-    },
-    'checking->doing': {
-      rule_label: 'Reject / Recall',
-      conditions: {
-        action_key: 'reject_or_recall',
-        visible_roles: ['assignee', 'reviewer'],
-        require_comment: true,
+    ],
+    'checking->doing': [
+      {
+        rule_label: 'Reject / Recall',
+        conditions: {
+          action_key: 'reject_or_recall',
+          visible_roles: ['assignee'],
+          require_comment: true,
+        },
       },
-    },
+      {
+        rule_label: 'Reject / Recall',
+        conditions: {
+          action_key: 'reject_or_recall',
+          visible_roles: ['reviewer'],
+          require_comment: true,
+        },
+      },
+    ],
   };
   const hit = base[key as keyof typeof base];
-  return hit ?? { rule_label: null, conditions: {} };
+  return hit ?? [];
 }
 
 /**
@@ -137,24 +160,81 @@ export async function ensureDefaultPdcaWorkflow(workspaceId: string, blueprintId
     const fromId = stateIdByCode[fromCode];
     const toId = stateIdByCode[toCode];
     if (!fromId || !toId) continue;
-    const { data: dup } = await supabase
+    const specs = defaultRulesForPair(fromCode, toCode);
+    const { data: existingRows } = await supabase
       .from('task_workflow_rules')
-      .select('id')
+      .select('id, conditions')
       .eq('blueprint_id', blueprintId)
       .eq('from_state_id', fromId)
-      .eq('to_state_id', toId)
-      .maybeSingle();
-    if (dup?.id) continue;
-    const meta = defaultRuleMeta(fromCode, toCode);
-    const { error } = await supabase.from('task_workflow_rules').insert({
-      workspace_id: workspaceId,
-      blueprint_id: blueprintId,
-      from_state_id: fromId,
-      to_state_id: toId,
-      rule_label: meta.rule_label,
-      conditions: meta.conditions,
-      list_position: nextPos++,
-    });
-    if (error) throw error;
+      .eq('to_state_id', toId);
+    const existingRoles = new Set(
+      (existingRows ?? []).map((row) => primaryRoleFromConditions(row.conditions as Record<string, unknown>)),
+    );
+    for (const spec of specs) {
+      const role = primaryRoleFromConditions(spec.conditions);
+      if (!role || existingRoles.has(role)) continue;
+      const { error } = await supabase.from('task_workflow_rules').insert({
+        workspace_id: workspaceId,
+        blueprint_id: blueprintId,
+        from_state_id: fromId,
+        to_state_id: toId,
+        rule_label: spec.rule_label,
+        conditions: spec.conditions,
+        list_position: nextPos++,
+      });
+      if (error) throw error;
+      existingRoles.add(role);
+    }
+  }
+
+  await migrateLegacyOpenDoneWorkflowStates(workspaceId, blueprintId);
+}
+
+/**
+ * Legacy workspaces seeded Open/Done before PDCA (`planning`/`archived`).
+ * After `DEFAULT_PHASES` exist, move tasks still on `open`/`done` state rows onto canonical phases.
+ */
+async function migrateLegacyOpenDoneWorkflowStates(workspaceId: string, blueprintId: string): Promise<void> {
+  const { data: rows, error } = await supabase
+    .from('task_workflow_status')
+    .select('id, internal_code')
+    .eq('blueprint_id', blueprintId)
+    .in('internal_code', ['open', 'done', 'planning', 'archived']);
+
+  if (error) {
+    console.warn('[migrateLegacyOpenDoneWorkflowStates]', error);
+    return;
+  }
+
+  const byCode = new Map<string, string>();
+  for (const r of rows ?? []) {
+    const code = (r as { internal_code?: string }).internal_code;
+    const id = (r as { id?: string }).id;
+    if (typeof code === 'string' && typeof id === 'string') byCode.set(code, id);
+  }
+
+  const openId = byCode.get('open');
+  const doneId = byCode.get('done');
+  const planningId = byCode.get('planning');
+  const archivedId = byCode.get('archived');
+
+  if (openId && planningId) {
+    const { error: u1 } = await supabase
+      .from('tasks')
+      .update({ workflow_state_id: planningId })
+      .eq('workspace_id', workspaceId)
+      .eq('blueprint_id', blueprintId)
+      .eq('workflow_state_id', openId);
+    if (u1) console.warn('[migrateLegacyOpenDoneWorkflowStates] open→planning', u1);
+  }
+
+  if (doneId && archivedId) {
+    const { error: u2 } = await supabase
+      .from('tasks')
+      .update({ workflow_state_id: archivedId })
+      .eq('workspace_id', workspaceId)
+      .eq('blueprint_id', blueprintId)
+      .eq('workflow_state_id', doneId);
+    if (u2) console.warn('[migrateLegacyOpenDoneWorkflowStates] done→archived', u2);
   }
 }

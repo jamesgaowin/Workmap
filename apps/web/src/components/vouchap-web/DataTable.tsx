@@ -51,6 +51,11 @@ export interface DataTableProps<T> {
   onSelectedIdsChange?: (ids: string[]) => void;
   selectableRevealOnHover?: boolean;
   getRowClassName?: (row: T) => string;
+  columnLayout?: {
+    orderIds?: string[];
+    visibleIds?: string[];
+  };
+  onColumnLayoutChange?: (layout: { orderIds: string[]; visibleIds: string[] }) => void;
 }
 
 /** Resolved against nearest ancestor ` --aimlink-data-table-header-bg` when set (e.g. project detail table). */
@@ -175,6 +180,8 @@ export default function DataTable<T>({
   onSelectedIdsChange,
   selectableRevealOnHover = false,
   getRowClassName,
+  columnLayout,
+  onColumnLayoutChange,
 }: DataTableProps<T>) {
   void storageKey;
   const hasSections = sectionsProp != null && sectionsProp.length > 0;
@@ -183,8 +190,18 @@ export default function DataTable<T>({
   const defaultVisibleIds = useMemo(() => columns.filter((c) => c.visible !== false).map((c) => c.id), [columns]);
   const defaultOrderIds = useMemo(() => columns.map((c) => c.id), [columns]);
 
-  const [visibleIds, setVisibleIds] = useState<Set<string>>(() => new Set(defaultVisibleIds));
-  const [orderIds, setOrderIds] = useState<string[]>(() => defaultOrderIds);
+  const [visibleIds, setVisibleIds] = useState<Set<string>>(
+    () =>
+      new Set(
+        (columnLayout?.visibleIds?.filter((id) => defaultOrderIds.includes(id)) ?? defaultVisibleIds).filter(Boolean),
+      ),
+  );
+  const [orderIds, setOrderIds] = useState<string[]>(
+    () =>
+      (columnLayout?.orderIds?.filter((id) => defaultOrderIds.includes(id)) ?? defaultOrderIds)
+        .concat(defaultOrderIds.filter((id) => !(columnLayout?.orderIds ?? []).includes(id)))
+        .filter((id, idx, arr) => arr.indexOf(id) === idx),
+  );
   const [showColumnPicker, setShowColumnPicker] = useState(false);
   const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set());
   const [dropdownRect, setDropdownRect] = useState<{ left: number; top: number } | null>(null);
@@ -232,6 +249,30 @@ export default function DataTable<T>({
     });
     return result;
   }, [orderIds, visibleIds, idToColumn]);
+
+  useEffect(() => {
+    const allIds = columns.map((c) => c.id);
+    const incomingOrder = (columnLayout?.orderIds ?? []).filter((id) => allIds.includes(id));
+    const nextOrder = [...incomingOrder, ...allIds.filter((id) => !incomingOrder.includes(id))];
+    setOrderIds((prev) => {
+      if (prev.length === nextOrder.length && prev.every((id, i) => id === nextOrder[i])) return prev;
+      return nextOrder;
+    });
+    const incomingVisible = (columnLayout?.visibleIds ?? defaultVisibleIds).filter((id) => allIds.includes(id));
+    const visibleFallback = incomingVisible.length ? incomingVisible : defaultVisibleIds.filter((id) => allIds.includes(id));
+    const nextVisibleSet = new Set(visibleFallback);
+    setVisibleIds((prev) => {
+      const prevArr = [...prev];
+      const nextArr = [...nextVisibleSet];
+      if (prevArr.length === nextArr.length && prevArr.every((id) => nextVisibleSet.has(id))) return prev;
+      return nextVisibleSet;
+    });
+  }, [columnLayout, columns, defaultVisibleIds]);
+
+  useEffect(() => {
+    if (!onColumnLayoutChange) return;
+    onColumnLayoutChange({ orderIds, visibleIds: [...visibleIds] });
+  }, [onColumnLayoutChange, orderIds, visibleIds]);
 
   const toggleColumn = useCallback((id: string) => {
     setVisibleIds((prev) => {

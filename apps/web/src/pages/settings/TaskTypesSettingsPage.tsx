@@ -7,13 +7,16 @@ import {
   Collapse,
   Form,
   Input,
+  Modal,
   Popconfirm,
   Radio,
   Select,
   Space,
+  Switch,
   Table,
   Tag,
   Tabs,
+  Tooltip,
   Typography,
   message,
 } from 'antd';
@@ -38,6 +41,13 @@ type TaskBlueprintRow = {
   list_position: number;
   is_system_blueprint?: boolean | null;
   preferences?: Record<string, unknown> | null;
+  retired_at?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  created_by_user_id?: string | null;
+  /** Filled in loadBlueprints */
+  task_count?: number;
+  creator_display?: string;
 };
 
 type WorkflowStatusRow = {
@@ -95,6 +105,15 @@ function parseStringArray(input: unknown): string[] {
   return input.filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
 }
 
+function formatTaskTypeDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  try {
+    return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  } catch {
+    return '—';
+  }
+}
+
 export function TaskTypesSettingsPage() {
   const { workspaceId } = useWorkspace();
   const [loading, setLoading] = useState(true);
@@ -109,7 +128,9 @@ export function TaskTypesSettingsPage() {
   const [ruleSaving, setRuleSaving] = useState<Record<string, boolean>>({});
   const [ruleOrderSaving, setRuleOrderSaving] = useState(false);
   const [detailTab, setDetailTab] = useState<'config' | 'workflow'>('config');
-  const [createForm] = Form.useForm<{ title: string; internal_code?: string }>();
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [retiredToggling, setRetiredToggling] = useState<Record<string, boolean>>({});
+  const [createForm] = Form.useForm<{ title: string }>();
   const [configForm] = Form.useForm<{ moduleKeys: string[]; fieldKeys: string[] }>();
   const [ruleForm] = Form.useForm<{ from_state_id: string; to_state_id: string; rule_label?: string; conditions_json?: string }>();
 
@@ -130,18 +151,74 @@ export function TaskTypesSettingsPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from('task_blueprints')
-      .select('id, internal_code, title, list_position, is_system_blueprint, preferences')
+      .select(
+        'id, internal_code, title, list_position, is_system_blueprint, preferences, retired_at, created_at, updated_at, created_by_user_id',
+      )
       .eq('workspace_id', workspaceId)
       .order('list_position', { ascending: true })
       .order('created_at', { ascending: true });
-    setLoading(false);
     if (error) {
+      setLoading(false);
       message.error(toErrorMessage(error, 'Failed to load task types.'));
       return;
     }
-    const rows = (data ?? []) as TaskBlueprintRow[];
+    const raw = (data ?? []) as TaskBlueprintRow[];
+
+    const { data: taskRows, error: taskErr } = await supabase
+      .from('tasks')
+      .select('blueprint_id')
+      .eq('workspace_id', workspaceId)
+      .is('deleted_at', null);
+
+    if (taskErr) {
+      console.warn('[loadBlueprints] task counts', taskErr);
+    }
+
+    const creatorIds = [
+      ...new Set(
+        raw.map((r) => r.created_by_user_id).filter((x): x is string => typeof x === 'string' && x.length > 0),
+      ),
+    ];
+    const countByBlueprint = new Map<string, number>();
+    for (const t of taskRows ?? []) {
+      const bid = (t as { blueprint_id?: string }).blueprint_id;
+      if (!bid) continue;
+      countByBlueprint.set(bid, (countByBlueprint.get(bid) ?? 0) + 1);
+    }
+
+    let profileById = new Map<string, { full_name?: string | null; email?: string | null }>();
+    if (creatorIds.length > 0) {
+      const { data: profs, error: pErr } = await supabase
+        .from('user_profiles')
+        .select('id, full_name, email')
+        .in('id', creatorIds);
+      if (pErr) {
+        console.warn('[loadBlueprints] user_profiles', pErr);
+      } else {
+        profileById = new Map(
+          (profs ?? []).map((p) => [
+            p.id as string,
+            { full_name: p.full_name as string | null, email: p.email as string | null },
+          ]),
+        );
+      }
+    }
+
+    const rows: TaskBlueprintRow[] = raw.map((r) => {
+      const p = r.created_by_user_id ? profileById.get(r.created_by_user_id) : undefined;
+      const name = p?.full_name?.trim();
+      const em = p?.email?.trim();
+      const creator_display = name || em || '—';
+      return {
+        ...r,
+        task_count: countByBlueprint.get(r.id) ?? 0,
+        creator_display,
+      };
+    });
+
+    setLoading(false);
     setBlueprints(rows);
-    setSelectedId((prev) => (prev && rows.some((r) => r.id === prev) ? prev : null));
+    setSelectedId((prev) => (prev && rows.some((x) => x.id === prev) ? prev : null));
   }, [workspaceId]);
 
   const loadWorkflowStatuses = useCallback(async (blueprintId: string | null) => {
@@ -206,12 +283,14 @@ export function TaskTypesSettingsPage() {
     try {
       const values = await createForm.validateFields();
       const title = values.title.trim();
-      const internalCode = normalizeInternalCode(values.internal_code?.trim() || title);
+      const internalCode = normalizeInternalCode(title);
       if (!internalCode) {
         message.error('Internal code is required.');
         return;
       }
       setCreating(true);
+      const { data: authData } = await supabase.auth.getUser();
+      const createdBy = authData.user?.id ?? null;
       const nextPosition = blueprints.length ? Math.max(...blueprints.map((b) => b.list_position ?? 0)) + 1 : 0;
       const { data, error } = await supabase
         .from('task_blueprints')
@@ -220,6 +299,7 @@ export function TaskTypesSettingsPage() {
           internal_code: internalCode,
           title,
           list_position: nextPosition,
+          created_by_user_id: createdBy,
           preferences: {
             workflow_state_control: 'manual',
             ui_config: { enabled_modules: MODULE_OPTIONS.map((m) => m.value), enabled_fields: FIELD_OPTIONS.map((f) => f.value) },
@@ -238,6 +318,7 @@ export function TaskTypesSettingsPage() {
       }
       message.success('Task type created.');
       createForm.resetFields();
+      setCreateModalOpen(false);
       await loadBlueprints();
       if (newId) {
         setSelectedId(newId);
@@ -333,6 +414,25 @@ export function TaskTypesSettingsPage() {
       message.error(toErrorMessage(e, 'Failed to save status label.'));
     } finally {
       setStatusSaving((prev) => ({ ...prev, [rowId]: false }));
+    }
+  };
+
+  const setBlueprintActive = async (blueprintId: string, active: boolean) => {
+    const row = blueprints.find((b) => b.id === blueprintId);
+    if (!row || row.is_system_blueprint) return;
+    setRetiredToggling((p) => ({ ...p, [blueprintId]: true }));
+    try {
+      const { error } = await supabase
+        .from('task_blueprints')
+        .update({ retired_at: active ? null : new Date().toISOString() })
+        .eq('id', blueprintId);
+      if (error) throw error;
+      message.success(active ? 'Task type is now active.' : 'Task type retired.');
+      await loadBlueprints();
+    } catch (e) {
+      message.error(toErrorMessage(e, 'Could not update availability.'));
+    } finally {
+      setRetiredToggling((p) => ({ ...p, [blueprintId]: false }));
     }
   };
 
@@ -494,24 +594,17 @@ export function TaskTypesSettingsPage() {
 
   return (
     <div className="aimlink-web-page aimlink-settings-page">
-      <h1>Task types</h1>
-      <Paragraph type="secondary">
-        Create and manage task types (blueprints). Open a row from the list to edit details.
-      </Paragraph>
-
-      <Card className="mt-4" title="Create task type">
-        <Form form={createForm} layout="inline">
-          <Form.Item name="title" label="Title" rules={[{ required: true, message: 'Title is required' }]}>
-            <Input placeholder="e.g. Product spec" style={{ width: 220 }} />
-          </Form.Item>
-          <Form.Item name="internal_code" label="Internal code">
-            <Input placeholder="auto from title" style={{ width: 220 }} />
-          </Form.Item>
-          <Button type="primary" loading={creating} onClick={() => void createBlueprint()}>
-            Create
-          </Button>
-        </Form>
-      </Card>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="m-0">Task types</h1>
+          <Paragraph type="secondary" className="mb-0 mt-2">
+            Create and manage task types (blueprints). Open a row to edit field modules and workflow.
+          </Paragraph>
+        </div>
+        <Button type="primary" onClick={() => setCreateModalOpen(true)}>
+          Create new
+        </Button>
+      </div>
 
       {selectedBlueprint ? (
         <Card
@@ -522,7 +615,6 @@ export function TaskTypesSettingsPage() {
                 Back to list
               </Button>
               <Text strong>{selectedBlueprint.title || 'Task'}</Text>
-              <Tag>{selectedBlueprint.internal_code}</Tag>
               {selectedBlueprint.is_system_blueprint ? <Tag color="blue">System</Tag> : null}
               {!selectedBlueprint.is_system_blueprint ? (
                 <Popconfirm
@@ -776,41 +868,106 @@ export function TaskTypesSettingsPage() {
           </Tabs>
         </Card>
       ) : (
-        <Card className="mt-4" title="Existing task types">
-          <Table<TaskBlueprintRow>
-            loading={loading}
-            rowKey="id"
-            dataSource={blueprints}
-            pagination={false}
-            columns={[
-              { title: 'Title', dataIndex: 'title', render: (v: string) => v || 'Task' },
-              { title: 'Internal code', dataIndex: 'internal_code', width: 220 },
-              {
-                title: 'Type',
-                key: 'type',
-                width: 140,
-                render: (_v, row) => (row.is_system_blueprint ? <Tag color="blue">System</Tag> : <Tag>User</Tag>),
-              },
-              {
-                title: '',
-                key: 'actions',
-                width: 120,
-                render: (_v, row) => (
-                  <Button
-                    type="link"
-                    onClick={() => {
-                      setSelectedId(row.id);
-                      setDetailTab('config');
-                    }}
-                  >
-                    Edit
-                  </Button>
-                ),
-              },
-            ]}
-          />
-        </Card>
+        <Table<TaskBlueprintRow>
+          loading={loading}
+          rowKey="id"
+          dataSource={blueprints}
+          pagination={false}
+          scroll={{ x: 1100 }}
+          size="middle"
+          columns={[
+            {
+              title: 'Type name',
+              key: 'name',
+              width: 280,
+              fixed: 'left',
+              render: (_v, row) => (
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-slate-900">{row.title || 'Task'}</span>
+                  {row.is_system_blueprint ? (
+                    <Tag className="m-0 border-slate-200 bg-slate-50 px-1 text-[10px] leading-4 font-medium text-slate-500">System</Tag>
+                  ) : null}
+                </div>
+              ),
+            },
+            {
+              title: 'Creator',
+              dataIndex: 'creator_display',
+              width: 180,
+              render: (v: string | undefined) => v ?? '—',
+            },
+            {
+              title: 'Created',
+              dataIndex: 'created_at',
+              width: 170,
+              render: (iso: string | null | undefined) => formatTaskTypeDateTime(iso),
+            },
+            {
+              title: 'Updated',
+              dataIndex: 'updated_at',
+              width: 170,
+              render: (iso: string | null | undefined) => formatTaskTypeDateTime(iso),
+            },
+            {
+              title: 'Linked tasks',
+              dataIndex: 'task_count',
+              width: 120,
+              render: (n: number | undefined) => (typeof n === 'number' ? n : 0),
+            },
+            {
+              title: 'Active',
+              key: 'active',
+              width: 100,
+              render: (_v, row) => (
+                <Tooltip title={row.is_system_blueprint ? 'System types stay active for this workspace.' : undefined}>
+                  <Switch
+                    checked={!row.retired_at}
+                    loading={!!retiredToggling[row.id]}
+                    disabled={!!row.is_system_blueprint}
+                    onChange={(checked) => void setBlueprintActive(row.id, checked)}
+                  />
+                </Tooltip>
+              ),
+            },
+            {
+              title: 'Actions',
+              key: 'actions',
+              width: 100,
+              fixed: 'right',
+              render: (_v, row) => (
+                <Button
+                  type="link"
+                  onClick={() => {
+                    setSelectedId(row.id);
+                    setDetailTab('config');
+                  }}
+                >
+                  Edit
+                </Button>
+              ),
+            },
+          ]}
+        />
       )}
+
+      <Modal
+        title="Create task type"
+        visible={createModalOpen}
+        okText="Create"
+        confirmLoading={creating}
+        onCancel={() => {
+          setCreateModalOpen(false);
+          createForm.resetFields();
+        }}
+        onOk={() => void createBlueprint()}
+        destroyOnClose
+      >
+        <Form form={createForm} layout="vertical">
+          <Form.Item name="title" label="Title" rules={[{ required: true, message: 'Title is required' }]}>
+            <Input placeholder="e.g. Product spec" />
+          </Form.Item>
+        </Form>
+      </Modal>
     </div>
   );
 }

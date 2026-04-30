@@ -38,6 +38,7 @@ import {
 } from '@/lib/task-reference-display';
 import { supabase } from '@/lib/supabase';
 import { truncateBreadcrumbSegment } from '@/lib/breadcrumb-label';
+import { ensureDefaultPdcaWorkflow } from '@/lib/task-workflow-default-seed';
 import {
   formatWorkflowOutcomeBody,
   pdcaPhaseFromWorkflowState,
@@ -281,6 +282,16 @@ export function TaskDetailDrawer() {
       };
       const shouldPrimeBlueprintPicker = switchedTask || previousId !== row.id;
 
+      try {
+        const ws = row.workspace_id as string;
+        const bid = row.blueprint_id as string;
+        if (ws && bid) {
+          await ensureDefaultPdcaWorkflow(ws, bid);
+        }
+      } catch (e) {
+        console.warn('[TaskDetailDrawer] ensureDefaultPdcaWorkflow', e);
+      }
+
       const resolveParentTrail = async (startParentId: string | null) => {
         const trail: { id: string; headline: string }[] = [];
         let pid = startParentId;
@@ -465,12 +476,13 @@ export function TaskDetailDrawer() {
 
       const { data: bpLinks } = await supabase
         .from('project_task_blueprints')
-        .select('blueprint_id, task_blueprints(id, title, internal_code)')
+        .select('blueprint_id, task_blueprints(id, title, internal_code, retired_at)')
         .eq('project_id', row.project_id);
       if (generation !== loadGenerationRef.current) return;
       const bopts = (bpLinks ?? [])
         .map((it) => {
-          const bp = it.task_blueprints as { id?: string; title?: string; internal_code?: string } | null;
+          const bp = it.task_blueprints as { id?: string; title?: string; internal_code?: string; retired_at?: string | null } | null;
+          if (bp?.retired_at) return null;
           const id = bp?.id ?? (it.blueprint_id as string | undefined);
           if (!id) return null;
           const title = (bp?.title ?? '').trim() || 'Task';

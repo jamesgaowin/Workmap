@@ -57,7 +57,9 @@ export async function createProjectWithBlueprint(params: {
     .from('task_blueprints')
     .select('id')
     .eq('workspace_id', params.workspaceId)
-    .eq('internal_code', 'general')
+    .in('internal_code', ['task', 'general'])
+    .order('internal_code', { ascending: true })
+    .limit(1)
     .maybeSingle();
 
   if (bp?.id) {
@@ -107,20 +109,29 @@ export async function pickTaskBlueprintOpenState(
   }
   if (!ids.length) return null;
 
-  const { data: brows, error: bErr } = await supabase.from('task_blueprints').select('id, internal_code').in('id', ids);
+  const { data: brows, error: bErr } = await supabase
+    .from('task_blueprints')
+    .select('id, internal_code')
+    .in('id', ids)
+    .is('retired_at', null);
   if (bErr) {
     console.warn('[pickTaskBlueprintOpenState]', bErr);
     return null;
   }
   const list = brows ?? [];
+  if (!list.length) return null;
+  const taskId = list.find((b) => b.internal_code === 'task')?.id;
   const generalId = list.find((b) => b.internal_code === 'general')?.id;
-  const blueprintId = generalId && ids.includes(generalId) ? generalId : ids[0]!;
+  const preferredId = taskId ?? generalId;
+  const blueprintId = preferredId && ids.includes(preferredId) ? preferredId : ids[0]!;
 
   const { data: openRow } = await supabase
     .from('task_workflow_status')
     .select('id')
     .eq('blueprint_id', blueprintId)
     .eq('internal_code', 'planning')
+    .order('list_position', { ascending: true })
+    .limit(1)
     .maybeSingle();
 
   if (!openRow?.id) return null;
