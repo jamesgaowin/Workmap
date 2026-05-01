@@ -39,7 +39,7 @@ import {
   type MindMapDocumentV1,
   type MindTreeNode,
 } from '@/lib/mind-map-document';
-import { refineMindMapOutlineFromGemini, getGeminiApiKeyFromEnv } from '@/lib/gemini-work-map-wbs';
+import { refineMindMapOutlineFromGemini } from '@/lib/gemini-work-map-wbs';
 import type { MindMapAiThread, MindMapAiVersion } from '@/lib/mind-map-ai-thread-storage';
 import {
   fetchMindMapAiThreadFromDb,
@@ -2985,12 +2985,6 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
   const submitAiPrompt = useCallback(async () => {
     const prompt = aiDraft.trim();
     if (!prompt || !mindMap || !id) return;
-    if (!getGeminiApiKeyFromEnv()) {
-      message.warning(
-        'Add a Gemini API key to apps/web/.env (VITE_GEMINI_API_KEY, EXPO_PUBLIC_GEMINI_API_KEY, or GEMINI_API_KEY), then restart the dev server.',
-      );
-      return;
-    }
     setAiBusy(true);
     setAiPanelError(null);
     try {

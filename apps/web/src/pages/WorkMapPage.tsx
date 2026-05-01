@@ -8,7 +8,7 @@ import {
   ArrowUpOutlined,
 } from '@ant-design/icons';
 import { message, Spin } from 'antd';
-import { generateWorkMapWbsFromGemini, getGeminiApiKeyFromEnv } from '@/lib/gemini-work-map-wbs';
+import { generateWorkMapWbsFromGemini } from '@/lib/gemini-work-map-wbs';
 import { ReactFlowProvider } from '@xyflow/react';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { defaultMindMapDocument, parseMindMapDocument, treeToText, type MindMapDocumentV1 } from '@/lib/mind-map-document';
@@ -351,12 +351,6 @@ export function WorkMapPage() {
   const submitChatHomeWbs = useCallback(async () => {
     const q = chatHomeDraft.trim();
     if (!q || wbsGenerating) return;
-    if (!getGeminiApiKeyFromEnv()) {
-      message.warning(
-        'Add a Gemini API key to apps/web/.env (VITE_GEMINI_API_KEY, EXPO_PUBLIC_GEMINI_API_KEY, or GEMINI_API_KEY), then restart the dev server.',
-      );
-      return;
-    }
     setWbsGenerating(true);
     setError(null);
     try {

@@ -8984,3 +8984,24 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 
 **关联**  
 - `apps/web/src/lib/task-workflow-default-seed.ts`、`apps/web/src/components/settings/TaskWorkflowVisualEditor.tsx`、`apps/web/src/pages/settings/TaskTypesSettingsPage.tsx`、`docs/PRD.md`、`docs/COMPONENT-LIBRARY.md`
+
+---
+
+### 2026-05-01（Work Map AI 密钥改为 Supabase 服务端托管）
+
+**用户原意 / 摘录**  
+- aim.link-v2 项目要像 vouchap 一样，把 AI 大模型调用放到 Supabase 服务端，web 打包不再携带 api key；并指出当前实现会把环境变量 key 明文暴露到请求中。
+
+**Assistant（实现前）**  
+- 排查 `apps/web` 中 Gemini 调用路径与环境变量注入链路（`gemini-work-map-wbs.ts`、`vite.config.ts`、页面前置校验），将浏览器直连 Gemini 改为 `supabase.functions.invoke(...)` 调用 Edge Function；新增 Supabase 函数服务端持有 `GEMINI_API_KEY` 并执行模型级联重试。
+
+**Assistant（实现后）**  
+- 新增 `supabase/functions/workmap-gemini/index.ts`：统一处理 `generate_wbs` / `refine_outline`，服务端调用 Gemini，按 Vouchap 对齐的模型优先级与回退策略重试，返回 `text + modelUsed`。  
+- `apps/web/src/lib/gemini-work-map-wbs.ts` 改为调用 Supabase Edge Function，不再读取 `VITE_GEMINI_API_KEY`。  
+- `WorkMapPage.tsx`、`MindMapEditorPage.tsx` 移除“本地配置 key 才可发送”的前端拦截。  
+- `apps/web/vite.config.ts`、`apps/web/src/vite-env.d.ts`、`apps/web/.env.example`、`apps/web/README.md` 更新：前端不再注入 Gemini key，改为 Supabase 函数 secret。  
+- `docs/PRD.md` REQ-WEB-AI-001/002 与变更记录同步为“服务端托管密钥”架构。  
+- 验证建议：部署函数并设置 secret 后执行 `npm run typecheck -w @aimlink/web` 与一次 Work Map AI 生成/修订链路实测。
+
+**关联**  
+- `supabase/functions/workmap-gemini/index.ts`、`apps/web/src/lib/gemini-work-map-wbs.ts`、`apps/web/src/pages/WorkMapPage.tsx`、`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`apps/web/vite.config.ts`、`apps/web/src/vite-env.d.ts`、`apps/web/.env.example`、`apps/web/README.md`、`docs/PRD.md`
