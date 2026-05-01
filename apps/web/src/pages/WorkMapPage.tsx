@@ -110,7 +110,7 @@ function findMindMapPlacementInWorkmapTree(
 }
 
 export function WorkMapPage() {
-  const { workspaceId, session } = useWorkspace();
+  const { workspaceId, session, workMapAiEnabled } = useWorkspace();
   const [drawerOpen, setDrawerOpen] = useState(true);
 
   const [treeRoot, setTreeRoot] = useState<FolderTreeNode>({ id: null, name: 'Root', kind: 'root', children: [] });
@@ -351,6 +351,10 @@ export function WorkMapPage() {
   const submitChatHomeWbs = useCallback(async () => {
     const q = chatHomeDraft.trim();
     if (!q || wbsGenerating) return;
+    if (!workMapAiEnabled) {
+      message.warning('Work Map AI is disabled for this workspace.');
+      return;
+    }
     setWbsGenerating(true);
     setError(null);
     try {
@@ -358,7 +362,10 @@ export function WorkMapPage() {
       const memberMentionNames = memberRows
         .map((r) => (r.name && r.name.trim() ? r.name.trim() : ''))
         .filter(Boolean);
-      const { mapName, document, modelUsed } = await generateWorkMapWbsFromGemini(q, { memberMentionNames });
+      const { mapName, document, modelUsed } = await generateWorkMapWbsFromGemini(q, {
+        memberMentionNames,
+        workMapAiEnabled,
+      });
       const row = await createMindMap(workspaceId, mapName, workmapCurrentFolderId, session.user.id, document);
       try {
         const merged: MindMapDocumentV1 = { ...document };
@@ -400,7 +407,7 @@ export function WorkMapPage() {
     } finally {
       setWbsGenerating(false);
     }
-  }, [chatHomeDraft, wbsGenerating, workspaceId, workmapCurrentFolderId, session.user.id, loadWorkmap]);
+  }, [chatHomeDraft, wbsGenerating, workspaceId, workmapCurrentFolderId, session.user.id, loadWorkmap, workMapAiEnabled]);
 
   const submitPendingCreate = async () => {
     if (!pendingCreate || submitting) return;
@@ -987,13 +994,13 @@ export function WorkMapPage() {
                     rows={3}
                     placeholder="Describe project goals, constraints, standards, and deliverables…"
                     value={chatHomeDraft}
-                    disabled={wbsGenerating}
+                    disabled={wbsGenerating || !workMapAiEnabled}
                     onChange={(e) => setChatHomeDraft(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key !== 'Enter' || e.shiftKey) return;
                       if (isKeyboardEventFromImeComposition(e)) return;
                       e.preventDefault();
-                      if (!chatHomeDraft.trim() || wbsGenerating) return;
+                      if (!chatHomeDraft.trim() || wbsGenerating || !workMapAiEnabled) return;
                       void submitChatHomeWbs();
                     }}
                   />
@@ -1004,7 +1011,7 @@ export function WorkMapPage() {
                       className="work-map-chat-shell__submit"
                       title="Send"
                       aria-busy={wbsGenerating}
-                      disabled={!chatHomeDraft.trim() || wbsGenerating}
+                      disabled={!chatHomeDraft.trim() || wbsGenerating || !workMapAiEnabled}
                       onClick={() => {
                         void submitChatHomeWbs();
                       }}
@@ -1013,7 +1020,17 @@ export function WorkMapPage() {
                     </button>
                   </div>
                   <p className="work-map-chat-shell__disclaimer">
-                    Tell the AI your work goals and standards, and the model will quickly expand a full project work plan for you.
+                    {workMapAiEnabled ? (
+                      <>
+                        Tell the AI your work goals and standards, and the model will quickly expand a full project work plan
+                        for you.
+                      </>
+                    ) : (
+                      <>
+                        Work Map AI is turned off for this workspace. An owner or admin can enable it under Settings →
+                        Feature permissions.
+                      </>
+                    )}
                   </p>
                 </div>
               </div>

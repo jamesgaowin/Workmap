@@ -12,6 +12,8 @@ export type WorkspaceContextValue = {
   workspaceId: string;
   workspaces: WorkspaceSummary[];
   featureNav: V2FeatureNav;
+  /** When false, Work Map AI (third-party model) is disabled for all members. */
+  workMapAiEnabled: boolean;
   userPreferences: Record<string, unknown> | null;
   switchWorkspace: (workspaceId: string) => Promise<void>;
   refreshWorkspaces: () => Promise<void>;

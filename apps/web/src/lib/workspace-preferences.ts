@@ -48,3 +48,22 @@ export function mergeWorkspaceFeatureNav(
   v2.featureNav = nextFn;
   return { ...root, v2 };
 }
+
+/** `preferences.v2.workMapAiEnabled` — default true unless explicitly `false` (third-party Work Map AI). */
+export function parseWorkspaceWorkMapAiEnabled(rawPrefs: unknown): boolean {
+  const root = asRecord(rawPrefs);
+  const v2 = asRecord(root?.v2);
+  if (v2 && v2.workMapAiEnabled === false) return false;
+  return true;
+}
+
+/** Merge Work Map AI toggle into `workspaces.preferences` JSON (alongside {@link mergeWorkspaceFeatureNav}). */
+export function mergeWorkspaceWorkMapAiEnabled(
+  existingPrefs: unknown,
+  workMapAiEnabled: boolean,
+): Record<string, unknown> {
+  const root = asRecord(existingPrefs) ?? {};
+  const v2 = { ...(asRecord(root.v2) ?? {}) };
+  v2.workMapAiEnabled = workMapAiEnabled;
+  return { ...root, v2 };
+}

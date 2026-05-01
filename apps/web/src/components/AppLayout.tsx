@@ -20,7 +20,12 @@ import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
 import { AppNavHeader, type AlertPreview } from '@/components/app-chrome/AppNavHeader';
 import { LEGACY_APP_DOCUMENT_TITLE } from '@/lib/document-meta';
-import { effectiveTodoNavEnabled, parseWorkspaceFeatureNav, type V2FeatureNav } from '@/lib/workspace-preferences';
+import {
+  effectiveTodoNavEnabled,
+  parseWorkspaceFeatureNav,
+  parseWorkspaceWorkMapAiEnabled,
+  type V2FeatureNav,
+} from '@/lib/workspace-preferences';
 
 function profileSelectMissingPreferencesColumn(err: { message?: string } | null): boolean {
   const m = (err?.message ?? '').toLowerCase();
@@ -62,6 +67,7 @@ export function AppLayout() {
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
   const [featureNav, setFeatureNav] = useState<V2FeatureNav>(() => parseWorkspaceFeatureNav({}));
+  const [workMapAiEnabled, setWorkMapAiEnabled] = useState(true);
   const [userPreferences, setUserPreferences] = useState<Record<string, unknown> | null>(null);
   const [unreadAlerts, setUnreadAlerts] = useState(0);
   const [recentAlerts, setRecentAlerts] = useState<AlertPreview[]>([]);
@@ -106,6 +112,7 @@ export function AppLayout() {
       .maybeSingle();
     if (error) throw error;
     setFeatureNav(parseWorkspaceFeatureNav(ws?.preferences));
+    setWorkMapAiEnabled(parseWorkspaceWorkMapAiEnabled(ws?.preferences));
   }, []);
 
   const refreshUserPreferences = useCallback(async (uid: string) => {
@@ -314,6 +321,7 @@ export function AppLayout() {
       workspaceId,
       workspaces,
       featureNav,
+      workMapAiEnabled,
       userPreferences,
       switchWorkspace,
       refreshWorkspaces,
@@ -325,6 +333,7 @@ export function AppLayout() {
     workspaceId,
     workspaces,
     featureNav,
+    workMapAiEnabled,
     userPreferences,
     switchWorkspace,
     refreshWorkspaces,

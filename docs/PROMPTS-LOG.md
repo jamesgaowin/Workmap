@@ -5,6 +5,31 @@
 
 ---
 
+### 2026-05-01（Web 顶栏：通知 icon 与相邻 icon 对齐）
+
+**用户原意 / 摘录**  
+- 通知 icon 的位置没有跟旁边的 icon 对齐。
+
+**Assistant（实现后）**  
+- **字号**：**`BellOutlined`** 由 **18px** 改为 **16px**，与 **Help / Settings** 一致。  
+- **布局**：**`.ant-badge`** 改为 **`inline-flex` + 子项垂直居中**（不在此把 **Badge** 拉满 **24×24**，避免未读角标锚到按钮外缘而偏离铃铛）；与 **`inline-flex`** 顶栏按钮配合，对齐裸 **`anticon`**。
+
+**关联**  
+- `apps/web/src/components/app-chrome/AppNavHeader.tsx`  
+- `apps/web/src/styles/aimlink-web-app-shell.scss`
+
+### 2026-05-01（Web 顶栏：通知 icon 与设置同色）
+
+**用户原意 / 摘录**  
+- Web 端顶栏的通知 icon，颜色改为与旁边设置 icon 一致的浅色。
+
+**Assistant（实现后）**  
+- 根因：**`AppNavHeader`** 中铃铛包在 **`Badge`** 内，**`.ant-badge`** 默认 **`color: rgba(0, 0, 0, 0.85)`**，覆盖顶栏 **`color: inherit`** 的导航浅色（**`--nav-text-color` / `--color-G30`**）。  
+- 在 **`aimlink-web-app-shell.scss`** 为 **`.aimlink-header-icon-btn`** 内的 **`.ant-badge`** 与 **`.anticon`** 设 **`color: inherit`**（并收紧 **`font-size` / `line-height`** 继承），与 Help、Settings 按钮一致。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-app-shell.scss`
+
 ### 2026-04-30（项目页列表：按设计图复刻布局）
 
 **用户原意 / 摘录**  
@@ -9041,3 +9066,21 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 
 **关联**  
 - `supabase/functions/workmap-ai/index.ts`、`apps/web/src/lib/gemini-work-map-wbs.ts`、`docs/PRD.md`
+
+### 2026-05-01（Work Map AI 安全加固全量执行）
+
+**用户原意 / 摘录**  
+- 按此前安全审计 TODO 全部整改：服务端信任边界、CORS/模型白名单、payload 上限、租户关停 AI、文档与 PRD。
+
+**Assistant（实现前）**  
+- 计划将 **`systemInstruction`** 与模型路由移入 **`workmap-ai`**；Web 仅传结构化 body；增加 **`WORKMAP_AI_ALLOWED_ORIGINS`** / **`GEMINI_MODEL_ALLOWLIST`** / **`GEMINI_MODEL_FIXED`**；**`workspaces.preferences.v2.workMapAiEnabled`** + Settings 开关；同步 **PRD REQ-WEB-AI-003** 与 README。
+
+**Assistant（实现后）**  
+- **`supabase/functions/workmap-ai/index.ts`**：服务端拼装 **generate_wbs / refine_outline** 提示词；忽略 **`systemInstruction`** / **`modelOverride`**；**`userText`** / outline 长度与 **`mentionableNames`** 规模校验；CORS 可按 **`WORKMAP_AI_ALLOWED_ORIGINS`** 收紧；模型列表经 **`GEMINI_MODEL_FIXED`** / **`GEMINI_MODEL_ALLOWLIST`** 过滤；非法 **Origin** 返回 **403**。  
+- **`apps/web/src/lib/gemini-work-map-wbs.ts`**：invoke 仅传 **`userText`**、**`planningAnchorDate`**、**`mentionableNames`** 及 refine 专用字段；**`workMapAiEnabled === false`** 时抛错；移除 **`VITE_GEMINI_MODEL`**。  
+- **`WorkspaceContext` / `AppLayout` / `workspace-preferences.ts`**：**`workMapAiEnabled`**；**`FeaturePermissionsSettingsPage`** 增加 **Work Map AI** 开关；**`WorkMapPage`**、**`MindMapEditorPage`** 关停时禁用 UI 与调用。  
+- 文档：**`docs/PRD.md`**（**REQ-WEB-AI-003**、REQ-001/002 修订、变更记录）、**`supabase/README.md`**、**`apps/web/README.md`**、**`.env.example`**、**`vite-env.d.ts`**。  
+- 验证：**`npm run typecheck`**（`apps/web`）通过。
+
+**关联**  
+- **REQ-WEB-AI-003**；`supabase/functions/workmap-ai/index.ts`、`apps/web/src/lib/gemini-work-map-wbs.ts`、`apps/web/src/components/AppLayout.tsx`、`apps/web/src/pages/settings/FeaturePermissionsSettingsPage.tsx`

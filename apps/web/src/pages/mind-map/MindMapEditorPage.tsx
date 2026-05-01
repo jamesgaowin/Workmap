@@ -1458,7 +1458,7 @@ const initNodes = initNodesComputed.map((n) => ({
 // Main Component
 // ─────────────────────────────────────────────────────────────────
 export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOverride }: MindMapEditorPageProps = {}) {
-  const { session } = useWorkspace();
+  const { session, workMapAiEnabled } = useWorkspace();
   const { id: routeId } = useParams<{ id: string }>();
   const id = mindMapId ?? routeId;
   const navigate = useNavigate();
@@ -1502,7 +1502,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
   /** 装饰 SVG 画布尺寸（与 textarea 共享同一滚动坐标系） */
   const [decoViewport, setDecoViewport] = useState({ sw: 800, sh: 600 });
 
-  /** AI assistant (replaces minimap): dock + Vouchap-style right rail; thread persisted in localStorage per map. */
+  /** AI assistant (replaces minimap): dock + right rail; thread persisted in DB (`workmap.mind_map_ai_*`). */
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
   const [aiDraft, setAiDraft] = useState('');
   const [aiThread, setAiThread] = useState<MindMapAiThread>({ mindMapId: '', updatedAt: '', turns: [] });
@@ -2982,9 +2982,17 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
     };
   }, [mindMap?.id]);
 
+  useEffect(() => {
+    if (!workMapAiEnabled) setAiPanelOpen(false);
+  }, [workMapAiEnabled]);
+
   const submitAiPrompt = useCallback(async () => {
     const prompt = aiDraft.trim();
     if (!prompt || !mindMap || !id) return;
+    if (!workMapAiEnabled) {
+      message.warning('Work Map AI is disabled for this workspace.');
+      return;
+    }
     setAiBusy(true);
     setAiPanelError(null);
     try {
@@ -3014,6 +3022,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
         const { document, modelUsed } = await refineMindMapOutlineFromGemini(prompt, outlineBefore, {
           memberMentionNames,
           priorCompletedTurns: priorCompletedTurns.length ? priorCompletedTurns : undefined,
+          workMapAiEnabled,
         });
         const merged: MindMapDocumentV1 = { ...document, layout: { dir, layoutMode } };
         const parsed = parseMindMapDocument(merged, mindMap.name);
@@ -3049,7 +3058,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
     } finally {
       setAiBusy(false);
     }
-  }, [aiDraft, mindMap, id, dir, layoutMode, textContent, applyMindMapAiOutline]);
+  }, [aiDraft, mindMap, id, dir, layoutMode, textContent, applyMindMapAiOutline, workMapAiEnabled]);
 
   const searchResults = useMemo(() => {
     if (!searchTerm.trim()) return [];
@@ -3188,7 +3197,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
       </div>
 
       {/* Canvas / Text Editor */}
-      <div className={`mindmap-main${aiPanelOpen ? ' mindmap-main--split' : ''}`}>
+      <div className={`mindmap-main${aiPanelOpen && workMapAiEnabled ? ' mindmap-main--split' : ''}`}>
         <div className="mindmap-main__editor">
         {dir === 'Text' && (
         <div ref={textEditorContainerRef} className="mindmap-text-editor-container">
@@ -3634,7 +3643,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
           <ZoomRulerToolbarPortal active={dir !== 'Text'} />
         </ReactFlow>
         </div>
-        {!aiPanelOpen ? (
+        {workMapAiEnabled && !aiPanelOpen ? (
           <MindMapAiFloatingComposer
             draft={aiDraft}
             onDraftChange={setAiDraft}
@@ -3647,20 +3656,22 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
           />
         ) : null}
         </div>
-        <MindMapAiAssistantPanel
-          open={aiPanelOpen}
-          onClose={() => setAiPanelOpen(false)}
-          turns={aiThread.turns}
-          busy={aiBusy}
-          errorBanner={aiPanelError}
-          draft={aiDraft}
-          onDraftChange={setAiDraft}
-          onSubmit={() => {
-            void submitAiPrompt();
-          }}
-          onOpenVersionOnCanvas={openHistoricalAiVersionOnCanvas}
-          submitterName={aiSubmitterName}
-        />
+        {workMapAiEnabled ? (
+          <MindMapAiAssistantPanel
+            open={aiPanelOpen}
+            onClose={() => setAiPanelOpen(false)}
+            turns={aiThread.turns}
+            busy={aiBusy}
+            errorBanner={aiPanelError}
+            draft={aiDraft}
+            onDraftChange={setAiDraft}
+            onSubmit={() => {
+              void submitAiPrompt();
+            }}
+            onOpenVersionOnCanvas={openHistoricalAiVersionOnCanvas}
+            submitterName={aiSubmitterName}
+          />
+        ) : null}
       </div>
 
       {/* Hint + React Flow attribution (same row, link right-aligned) */}

@@ -2,7 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, Form, Switch, Typography, message } from 'antd';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { supabase } from '@/lib/supabase';
-import { effectiveTodoNavEnabled, mergeWorkspaceFeatureNav, type V2FeatureNavKey } from '@/lib/workspace-preferences';
+import {
+  effectiveTodoNavEnabled,
+  mergeWorkspaceFeatureNav,
+  mergeWorkspaceWorkMapAiEnabled,
+  type V2FeatureNavKey,
+} from '@/lib/workspace-preferences';
 
 const { Paragraph } = Typography;
 
@@ -14,11 +19,13 @@ const SWITCHES: { key: V2FeatureNavKey; label: string }[] = [
   { key: 'projectMap', label: 'Work Map' },
 ];
 
+type FeaturePermissionsForm = Record<V2FeatureNavKey, boolean> & { workMapAiEnabled: boolean };
+
 export function FeaturePermissionsSettingsPage() {
-  const { workspaceId, session, featureNav, refreshWorkspaceFlags } = useWorkspace();
+  const { workspaceId, session, featureNav, workMapAiEnabled, refreshWorkspaceFlags } = useWorkspace();
   const [isAdmin, setIsAdmin] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form] = Form.useForm<Record<V2FeatureNavKey, boolean>>();
+  const [form] = Form.useForm<FeaturePermissionsForm>();
 
   const checkAdmin = useCallback(async () => {
     const { data } = await supabase
@@ -39,8 +46,9 @@ export function FeaturePermissionsSettingsPage() {
     form.setFieldsValue({
       ...featureNav,
       todo: effectiveTodoNavEnabled(featureNav),
+      workMapAiEnabled,
     });
-  }, [form, featureNav]);
+  }, [form, featureNav, workMapAiEnabled]);
 
   const onSave = async () => {
     if (!isAdmin) return;
@@ -60,7 +68,8 @@ export function FeaturePermissionsSettingsPage() {
       if (v.todo !== undefined) {
         patch.tasks = v.todo;
       }
-      const nextPrefs = mergeWorkspaceFeatureNav(ws?.preferences, patch);
+      let nextPrefs = mergeWorkspaceFeatureNav(ws?.preferences, patch);
+      nextPrefs = mergeWorkspaceWorkMapAiEnabled(nextPrefs, v.workMapAiEnabled !== false);
       const { error: writeErr } = await supabase
         .from('workspaces')
         .update({ preferences: nextPrefs })
@@ -99,6 +108,14 @@ export function FeaturePermissionsSettingsPage() {
               <Switch />
             </Form.Item>
           ))}
+          <Form.Item
+            name="workMapAiEnabled"
+            label="Work Map AI (third-party model)"
+            valuePropName="checked"
+            extra="When off, no prompts are sent to the AI provider for Work Map generation or refinement."
+          >
+            <Switch />
+          </Form.Item>
           <Button type="primary" htmlType="submit" loading={saving}>
             Save
           </Button>
