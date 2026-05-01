@@ -1,4 +1,4 @@
-/** Work Map chat → Supabase Edge Function → Gemini, then build {@link MindMapDocumentV1}. */
+/** Work Map chat → Supabase Edge Function `workmap-ai` → model (currently Gemini), then build {@link MindMapDocumentV1}. */
 
 import type { MindMapDocumentV1 } from '@/lib/mind-map-document';
 import { documentFromOutlinePreservingRoot } from '@/lib/mind-map-document';
@@ -136,7 +136,7 @@ async function invokeWorkMapGemini(params: {
     payload.modelOverride = params.modelOverride.trim();
   }
 
-  const { data, error } = await supabase.functions.invoke('workmap-gemini', {
+  const { data, error } = await supabase.functions.invoke('workmap-ai', {
     body: payload,
   });
   if (error) {

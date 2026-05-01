@@ -83,7 +83,7 @@ Apply migration **`20260409140000_workspace_default_blueprint_project_lead.sql`*
 | `VITE_SUPABASE_ANON_KEY` | **Build time** |
 | `SUPABASE_*` / `PUBLIC_SUPABASE_*` | **Build time** (same values; accepted as fallbacks) |
 | `VITE_GEMINI_MODEL` | **Build time** (optional; sent as model override hint to the Edge Function). |
-| `GEMINI_API_KEY` | **Supabase Edge Function secret** (`workmap-gemini`); never exposed to browser bundle. |
+| `GEMINI_API_KEY` | **Supabase Edge Function secret** (`workmap-ai`); never exposed to browser bundle. |
 
 **Cloudflare Pages:** add both in **Settings → Environment variables** for **Production** and **Preview**, then redeploy. Without them, production shows an on-page “Configuration required” notice instead of the app.
 

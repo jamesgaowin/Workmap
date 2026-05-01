@@ -1,3 +1,8 @@
+/**
+ * Work Map AI proxy (Edge Function). Name is provider-neutral; current implementation uses Google Gemini.
+ * Extend with additional providers / routing without renaming the deployed function.
+ */
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',

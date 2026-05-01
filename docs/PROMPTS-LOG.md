@@ -8996,7 +8996,7 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - 排查 `apps/web` 中 Gemini 调用路径与环境变量注入链路（`gemini-work-map-wbs.ts`、`vite.config.ts`、页面前置校验），将浏览器直连 Gemini 改为 `supabase.functions.invoke(...)` 调用 Edge Function；新增 Supabase 函数服务端持有 `GEMINI_API_KEY` 并执行模型级联重试。
 
 **Assistant（实现后）**  
-- 新增 `supabase/functions/workmap-gemini/index.ts`：统一处理 `generate_wbs` / `refine_outline`，服务端调用 Gemini，按 Vouchap 对齐的模型优先级与回退策略重试，返回 `text + modelUsed`。  
+- 新增 `supabase/functions/workmap-ai/index.ts`：统一处理 `generate_wbs` / `refine_outline`，服务端调用 Gemini，按 Vouchap 对齐的模型优先级与回退策略重试，返回 `text + modelUsed`。  
 - `apps/web/src/lib/gemini-work-map-wbs.ts` 改为调用 Supabase Edge Function，不再读取 `VITE_GEMINI_API_KEY`。  
 - `WorkMapPage.tsx`、`MindMapEditorPage.tsx` 移除“本地配置 key 才可发送”的前端拦截。  
 - `apps/web/vite.config.ts`、`apps/web/src/vite-env.d.ts`、`apps/web/.env.example`、`apps/web/README.md` 更新：前端不再注入 Gemini key，改为 Supabase 函数 secret。  
@@ -9004,4 +9004,40 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - 验证建议：部署函数并设置 secret 后执行 `npm run typecheck -w @aimlink/web` 与一次 Work Map AI 生成/修订链路实测。
 
 **关联**  
-- `supabase/functions/workmap-gemini/index.ts`、`apps/web/src/lib/gemini-work-map-wbs.ts`、`apps/web/src/pages/WorkMapPage.tsx`、`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`apps/web/vite.config.ts`、`apps/web/src/vite-env.d.ts`、`apps/web/.env.example`、`apps/web/README.md`、`docs/PRD.md`
+- `supabase/functions/workmap-ai/index.ts`、`apps/web/src/lib/gemini-work-map-wbs.ts`、`apps/web/src/pages/WorkMapPage.tsx`、`apps/web/src/pages/mind-map/MindMapEditorPage.tsx`、`apps/web/vite.config.ts`、`apps/web/src/vite-env.d.ts`、`apps/web/.env.example`、`apps/web/README.md`、`docs/PRD.md`
+
+---
+
+### 2026-05-01（已在 Supabase CLI 注入 Gemini key：复查前端是否仍可能暴露 key）
+
+**用户原意 / 摘录**  
+- 已在 Supabase 上通过 CLI 注入 `gemini_api_key`，要求再普查是否仍可能在前端暴露 key。
+
+**Assistant（实现前）**  
+- 无代码变更；在 `aim.link-v2` 内对 `apps/web` 与构建链做静态检索：`VITE_*`/`import.meta.env` 中的密钥类命名、Gemini/Google AI 直连、`generativelanguage.googleapis.com`、`SERVICE_ROLE` 等。
+
+**Assistant（实现后 / 本轮结论）**  
+- **代码侧**：`apps/web` 未发现 `VITE_GEMINI_API_KEY` / `EXPO_PUBLIC_*` Gemini 注入；未发现浏览器直连 `generativelanguage.googleapis.com`；AI 相关仅剩可选 **`VITE_GEMINI_MODEL`**（模型名，非密钥）。`vite.config.ts` 的 `define` 仅嵌入 **`VITE_SUPABASE_URL`** 与 **`VITE_SUPABASE_ANON_KEY`**（设计上的公开 anon key，依赖 RLS）。Gemini 的 `?key=` 仅存在于 **`supabase/functions/workmap-ai/index.ts`**（服务端运行时，不进浏览器 bundle）。  
+- **运维注意**：Edge Function 代码读取的是 **`GEMINI_API_KEY`**（与 `Deno.env.get` 一致）；若 CLI 实际写入的是 **`gemini_api_key`** 等小写名，函数可能读不到 secret（与“前端暴露”无关，但会导致 503）。Cloudflare Pages 等构建环境请勿再以 `VITE_` 前缀注入任何 AI 密钥。  
+- **自检命令（可选）**：构建后 `grep -rE 'AIza|sk-|GEMINI_API_KEY|generativelanguage' apps/web/dist` 应无敏感命中（anon key 仍会出现，属预期）。
+
+**关联**  
+- `apps/web/vite.config.ts`、`apps/web/src/lib/supabase.ts`、`apps/web/src/lib/gemini-work-map-wbs.ts`、`supabase/functions/workmap-ai/index.ts`
+
+---
+
+### 2026-05-01（Edge Function 更名为 workmap-ai）
+
+**用户原意 / 摘录**  
+- 把 Supabase 上 functions 名称里的 gemini 改为 ai，后续要扩展选用其他模型。
+
+**Assistant（实现前）**  
+- 将 `supabase/functions/workmap-gemini/` 迁为 **`workmap-ai`**；`supabase.functions.invoke` 与文档、PRD 同步；删除旧目录下 `index.ts`。
+
+**Assistant（实现后）**  
+- 新增 **`supabase/functions/workmap-ai/index.ts`**（文件头注明与 provider 解耦、当前仍为 Gemini 实现）；**`apps/web/src/lib/gemini-work-map-wbs.ts`** 改为 **`invoke('workmap-ai')`**；**`supabase/README.md`**、**`apps/web/README.md`**、**`docs/PRD.md`**（REQ 正文 + 变更记录）与 **`docs/PROMPTS-LOG.md`** 历史路径引用已统一为 **`workmap-ai`**。  
+- **运维**：需在 Supabase 上 **`supabase functions deploy workmap-ai`**；已部署的 **`workmap-gemini`** 可在 Dashboard 删除或保留至确认无流量后下线。  
+- 验证：**`npm run typecheck -w @aimlink/web`**。
+
+**关联**  
+- `supabase/functions/workmap-ai/index.ts`、`apps/web/src/lib/gemini-work-map-wbs.ts`、`docs/PRD.md`
