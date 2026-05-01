@@ -554,9 +554,17 @@
 }
 
 .aimlink-pc .aimlink-operator-bar-item--search {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   gap: var(--padding-xs);
   padding-left: var(--padding-sm);
   padding-right: var(--padding-sm);
+}
+
+.aimlink-pc .aimlink-operator-bar-item--search .ant-input-affix-wrapper,
+.aimlink-pc .aimlink-operator-bar-item--search .ant-input {
+  line-height: 20px;
 }
 
 .aimlink-pc .aimlink-operator-bar-item:not(.aimlink-disabled):hover {

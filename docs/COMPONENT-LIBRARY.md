@@ -53,6 +53,7 @@ apps/mobile/          # 仅组合与数据
 | Web task type workflow visual | **`TaskWorkflowVisualEditor`**（**`apps/web/src/components/settings/TaskWorkflowVisualEditor.tsx`**）+ **`aimlink-web-task-workflow-visual.scss`**；**`@xyflow/react`** 画布；布局 **`preferences.workflow_visual.positions`**；交互参照 [简道云流程设计](https://hc.jiandaoyun.com/zh_cn/doc/9049) / [节点属性](https://hc.jiandaoyun.com/doc/12424) | 设置 **`TaskTypesSettingsPage`** · Auto 模式 |
 | Tab shell | planned | `saas-mobile-app/App.js` |
 | Web primary operation `Button` | **`apps/web`**：左栏 **`aimlink-sidebar-hero-cta`**（**+ New Task / + Work Map / + New Project**）为蓝本；**`aimlink-web-action-buttons.scss`** 统一全局 **`type="primary"`**（排除 **`aimlink-auth-shell`** 登录提交）；token 见 **`aimlink-web-theme-scope.scss`** `:root` + **`.aimlink-pc`** | 桌面壳主操作视觉一致 |
+| Web **任务 DataTable**（项目详情 + Todo List） | **`apps/web/src/components/tasks/`**：**`build-task-data-table-columns`**、**`TaskTableTitleLink`**、**`task-table-utils`**；表体 **`vouchap-web/DataTable`**；样式壳 **`aimlink-project-detail-data-table-wrap`**（全局 **`aimlink-web-project-detail-task-shell.scss`**） | 与 **`ProjectDetailPage`** / **`TasksPage`** 列表同构 |
 | List row (task/project) | planned | `saas-mobile-app/src/screens/*` |
 | … | … | … |
 

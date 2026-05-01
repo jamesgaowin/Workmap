@@ -5,6 +5,101 @@
 
 ---
 
+### 2026-04-30（项目页列表：按设计图复刻布局）
+
+**用户原意 / 摘录**  
+- 依据设计图复刻项目主页列表布局。
+
+**Assistant（实现后）**  
+- `ProjectListPage`（list 视图）重排为更贴近设计图的三段：左侧项目信息、中间状态（Overdue / Completed/all）、右侧进度（Progress 文本 + 进度条）。  
+- 样式同步调整：列表头列宽改为 `Project / Status / Progress = 1fr / 120px / 170px`；状态列与进度列拆分独立容器并约束宽度与对齐；中屏下（`max-width:1280px`）自适应收窄。  
+- 保留现有交互（点击行进详情、右侧设置按钮/箭头），仅做布局与视觉结构复刻。
+
+**关联**  
+- `apps/web/src/pages/ProjectListPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-port.scss`
+
+### 2026-04-30（看图优化：项目列表搜索对齐 + Completed/all 指标重叠）
+
+**用户原意 / 摘录**  
+- 依据截图继续优化项目列表页面。
+
+**Assistant（实现后）**  
+- 运营栏搜索区：`aimlink-operator-bar-item--search` 补齐 `inline-flex + align-items:center`，并约束输入行高，修复搜索图标/输入文字纵向偏移。  
+- 项目列表指标区：将 `Overdue` 与 `Completed/all` 分别加语义类（`--overdue` / `--completed`），在样式中给独立宽度与 `nowrap`，避免二者在窄空间下互相覆盖。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-app-shell.scss`  
+- `apps/web/src/pages/ProjectListPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-port.scss`
+
+### 2026-04-30（项目主页列表：修复列表行内容重叠）
+
+**用户原意 / 摘录**  
+- 优化项目主页的项目列表，当前存在内容重叠。
+
+**Assistant（实现后）**  
+- `ProjectListPage`（list 视图）右侧操作区改为语义类名 `aimlink-project-list-item__actions`，固定宽度并禁止收缩，避免与中间内容互相挤压。  
+- `aimlink-web-project-port.scss`：移除 `item__wrapper` 的 `fit-content` 和 `min-width:100%`，改为标准 `width:100% + min-width:0`；`item__info` 去除额外左边距并允许收缩；`item__extra` 文本增加省略；`item__metrics` 增加 `min-width` 并在中等宽度下收窄（`@media (max-width:1280px)`）防止重叠。
+
+**关联**  
+- `apps/web/src/pages/ProjectListPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-port.scss`
+
+### 2026-04-30（任务抽屉二次提速：两阶段加载与工作流种子缓存）
+
+**用户原意 / 摘录**  
+- 任务抽屉仍加载过慢，当前测试任务数据很少也有明显等待。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer` 改为更明确的“两阶段加载”：基础元信息返回后立即 `setTask` 并结束阻塞 `loading`，日志/依赖/候选/成员档案在后台并行补齐，减少“打开抽屉到可操作”的等待。  
+- `ensureDefaultPdcaWorkflow` 增加 `workspace_id + blueprint_id` 级别会话缓存（`seededWorkflowRef`），同蓝本重复打开任务不再重复触发种子检查。  
+- `fetchProfilesMap` / `fetchProfilesIdentityMap` 异步并行并下沉为非阻塞更新，首屏优先显示任务主体。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+
+### 2026-04-30（任务抽屉：先稳态骨架后填充，减少面包屑闪动并提速）
+
+**用户原意 / 摘录**  
+- 任务抽屉页加载时，面包屑中的项目名称先加载后闪动；此前已要求先加载页面结构后加载数据避免闪动；同时需要优化任务加载速度。
+
+**Assistant（实现后）**  
+- `TaskDetailDrawer`：新增 `headerMetaTaskId`，抽屉头部在 `task` 未就绪时固定显示占位（`…`），不再提前渲染/切换项目名，避免 breadcrumb 先出现后抖动。  
+- 加载链路提速：将原串行请求改为并行（讨论/时间线/工作流历史/子任务/前序后序链接/项目任务候选/任务类型候选同批拉取）；前后序任务标题由两次查询合并为一次 `in(...)` 查询。  
+- `fetchProfilesMap` 与 `fetchProfilesIdentityMap` 改为并行；父任务链 `resolveParentTrail` 延后异步补全（不阻塞首屏抽屉结构与主数据渲染）。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`
+
+### 2026-04-30（任务表：任务类型列 + Project 列最大宽与中间缩略）
+
+**用户原意 / 摘录**  
+- 表格要加一列任务类型；Project 列需控制最大列宽，并按中间缩略的方式缩略过长的项目名称。
+
+**Assistant（实现后）**  
+- **`buildTaskDataTableColumns`**：新增 **Task type**（`task_blueprints` 标题）；**Project** 列设 **`maxWidth: PROJECT_NAME_COL_MAX_WIDTH`（200px）**，内容改为 **`TaskTableProjectNameLink`**（与任务标题相同的 **`ResizeObserver` + `truncateMiddleByWidth` + `Tooltip` 全文**）。  
+- **`TaskDataTableRowBase`** 增加 **`blueprint_id`**；**`ProjectDetailPage` / `TasksPage`** 拉取并维护 **`blueprintLabels`**。  
+- **搜索**（Todo）：支持按任务类型名称匹配。
+
+**关联**  
+- `apps/web/src/components/tasks/TaskTableProjectNameLink.tsx`、`build-task-data-table-columns.tsx`、`task-table-utils.ts`（`PROJECT_NAME_COL_MAX_WIDTH`）  
+- `ProjectDetailPage.tsx`、`TasksPage.tsx`
+
+### 2026-04-30（Todo /app/todo：列表与项目详情统一 DataTable + 抽取列构建）
+
+**用户原意 / 摘录**  
+- aim.link-v2 项目，todo 模块各任务列表全部采用与项目详情一致的表格模式；抽取表格组件。
+
+**Assistant（实现后）**  
+- 新增 **`apps/web/src/components/tasks/`**：**`TaskTableTitleLink`**、**`task-table-utils`**（排序比较、日期区间、状态 chip 色调、**`TASK_TITLE_COL_MAX_WIDTH`**）、**`build-task-data-table-columns`**（项目级与 Todo 级共用列定义；Todo 多 **Project** 列）。  
+- **`ProjectDetailPage`** 改为调用 **`buildTaskDataTableColumns`**，**`TaskDataTableLayout`** 类型自 **`task-table-types`**。  
+- **`TasksPage`**（**`/app/todo`**）List 视图由 antd **`Table`** 换为 **`DataTable`**，补充查询 **`parent_task_id` / `planned_start_on`**，并按项目详情规则计算 **Subtasks / Predecessors / Discussions**；列序/显隐写入 **`localStorage`（`aimlink_task_center_task_table_layout`）**；排序与项目表一致（列头排序）。Board / Time 视图保持原样。
+
+**关联**  
+- `apps/web/src/pages/TasksPage.tsx`、`apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/components/tasks/*`
+
 ### 2026-04-29（项目详情次顶栏：项目名左对齐紧跟面包屑）
 
 **用户原意 / 摘录**  

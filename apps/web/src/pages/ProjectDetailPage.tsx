@@ -34,7 +34,6 @@ import {
   Switch,
   Table,
   Tabs,
-  Tooltip,
   Tree,
   Typography,
   message,
@@ -57,7 +56,9 @@ import { parseAllowedTaskBlueprintIds } from '@/lib/project-rules';
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
 import DataTable from '@/components/vouchap-web/DataTable';
-import type { DataTableColumn } from '@/components/vouchap-web/DataTable';
+import { buildTaskDataTableColumns } from '@/components/tasks/build-task-data-table-columns';
+import type { TaskDataTableLayout, TaskTableMetrics } from '@/components/tasks/task-table-types';
+import { compareDataTableSortValues } from '@/components/tasks/task-table-utils';
 import cn from 'classnames';
 
 const { Text } = Typography;
@@ -70,6 +71,7 @@ type TaskRow = {
   workspace_id?: string;
   headline: string;
   list_id: string;
+  blueprint_id: string | null;
   parent_task_id: string | null;
   assignee_user_id: string | null;
   reviewer_user_id: string | null;
@@ -94,79 +96,6 @@ function formatOverdue(dueOn: string | null): string | null {
   const diffMs = now.getTime() - due.getTime();
   const diffDays = Math.max(1, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
   return `Overdue ${diffDays}d`;
-}
-
-function formatShortTableDate(iso: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(`${iso}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(undefined, { dateStyle: 'medium' });
-}
-
-function formatScheduleRange(planned: string | null, due: string | null): string {
-  const a = formatShortTableDate(planned);
-  const b = formatShortTableDate(due);
-  if (a === '—' && b === '—') return '—';
-  return `${a} → ${b}`;
-}
-
-type TaskTableMetrics = { subtasks: number; predecessors: number; discussions: number };
-
-function ProjectTaskTableTitleLink({
-  headline,
-  onOpen,
-  onMouseDownBeforeOpen,
-}: {
-  headline: string;
-  onOpen: (e: MouseEvent) => void;
-  onMouseDownBeforeOpen: (e: MouseEvent) => void;
-}) {
-  const measureRef = useRef<HTMLSpanElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const [textWidthPx, setTextWidthPx] = useState(400);
-  const [measureFont, setMeasureFont] = useState(
-    '400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif',
-  );
-
-  useLayoutEffect(() => {
-    const wrapper = measureRef.current;
-    const btn = buttonRef.current;
-    if (!wrapper || !btn || typeof ResizeObserver === 'undefined') return;
-    const sync = () => {
-      const w = btn.clientWidth || wrapper.clientWidth || 0;
-      setTextWidthPx(Math.max(24, Math.floor(w - 6)));
-      const cs = window.getComputedStyle(btn);
-      const font = `${cs.fontWeight || '400'} ${cs.fontSize || '12px'} ${cs.fontFamily || '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif'}`;
-      setMeasureFont(font);
-    };
-    const ro = new ResizeObserver(() => {
-      sync();
-    });
-    ro.observe(wrapper);
-    ro.observe(btn);
-    sync();
-    return () => ro.disconnect();
-  }, []);
-
-  const shown = useMemo(() => truncateMiddleByWidth(headline, textWidthPx, measureFont), [headline, measureFont, textWidthPx]);
-
-  return (
-    <span ref={measureRef} className="block w-full min-w-0 max-w-full">
-      <Tooltip title={headline}>
-        <Button
-          ref={buttonRef}
-          type="link"
-          className="aimlink-project-detail-table-title-link block w-full min-w-0 max-w-full px-0 text-left"
-          onMouseDown={(e) => {
-            onMouseDownBeforeOpen(e);
-          }}
-          onClick={(e) => onOpen(e)}
-        >
-          {shown}
-        </Button>
-      </Tooltip>
-    </span>
-  );
 }
 
 /** Project name in the sub-header: full text when it fits; middle truncation only when it overflows the row. */
@@ -216,13 +145,10 @@ function getProjectDetailPopupContainer(triggerNode: HTMLElement): HTMLElement {
 
 /** Max height (px) of antd Select dropdown list body — many lists scroll inside (PD-239). */
 const PROJECT_DETAIL_SELECT_LIST_HEIGHT = 240;
-/** Task title visual cap: roughly ~50 latin chars in current table font size. */
-const TASK_TITLE_COL_MAX_WIDTH = 420;
 const PROJECT_RULES_TASK_TABLE_LAYOUT_KEY = 'task_table_layout';
 
 type ProjectDetailTab = 'table' | 'mind';
 type TableGroupBy = 'none' | 'section' | 'assignee' | 'reviewer' | 'state';
-type ProjectTaskTableLayout = { orderIds: string[]; visibleIds: string[] };
 
 const PROJECT_DETAIL_TABLE_GROUP_OPTIONS: { value: TableGroupBy; label: string }[] = [
   { value: 'none', label: 'No grouping' },
@@ -231,20 +157,6 @@ const PROJECT_DETAIL_TABLE_GROUP_OPTIONS: { value: TableGroupBy; label: string }
   { value: 'reviewer', label: 'Reviewer' },
   { value: 'state', label: 'State' },
 ];
-
-function compareDataTableSortValues(
-  va: string | number | Date | null | undefined,
-  vb: string | number | Date | null | undefined,
-  mul: number,
-): number {
-  const isEmpty = (v: unknown) => v == null || v === '';
-  if (isEmpty(va) && isEmpty(vb)) return 0;
-  if (isEmpty(va)) return 1 * mul;
-  if (isEmpty(vb)) return -1 * mul;
-  if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * mul;
-  if (va instanceof Date && vb instanceof Date) return (va.getTime() - vb.getTime()) * mul;
-  return String(va).localeCompare(String(vb), undefined, { numeric: true }) * mul;
-}
 
 function isProjectDetailView(v: string | null): v is ProjectDetailTab {
   return v === 'table' || v === 'mind';
@@ -265,7 +177,7 @@ export function ProjectDetailPage() {
   /** When true, project is only visible to participants (`is_members_only`). */
   const [membersOnlyProject, setMembersOnlyProject] = useState(false);
   const [projectRulesText, setProjectRulesText] = useState('{}');
-  const [taskTableLayout, setTaskTableLayout] = useState<ProjectTaskTableLayout | null>(null);
+  const [taskTableLayout, setTaskTableLayout] = useState<TaskDataTableLayout | null>(null);
   const projectRulesRef = useRef<Record<string, unknown>>({});
   const layoutSaveTimerRef = useRef<number | null>(null);
 
@@ -294,6 +206,7 @@ export function ProjectDetailPage() {
   /** Prefer canonical archived phase for list progress; fallback to last row in `stateOrder`. */
   const [archivedStateId, setArchivedStateId] = useState<string | null>(null);
   const [taskTableMetrics, setTaskTableMetrics] = useState<Record<string, TaskTableMetrics>>({});
+  const [blueprintLabels, setBlueprintLabels] = useState<Map<string, string>>(new Map());
   const [blueprintReady, setBlueprintReady] = useState(false);
   /** From `projects.project_rules`; drives new-task blueprint resolution. */
   const [allowedBlueprintIds, setAllowedBlueprintIds] = useState<string[] | null>(null);
@@ -542,14 +455,16 @@ export function ProjectDetailPage() {
       const { data: taskRows, error: tErr } = await supabase
         .from('tasks')
         .select(
-          'id, workspace_id, headline, list_id, parent_task_id, assignee_user_id, reviewer_user_id, workflow_state_id, due_on, planned_start_on',
+          'id, workspace_id, headline, list_id, blueprint_id, parent_task_id, assignee_user_id, reviewer_user_id, workflow_state_id, due_on, planned_start_on',
         )
         .eq('project_id', projectId)
         .is('deleted_at', null)
         .order('list_position', { ascending: true });
 
-      if (tErr) message.error(toErrorMessage(tErr, 'Could not load tasks.'));
-      else {
+      if (tErr) {
+        message.error(toErrorMessage(tErr, 'Could not load tasks.'));
+        setBlueprintLabels(new Map());
+      } else {
         const loadedTasks = (taskRows ?? []) as TaskRow[];
         setTasks(loadedTasks);
 
@@ -621,6 +536,23 @@ export function ProjectDetailPage() {
           setStateOrder([]);
           setArchivedStateId(null);
         }
+
+        const bpIds = [
+          ...new Set(loadedTasks.map((t) => t.blueprint_id).filter((x): x is string => !!x)),
+        ];
+        if (bpIds.length > 0) {
+          const { data: bpRows } = await supabase.from('task_blueprints').select('id, title').in('id', bpIds);
+          const bm = new Map<string, string>();
+          for (const r of (bpRows ?? []) as { id: string; title: string | null }[]) {
+            bm.set(r.id, (r.title ?? '').trim() || r.id);
+          }
+          for (const bid of bpIds) {
+            if (!bm.has(bid)) bm.set(bid, `${bid.slice(0, 8)}…`);
+          }
+          setBlueprintLabels(bm);
+        } else {
+          setBlueprintLabels(new Map());
+        }
       }
 
       const assignees = (taskRows ?? [])
@@ -637,6 +569,7 @@ export function ProjectDetailPage() {
       setStateOrder([]);
       setArchivedStateId(null);
       setTaskTableMetrics({});
+      setBlueprintLabels(new Map());
     }
 
     {
@@ -679,7 +612,7 @@ export function ProjectDetailPage() {
   );
 
   const persistTaskTableLayout = useCallback(
-    (nextLayout: ProjectTaskTableLayout) => {
+    (nextLayout: TaskDataTableLayout) => {
       setTaskTableLayout(nextLayout);
       if (!projectId) return;
       if (layoutSaveTimerRef.current != null) window.clearTimeout(layoutSaveTimerRef.current);
@@ -781,109 +714,21 @@ export function ProjectDetailPage() {
     });
   }, [filteredTasks, overdueOnly, stateFilterValues, taskSearch]);
 
-  const projectDetailDataTableColumns = useMemo((): DataTableColumn<TaskRow>[] => {
-    return [
-      {
-        id: 'headline',
-        label: 'Task title',
-        stopRowPress: true,
-        minWidth: 200,
-        maxWidth: TASK_TITLE_COL_MAX_WIDTH,
-        getSortValue: (row) => row.headline.toLowerCase(),
-        getValue: (row) => (
-          <ProjectTaskTableTitleLink
-            headline={row.headline}
-            onMouseDownBeforeOpen={(e) => {
-              if (e.button !== 0) return;
-              blurQuickTaskInput();
-            }}
-            onOpen={(e) => openTaskFromTitleClick(e, row.id)}
-          />
-        ),
-      },
-      {
-        id: 'schedule',
-        label: 'Start / end',
-        minWidth: 168,
-        getSortValue: (row) => `${row.planned_start_on ?? ''}\u0000${row.due_on ?? ''}`,
-        getValue: (row) => formatScheduleRange(row.planned_start_on, row.due_on),
-      },
-      {
-        id: 'status',
-        label: 'Status',
-        minWidth: 88,
-        getSortValue: (row) =>
-          row.workflow_state_id
-            ? (stateLabels.get(row.workflow_state_id) ?? row.workflow_state_id).toLowerCase()
-            : '\uffff',
-        getValue: (row) => {
-          const label = row.workflow_state_id ? (stateLabels.get(row.workflow_state_id) ?? row.workflow_state_id) : '—';
-          const low = label.toLowerCase();
-          const tone =
-            low.includes('plan')
-              ? 'aimlink-project-detail-state-chip--planning'
-              : low.includes('do') || low.includes('progress') || low.includes('active')
-                ? 'aimlink-project-detail-state-chip--doing'
-                : low.includes('check') || low.includes('review') || low.includes('verify')
-                  ? 'aimlink-project-detail-state-chip--checking'
-                  : low.includes('archiv') || low.includes('done') || low.includes('complete') || low.includes('closed')
-                    ? 'aimlink-project-detail-state-chip--archived'
-                    : 'aimlink-project-detail-state-chip--planning';
-          const chipClass = label === '—' ? 'aimlink-project-detail-state-chip aimlink-project-detail-state-chip--empty' : `aimlink-project-detail-state-chip ${tone}`;
-          return <span className={chipClass} title={label}>{label}</span>;
+  const projectDetailDataTableColumns = useMemo(
+    () =>
+      buildTaskDataTableColumns<TaskRow>({
+        profileMap,
+        stateLabels,
+        blueprintLabels,
+        taskTableMetrics,
+        onTitleOpen: openTaskFromTitleClick,
+        onTitleMouseDownBeforeOpen: (e) => {
+          if (e.button !== 0) return;
+          blurQuickTaskInput();
         },
-      },
-      {
-        id: 'assignee',
-        label: 'Assignee',
-        getSortValue: (row) =>
-          row.assignee_user_id
-            ? displayName(profileMap, row.assignee_user_id).toLowerCase()
-            : '\uffff',
-        getValue: (row) =>
-          row.assignee_user_id ? (
-            displayName(profileMap, row.assignee_user_id)
-          ) : (
-            <span className="text-neutral-400">—</span>
-          ),
-      },
-      {
-        id: 'reviewer',
-        label: 'Reviewer',
-        getSortValue: (row) =>
-          row.reviewer_user_id
-            ? displayName(profileMap, row.reviewer_user_id).toLowerCase()
-            : '\uffff',
-        getValue: (row) =>
-          row.reviewer_user_id ? (
-            displayName(profileMap, row.reviewer_user_id)
-          ) : (
-            <span className="text-neutral-400">—</span>
-          ),
-      },
-      {
-        id: 'subtasks',
-        label: 'Subtasks',
-        minWidth: 72,
-        getSortValue: (row) => taskTableMetrics[row.id]?.subtasks ?? 0,
-        getValue: (row) => taskTableMetrics[row.id]?.subtasks ?? 0,
-      },
-      {
-        id: 'predecessors',
-        label: 'Predecessors',
-        minWidth: 88,
-        getSortValue: (row) => taskTableMetrics[row.id]?.predecessors ?? 0,
-        getValue: (row) => taskTableMetrics[row.id]?.predecessors ?? 0,
-      },
-      {
-        id: 'discussions',
-        label: 'Discussions',
-        minWidth: 88,
-        getSortValue: (row) => taskTableMetrics[row.id]?.discussions ?? 0,
-        getValue: (row) => taskTableMetrics[row.id]?.discussions ?? 0,
-      },
-    ];
-  }, [blurQuickTaskInput, openTaskFromTitleClick, profileMap, stateLabels, taskTableMetrics]);
+      }),
+    [blurQuickTaskInput, blueprintLabels, openTaskFromTitleClick, profileMap, stateLabels, taskTableMetrics],
+  );
 
   const sortedTasksForView = useMemo(() => {
     const col = projectDetailDataTableColumns.find((c) => c.id === tableSortKey);

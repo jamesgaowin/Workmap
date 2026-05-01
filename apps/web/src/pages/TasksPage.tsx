@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type Key } from 'react';
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Select, Spin, Table, Typography, message } from 'antd';
+import { Button, Card, Select, Spin, Typography, message } from 'antd';
+import { buildTaskDataTableColumns } from '@/components/tasks/build-task-data-table-columns';
+import type { TaskDataTableLayout, TaskTableMetrics } from '@/components/tasks/task-table-types';
+import { compareDataTableSortValues } from '@/components/tasks/task-table-utils';
+import DataTable from '@/components/vouchap-web/DataTable';
 import { TaskCreateCenterModal } from '@/components/app-chrome/TaskCreateCenterModal';
 import { TaskOperateBlock, type TaskCenterViewMode } from '@/components/app-chrome/TaskOperateBlock';
 import { TasksLeftRail, type TasksMenuKey } from '@/components/app-chrome/TasksLeftRail';
@@ -12,16 +16,39 @@ import { supabase } from '@/lib/supabase';
 
 const { Text } = Typography;
 
+const TASK_CENTER_TABLE_LAYOUT_STORAGE_KEY = 'aimlink_task_center_task_table_layout';
+
+function readStoredTaskTableLayout(): TaskDataTableLayout | null {
+  try {
+    const raw = localStorage.getItem(TASK_CENTER_TABLE_LAYOUT_STORAGE_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw) as unknown;
+    if (
+      p &&
+      typeof p === 'object' &&
+      Array.isArray((p as TaskDataTableLayout).orderIds) &&
+      Array.isArray((p as TaskDataTableLayout).visibleIds)
+    ) {
+      return p as TaskDataTableLayout;
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
 type Row = {
   id: string;
   headline: string;
   project_id: string;
-  blueprint_id: string;
+  blueprint_id: string | null;
+  parent_task_id: string | null;
   assignee_user_id: string | null;
   reviewer_user_id: string | null;
   creator_user_id: string | null;
   workflow_state_id: string | null;
   due_on: string | null;
+  planned_start_on: string | null;
   created_at: string | null;
   updated_at: string | null;
   projects: { title: string } | null;
@@ -35,14 +62,41 @@ export function TasksPage() {
   const [profileMap, setProfileMap] = useState<Map<string, { full_name: string | null }>>(new Map());
   const [stateLabels, setStateLabels] = useState<Map<string, string>>(new Map());
   const [stateOrder, setStateOrder] = useState<string[]>([]);
+  const [blueprintLabels, setBlueprintLabels] = useState<Map<string, string>>(new Map());
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [menuKey, setMenuKey] = useState<TasksMenuKey>('mine');
   const [viewMode, setViewMode] = useState<TaskCenterViewMode>('list');
   const [searchText, setSearchText] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
-  const [selectedRowKeys, setSelectedRowKeys] = useState<Key[]>([]);
+  const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
   const [bulkStateId, setBulkStateId] = useState<string | null>(null);
   const [bulkStateOptions, setBulkStateOptions] = useState<{ id: string; display_label: string }[]>([]);
+  const [taskTableMetrics, setTaskTableMetrics] = useState<Record<string, TaskTableMetrics>>({});
+  const [tableSortKey, setTableSortKey] = useState<string>('headline');
+  const [tableSortDir, setTableSortDir] = useState<'asc' | 'desc'>('asc');
+  const [taskTableLayout, setTaskTableLayout] = useState<TaskDataTableLayout | null>(() =>
+    typeof window !== 'undefined' ? readStoredTaskTableLayout() : null,
+  );
+
+  const persistTaskTableLayout = useCallback((nextLayout: TaskDataTableLayout) => {
+    setTaskTableLayout(nextLayout);
+    try {
+      localStorage.setItem(TASK_CENTER_TABLE_LAYOUT_STORAGE_KEY, JSON.stringify(nextLayout));
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const openTaskFromTitleClick = useCallback(
+    (e: MouseEvent, taskId: string) => {
+      if (e.detail >= 2) {
+        e.preventDefault();
+        return;
+      }
+      openTask(taskId);
+    },
+    [openTask],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -50,7 +104,7 @@ export function TasksPage() {
     let q = supabase
       .from('tasks')
       .select(
-        'id, headline, project_id, blueprint_id, assignee_user_id, reviewer_user_id, creator_user_id, workflow_state_id, due_on, created_at, updated_at, projects(title)',
+        'id, headline, project_id, blueprint_id, parent_task_id, assignee_user_id, reviewer_user_id, creator_user_id, workflow_state_id, due_on, planned_start_on, created_at, updated_at, projects(title)',
       )
       .eq('workspace_id', workspaceId)
       .is('deleted_at', null);
@@ -69,6 +123,8 @@ export function TasksPage() {
     setLoading(false);
     if (error) {
       message.error(error.message);
+      setTaskTableMetrics({});
+      setBlueprintLabels(new Map());
       return;
     }
     const raw = (data ?? []) as Record<string, unknown>[];
@@ -79,18 +135,58 @@ export function TasksPage() {
         id: r.id as string,
         headline: r.headline as string,
         project_id: r.project_id as string,
-        blueprint_id: r.blueprint_id as string,
+        blueprint_id: (r.blueprint_id as string | null) ?? null,
+        parent_task_id: (r.parent_task_id as string | null) ?? null,
         assignee_user_id: (r.assignee_user_id as string | null) ?? null,
         reviewer_user_id: (r.reviewer_user_id as string | null) ?? null,
         creator_user_id: (r.creator_user_id as string | null) ?? null,
         workflow_state_id: (r.workflow_state_id as string | null) ?? null,
         due_on: (r.due_on as string | null) ?? null,
+        planned_start_on: (r.planned_start_on as string | null) ?? null,
         created_at: (r.created_at as string | null) ?? null,
         updated_at: (r.updated_at as string | null) ?? null,
         projects: proj ? { title: proj.title } : null,
       };
     });
     setRows(list);
+
+    const taskIds = list.map((t) => t.id);
+    const predCount = new Map<string, number>();
+    const discCount = new Map<string, number>();
+    if (taskIds.length > 0) {
+      const [{ data: predRows }, { data: discRows, error: discErr }] = await Promise.all([
+        supabase.from('task_precedence_links').select('downstream_task_id').in('downstream_task_id', taskIds),
+        supabase.from('task_thread_messages').select('task_id, message_scope').in('task_id', taskIds),
+      ]);
+      for (const r of predRows ?? []) {
+        const id = (r as { downstream_task_id?: string }).downstream_task_id;
+        if (!id) continue;
+        predCount.set(id, (predCount.get(id) ?? 0) + 1);
+      }
+      if (discErr) {
+        console.warn('[TasksPage] discussion counts', discErr);
+      }
+      for (const m of discRows ?? []) {
+        const row = m as { task_id?: string; message_scope?: string };
+        if (row.message_scope === 'workflow_outcome') continue;
+        const tid = row.task_id;
+        if (!tid) continue;
+        discCount.set(tid, (discCount.get(tid) ?? 0) + 1);
+      }
+    }
+    const subCount = new Map<string, number>();
+    for (const t of list) {
+      if (t.parent_task_id) subCount.set(t.parent_task_id, (subCount.get(t.parent_task_id) ?? 0) + 1);
+    }
+    const metrics: Record<string, TaskTableMetrics> = {};
+    for (const t of list) {
+      metrics[t.id] = {
+        subtasks: subCount.get(t.id) ?? 0,
+        predecessors: predCount.get(t.id) ?? 0,
+        discussions: discCount.get(t.id) ?? 0,
+      };
+    }
+    setTaskTableMetrics(metrics);
     const ids = [
       ...new Set(
         list.flatMap((r) => [r.assignee_user_id, r.reviewer_user_id]).filter((x): x is string => !!x),
@@ -112,16 +208,26 @@ export function TasksPage() {
       setStateLabels(new Map());
       setStateOrder([]);
     }
+
+    const bpIds = [...new Set(list.map((r) => r.blueprint_id).filter((x): x is string => !!x))];
+    if (bpIds.length > 0) {
+      const { data: bps } = await supabase.from('task_blueprints').select('id, title').in('id', bpIds);
+      const bm = new Map<string, string>();
+      for (const row of (bps ?? []) as { id: string; title: string | null }[]) {
+        bm.set(row.id, (row.title ?? '').trim() || row.id);
+      }
+      for (const bid of bpIds) {
+        if (!bm.has(bid)) bm.set(bid, `${bid.slice(0, 8)}…`);
+      }
+      setBlueprintLabels(bm);
+    } else {
+      setBlueprintLabels(new Map());
+    }
   }, [session.user.id, workspaceId, menuKey]);
 
   useEffect(() => {
     void load();
   }, [load]);
-
-  const dn = (id: string | null) => {
-    if (!id) return '—';
-    return profileMap.get(id)?.full_name?.trim() || `${id.slice(0, 8)}…`;
-  };
 
   const scopeDescription =
     menuKey === 'mine'
@@ -193,11 +299,44 @@ export function TasksPage() {
     }
     const q = searchText.trim().toLowerCase();
     if (!q) return filtered;
-    return filtered.filter(
-      (r) =>
-        r.headline.toLowerCase().includes(q) || (r.projects?.title ?? '').toLowerCase().includes(q),
-    );
-  }, [rows, searchText, menuKey, stateLabels, session.user.id]);
+    return filtered.filter((r) => {
+      const typeQ = r.blueprint_id ? (blueprintLabels.get(r.blueprint_id) ?? '').toLowerCase() : '';
+      return (
+        r.headline.toLowerCase().includes(q) ||
+        (r.projects?.title ?? '').toLowerCase().includes(q) ||
+        typeQ.includes(q)
+      );
+    });
+  }, [rows, searchText, menuKey, stateLabels, session.user.id, blueprintLabels]);
+
+  const todoDataTableColumns = useMemo(
+    () =>
+      buildTaskDataTableColumns<Row>({
+        profileMap,
+        stateLabels,
+        blueprintLabels,
+        taskTableMetrics,
+        onTitleOpen: openTaskFromTitleClick,
+        projectColumn: {
+          getProjectId: (r) => r.project_id,
+          getProjectTitle: (r) => r.projects?.title ?? null,
+        },
+      }),
+    [blueprintLabels, openTaskFromTitleClick, profileMap, stateLabels, taskTableMetrics],
+  );
+
+  const sortedDisplayRows = useMemo(() => {
+    const col = todoDataTableColumns.find((c) => c.id === tableSortKey);
+    const mul = tableSortDir === 'asc' ? 1 : -1;
+    const next = [...displayRows];
+    if (!col?.getSortValue) return next;
+    next.sort((a, b) => {
+      const va = col.getSortValue!(a);
+      const vb = col.getSortValue!(b);
+      return compareDataTableSortValues(va, vb, mul);
+    });
+    return next;
+  }, [displayRows, todoDataTableColumns, tableSortDir, tableSortKey]);
 
   useEffect(() => {
     setSelectedRowKeys([]);
@@ -255,7 +394,7 @@ export function TasksPage() {
     const { error } = await supabase
       .from('tasks')
       .update({ workflow_state_id: bulkStateId })
-      .in('id', selectedRowKeys as string[])
+      .in('id', selectedRowKeys)
       .eq('workspace_id', workspaceId)
       .eq('blueprint_id', bulkBlueprintId);
     if (error) message.error(error.message);
@@ -273,51 +412,6 @@ export function TasksPage() {
     const rest = inRows.filter((s) => !ordered.includes(s));
     return [...ordered, ...rest];
   }, [rows, stateOrder]);
-
-  const tableColumns = [
-    {
-      title: 'Title',
-      dataIndex: 'headline',
-      render: (t: string, r: Row) => (
-        <div className="aimlink-task-list-title-cell">
-          <Button type="link" className="px-0" onClick={() => openTask(r.id)}>
-            {t}
-          </Button>
-          <div className="aimlink-task-list-title-meta">
-            {r.workflow_state_id ? (
-              <span className="aimlink-task-list-chip">{stateLabels.get(r.workflow_state_id) ?? 'State'}</span>
-            ) : null}
-            {r.due_on ? <span className="aimlink-task-list-chip--due">Due {r.due_on}</span> : null}
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: 'Due',
-      key: 'due',
-      width: 120,
-      render: (_: unknown, r: Row) => r.due_on ?? '—',
-    },
-    {
-      title: 'Project',
-      key: 'proj',
-      render: (_: unknown, r: Row) =>
-        r.projects?.title ? (
-          <Link to={`/app/projects/${r.project_id}`}>{r.projects.title}</Link>
-        ) : (
-          '—'
-        ),
-    },
-    {
-      title: 'State',
-      key: 'st',
-      width: 120,
-      render: (_: unknown, r: Row) =>
-        r.workflow_state_id ? stateLabels.get(r.workflow_state_id) ?? '—' : '—',
-    },
-    { title: 'Assignee', key: 'a', render: (_: unknown, r: Row) => dn(r.assignee_user_id) },
-    { title: 'Reviewer', key: 'c', render: (_: unknown, r: Row) => dn(r.reviewer_user_id) },
-  ];
 
   return (
     <div className="aimlink-task">
@@ -370,17 +464,26 @@ export function TasksPage() {
                 </div>
               ) : null}
               {viewMode === 'list' ? (
-                <Table<Row>
-                  rowKey="id"
-                  pagination={{ pageSize: 30 }}
-                  locale={{ emptyText: 'No data.' }}
-                  dataSource={displayRows}
-                  rowSelection={{
-                    selectedRowKeys,
-                    onChange: (keys) => setSelectedRowKeys(keys),
-                  }}
-                  columns={tableColumns}
-                />
+                <div className="aimlink-project-detail-data-table-wrap">
+                  <DataTable<Row>
+                    columns={todoDataTableColumns}
+                    data={sortedDisplayRows}
+                    keyExtractor={(row) => row.id}
+                    onRowPress={(row) => openTask(row.id)}
+                    sortKey={tableSortKey}
+                    sortDirection={tableSortDir}
+                    onSort={(columnId, direction) => {
+                      setTableSortKey(columnId);
+                      setTableSortDir(direction);
+                    }}
+                    columnLayout={taskTableLayout ?? undefined}
+                    onColumnLayoutChange={persistTaskTableLayout}
+                    emptyMessage="No data."
+                    selectable
+                    selectedIds={selectedRowKeys}
+                    onSelectedIdsChange={setSelectedRowKeys}
+                  />
+                </div>
               ) : null}
               {viewMode === 'board' ? (
                 boardOrder.length === 0 ? (

@@ -163,6 +163,7 @@ export function TaskDetailDrawer() {
   const [referenceCodeColumnSupported, setReferenceCodeColumnSupported] = useState(true);
   const [listSectionTitle, setListSectionTitle] = useState('');
   const [parentTrail, setParentTrail] = useState<{ id: string; headline: string }[]>([]);
+  const [headerMetaTaskId, setHeaderMetaTaskId] = useState<string | null>(null);
   const [headerElevated, setHeaderElevated] = useState(false);
   const [logFooterFused, setLogFooterFused] = useState(false);
   type WorkflowOutcomeKind = 'mark_done' | 'recall' | 'confirm' | 'reject';
@@ -177,6 +178,7 @@ export function TaskDetailDrawer() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const taskRef = useRef<TaskRow | null>(null);
   const loadGenerationRef = useRef(0);
+  const seededWorkflowRef = useRef<Set<string>>(new Set());
 
   useLayoutEffect(() => {
     taskRef.current = task;
@@ -209,6 +211,7 @@ export function TaskDetailDrawer() {
     if (!openTaskId) {
       loadGenerationRef.current += 1;
       setTask(null);
+      setHeaderMetaTaskId(null);
       setLoading(false);
       return;
     }
@@ -237,6 +240,7 @@ export function TaskDetailDrawer() {
       setStates([]);
       setStateLabelById(new Map());
       setProjectTitle('');
+      setHeaderMetaTaskId(null);
     }
     try {
       const baseSelect =
@@ -285,7 +289,9 @@ export function TaskDetailDrawer() {
       try {
         const ws = row.workspace_id as string;
         const bid = row.blueprint_id as string;
-        if (ws && bid) {
+        const seedKey = `${ws}:${bid}`;
+        if (ws && bid && !seededWorkflowRef.current.has(seedKey)) {
+          seededWorkflowRef.current.add(seedKey);
           await ensureDefaultPdcaWorkflow(ws, bid);
         }
       } catch (e) {
@@ -316,7 +322,6 @@ export function TaskDetailDrawer() {
         { data: st },
         { data: grants },
         { data: bpRow },
-        trail,
         { data: listRow },
       ] = await Promise.all([
         supabase.from('projects').select('title, project_rules').eq('id', row.project_id).maybeSingle(),
@@ -327,7 +332,6 @@ export function TaskDetailDrawer() {
           .order('list_position', { ascending: true }),
         supabase.from('project_access_grants').select('granted_user_id').eq('project_id', row.project_id),
         supabase.from('task_blueprints').select('title, preferences').eq('id', row.blueprint_id).maybeSingle(),
-        resolveParentTrail(row.parent_task_id),
         row.list_id
           ? supabase.from('project_lists').select('title').eq('id', row.list_id).maybeSingle()
           : Promise.resolve({ data: null }),
@@ -335,7 +339,7 @@ export function TaskDetailDrawer() {
 
       if (generation !== loadGenerationRef.current) return;
 
-      setParentTrail(trail);
+      setParentTrail([]);
       setListSectionTitle(typeof listRow?.title === 'string' ? listRow.title.trim() : '');
       setProjectTitle((proj?.title as string) ?? 'Project');
 
@@ -356,31 +360,48 @@ export function TaskDetailDrawer() {
       const gRows = grants ?? [];
       const ids = [...new Set(gRows.map((g: { granted_user_id: string }) => g.granted_user_id))];
       setGrantUserIds(new Set(ids));
-      const pmap = await fetchProfilesMap(ids);
-      if (generation !== loadGenerationRef.current) return;
-      setProfileMap(pmap);
-      setMembers(
-        ids.map((userId: string) => ({
-          userId,
-          label: displayName(pmap, userId),
-        })),
-      );
-      const idMap = await fetchProfilesIdentityMap(ids);
-      if (generation !== loadGenerationRef.current) return;
-      setMentionMembers(
-        ids.map((userId: string) => {
-          const pr = idMap.get(userId);
-          return {
-            id: userId,
-            name: pr?.full_name ?? null,
-            email: pr?.email?.trim() || '',
-          };
-        }),
-      );
-
       setTask(row);
+      setHeaderMetaTaskId(row.id);
+      setLoading(false);
 
-      const [{ data: th }, { data: tl }, { data: wh }, { data: ch }] = await Promise.all([
+      void (async () => {
+        const [pmap, idMap] = await Promise.all([fetchProfilesMap(ids), fetchProfilesIdentityMap(ids)]);
+        if (generation !== loadGenerationRef.current) return;
+        setProfileMap(pmap);
+        setMembers(
+          ids.map((userId: string) => ({
+            userId,
+            label: displayName(pmap, userId),
+          })),
+        );
+        setMentionMembers(
+          ids.map((userId: string) => {
+            const pr = idMap.get(userId);
+            return {
+              id: userId,
+              name: pr?.full_name ?? null,
+              email: pr?.email?.trim() || '',
+            };
+          }),
+        );
+      })();
+
+      void (async () => {
+        const trail = await resolveParentTrail(row.parent_task_id);
+        if (generation !== loadGenerationRef.current) return;
+        setParentTrail(trail);
+      })();
+
+      const [
+        { data: th },
+        { data: tl },
+        { data: wh },
+        { data: ch },
+        { data: predLinks },
+        { data: succLinks },
+        { data: pt },
+        { data: bpLinks },
+      ] = await Promise.all([
         supabase
           .from('task_thread_messages')
           .select('id, author_user_id, content, posted_at, message_scope')
@@ -402,6 +423,19 @@ export function TaskDetailDrawer() {
           .eq('parent_task_id', openTaskId)
           .is('deleted_at', null)
           .order('list_position', { ascending: true }),
+        supabase.from('task_precedence_links').select('id, upstream_task_id').eq('downstream_task_id', openTaskId),
+        supabase.from('task_precedence_links').select('id, downstream_task_id').eq('upstream_task_id', openTaskId),
+        supabase
+          .from('tasks')
+          .select('id, headline')
+          .eq('project_id', row.project_id)
+          .is('deleted_at', null)
+          .neq('id', openTaskId)
+          .order('headline', { ascending: true }),
+        supabase
+          .from('project_task_blueprints')
+          .select('blueprint_id, task_blueprints(id, title, internal_code, retired_at)')
+          .eq('project_id', row.project_id),
       ]);
 
       if (generation !== loadGenerationRef.current) return;
@@ -419,54 +453,37 @@ export function TaskDetailDrawer() {
       setWfHistory((wh ?? []) as WfRow[]);
       setChildren((ch ?? []) as ChildTask[]);
 
-      const { data: predLinks } = await supabase
-        .from('task_precedence_links')
-        .select('id, upstream_task_id')
-        .eq('downstream_task_id', openTaskId);
       const predRows = predLinks ?? [];
-      const upIds = [...new Set(predRows.map((p: { upstream_task_id: string }) => p.upstream_task_id))];
-      const upHeadlines = new Map<string, string>();
-      if (upIds.length) {
-        const { data: upTasks } = await supabase.from('tasks').select('id, headline').in('id', upIds);
-        for (const ut of upTasks ?? []) upHeadlines.set(ut.id as string, (ut.headline as string) || 'Untitled');
+      const succRows = succLinks ?? [];
+      const linkTaskIds = [
+        ...new Set([
+          ...predRows.map((p: { upstream_task_id: string }) => p.upstream_task_id),
+          ...succRows.map((s: { downstream_task_id: string }) => s.downstream_task_id),
+        ]),
+      ];
+      const linkTaskHeadlines = new Map<string, string>();
+      if (linkTaskIds.length) {
+        const { data: linkTasks } = await supabase.from('tasks').select('id, headline').in('id', linkTaskIds);
+        for (const lt of linkTasks ?? []) {
+          linkTaskHeadlines.set(lt.id as string, (lt.headline as string) || 'Untitled');
+        }
       }
       if (generation !== loadGenerationRef.current) return;
       setPredecessors(
         predRows.map((p: { id: string; upstream_task_id: string }) => ({
           id: p.id,
           upstream_task_id: p.upstream_task_id,
-          upstream_headline: upHeadlines.get(p.upstream_task_id) ?? 'Task',
+          upstream_headline: linkTaskHeadlines.get(p.upstream_task_id) ?? 'Task',
         })),
       );
-
-      const { data: succLinks } = await supabase
-        .from('task_precedence_links')
-        .select('id, downstream_task_id')
-        .eq('upstream_task_id', openTaskId);
-      const succRows = succLinks ?? [];
-      const downIds = [...new Set(succRows.map((s: { downstream_task_id: string }) => s.downstream_task_id))];
-      const downHeadlines = new Map<string, string>();
-      if (downIds.length) {
-        const { data: downTasks } = await supabase.from('tasks').select('id, headline').in('id', downIds);
-        for (const dt of downTasks ?? []) downHeadlines.set(dt.id as string, (dt.headline as string) || 'Untitled');
-      }
-      if (generation !== loadGenerationRef.current) return;
       setSuccessors(
         succRows.map((s: { id: string; downstream_task_id: string }) => ({
           id: s.id,
           downstream_task_id: s.downstream_task_id,
-          downstream_headline: downHeadlines.get(s.downstream_task_id) ?? 'Task',
+          downstream_headline: linkTaskHeadlines.get(s.downstream_task_id) ?? 'Task',
         })),
       );
 
-      const { data: pt } = await supabase
-        .from('tasks')
-        .select('id, headline')
-        .eq('project_id', row.project_id)
-        .is('deleted_at', null)
-        .neq('id', openTaskId)
-        .order('headline', { ascending: true });
-      if (generation !== loadGenerationRef.current) return;
       setProjectTaskOptions(
         (pt ?? []).map((p: { id: string; headline: string }) => ({
           value: p.id,
@@ -474,11 +491,6 @@ export function TaskDetailDrawer() {
         })),
       );
 
-      const { data: bpLinks } = await supabase
-        .from('project_task_blueprints')
-        .select('blueprint_id, task_blueprints(id, title, internal_code, retired_at)')
-        .eq('project_id', row.project_id);
-      if (generation !== loadGenerationRef.current) return;
       const bopts = (bpLinks ?? [])
         .map((it) => {
           const bp = it.task_blueprints as { id?: string; title?: string; internal_code?: string; retired_at?: string | null } | null;
@@ -505,7 +517,7 @@ export function TaskDetailDrawer() {
       }
       setBlueprintOptions(blueprintOpts);
     } finally {
-      if (generation === loadGenerationRef.current) setLoading(false);
+      if (generation === loadGenerationRef.current && !taskRef.current) setLoading(false);
     }
   }, [openTaskId, openTask]);
 
@@ -1213,8 +1225,11 @@ export function TaskDetailDrawer() {
         </>
       ) : (
         <div className="aimlink-task-drawer__breadcrumb">
-          <span className="aimlink-task-drawer__crumb aimlink-task-drawer__crumb--project" title={projectTitle || undefined}>
-            {projectTitle.trim() ? truncateBreadcrumbSegment(projectTitle) : '…'}
+          <span
+            className="aimlink-task-drawer__crumb aimlink-task-drawer__crumb--project"
+            title={headerMetaTaskId ? projectTitle || undefined : undefined}
+          >
+            {headerMetaTaskId && projectTitle.trim() ? truncateBreadcrumbSegment(projectTitle) : '…'}
           </span>
         </div>
       )}

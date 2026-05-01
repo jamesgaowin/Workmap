@@ -180,6 +180,13 @@
 
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
+| 2026-04-30 | **REQ-WEB-DOMAIN-001**：项目主页 List 视图按设计图复刻：行内三段结构（Project / Status / Progress）与列宽重配，状态/进度信息的文案层级与对齐方式统一，保留既有交互 | `PROMPTS-LOG.md` 2026-04-30（项目页列表：按设计图复刻布局） |
+| 2026-04-30 | **REQ-WEB-DOMAIN-001**：按截图修正项目列表视觉：运营栏搜索区垂直对齐（icon/input）+ List 视图指标列 `Overdue` / `Completed/all` 分宽并禁换行，消除文本重叠 | `PROMPTS-LOG.md` 2026-04-30（看图优化：项目列表搜索对齐 + Completed/all 指标重叠） |
+| 2026-04-30 | **REQ-WEB-DOMAIN-001**：项目主页列表（List 视图）修复行内容重叠：统一行宽收缩规则（去 `fit-content`）、右侧操作区固定宽度、摘要与时间文本省略、中屏下指标区自适应收窄 | `PROMPTS-LOG.md` 2026-04-30（项目主页列表：修复列表行内容重叠） |
+| 2026-04-30 | **REQ-WEB-DOMAIN-001**：任务抽屉二次提速：两阶段加载（基础元信息先渲染，重数据后台补齐）+ `ensureDefaultPdcaWorkflow` 按 `workspace_id + blueprint_id` 缓存，降低重复打开任务的等待 | `PROMPTS-LOG.md` 2026-04-30（任务抽屉二次提速：两阶段加载与工作流种子缓存） |
+| 2026-04-30 | **REQ-WEB-DOMAIN-001**：任务抽屉加载优化：头部面包屑在任务未就绪时保持占位，避免项目名先出现后闪动；`TaskDetailDrawer` 关键请求并行化（日志/依赖/候选）并将父任务链延后补全，缩短首屏可交互时间 | `PROMPTS-LOG.md` 2026-04-30（任务抽屉：先稳态骨架后填充，减少面包屑闪动并提速） |
+| 2026-04-30 | **REQ-WEB-DOMAIN-001**：任务 **DataTable** 增加 **Task type** 列（蓝本标题）；**Todo** 表 **Project** 列限制最大宽度并以**中间缩略**展示过长项目名（**`TaskTableProjectNameLink`**） | `PROMPTS-LOG.md` 2026-04-30（任务表：任务类型列 + Project 列最大宽与中间缩略） |
+| 2026-04-30 | **REQ-WEB-DOMAIN-001**：**Todo**（**`/app/todo`**）**List** 视图与**项目详情**任务表统一为 **`DataTable`**（列、状态 chip、标题链接触发、可排序、列配置器）；共享 **`buildTaskDataTableColumns`** + **`TaskTableTitleLink`**；Todo 多 **Project** 列；列布局按浏览器 **localStorage** 个人持久化；并加载与项目表一致的子任务/前序/讨论计数 | `PROMPTS-LOG.md` 2026-04-30（Todo /app/todo：列表与项目详情统一 DataTable + 抽取列构建） |
 | 2026-04-29 | **REQ-WEB-DOMAIN-001**：项目详情次顶栏 **项目名称** 左对齐并紧贴面包屑：**`text-align: left`** + **`justify-content: flex-start`**，避免原生 **`<button>`** 默认居中传入 **`h1`** | `PROMPTS-LOG.md` 2026-04-29（项目详情次顶栏：项目名左对齐紧跟面包屑） |
 | 2026-04-29 | **REQ-WEB-DOMAIN-001**：项目详情页次顶栏 **项目名称**：不使用面包屑固定 **15** 标量截断；按该行 **`h1` 可用宽度** **`ResizeObserver`** + **`truncateMiddleByWidth`**，未溢出完整展示，溢出才中部省略； **`ProjectDetailTopBarTitle`** + **`aimlink-web-project-port.scss`** 标题区 **`flex:1`** | `PROMPTS-LOG.md` 2026-04-29（项目详情次顶栏：项目名按行宽中部缩略） |
 | 2026-04-30 | **REQ-WEB-DOMAIN-001**：项目任务表列顺序/显隐持久化到 `projects.project_rules.task_table_layout`，按项目统一并对项目成员共享 | `PROMPTS-LOG.md` 2026-04-30（项目任务表：列序与显隐项目级持久化） |

@@ -421,7 +421,11 @@ export function ProjectListPage() {
                     <span>Status</span>
                     <span>Progress</span>
                   </div>
-                  {displayRows.map((r) => (
+                  {displayRows.map((r) => {
+                    const stat = projectStats.get(r.id) ?? { total: 0, completed: 0, overdue: 0 };
+                    const progressPct =
+                      stat.total > 0 ? Math.round((stat.completed / Math.max(1, stat.total)) * 100) : 0;
+                    return (
                     <div key={r.id} className="aimlink-project-list-item">
                     <div className="flex w-full items-stretch">
                       <div
@@ -446,35 +450,30 @@ export function ProjectListPage() {
                             <span>{new Date(r.created_at).toLocaleDateString()}</span>
                           </div>
                         </div>
-                        <div className="aimlink-project-list-item__metrics">
-                          <div className="aimlink-project-list-item__metric">
-                            <span>Overdue</span>
-                            <strong>{projectStats.get(r.id)?.overdue ?? 0}</strong>
+                        <div className="aimlink-project-list-item__status">
+                          <div className="aimlink-project-list-item__status-line aimlink-project-list-item__status-line--overdue">
+                            <span className="aimlink-project-list-item__status-value">{stat.overdue}</span>
+                            <span className="aimlink-project-list-item__status-label">Overdue</span>
                           </div>
-                          <div className="aimlink-project-list-item__metric">
-                            <span>
-                              {projectStats.get(r.id)?.completed ?? 0}/{projectStats.get(r.id)?.total ?? 0}
+                          <div className="aimlink-project-list-item__status-line">
+                            <span className="aimlink-project-list-item__status-value">
+                              {stat.completed}/{stat.total}
                             </span>
-                            <strong>Completed/all</strong>
+                            <span className="aimlink-project-list-item__status-label">Completed/all</span>
                           </div>
+                        </div>
+                        <div className="aimlink-project-list-item__progress-col">
+                          <div className="aimlink-project-list-item__progress-text">Progress: {progressPct}%</div>
                           <div className="aimlink-project-list-item__progress">
                             <span
                               style={{
-                                width: `${
-                                  (projectStats.get(r.id)?.total ?? 0) > 0
-                                    ? Math.round(
-                                        ((projectStats.get(r.id)?.completed ?? 0) /
-                                          (projectStats.get(r.id)?.total ?? 1)) *
-                                          100,
-                                      )
-                                    : 0
-                                }%`,
+                                width: `${progressPct}%`,
                               }}
                             />
                           </div>
                         </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1 pr-3">
+                      <div className="aimlink-project-list-item__actions">
                         <Button
                           type="text"
                           size="small"
@@ -487,7 +486,7 @@ export function ProjectListPage() {
                       </div>
                     </div>
                     </div>
-                  ))}
+                  )})}
                 </>
               )}
             </div>
