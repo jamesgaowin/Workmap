@@ -574,3 +574,48 @@
     border-right: none;
   }
 }
+
+/* Project settings modal — left tabs (legacy saas-pc4.0 project.setting style: sidebar sections + pane body). */
+.aimlink-project-settings-modal {
+  .ant-modal-body {
+    padding-bottom: 16px;
+  }
+}
+
+.aimlink-project-settings-modal__form {
+  margin: 0;
+}
+
+.aimlink-project-settings-modal__tabs.ant-tabs-left {
+  min-height: 340px;
+
+  > .ant-tabs-nav {
+    min-width: 152px;
+    margin-bottom: 0;
+
+    .ant-tabs-tab {
+      margin: 0;
+      padding: 10px 16px;
+      text-align: left;
+    }
+
+    .ant-tabs-tab + .ant-tabs-tab {
+      margin-top: 2px;
+    }
+  }
+
+  > .ant-tabs-content-holder {
+    border-left: 1px solid #f0f0f0;
+    padding: 0 0 0 20px;
+    min-width: 0;
+  }
+
+  > .ant-tabs-content {
+    min-height: 300px;
+  }
+}
+
+.aimlink-project-settings-modal__pane {
+  max-width: 540px;
+  padding-bottom: 4px;
+}

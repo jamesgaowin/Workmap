@@ -176,7 +176,6 @@ export function ProjectDetailPage() {
   const [primaryResponsible, setPrimaryResponsible] = useState<string | null>(null);
   /** When true, project is only visible to participants (`is_members_only`). */
   const [membersOnlyProject, setMembersOnlyProject] = useState(false);
-  const [projectRulesText, setProjectRulesText] = useState('{}');
   const [taskTableLayout, setTaskTableLayout] = useState<TaskDataTableLayout | null>(null);
   const projectRulesRef = useRef<Record<string, unknown>>({});
   const layoutSaveTimerRef = useRef<number | null>(null);
@@ -231,7 +230,6 @@ export function ProjectDetailPage() {
     title: string;
     summary?: string;
     membersOnly: boolean;
-    projectRulesText: string;
     /** `project_task_blueprints` — task type picker in drawer is limited to these. */
     linkedBlueprintIds: string[];
   }>();
@@ -367,11 +365,6 @@ export function ProjectDetailPage() {
     const projectRulesObj = (pr.project_rules ?? {}) as Record<string, unknown>;
     projectRulesRef.current = projectRulesObj;
     setMembersOnlyProject(Boolean(pr.is_members_only));
-    try {
-      setProjectRulesText(JSON.stringify(projectRulesObj, null, 2));
-    } catch {
-      setProjectRulesText('{}');
-    }
     const rawLayout = projectRulesObj[PROJECT_RULES_TASK_TABLE_LAYOUT_KEY] as
       | { orderIds?: unknown; visibleIds?: unknown }
       | undefined;
@@ -440,13 +433,47 @@ export function ProjectDetailPage() {
         .is('retired_at', null)
         .order('title', { ascending: true }),
     ]);
-    setLinkedTaskTypeIds((ptpData ?? []).map((r) => r.blueprint_id as string).filter(Boolean));
-    setWorkspaceTaskTypeOptions(
-      (tbData ?? []).map((b) => ({
-        value: b.id as string,
-        label: (b.title as string)?.trim() || (b.internal_code as string) || 'Task',
+    const linkedBlueprintIds = (ptpData ?? []).map((r) => r.blueprint_id as string).filter(Boolean);
+    setLinkedTaskTypeIds(linkedBlueprintIds);
+
+    type BpRow = { id: string; title: string | null; internal_code: string | null };
+    const activeRows = (tbData ?? []) as BpRow[];
+    const activeIdSet = new Set(activeRows.map((b) => b.id));
+    const retiredLinkedIds = linkedBlueprintIds.filter((id) => !activeIdSet.has(id));
+
+    let retiredLinkedRows: BpRow[] = [];
+    if (retiredLinkedIds.length > 0) {
+      const { data: retiredRows } = await supabase
+        .from('task_blueprints')
+        .select('id, title, internal_code')
+        .eq('workspace_id', proj.workspace_id)
+        .in('id', retiredLinkedIds)
+        .order('title', { ascending: true });
+      retiredLinkedRows = (retiredRows ?? []) as BpRow[];
+    }
+
+    const blueprintDisplayName = (b: BpRow) =>
+      (b.title ?? '').trim() || (b.internal_code ?? '').trim() || 'Task';
+
+    const retiredFetched = new Set(retiredLinkedRows.map((b) => b.id));
+    const orphanRetiredOptions = retiredLinkedIds
+      .filter((id) => !retiredFetched.has(id))
+      .map((id) => ({
+        value: id,
+        label: `Unknown type (${id.slice(0, 8)}…) (Inactive)`,
+      }));
+
+    setWorkspaceTaskTypeOptions([
+      ...activeRows.map((b) => ({
+        value: b.id,
+        label: blueprintDisplayName(b),
       })),
-    );
+      ...retiredLinkedRows.map((b) => ({
+        value: b.id,
+        label: `${blueprintDisplayName(b)} (Inactive)`,
+      })),
+      ...orphanRetiredOptions,
+    ]);
 
     const bp = await pickTaskBlueprintOpenState(projectId, allowedBp);
     setBlueprintReady(!!bp);
@@ -630,11 +657,6 @@ export function ProjectDetailPage() {
           return;
         }
         projectRulesRef.current = nextRules;
-        try {
-          setProjectRulesText(JSON.stringify(nextRules, null, 2));
-        } catch {
-          setProjectRulesText('{}');
-        }
       }, 250);
     },
     [projectId],
@@ -1008,16 +1030,6 @@ export function ProjectDetailPage() {
     if (!projectId) return;
     try {
       const v = await settingsForm.validateFields();
-      let rules: Record<string, unknown> = {};
-      const raw = v.projectRulesText?.trim();
-      if (raw) {
-        try {
-          rules = JSON.parse(raw) as Record<string, unknown>;
-        } catch {
-          message.error('Project rules must be valid JSON.');
-          return;
-        }
-      }
 
       const nextLinked = (v.linkedBlueprintIds ?? []).filter(Boolean) as string[];
       if (!nextLinked.length) {
@@ -1074,15 +1086,12 @@ export function ProjectDetailPage() {
           title: v.title.trim(),
           summary: v.summary?.trim() || null,
           is_members_only: v.membersOnly,
-          project_rules: rules,
         })
         .eq('id', projectId);
       if (error) throw error;
       setProjectTitle(v.title.trim());
       setProjectSummary(v.summary?.trim() || null);
       setMembersOnlyProject(v.membersOnly);
-      projectRulesRef.current = rules;
-      setProjectRulesText(JSON.stringify(rules, null, 2));
       setLinkedTaskTypeIds(nextLinked);
       message.success('Project updated.');
       setSettingsOpen(false);
@@ -1561,7 +1570,6 @@ export function ProjectDetailPage() {
                 title: projectTitle,
                 summary: projectSummary ?? '',
                 membersOnly: membersOnlyProject,
-                projectRulesText,
                 linkedBlueprintIds: linkedTaskTypeIds.length ? linkedTaskTypeIds : [],
               });
               setSettingsOpen(true);
@@ -1654,108 +1662,123 @@ export function ProjectDetailPage() {
         destroyOnClose
         keyboard
         maskClosable
+        width={920}
+        className="aimlink-project-settings-modal"
+        bodyStyle={{ paddingTop: 12 }}
       >
-        <Form form={settingsForm} layout="vertical" className="mt-2">
-          <Form.Item name="title" label="Title" rules={[{ required: true, message: 'Required' }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="summary" label="Summary">
-            <Input.TextArea rows={3} />
-          </Form.Item>
-          <Form.Item
-            name="membersOnly"
-            label="Members-only project"
-            valuePropName="checked"
-            extra="When enabled, only workspace members granted access to this project can see it (not the entire workspace)."
+        <Form form={settingsForm} layout="vertical" className="aimlink-project-settings-modal__form">
+          <Tabs
+            tabPosition="left"
+            className="aimlink-project-settings-modal__tabs"
+            defaultActiveKey="general"
+            destroyInactiveTabPane={false}
           >
-            <Switch />
-          </Form.Item>
-          <Form.Item
-            name="linkedBlueprintIds"
-            label="Task types for this project"
-            rules={[
-              {
-                validator: async (_, value: string[] | undefined) => {
-                  if (value && value.length > 0) return;
-                  throw new Error('Select at least one task type');
-                },
-              },
-            ]}
-            extra="Only types selected here appear in the task drawer and can be assigned to tasks. New projects start with the default Task type; add other workspace types to allow switching. You cannot remove a type that existing tasks still use."
-          >
-            <Select
-              mode="multiple"
-              placeholder="Select task types"
-              options={workspaceTaskTypeOptions}
-              optionFilterProp="label"
-              showSearch
-              getPopupContainer={getProjectDetailPopupContainer}
-              listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
-            />
-          </Form.Item>
-          <Form.Item
-            name="projectRulesText"
-            label="Project rules (JSON)"
-            extra='Optional keys: member_scope, org_unit_scope, role_policy, allowed_task_blueprint_ids (uuid[]; when non-empty, intersects with task types above — use to temporarily tighten which linked types apply). Empty object {} is valid.'
-          >
-            <Input.TextArea rows={8} className="font-mono text-xs" />
-          </Form.Item>
+            <TabPane tab="General" key="general">
+              <div className="aimlink-project-settings-modal__pane">
+                <Form.Item name="title" label="Title" rules={[{ required: true, message: 'Required' }]}>
+                  <Input />
+                </Form.Item>
+                <Form.Item name="summary" label="Summary">
+                  <Input.TextArea rows={4} placeholder="Short description" />
+                </Form.Item>
+                <Form.Item
+                  name="membersOnly"
+                  label="Members-only project"
+                  valuePropName="checked"
+                  extra="When enabled, only workspace members granted access to this project can see it (not the entire workspace)."
+                >
+                  <Switch />
+                </Form.Item>
+              </div>
+            </TabPane>
+            <TabPane tab="Task types" key="task-types">
+              <div className="aimlink-project-settings-modal__pane">
+                <Form.Item
+                  name="linkedBlueprintIds"
+                  label="Task types for this project"
+                  rules={[
+                    {
+                      validator: async (_, value: string[] | undefined) => {
+                        if (value && value.length > 0) return;
+                        throw new Error('Select at least one task type');
+                      },
+                    },
+                  ]}
+                  extra="Only types selected here appear in the task drawer and can be assigned to tasks. New projects start with the default Task type; add other workspace types to allow switching. You cannot remove a type that existing tasks still use."
+                >
+                  <Select
+                    mode="multiple"
+                    placeholder="Select task types"
+                    options={workspaceTaskTypeOptions}
+                    optionFilterProp="label"
+                    showSearch
+                    getPopupContainer={getProjectDetailPopupContainer}
+                    listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
+                  />
+                </Form.Item>
+              </div>
+            </TabPane>
+            <TabPane tab="Access" key="access">
+              <div className="aimlink-project-settings-modal__pane">
+                <section className="aimlink-project-detail-settings-section">
+                  <h3>Project Manager</h3>
+                  <Space wrap>
+                    <Select
+                      allowClear
+                      placeholder="Unassigned"
+                      className="aimlink-project-detail-lead-select"
+                      style={{ minWidth: 260 }}
+                      value={primaryResponsible ?? undefined}
+                      options={participantOptions}
+                      onChange={(v) => void savePrimaryResponsible((v as string | undefined) ?? null)}
+                      disabled={participantOptions.length === 0}
+                      getPopupContainer={getProjectDetailPopupContainer}
+                      listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
+                    />
+                  </Space>
+                </section>
+                <section className="aimlink-project-detail-settings-section">
+                  <div className="aimlink-project-detail-settings-section__head">
+                    <h3>Participants</h3>
+                    <Button
+                      type="primary"
+                      size="small"
+                      aria-label="Add project participant"
+                      onClick={() => setAddOpen(true)}
+                      disabled={addOptions.length === 0}
+                    >
+                      Add participant
+                    </Button>
+                  </div>
+                  {grants.length === 0 ? (
+                    <Text type="secondary">No participants yet. Add workspace members who should access this project.</Text>
+                  ) : (
+                    <Table<GrantRow>
+                      rowKey="id"
+                      dataSource={grants}
+                      pagination={false}
+                      size="small"
+                      locale={{ emptyText: 'No data.' }}
+                      columns={[
+                        {
+                          title: 'User',
+                          dataIndex: 'granted_user_id',
+                          render: (uid: string) => displayName(profileMap, uid),
+                        },
+                        {
+                          title: 'Access',
+                          dataIndex: 'access_level',
+                          width: 160,
+                          render: (lvl: string) => projectAccessLevelLabel(lvl),
+                        },
+                      ]}
+                    />
+                  )}
+                </section>
+              </div>
+            </TabPane>
+          </Tabs>
         </Form>
-        <section className="aimlink-project-detail-settings-section">
-          <h3>Project Manager</h3>
-          <Space wrap>
-            <Select
-              allowClear
-              placeholder="Unassigned"
-              className="aimlink-project-detail-lead-select"
-              style={{ minWidth: 260 }}
-              value={primaryResponsible ?? undefined}
-              options={participantOptions}
-              onChange={(v) => void savePrimaryResponsible((v as string | undefined) ?? null)}
-              disabled={participantOptions.length === 0}
-              getPopupContainer={getProjectDetailPopupContainer}
-              listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
-            />
-          </Space>
-        </section>
-        <section className="aimlink-project-detail-settings-section">
-          <div className="aimlink-project-detail-settings-section__head">
-            <h3>Participants</h3>
-            <Button
-              type="primary"
-              size="small"
-              aria-label="Add project participant"
-              onClick={() => setAddOpen(true)}
-              disabled={addOptions.length === 0}
-            >
-              Add participant
-            </Button>
-          </div>
-          {grants.length === 0 ? (
-            <Text type="secondary">No participants yet. Add workspace members who should access this project.</Text>
-          ) : (
-            <Table<GrantRow>
-              rowKey="id"
-              dataSource={grants}
-              pagination={false}
-              size="small"
-              locale={{ emptyText: 'No data.' }}
-              columns={[
-                {
-                  title: 'User',
-                  dataIndex: 'granted_user_id',
-                  render: (uid: string) => displayName(profileMap, uid),
-                },
-                {
-                  title: 'Access',
-                  dataIndex: 'access_level',
-                  width: 160,
-                  render: (lvl: string) => projectAccessLevelLabel(lvl),
-                },
-              ]}
-            />
-          )}
-        </section>
       </Modal>
 
       <Modal

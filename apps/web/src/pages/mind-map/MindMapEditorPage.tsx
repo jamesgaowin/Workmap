@@ -1465,7 +1465,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
 
   const [mindMap,      setMindMap]      = useState<WorkmapMindMap | null>(null);
   const [loading,      setLoading]      = useState(true);
-  const [dir,          setDir]          = useState<LayoutDir>('LR');
+  const [dir,          setDir]          = useState<LayoutDir>('TB');
   const [tree,         setTree]         = useState<MindTreeNode[]>(DEFAULT_TREE);
   const [selectedId,   setSelectedId]   = useState<string>('root'); // 主选中节点（用于向后兼容）
   const [selectedIds,  setSelectedIds]  = useState<Set<string>>(new Set(['root'])); // 多选节点集合
@@ -1477,7 +1477,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
   const [showShortcuts,setShowShortcuts]= useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [layoutMode,   setLayoutMode]   = useState<'free' | 'auto'>('auto');
-  const lastMapDirRef  = useRef<'LR' | 'TB' | 'RL'>('LR');
+  const lastMapDirRef  = useRef<'LR' | 'TB' | 'RL'>('TB');
   // Text 模式文本编辑器
   const [textContent,  setTextContent]  = useState<string>('');
   const textEditorRef  = useRef<HTMLTextAreaElement>(null);

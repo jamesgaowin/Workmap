@@ -5,6 +5,64 @@
 
 ---
 
+### 2026-05-02（项目设置：左页签 + 去除 Project rules JSON）
+
+**用户原意 / 摘录**  
+- 项目设置浮窗，采用 aim.link/saas_pc4.0 中的设计方案，采用多页签分别配置不同类型的配置项，分页方式参考 pc4.0 的设计。其中 project rules 去除，不需在配置页直接修改和显示 json。
+
+**Assistant（实现后）**  
+- **`ProjectDetailPage`** 项目设置 **`Modal`**：**`Tabs` `tabPosition="left"`**，三页：**General**（标题/摘要/成员制）、**Task types**、**Access**（Project Manager + Participants）；**`width={920}`**，样式 **`aimlink-project-settings-modal*`**（`aimlink-web-project-detail-task-shell.scss`）。  
+- **移除** **Project rules (JSON)** 表单项；**`saveProjectSettings`** 仅更新 **`title` / `summary` / `is_members_only`** 与 **`project_task_blueprints`**，**不**再写入 **`project_rules`**（与任务表列配置等仍由 **`projectRulesRef` + `persistTaskTableLayout`** 等路径维护一致）。  
+- 删除仅用于该文本框的 **`projectRulesText`** 状态。  
+- **验证**：打开项目设置切换三页、保存；列配置仍持久化；`npm run typecheck`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`
+
+### 2026-05-02（项目设置：非 Active 任务类型仍显示名称）
+
+**用户原意 / 摘录**  
+- 任务类型处于非 active 状态时，在项目设置的任务类型选项中，仍应显示为类型名称，现在显示成 id 了。
+
+**Assistant（实现后）**  
+- **根因**：**`ProjectDetailPage`** 构建 **`workspaceTaskTypeOptions`** 时仅查询 **`retired_at IS NULL`**，已关联但 **`retired_at`** 已设的类型不在 **`options`**，**`Select`** 回退为 uuid。  
+- **改动**：在载入 **`project_task_blueprints`** 后，对「已关联且不在活跃列表」的蓝本 **`task_blueprints`** **`in(id)`** 补拉一行（仍限制 **`workspace_id`**）；选项 = 活跃类型 + 退役但已关联类型（**`label`** 后缀 **` (Inactive)`**）；极端缺行用 **`Unknown type (uuid前缀…) (Inactive)`**。  
+- **验证**：将某类型设为非 active 后打开项目设置 **Task types**，多选应显示名称而非 id；`npm run typecheck`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`
+
+### 2026-05-02（任务类型默认流程 Reject/Recall 命名分离）
+
+**用户原意 / 摘录**  
+- 创建任务类型后，初始默认的流程中，reject/recall 需分离，现在有分别的两条流程连线，但命名都是 reject/recall。
+
+**Assistant（实现后）**  
+- **`task-workflow-default-seed.ts`** **`checking→doing`**：assignee 规则改为 **`rule_label: Recall`**、**`action_key: recall`**；reviewer 规则改为 **`Reject`**、**`reject`**（原共用 **Reject / Recall** + **`reject_or_recall`**）。  
+- 迁移 **`20260502120000_separate_reject_recall_workflow_rule_labels.sql`** 按 **`visible_roles`** 首项更新存量 **`task_workflow_rules`**。  
+- **验证**：新建任务类型后打开 **Workflow** 画布，**Checking → Doing** 两条边分别显示 **Recall** 与 **Reject**；`npm run typecheck`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/lib/task-workflow-default-seed.ts`  
+- `supabase/migrations/20260502120000_separate_reject_recall_workflow_rule_labels.sql`  
+- `docs/PRD.md` · REQ-WORKFLOW-PDCA-001（2026-05-02 补充）
+
+### 2026-05-02（Work Map 新建默认 T-B 视图）
+
+**用户原意 / 摘录**  
+- aim.link-v2 项目，work map 新建后的默认视图模式更换为 t-b 样式。
+
+**Assistant（实现后）**  
+- **`MindMapDocumentV1.layout.dir`** 默认值由 **`LR`** 改为 **`TB`**（**`defaultMindMapDocument`**、**`documentFromOutlineAndTitle`**、**`documentFromOutlinePreservingRoot`**）。  
+- **`MindMapEditorPage`** 初始 **`dir`** 与 **`lastMapDirRef`** 改为 **`TB`**，与新建文档一致；**`parseMindMapDocument`** 若树合法但无 **`layout`** 时编辑器仍回退 **`LR`**（旧数据）。  
+- **验证**：侧栏新建 mind map 或 Chat 首页 AI 生成 WBS 打开后，顶栏布局三钮应为 **Top to bottom** 激活态；`npm run typecheck`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/lib/mind-map-document.ts`  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- `docs/PRD.md`（REQ-WEB-UI-002 补充约束 2026-05-02）
+
 ### 2026-05-01（Web 顶栏：通知 icon 与相邻 icon 对齐）
 
 **用户原意 / 摘录**  

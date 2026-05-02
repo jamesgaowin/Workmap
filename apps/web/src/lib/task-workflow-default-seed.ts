@@ -77,17 +77,17 @@ function defaultRulesForPair(
     ],
     'checking->doing': [
       {
-        rule_label: 'Reject / Recall',
+        rule_label: 'Recall',
         conditions: {
-          action_key: 'reject_or_recall',
+          action_key: 'recall',
           visible_roles: ['assignee'],
           require_comment: true,
         },
       },
       {
-        rule_label: 'Reject / Recall',
+        rule_label: 'Reject',
         conditions: {
-          action_key: 'reject_or_recall',
+          action_key: 'reject',
           visible_roles: ['reviewer'],
           require_comment: true,
         },

@@ -40,7 +40,7 @@ export function defaultMindMapDocument(title: string): MindMapDocumentV1 {
   return {
     schemaVersion: MIND_MAP_DOCUMENT_SCHEMA_VERSION,
     tree: defaultMindTree(title),
-    layout: { dir: 'LR', layoutMode: 'auto' },
+    layout: { dir: 'TB', layoutMode: 'auto' },
   };
 }
 
@@ -200,7 +200,7 @@ export function documentFromOutlineAndTitle(outline: string, title: string): Min
   return {
     schemaVersion: MIND_MAP_DOCUMENT_SCHEMA_VERSION,
     tree,
-    layout: { dir: 'LR', layoutMode: 'auto' },
+    layout: { dir: 'TB', layoutMode: 'auto' },
   };
 }
 
@@ -213,7 +213,7 @@ export function documentFromOutlinePreservingRoot(outline: string): MindMapDocum
   return {
     schemaVersion: MIND_MAP_DOCUMENT_SCHEMA_VERSION,
     tree,
-    layout: { dir: 'LR', layoutMode: 'auto' },
+    layout: { dir: 'TB', layoutMode: 'auto' },
   };
 }
 
