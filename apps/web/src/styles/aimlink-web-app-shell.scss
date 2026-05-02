@@ -203,6 +203,21 @@
   background: rgba(0, 0, 0, 0.04);
 }
 
+/* Messages control wraps the bell in antd Badge; default .ant-badge color is near-black and overrode nav text. */
+.aimlink-pc .aimlink-header-icon-btn .ant-badge {
+  color: inherit;
+  /* Shrink-wrap like a plain anticon; inline-flex keeps the glyph vertically centered inside the badge box. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: inherit;
+  line-height: 1;
+}
+
+.aimlink-pc .aimlink-header-icon-btn .ant-badge .anticon {
+  color: inherit;
+}
+
 .aimlink-pc .aimlink-header-user {
   display: inline-flex;
   align-items: center;

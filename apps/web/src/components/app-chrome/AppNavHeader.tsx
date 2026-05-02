@@ -191,7 +191,7 @@ export const AppNavHeader = memo(function AppNavHeader({
           >
             <button type="button" className="aimlink-header-icon-btn" aria-label="Messages">
               <Badge count={unreadAlerts} overflowCount={99} size="small">
-                <BellOutlined style={{ fontSize: 18 }} />
+                <BellOutlined style={{ fontSize: 16 }} />
               </Badge>
             </button>
           </Dropdown>
