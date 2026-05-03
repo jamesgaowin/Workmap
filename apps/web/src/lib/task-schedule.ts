@@ -192,22 +192,24 @@ export function composeDbSchedule(ymd: string, includeTime: boolean, hh: number,
   return localWallTimeToIsoUtc(y, mo, d, hh, mm, 0);
 }
 
+/** Local calendar date (+ optional time) for UI — matches drawer summary & task table cells. */
+export function formatScheduleLocalDateTime(x: ParsedScheduleComponents): string {
+  const datePart = new Date(x.y, x.mo - 1, x.d).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  if (!x.hasTime) return datePart;
+  return `${datePart} ${String(x.hh).padStart(2, '0')}:${String(x.mm).padStart(2, '0')}`;
+}
+
 /** One-line summary for schedule trigger (English). */
 export function formatTaskScheduleSummary(planned: string | null, due: string | null): string {
   const p = planned ? parseDbScheduleComponents(planned) : null;
   const d = due ? parseDbScheduleComponents(due) : null;
   if (!p && !d) return '';
-  const fmt = (x: ParsedScheduleComponents) => {
-    const datePart = new Date(x.y, x.mo - 1, x.d).toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-    if (!x.hasTime) return datePart;
-    return `${datePart} ${String(x.hh).padStart(2, '0')}:${String(x.mm).padStart(2, '0')}`;
-  };
-  if (!p && d) return `Due ${fmt(d)}`;
-  if (p && d) return `${fmt(p)} → ${fmt(d)}`;
-  if (p && !d) return `Starts ${fmt(p)}`;
+  if (!p && d) return `Due ${formatScheduleLocalDateTime(d)}`;
+  if (p && d) return `${formatScheduleLocalDateTime(p)} → ${formatScheduleLocalDateTime(d)}`;
+  if (p && !d) return `Starts ${formatScheduleLocalDateTime(p)}`;
   return '';
 }

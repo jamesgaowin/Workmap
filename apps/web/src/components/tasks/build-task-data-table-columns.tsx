@@ -103,7 +103,14 @@ export function buildTaskDataTableColumns<T extends TaskDataTableRowBase>(
       label: 'Start / end',
       minWidth: 168,
       getSortValue: (row) => `${row.planned_start_on ?? ''}\u0000${row.due_on ?? ''}`,
-      getValue: (row) => formatScheduleRange(row.planned_start_on, row.due_on),
+      getValue: (row) => {
+        const t = formatScheduleRange(row.planned_start_on, row.due_on);
+        return (
+          <span className="aimlink-task-table-schedule-cell" title={t === '—' ? undefined : t}>
+            {t}
+          </span>
+        );
+      },
     },
     {
       id: 'status',

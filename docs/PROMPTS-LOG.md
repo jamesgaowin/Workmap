@@ -5,6 +5,45 @@
 
 ---
 
+### 2026-05-03（任务表 / 详情：起止时间字号与人员等一致）
+
+**用户原意 / 摘录**  
+- **任务表格**和**任务详情**上，**起止时间**的字号偏大，应与**人员等值**的字号一样。
+
+**Assistant（实现后）**  
+- **`TaskScheduleField`** 触发器：**`aimlink-web-task-detail-drawer.scss`** 使用 **`--font-size-sm` / `--line-height-sm`** 与 **`font-weight: 400`**，对齐 Assignee 等 **Select**（去掉偏粗的 **500**）。  
+- **`DataTable`** 表体：**`font-size` / `line-height`** 改为 **`var(--font-size-sm)` / `var(--line-height-sm)`**（带回退），与 **`.aimlink-pc`** 字阶一致，避免大屏 **`--aimlink-ui-scale`** 下表内仍为固定 **14px** 而与人员列观感脱节。  
+- **`task-schedule.ts`** 抽出 **`formatScheduleLocalDateTime`**；任务表 **`formatShortTableDate`** 与详情摘要共用同一本地日期格式（短月 + 数字日 + 年），去掉 **`dateStyle: 'medium'`** 与详情两套口径。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-task-detail-drawer.scss`、`apps/web/src/components/vouchap-web/DataTable.tsx`、`apps/web/src/lib/task-schedule.ts`、`apps/web/src/components/tasks/task-table-utils.ts`
+
+### 2026-05-03（测试服仍无变化：表格起止大于他列、详情与 Assignee 不一致 — 二次加固）
+
+**用户原意 / 摘录**  
+- **测试服务器**上都没有变化；**表格**中起止**字号明显大于**其他内容；**详情**也与 **assignee** 等字段**值的字号不一致**。
+
+**Assistant（实现后）**  
+- **根因**：**`TaskDetailDrawer`** 与 **`.aimlink-pc`** **兄弟渲染**（见 **`AppLayout`**），抽屉内**无** **`--font-size-sm`**；此前 **`DataTable`** 用 **`var(--font-size-sm)`** 时主内容区表体随 **`--aimlink-ui-scale`** 放大，而 **Task title** 等 **`antd` `Button`** 仍为 **14px**，导致**纯文本列（含起止）相对标题链更「大」**。  
+- **详情**：**`TaskScheduleField`** 去掉 **`antd` `Button`**，改为 **原生 `button` + Select 同款几何**（**14px / line-height 30px / 高 32px / padding 0 11px**），与 **`.ant-drawer-body` 14px** 及 **`Select` `selection-item`** 对齐。  
+- **表格**：**`DataTable`** 表体恢复 **固定 14px / line-height 20px**；**Start/end** 列包 **`aimlink-task-table-schedule-cell`**（**nowrap + ellipsis**，**`aimlink-web-project-detail-task-shell.scss`**），避免长日期换行显得更大。
+
+**关联**  
+- `apps/web/src/components/tasks/TaskScheduleField.tsx`、`apps/web/src/styles/aimlink-web-task-detail-drawer.scss`、`apps/web/src/components/vouchap-web/DataTable.tsx`、`apps/web/src/components/tasks/build-task-data-table-columns.tsx`、`apps/web/src/styles/aimlink-web-project-detail-task-shell.scss`
+
+### 2026-05-02（自动流程：planning→doing 非按钮规则）
+
+**用户原意 / 摘录**  
+- 任务自动流程增加一条**非用户按钮**的状态变化：**assignee 非空**，且**已过 start time**或**无 start time** 的 **planning** 任务，应**自动变为 doing**。
+
+**Assistant（实现后）**  
+- **迁移 `20260502203000_tasks_auto_planning_to_doing.sql`**：**仅** **`preferences.workflow_state_control = auto`** 的蓝本；**planning** 相判定（**`canonical_phase_anchor`** 或 **`internal_code`**）；目标 **doing** 为同蓝本 **`list_position` 最小** 的 doing 行；时间条件 **`planned_start_on IS NULL OR planned_start_on <= now()`**（与 **`timestamptz`** 一致）。  
+- **`internal_try_auto_planning_to_doing_for_task`** + **`AFTER INSERT OR UPDATE OF assignee_user_id, planned_start_on, workflow_state_id`**；**`internal_batch_auto_planning_to_doing`** 供时钟跨过计划开始时刻；若库启用 **`pg_cron`** 则注册 **每 5 分钟** 调度。写入 **`task_workflow_history`**（**`actor_user_id` NULL**，英文 **`note`**）。  
+- **`docs/PRD.md`** · **REQ-WORKFLOW-PDCA-001** 补充；**`docs/DATABASE-SCHEMA.md`** **`tasks`** 行摘要。
+
+**关联**  
+- `supabase/migrations/20260502203000_tasks_auto_planning_to_doing.sql`
+
 ### 2026-05-02（任务 Schedule：设备时区记录 / 解析 — ISO UTC 落库）
 
 **用户原意 / 摘录**  

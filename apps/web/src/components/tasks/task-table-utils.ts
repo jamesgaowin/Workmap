@@ -1,4 +1,4 @@
-import { parseDbScheduleComponents } from '@/lib/task-schedule';
+import { formatScheduleLocalDateTime, parseDbScheduleComponents } from '@/lib/task-schedule';
 
 /** Task title column max width (px) — matches project detail table. */
 export const TASK_TITLE_COL_MAX_WIDTH = 420;
@@ -19,12 +19,7 @@ export function formatShortTableDate(iso: string | null): string {
   if (!iso) return '—';
   const p = parseDbScheduleComponents(iso);
   if (!p) return iso;
-  const d = new Date(p.y, p.mo - 1, p.d);
-  if (Number.isNaN(d.getTime())) return iso;
-  const dateStr = d.toLocaleDateString(undefined, { dateStyle: 'medium' });
-  if (!p.hasTime) return dateStr;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${dateStr} ${pad(p.hh)}:${pad(p.mm)}`;
+  return formatScheduleLocalDateTime(p);
 }
 
 export function formatScheduleRange(planned: string | null, due: string | null): string {

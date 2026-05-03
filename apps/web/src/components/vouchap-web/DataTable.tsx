@@ -357,6 +357,7 @@ export default function DataTable<T>({
     minWidth: '100%',
     borderCollapse: 'collapse',
     fontFamily: TABLE_FONT_FAMILY,
+    /* Fixed 14px: keeps plain-text columns aligned with title links (antd btn 14px); avoids scale drift vs .aimlink-pc body. */
     fontSize: 14,
     color: '#2D3436',
   };

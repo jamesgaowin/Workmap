@@ -227,6 +227,17 @@
   box-sizing: border-box;
 }
 
+/* Start/end — same 14px / 20px line as DataTable td; nowrap so long ranges don’t read as “larger” than assignee. */
+.aimlink-task-table-schedule-cell {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .aimlink-project-detail-data-table-wrap .vouchap-data-table-root .data-table-body thead th {
   color: var(--color-G70) !important;
   border-bottom-color: var(--color-G30) !important;

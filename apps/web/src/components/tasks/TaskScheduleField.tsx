@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Popover } from 'antd';
+import { Popover } from 'antd';
 import { CalendarOutlined, SwapOutlined } from '@ant-design/icons';
 import cn from 'classnames';
 import {
@@ -621,14 +621,13 @@ export function TaskScheduleField({
         getPopupContainer={getPopupContainer}
         content={content}
       >
-        <Button
+        <button
           key={`${taskId}-${plannedStartOn ?? ''}-${dueOn ?? ''}`}
+          type="button"
           className="aimlink-task-schedule-field__trigger"
-          type="default"
-          block
         >
           {summary || 'Set schedule'}
-        </Button>
+        </button>
       </Popover>
     </div>
   );
