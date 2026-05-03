@@ -5,6 +5,32 @@
 
 ---
 
+### 2026-05-03（任务详情：完整 Realtime，数据变化自动微刷新）
+
+**用户原意 / 摘录**  
+- **任务详情页**需**完整支持 realtime**，各元素需在**数据变化时自动微刷新**。
+
+**Assistant（实现后）**  
+- **`TaskDetailDrawer`**：**`load({ quiet: true })`** 静默重载（不拉全屏 **`Spin`**），**250ms** 防抖合并事件；**`useTaskDetailDrawerRealtime`** 订阅 **`tasks`**（本行 + **`parent_task_id` 子任务**）、**`task_thread_messages`**、**`activity_timeline_events`**、**`task_workflow_history`**、**`task_precedence_links`**（上下游各一滤子）。  
+- **`TaskChecklistPanel`** / **`WorkspaceCustomFieldsPanel`**：分别订阅 **`task_checklist_items`**、**`workspace_field_values`**（**`host_record_id`**），因主 **`load`** 不拉这两块状态。  
+- **公共**：**`lib/realtime-debounce.ts`**；迁移 **`20260503180000_realtime_publication_task_detail.sql`** 将上表纳入 **`supabase_realtime`**（无 publication 时跳过）；**`docs/DATABASE-SCHEMA.md`** 已注。  
+- **说明**：事件仍受 **RLS** 约束；需 **`supabase db push`**（或 Dashboard）后 Realtime 才下发。
+
+**关联**  
+- `apps/web/src/components/TaskDetailDrawer.tsx`、`apps/web/src/hooks/useTaskDetailDrawerRealtime.ts`、`apps/web/src/lib/realtime-debounce.ts`、`apps/web/src/components/TaskChecklistPanel.tsx`、`apps/web/src/components/WorkspaceCustomFieldsPanel.tsx`、`supabase/migrations/20260503180000_realtime_publication_task_detail.sql`
+
+### 2026-05-03（项目设置：不能添加任务类型）
+
+**用户原意 / 摘录**  
+- **项目设置页**中，现在**不能添加任务类型**。
+
+**Assistant（实现后）**  
+- **根因**：**`ProjectSettingsModal`** 里 **`Select`** 的 **`getPopupContainer`** 曾把菜单挂到 **`.aimlink-project-settings-modal`** 内，菜单仍在 **`ant-modal-wrap`** 子树中；**`.ant-modal-wrap`** 对 **`antd`** 为 **`overflow: auto`**，下拉被**裁切**，选项点不到，表现为无法多选/添加任务类型。  
+- **修复**：**`getPopupContainer` → `document.body`**；**Task types** 与 **Access · Project Manager** 下拉增加 **`dropdownStyle: { zIndex: 1051 }`**（高于 **`modal` 1000**）。
+
+**关联**  
+- `apps/web/src/components/projects/ProjectSettingsModal.tsx`
+
 ### 2026-05-03（任务表 / 详情：起止时间字号与人员等一致）
 
 **用户原意 / 摘录**  

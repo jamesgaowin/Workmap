@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button, Checkbox, Input, Select, Typography, message } from 'antd';
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
+import { useRealtimeDebouncedFn } from '@/lib/realtime-debounce';
 
 const { Text } = Typography;
 
@@ -49,6 +50,23 @@ export function TaskChecklistPanel({ workspaceId, taskId, members, onAssigneeSet
   useEffect(() => {
     void load();
   }, [load]);
+
+  const debouncedLoad = useRealtimeDebouncedFn(() => void load(), 220);
+
+  useEffect(() => {
+    if (!taskId) return;
+    const ch = supabase
+      .channel(`task-checklist:${taskId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'task_checklist_items', filter: `task_id=eq.${taskId}` },
+        debouncedLoad,
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(ch);
+    };
+  }, [taskId, debouncedLoad]);
 
   const addItem = async () => {
     const title = draft.trim();

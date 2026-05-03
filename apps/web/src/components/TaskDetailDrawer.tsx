@@ -49,6 +49,8 @@ import { toErrorMessage } from '@/lib/supabase-error';
 import { normalizeScheduleOrder, scheduleInstantEqual } from '@/lib/task-schedule';
 import { TaskScheduleField } from '@/components/tasks/TaskScheduleField';
 import type { WorkspaceMemberMention } from '@/lib/workmap';
+import { useTaskDetailDrawerRealtime } from '@/hooks/useTaskDetailDrawerRealtime';
+import { useRealtimeDebouncedFn } from '@/lib/realtime-debounce';
 
 const { Text, Paragraph } = Typography;
 
@@ -209,7 +211,8 @@ export function TaskDetailDrawer() {
     return () => window.removeEventListener('resize', onResize);
   }, [syncLogFooterFused, task?.id]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (opts?: { quiet?: boolean }) => {
+    const quiet = opts?.quiet ?? false;
     if (!openTaskId) {
       loadGenerationRef.current += 1;
       setTask(null);
@@ -221,8 +224,8 @@ export function TaskDetailDrawer() {
     const previousId = taskRef.current?.id ?? null;
     const switchedTask = !!previousId && previousId !== openTaskId;
 
-    setLoading(true);
-    if (switchedTask) {
+    if (!quiet) setLoading(true);
+    if (switchedTask && !quiet) {
       setTask(null);
       setBlueprintOptions([]);
       setReferenceCodeColumnSupported(true);
@@ -519,9 +522,20 @@ export function TaskDetailDrawer() {
       }
       setBlueprintOptions(blueprintOpts);
     } finally {
-      if (generation === loadGenerationRef.current && !taskRef.current) setLoading(false);
+      if (!quiet && generation === loadGenerationRef.current && !taskRef.current) setLoading(false);
     }
   }, [openTaskId, openTask]);
+
+  const quietReloadDrawer = useRealtimeDebouncedFn(() => {
+    void load({ quiet: true });
+  }, 250);
+
+  useTaskDetailDrawerRealtime({
+    taskId: openTaskId,
+    workspaceId,
+    enabled: !!session?.user && !!openTaskId,
+    onInvalidate: quietReloadDrawer,
+  });
 
   useEffect(() => {
     void load();

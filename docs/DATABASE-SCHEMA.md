@@ -152,4 +152,4 @@ RLS: `owner_user_id = auth.uid()` only.
 supabase db push
 ```
 
-Enable Realtime on tables you subscribe to in the Dashboard. Create Storage bucket aligned with `uploaded_assets.bucket_name` default (`aimlink-files`).
+**Supabase Realtime (task detail live sync)**: migration **`20260503180000_realtime_publication_task_detail.sql`** adds **`tasks`**, **`task_thread_messages`**, **`activity_timeline_events`**, **`task_workflow_history`**, **`task_precedence_links`**, **`task_checklist_items`**, **`workspace_field_values`** to publication **`supabase_realtime`** when present. You can still enable or verify tables in the Dashboard. Create Storage bucket aligned with `uploaded_assets.bucket_name` default (`aimlink-files`).

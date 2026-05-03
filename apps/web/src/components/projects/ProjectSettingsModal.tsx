@@ -34,8 +34,14 @@ function displayName(map: Map<string, { full_name: string | null }>, userId: str
   return `${userId.slice(0, 8)}…`;
 }
 
-function getSettingsPopupContainer(triggerNode: HTMLElement): HTMLElement {
-  return triggerNode.closest('.aimlink-project-settings-modal') ?? document.body;
+/**
+ * Portals the Select menu to `document.body`.
+ * If we attach under `.aimlink-project-settings-modal`, the menu stays inside `.ant-modal-wrap`,
+ * which uses `overflow: auto` — the dropdown is clipped and clicks never reach options (looks like
+ * “cannot add task types”).
+ */
+function getSettingsSelectPopupContainer(): HTMLElement {
+  return document.body;
 }
 
 async function buildWorkspaceTaskTypeOptions(
@@ -402,7 +408,8 @@ export function ProjectSettingsModal({
                       options={workspaceTaskTypeOptions}
                       optionFilterProp="label"
                       showSearch
-                      getPopupContainer={getSettingsPopupContainer}
+                      getPopupContainer={getSettingsSelectPopupContainer}
+                      dropdownStyle={{ zIndex: 1051 }}
                       listHeight={SELECT_LIST_HEIGHT}
                     />
                   </Form.Item>
@@ -422,7 +429,8 @@ export function ProjectSettingsModal({
                         options={participantOptions}
                         onChange={(v) => void savePrimaryResponsible((v as string | undefined) ?? null)}
                         disabled={participantOptions.length === 0}
-                        getPopupContainer={getSettingsPopupContainer}
+                        getPopupContainer={getSettingsSelectPopupContainer}
+                        dropdownStyle={{ zIndex: 1051 }}
                         listHeight={SELECT_LIST_HEIGHT}
                       />
                     </Space>

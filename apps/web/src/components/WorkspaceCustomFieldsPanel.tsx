@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Card, Input, InputNumber, Select, Space, Switch, Typography, message } from 'antd';
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
+import { useRealtimeDebouncedFn } from '@/lib/realtime-debounce';
 
 const { Text } = Typography;
 
@@ -165,6 +166,28 @@ export function WorkspaceCustomFieldsPanel({
   useEffect(() => {
     void load();
   }, [load]);
+
+  const debouncedLoad = useRealtimeDebouncedFn(() => void load(), 220);
+
+  useEffect(() => {
+    if (!workspaceId || !hostRecordId) return;
+    const ch = supabase
+      .channel(`workspace-field-values:${workspaceId}:${appliesTo}:${hostRecordId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'workspace_field_values',
+          filter: `host_record_id=eq.${hostRecordId}`,
+        },
+        debouncedLoad,
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(ch);
+    };
+  }, [workspaceId, hostRecordId, appliesTo, debouncedLoad]);
 
   const rootDefs = useMemo(
     () => allDefs.filter((d) => !d.parent_definition_id).sort((a, b) => a.list_position - b.list_position),
