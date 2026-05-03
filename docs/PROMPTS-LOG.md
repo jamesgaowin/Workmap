@@ -5,6 +5,33 @@
 
 ---
 
+### 2026-05-02（任务 Schedule：设备时区记录 / 解析 — ISO UTC 落库）
+
+**用户原意 / 摘录**  
+- **全球日期时间**按**操作者设备时区**记录与解析；怀疑**存读时区不一致**，填写的时间再打开**对不上**。
+
+**Assistant（实现后）**  
+- **`task-schedule.ts`**：**`composeDbSchedule`**、**`matchHashScheduleToken`**、**`fromDatetimeLocalToDb`** 对 **`timestamptz`** 一律写入 **`new Date(y, mo-1, d, hh, mm).toISOString()`**（本地墙钟 → 瞬时再转 UTC），避免无前缀 **`YYYY-MM-DDTHH:mm:ss`** 被服务端按 **UTC 字面量**解析。  
+- **`scheduleInstantEqual`**：保存前去重时用 **`scheduleToComparable`** 比较**同一瞬时**（兼容 API 返回 **`…Z`** / **`…+00:00`** / 旧 **`YYYY-MM-DD`**）。  
+- **`TaskDetailDrawer`** **`saveScheduleFields`** 改用 **`scheduleInstantEqual`**。
+
+**关联**  
+- `apps/web/src/lib/task-schedule.ts`、`TaskDetailDrawer.tsx`
+
+### 2026-05-02（任务：Schedule 时分未落库 + 迁移 `trg_tasks_sync_inbox_reminds` 阻塞 `ALTER TYPE`）
+
+**用户原意 / 摘录**  
+- 任务详情**时间选择器**加上**时分**后**未保存到库**；重开详情/切脑图**不显示时分**。  
+- 终端 **`db push`**：`20260502190000_tasks_planned_due_timestamptz` 失败 — **`trg_tasks_sync_inbox_reminds` 依赖 `due_on`，不能改列类型**。
+
+**Assistant（实现后）**  
+- **根因**：迁移**未**在 **`ALTER … TYPE timestamptz`** 前 **`DROP TRIGGER`**，Postgres 拒绝；列若仍为 **`date`**，API 写入的带时分串会被**截成日期**，表现即「不保存时分」。  
+- **修复**：在 **`20260502190000_tasks_planned_due_timestamptz.sql`** 内先 **`DROP TRIGGER IF EXISTS trg_tasks_sync_inbox_reminds ON public.tasks`**，再 **`ALTER` 两列**；**`CREATE OR REPLACE` 函数**后 **`CREATE TRIGGER`**（与 **20260430180000** 同定义）。用户需**重新**执行 **`supabase db push`**（或等价应用该迁移）。  
+- 客户端 **`saveScheduleFields` / `composeDbSchedule`** 未改；**`timestamptz` 落库**后重载即带时分。
+
+**关联**  
+- `supabase/migrations/20260502190000_tasks_planned_due_timestamptz.sql`
+
 ### 2026-05-02（任务 Schedule：区间模式下快捷栏不切回 Deadline）
 
 **用户原意 / 摘录**  

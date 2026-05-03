@@ -46,7 +46,7 @@ import {
   type PdcaPhase,
 } from '@/lib/task-pdca-workflow';
 import { toErrorMessage } from '@/lib/supabase-error';
-import { normalizeScheduleOrder } from '@/lib/task-schedule';
+import { normalizeScheduleOrder, scheduleInstantEqual } from '@/lib/task-schedule';
 import { TaskScheduleField } from '@/components/tasks/TaskScheduleField';
 import type { WorkspaceMemberMention } from '@/lib/workmap';
 
@@ -572,10 +572,7 @@ export function TaskDetailDrawer() {
     const nextPs = patch.planned_start_on !== undefined ? patch.planned_start_on : task.planned_start_on;
     const nextDue = patch.due_on !== undefined ? patch.due_on : task.due_on;
     const ord = normalizeScheduleOrder(nextPs ?? null, nextDue ?? null);
-    if (
-      ord.plannedStartOn === (task.planned_start_on ?? null) &&
-      ord.dueOn === (task.due_on ?? null)
-    ) {
+    if (scheduleInstantEqual(ord.plannedStartOn, task.planned_start_on) && scheduleInstantEqual(ord.dueOn, task.due_on)) {
       return;
     }
     await saveField(

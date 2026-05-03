@@ -1,5 +1,10 @@
 -- Store planned start / due with time (align with mind-map # tokens and WBS).
 -- Existing date values become timestamptz at 00:00:00 (UTC) for the calendar day.
+--
+-- Must drop triggers that reference `due_on` before ALTER TYPE (PostgreSQL forbids
+-- altering column type while a trigger definition depends on it).
+
+DROP TRIGGER IF EXISTS trg_tasks_sync_inbox_reminds ON public.tasks;
 
 ALTER TABLE public.tasks
   ALTER COLUMN planned_start_on TYPE timestamptz USING (
@@ -15,7 +20,7 @@ ALTER TABLE public.tasks
     END
   );
 
--- Inbox remind time = task due instant (column is now timestamptz).
+-- Inbox remind time follows task due instant (both timestamptz).
 CREATE OR REPLACE FUNCTION public.trg_tasks_sync_inbox_reminds()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -35,3 +40,8 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+CREATE TRIGGER trg_tasks_sync_inbox_reminds
+  AFTER INSERT OR UPDATE OF due_on ON public.tasks
+  FOR EACH ROW
+  EXECUTE FUNCTION public.trg_tasks_sync_inbox_reminds();

@@ -170,9 +170,9 @@ export async function createWorkTask(params: {
   assigneeUserId: string | null;
   reviewerUserId?: string | null;
   parentTaskId?: string | null;
-  /** Date (`YYYY-MM-DD`) or local datetime (`YYYY-MM-DDTHH:mm:00`) for `due_on` (timestamptz). */
+  /** `timestamptz`: ISO **UTC** string (use `composeDbSchedule` / device-local wall time → `toISOString()`). */
   dueOn?: string | null;
-  /** Date or local datetime for `planned_start_on` (timestamptz). */
+  /** `timestamptz`: ISO **UTC** string. */
   plannedStartOn?: string | null;
 }): Promise<CreatedWorkTaskRow> {
   const headline = params.headline.trim();

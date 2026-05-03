@@ -1,10 +1,22 @@
 /**
  * Planned start / due schedule: mind-map #tokens, WBS labels, and DB (timestamptz) — one shape.
- * Date-only: `YYYY-MM-DD`; with time: naive local `YYYY-MM-DDTHH:mm:00` or ISO from API.
+ *
+ * **Timezone**: All wall-clock dates/times are interpreted in the **runtime (browser) timezone**
+ * (device locale). Values sent to Postgres `timestamptz` are **ISO 8601 UTC** (`Date` → `toISOString()`)
+ * so the stored instant matches “this calendar day / clock time where the user is”.
+ * Reads from API use full ISO strings; parsing uses `new Date(iso)` and **local** `getFullYear`…`getMinutes`.
+ *
+ * Legacy: plain `YYYY-MM-DD` or naive `YYYY-MM-DDTHH:mm:ss` without offset may still appear in old rows;
+ * parsers keep best-effort compatibility.
  */
 
 const YMD_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const NAIVE_LOCAL_DT = /^(\d{4})-(\d{2})-(\d{2})T(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+
+/** Wall-clock in local TZ → single instant as ISO UTC (for `timestamptz`). */
+function localWallTimeToIsoUtc(y: number, mo: number, d: number, hh: number, mm: number, ss = 0): string {
+  return new Date(y, mo - 1, d, hh, mm, ss, 0).toISOString();
+}
 
 export type ParsedScheduleComponents = {
   ymd: string;
@@ -57,11 +69,20 @@ export function parseDbScheduleComponents(raw: string | null | undefined): Parse
   return { ymd, y, mo, d, hh, mm, ss, hasTime };
 }
 
-/** Milliseconds for ordering (local). */
+/** Milliseconds for ordering (local wall-clock semantics). */
 export function scheduleToComparable(raw: string | null | undefined): number | null {
   const p = parseDbScheduleComponents(raw);
   if (!p) return null;
   return new Date(p.y, p.mo - 1, p.d, p.hh, p.mm, p.ss).getTime();
+}
+
+/** Same calendar instant whether DB returned `…Z`, `…+00:00`, or legacy `YYYY-MM-DD`. */
+export function scheduleInstantEqual(a: string | null | undefined, b: string | null | undefined): boolean {
+  const ca = scheduleToComparable(a ?? null);
+  const cb = scheduleToComparable(b ?? null);
+  if (ca === null && cb === null) return true;
+  if (ca === null || cb === null) return false;
+  return ca === cb;
 }
 
 /**
@@ -92,10 +113,10 @@ export function matchHashScheduleToken(hashFragment: string): { dbValue: string;
   if (m[2] != null && m[3] != null) {
     const hh = +m[2]!;
     const mm = +m[3]!;
-    const dbValue = `${String(Y).padStart(4, '0')}-${String(Mo).padStart(2, '0')}-${String(D).padStart(2, '0')}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`;
+    const dbValue = localWallTimeToIsoUtc(Y, Mo, D, hh, mm, 0);
     return { dbValue, consumedLength: m[0].length };
   }
-  const dbValue = `${String(Y).padStart(4, '0')}-${String(Mo).padStart(2, '0')}-${String(D).padStart(2, '0')}`;
+  const dbValue = localWallTimeToIsoUtc(Y, Mo, D, 0, 0, 0);
   return { dbValue, consumedLength: m[0].length };
 }
 
@@ -124,14 +145,19 @@ export function toDatetimeLocalInputValue(db: string | null | undefined): string
 export function fromDatetimeLocalToDb(v: string): string | null {
   const t = v.trim();
   if (!t) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
-  const m = t.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) {
+    const [y, mo, d] = t.split('-').map((x) => +x);
+    return localWallTimeToIsoUtc(y, mo, d, 0, 0, 0);
+  }
+  const m = t.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
   if (!m) return t;
-  const d = m[1]!;
-  const hh = +m[2]!;
-  const mm = +m[3]!;
-  if (hh === 0 && mm === 0) return d;
-  return `${d}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`;
+  const y = +m[1]!;
+  const mo = +m[2]!;
+  const d = +m[3]!;
+  const hh = +m[4]!;
+  const mm = +m[5]!;
+  if (hh === 0 && mm === 0) return localWallTimeToIsoUtc(y, mo, d, 0, 0, 0);
+  return localWallTimeToIsoUtc(y, mo, d, hh, mm, 0);
 }
 
 /** Overdue: date-only = end of that calendar day (local); with time = that instant. */
@@ -152,10 +178,18 @@ export function isScheduleOverdue(dueOn: string | null | undefined, now = new Da
   return d < now;
 }
 
-/** Build DB string: date-only or `YYYY-MM-DDTHH:mm:00` when `includeTime`. */
+/**
+ * Build value for `timestamptz`: **ISO UTC** instant for the user’s local calendar date (+ optional time).
+ * Avoids naive `YYYY-MM-DDTHH:mm:ss` strings that Postgres may interpret as UTC wall time.
+ */
 export function composeDbSchedule(ymd: string, includeTime: boolean, hh: number, mm: number): string {
-  if (!includeTime) return ymd;
-  return `${ymd}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`;
+  const parts = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!parts) return ymd;
+  const y = +parts[1]!;
+  const mo = +parts[2]!;
+  const d = +parts[3]!;
+  if (!includeTime) return localWallTimeToIsoUtc(y, mo, d, 0, 0, 0);
+  return localWallTimeToIsoUtc(y, mo, d, hh, mm, 0);
 }
 
 /** One-line summary for schedule trigger (English). */
