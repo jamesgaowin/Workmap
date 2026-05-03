@@ -4,6 +4,7 @@ import { Button, Card, Select, Spin, Typography, message } from 'antd';
 import { buildTaskDataTableColumns } from '@/components/tasks/build-task-data-table-columns';
 import type { TaskDataTableLayout, TaskTableMetrics } from '@/components/tasks/task-table-types';
 import { compareDataTableSortValues } from '@/components/tasks/task-table-utils';
+import { isScheduleOverdue } from '@/lib/task-schedule';
 import DataTable from '@/components/vouchap-web/DataTable';
 import { TaskCreateCenterModal } from '@/components/app-chrome/TaskCreateCenterModal';
 import { TaskOperateBlock, type TaskCenterViewMode } from '@/components/app-chrome/TaskOperateBlock';
@@ -281,11 +282,7 @@ export function TasksPage() {
         return created >= start && created < end;
       });
     } else if (menuKey === 'overdue') {
-      filtered = filtered.filter((r) => {
-        if (!r.due_on) return false;
-        const due = new Date(`${r.due_on}T23:59:59`);
-        return due < now;
-      });
+      filtered = filtered.filter((r) => isScheduleOverdue(r.due_on, now));
     } else if (menuKey === 'completedToday') {
       filtered = filtered.filter((r) => {
         const label = r.workflow_state_id ? (stateLabels.get(r.workflow_state_id) ?? '').toLowerCase() : '';

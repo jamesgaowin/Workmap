@@ -608,20 +608,36 @@ $prefix: aimlink-project-list;
   color: var(--color-text-muted);
 }
 
-.aimlink-project-detail-topbar__title-trigger {
+/* Consumes remaining row width so the trigger can shrink-wrap up to this slot (short titles + tight chevron). */
+.aimlink-project-detail-topbar__title-dropdown-slot {
+  display: flex;
+  align-items: center;
   min-width: 0;
   flex: 1;
+  justify-content: flex-start;
+}
+
+.aimlink-project-detail-topbar__title-trigger {
+  /* `min(100%, max-content)`: short names shrink-wrap; long names cap to slot for ellipsis. */
+  display: inline-block;
+  width: min(100%, max-content);
+  max-width: 100%;
+  vertical-align: middle;
   border: none;
   background: transparent;
   padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
   cursor: pointer;
   color: inherit;
   /* Native `<button>` defaults to centered text; inherited by `h1` and made title look mid-row. */
   text-align: left;
+}
+
+.aimlink-project-detail-topbar__title-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .aimlink-project-detail-topbar__title-trigger h1 {
@@ -639,7 +655,7 @@ $prefix: aimlink-project-list;
   text-overflow: clip;
   display: block;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 0%;
   text-align: left;
 }
 
@@ -647,6 +663,7 @@ $prefix: aimlink-project-list;
   color: var(--color-text-secondary);
   font-size: 12px;
   flex-shrink: 0;
+  margin-top: 1px;
 }
 
 .aimlink-project-detail-topbar__row--tabs {
@@ -686,11 +703,14 @@ $prefix: aimlink-project-list;
   margin-bottom: 0;
 }
 
-.aimlink-project-detail.aimlink-project-detail--loading {
-  min-height: 50vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/** Inline loading over Table / WBS panes (no full-page blank spinner). */
+.aimlink-project-detail-content-spin.ant-spin-nested-loading {
+  width: 100%;
+  min-height: min(360px, 55vh);
+}
+
+.aimlink-project-detail-content-spin .ant-spin-container {
+  width: 100%;
 }
 
 .aimlink-project-detail.aimlink-project-detail--denied {
@@ -1202,6 +1222,92 @@ $prefix: aimlink-project-list;
 
 .aimlink-project-detail-mind-card .ant-card-body {
   padding: 10px 12px;
+}
+
+.aimlink-project-detail-mind-card--editor {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.aimlink-project-detail-mind-card--editor .ant-card-body {
+  padding: 0;
+  overflow: hidden;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Flex chain when WBS tab uses standalone layout (no section sidebar): fill shell main column */
+.aimlink-pc .aimlink-project-details-standalone-tabs {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.aimlink-pc .aimlink-project-details-standalone-tabs .ant-spin-nested-loading,
+.aimlink-pc .aimlink-project-details-standalone-tabs .ant-spin-container {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.aimlink-pc .aimlink-project-details-standalone-tabs .ant-tabs {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.aimlink-pc .aimlink-project-details-standalone-tabs .ant-tabs-content-holder {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.aimlink-pc .aimlink-project-details-standalone-tabs .ant-tabs-content {
+  height: 100%;
+}
+
+.aimlink-pc .aimlink-project-details-standalone-tabs .ant-tabs-tabpane {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.aimlink-project-detail-wbs-editor {
+  flex: 1 1 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  /* Minimum canvas height + allow flex shrink in nested layouts */
+  min-height: min(520px, calc(100vh - 240px));
+}
+
+.aimlink-project-detail-wbs-editor .aimlink-mindmap-port {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+}
+
+.aimlink-project-detail-wbs-editor .mindmap-editor-page--embedded {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.aimlink-project-detail-wbs-editor--placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: min(240px, calc(100vh - 260px));
+  padding: 24px;
 }
 
 .aimlink-project-detail-mind-tree {

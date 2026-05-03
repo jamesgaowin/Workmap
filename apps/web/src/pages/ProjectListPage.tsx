@@ -11,9 +11,11 @@ import {
   type ProjectViewMode,
 } from '@/components/app-chrome/ProjectOperatorBlock';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import { isScheduleOverdue } from '@/lib/task-schedule';
 import { createProjectWithBlueprint } from '@/lib/project-workflow';
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
+import { ProjectSettingsModal } from '@/components/projects/ProjectSettingsModal';
 
 type ProjectRow = {
   id: string;
@@ -55,9 +57,7 @@ export function ProjectListPage() {
   const [viewMode, setViewMode] = useState<ProjectViewMode>('list');
   const [selectedRowKeys, setSelectedRowKeys] = useState<Key[]>([]);
   const [archiving, setArchiving] = useState(false);
-  const [quickProject, setQuickProject] = useState<ProjectRow | null>(null);
-  const [quickSaving, setQuickSaving] = useState(false);
-  const [quickForm] = Form.useForm<{ title: string; summary?: string }>();
+  const [settingsProjectId, setSettingsProjectId] = useState<string | null>(null);
   const [projectStats, setProjectStats] = useState<Map<string, ProjectStat>>(new Map());
 
   const sectionTitle = useMemo(() => SECTION_TITLES[menuKey], [menuKey]);
@@ -164,10 +164,7 @@ export function ProjectListPage() {
       if (!curr) continue;
       curr.total += 1;
       if (row.workflow_state_id && completedStates.has(row.workflow_state_id)) curr.completed += 1;
-      if (row.due_on) {
-        const due = new Date(`${row.due_on}T23:59:59`);
-        if (!Number.isNaN(due.getTime()) && due < now) curr.overdue += 1;
-      }
+      if (isScheduleOverdue(row.due_on, now)) curr.overdue += 1;
     }
     setProjectStats(stats);
   }, [workspaceId, menuKey, session.user.id]);
@@ -205,55 +202,10 @@ export function ProjectListPage() {
     }
   };
 
-  const openQuickSettings = (r: ProjectRow, e?: MouseEvent) => {
+  const openProjectSettings = (r: ProjectRow, e?: MouseEvent) => {
     e?.stopPropagation();
     e?.preventDefault();
-    setQuickProject(r);
-    quickForm.setFieldsValue({ title: r.title, summary: r.summary ?? '' });
-  };
-
-  const saveQuickSettings = async () => {
-    if (!quickProject) return;
-    try {
-      const v = await quickForm.validateFields();
-      setQuickSaving(true);
-      const { error } = await supabase
-        .from('projects')
-        .update({ title: v.title, summary: v.summary ?? null })
-        .eq('id', quickProject.id)
-        .is('deleted_at', null);
-      if (error) throw error;
-      message.success('Project updated.');
-      setQuickProject(null);
-      await load();
-    } catch (e) {
-      if (e && typeof e === 'object' && 'errorFields' in e) return;
-      message.error(e instanceof Error ? e.message : 'Update failed.');
-    } finally {
-      setQuickSaving(false);
-    }
-  };
-
-  const toggleArchiveQuick = async () => {
-    if (!quickProject) return;
-    setQuickSaving(true);
-    try {
-      const nextArchived = quickProject.archived_at ? null : new Date().toISOString();
-      const { error } = await supabase
-        .from('projects')
-        .update({ archived_at: nextArchived })
-        .eq('id', quickProject.id)
-        .is('deleted_at', null);
-      if (error) throw error;
-      message.success(quickProject.archived_at ? 'Project restored.' : 'Project archived.');
-      setQuickProject(null);
-      await load();
-      await loadArchivedCount();
-    } catch (e) {
-      message.error(e instanceof Error ? e.message : 'Could not change archive state.');
-    } finally {
-      setQuickSaving(false);
-    }
+    setSettingsProjectId(r.id);
   };
 
   const onCreate = async () => {
@@ -361,7 +313,7 @@ export function ProjectListPage() {
                           className="aimlink-project-card-settings"
                           icon={<SettingOutlined />}
                           aria-label="Project settings"
-                          onClick={(e) => openQuickSettings(r, e)}
+                          onClick={(e) => openProjectSettings(r, e)}
                         />
                       ),
                     },
@@ -408,7 +360,7 @@ export function ProjectListPage() {
                           className="aimlink-project-card-settings"
                           icon={<SettingOutlined />}
                           aria-label="Project settings"
-                          onClick={(e) => openQuickSettings(r, e)}
+                          onClick={(e) => openProjectSettings(r, e)}
                         />
                       </div>
                     </div>
@@ -480,7 +432,7 @@ export function ProjectListPage() {
                           className="aimlink-project-card-settings"
                           icon={<SettingOutlined />}
                           aria-label="Project settings"
-                          onClick={(e) => openQuickSettings(r, e)}
+                          onClick={(e) => openProjectSettings(r, e)}
                         />
                         <RightOutlined className="aimlink-project-list-item__trail-icon" aria-hidden />
                       </div>
@@ -494,39 +446,13 @@ export function ProjectListPage() {
         </div>
       </div>
 
-      <Modal
-        title="Quick project settings"
-        visible={!!quickProject}
-        onCancel={() => setQuickProject(null)}
-        onOk={() => void saveQuickSettings()}
-        confirmLoading={quickSaving}
-        destroyOnClose
-        footer={[
-          <Button
-            key="archive"
-            danger={!quickProject?.archived_at}
-            loading={quickSaving}
-            onClick={() => void toggleArchiveQuick()}
-          >
-            {quickProject?.archived_at ? 'Restore from archive' : 'Archive project'}
-          </Button>,
-          <Button key="cancel" onClick={() => setQuickProject(null)}>
-            Cancel
-          </Button>,
-          <Button key="ok" type="primary" loading={quickSaving} onClick={() => void saveQuickSettings()}>
-            Save
-          </Button>,
-        ]}
-      >
-        <Form form={quickForm} layout="vertical" className="mt-2">
-          <Form.Item name="title" label="Title" rules={[{ required: true, message: 'Required' }]}>
-            <Input placeholder="Project name" maxLength={200} />
-          </Form.Item>
-          <Form.Item name="summary" label="Summary">
-            <Input.TextArea placeholder="Optional description" rows={3} maxLength={2000} />
-          </Form.Item>
-        </Form>
-      </Modal>
+      <ProjectSettingsModal
+        open={!!settingsProjectId}
+        projectId={settingsProjectId}
+        workspaceId={workspaceId}
+        onClose={() => setSettingsProjectId(null)}
+        onSaved={() => void load()}
+      />
 
       <Modal
         title="New Project"

@@ -29,10 +29,12 @@ export const DATE_BUCKET_LABEL: Record<DateBucketKey, string> = {
 };
 
 export function bucketForDueOn(dueOn: string | null): DateBucketKey {
-  const d = parseDateOnly(dueOn);
-  if (!d) return 'none';
+  if (!dueOn) return 'none';
+  const parsedDay = parseDateOnly(dueOn);
+  const base = parsedDay ?? new Date(dueOn);
+  if (Number.isNaN(base.getTime())) return 'none';
   const t0 = startOfDay(new Date());
-  const due = startOfDay(d);
+  const due = startOfDay(base);
   if (due.getTime() < t0.getTime()) return 'overdue';
   if (due.getTime() === t0.getTime()) return 'today';
   const weekEnd = addDays(t0, 7);

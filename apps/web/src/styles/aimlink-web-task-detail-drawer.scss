@@ -753,3 +753,519 @@
   font-size: 0.8rem;
   color: #94a3b8;
 }
+
+/* Unified schedule field (deadline / range + optional time) */
+.aimlink-task-schedule-field {
+  margin-bottom: 0;
+}
+
+.aimlink-task-schedule-field__trigger {
+  height: auto;
+  min-height: 32px;
+  padding: 4px 11px;
+  text-align: left;
+  font-weight: 500;
+  color: rgba(15, 23, 42, 0.88);
+}
+
+.aimlink-task-schedule-popover.ant-popover .ant-popover-inner-content {
+  padding: 0;
+}
+
+.aimlink-task-schedule-popover__inner {
+  padding: 12px 14px 14px;
+  min-width: 300px;
+  max-width: 340px;
+  border-radius: 10px;
+  /* Calendar: stable cell + track; symmetric capsule (due / one-day / anchor) vs interval caps */
+  --aimlink-schedule-track-h: 28px;
+  --aimlink-schedule-cell-size: 36px;
+  --aimlink-schedule-capsule-pad-x: 10px;
+  --aimlink-schedule-pill-pl: 9px;
+  --aimlink-schedule-pill-pr-flat: 7px;
+  /* Links: `ch` tracks longest labels without oversized rem dead space beside “Deadline only” */
+  --aimlink-schedule-links-mode-min: 15ch;
+  --aimlink-schedule-links-time-min: 17ch;
+  scrollbar-gutter: stable;
+}
+
+.aimlink-task-schedule-popover__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--primary-color, #4f6bdc);
+}
+
+.aimlink-task-schedule-popover__header-icon {
+  font-size: 1rem;
+  color: var(--primary-color, #4f6bdc);
+}
+
+.aimlink-task-schedule-popover__month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.aimlink-task-schedule-popover__nav-btn {
+  border: none;
+  background: transparent;
+  font-size: 1.125rem;
+  line-height: 1;
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: rgba(15, 23, 42, 0.55);
+  cursor: pointer;
+}
+
+.aimlink-task-schedule-popover__nav-btn:hover {
+  color: var(--primary-color, #4f6bdc);
+  background: rgba(95, 110, 234, 0.08);
+}
+
+.aimlink-task-schedule-popover__month-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: rgba(15, 23, 42, 0.88);
+}
+
+.aimlink-task-schedule-popover__weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+.aimlink-task-schedule-popover__weekday {
+  text-align: center;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: rgba(15, 23, 42, 0.38);
+}
+
+.aimlink-task-schedule-popover__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0;
+  margin-bottom: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.aimlink-task-schedule-popover__day {
+  position: relative;
+  z-index: 0;
+  box-sizing: border-box;
+  border: none;
+  background: transparent;
+  width: 100%;
+  min-width: 0;
+  height: var(--aimlink-schedule-cell-size, 36px);
+  min-height: var(--aimlink-schedule-cell-size, 36px);
+  max-height: var(--aimlink-schedule-cell-size, 36px);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: rgba(15, 23, 42, 0.9);
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.aimlink-task-schedule-popover__day:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(95, 110, 234, 0.45);
+}
+
+.aimlink-task-schedule-popover__day-num {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--aimlink-schedule-track-h, 28px);
+  min-height: var(--aimlink-schedule-track-h, 28px);
+  border-radius: 999px;
+}
+
+.aimlink-task-schedule-popover__day--muted {
+  color: rgba(15, 23, 42, 0.28);
+  font-weight: 500;
+}
+
+/* Due-only; committed one-day interval */
+.aimlink-task-schedule-popover__day--deadline,
+.aimlink-task-schedule-popover__day--range-single {
+  justify-content: center;
+}
+
+.aimlink-task-schedule-popover__day--deadline .aimlink-task-schedule-popover__day-num,
+.aimlink-task-schedule-popover__day--range-single .aimlink-task-schedule-popover__day-num {
+  background: var(--primary-color, #5f6eea);
+  color: #fff;
+  font-weight: 600;
+  border-radius: 999px;
+  padding-left: var(--aimlink-schedule-capsule-pad-x, 10px);
+  padding-right: var(--aimlink-schedule-capsule-pad-x, 10px);
+  min-width: var(--aimlink-schedule-track-h, 28px);
+  min-height: var(--aimlink-schedule-track-h, 28px);
+}
+
+/*
+ * First-click anchor: same padding + centered box for pending vs preview — only border-radius changes
+ * (flat edge toward the track). Committed range-start/end use the same pad + centering so the second click does not reflow.
+ */
+.aimlink-task-schedule-popover__day--range-anchor-pending,
+.aimlink-task-schedule-popover__day--range-anchor-preview-lo,
+.aimlink-task-schedule-popover__day--range-anchor-preview-hi {
+  justify-content: center;
+}
+
+.aimlink-task-schedule-popover__day--range-anchor-pending .aimlink-task-schedule-popover__day-num,
+.aimlink-task-schedule-popover__day--range-anchor-preview-lo .aimlink-task-schedule-popover__day-num,
+.aimlink-task-schedule-popover__day--range-anchor-preview-hi .aimlink-task-schedule-popover__day-num {
+  background: var(--primary-color, #5f6eea);
+  color: #fff;
+  font-weight: 600;
+  box-sizing: border-box;
+  padding-left: var(--aimlink-schedule-capsule-pad-x, 10px);
+  padding-right: var(--aimlink-schedule-capsule-pad-x, 10px);
+  min-width: var(--aimlink-schedule-track-h, 28px);
+  min-height: var(--aimlink-schedule-track-h, 28px);
+}
+
+.aimlink-task-schedule-popover__day--range-anchor-pending .aimlink-task-schedule-popover__day-num {
+  border-radius: 999px;
+}
+
+/* Square toward hover / grey track on this side; far round cap unchanged (same box as pending) */
+.aimlink-task-schedule-popover__day--range-anchor-preview-lo .aimlink-task-schedule-popover__day-num {
+  border-radius: 999px 0 0 999px;
+}
+
+.aimlink-task-schedule-popover__day--range-anchor-preview-hi .aimlink-task-schedule-popover__day-num {
+  border-radius: 0 999px 999px 0;
+}
+
+/* Middle days: same fixed height as start/end blue caps (not full cell) */
+.aimlink-task-schedule-popover__day--range-between {
+  background: transparent;
+}
+
+.aimlink-task-schedule-popover__day--range-between::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: var(--aimlink-schedule-track-h, 28px);
+  background: rgba(15, 23, 42, 0.07);
+  pointer-events: none;
+}
+
+.aimlink-task-schedule-popover__day--range-between .aimlink-task-schedule-popover__day-num {
+  color: rgba(15, 23, 42, 0.88);
+  font-weight: 600;
+  background: transparent;
+}
+
+/* Start: D-shape + grey track — pill centered like anchor preview (same pad as capsule) */
+.aimlink-task-schedule-popover__day--range-start {
+  justify-content: center;
+}
+
+.aimlink-task-schedule-popover__day--range-start::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  width: 50%;
+  height: var(--aimlink-schedule-track-h, 28px);
+  background: rgba(15, 23, 42, 0.07);
+  pointer-events: none;
+}
+
+.aimlink-task-schedule-popover__day--range-start .aimlink-task-schedule-popover__day-num {
+  background: var(--primary-color, #5f6eea);
+  color: #fff;
+  font-weight: 600;
+  box-sizing: border-box;
+  border-radius: 999px 0 0 999px;
+  padding-left: var(--aimlink-schedule-capsule-pad-x, 10px);
+  padding-right: var(--aimlink-schedule-capsule-pad-x, 10px);
+  min-width: var(--aimlink-schedule-track-h, 28px);
+  min-height: var(--aimlink-schedule-track-h, 28px);
+}
+
+.aimlink-task-schedule-popover__day--range-anchor-preview-lo::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  width: 50%;
+  height: var(--aimlink-schedule-track-h, 28px);
+  background: rgba(15, 23, 42, 0.07);
+  pointer-events: none;
+}
+
+.aimlink-task-schedule-popover__day--range-anchor-preview-hi::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  width: 50%;
+  height: var(--aimlink-schedule-track-h, 28px);
+  background: rgba(15, 23, 42, 0.07);
+  pointer-events: none;
+}
+
+/* End: grey from left + reversed D — pill centered (same pad as capsule) */
+.aimlink-task-schedule-popover__day--range-end {
+  justify-content: center;
+}
+
+.aimlink-task-schedule-popover__day--range-end::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  width: 50%;
+  height: var(--aimlink-schedule-track-h, 28px);
+  background: rgba(15, 23, 42, 0.07);
+  pointer-events: none;
+}
+
+/* Hover preview ribbon (before second click): slightly softer grey */
+.aimlink-task-schedule-popover__day--range-preview.aimlink-task-schedule-popover__day--range-between::before,
+.aimlink-task-schedule-popover__day--range-preview.aimlink-task-schedule-popover__day--range-start::after,
+.aimlink-task-schedule-popover__day--range-preview.aimlink-task-schedule-popover__day--range-end::before,
+.aimlink-task-schedule-popover__day--range-preview.aimlink-task-schedule-popover__day--range-anchor-preview-lo::after,
+.aimlink-task-schedule-popover__day--range-preview.aimlink-task-schedule-popover__day--range-anchor-preview-hi::before {
+  background: rgba(15, 23, 42, 0.085);
+}
+
+.aimlink-task-schedule-popover__day--range-end .aimlink-task-schedule-popover__day-num {
+  background: var(--primary-color, #5f6eea);
+  color: #fff;
+  font-weight: 600;
+  box-sizing: border-box;
+  border-radius: 0 999px 999px 0;
+  padding-left: var(--aimlink-schedule-capsule-pad-x, 10px);
+  padding-right: var(--aimlink-schedule-capsule-pad-x, 10px);
+  min-width: var(--aimlink-schedule-track-h, 28px);
+  min-height: var(--aimlink-schedule-track-h, 28px);
+}
+
+.aimlink-task-schedule-popover__grid
+  .aimlink-task-schedule-popover__day:hover:not(
+    .aimlink-task-schedule-popover__day--deadline,
+    .aimlink-task-schedule-popover__day--range-between,
+    .aimlink-task-schedule-popover__day--range-start,
+    .aimlink-task-schedule-popover__day--range-anchor-pending,
+    .aimlink-task-schedule-popover__day--range-anchor-preview-lo,
+    .aimlink-task-schedule-popover__day--range-anchor-preview-hi,
+    .aimlink-task-schedule-popover__day--range-end,
+    .aimlink-task-schedule-popover__day--range-single
+  ) {
+  background: rgba(15, 23, 42, 0.04);
+}
+
+/* Dragging interval end: no idle-cell hover wash (stops digit/layout shimmer under pointer) */
+.aimlink-task-schedule-popover__grid--awaiting-range-end
+  .aimlink-task-schedule-popover__day:hover:not(
+    .aimlink-task-schedule-popover__day--deadline,
+    .aimlink-task-schedule-popover__day--range-between,
+    .aimlink-task-schedule-popover__day--range-start,
+    .aimlink-task-schedule-popover__day--range-anchor-pending,
+    .aimlink-task-schedule-popover__day--range-anchor-preview-lo,
+    .aimlink-task-schedule-popover__day--range-anchor-preview-hi,
+    .aimlink-task-schedule-popover__day--range-end,
+    .aimlink-task-schedule-popover__day--range-single
+  ) {
+  background: transparent;
+}
+
+.aimlink-task-schedule-popover__day--muted:hover {
+  background: rgba(15, 23, 42, 0.03);
+}
+
+.aimlink-task-schedule-popover__grid--awaiting-range-end .aimlink-task-schedule-popover__day--muted:hover {
+  background: transparent;
+}
+
+.aimlink-task-schedule-popover__day--range-between:hover::before {
+  background: rgba(15, 23, 42, 0.11);
+}
+
+.aimlink-task-schedule-popover__day--range-start:hover::after,
+.aimlink-task-schedule-popover__day--range-end:hover::before,
+.aimlink-task-schedule-popover__day--range-anchor-preview-lo:hover::after,
+.aimlink-task-schedule-popover__day--range-anchor-preview-hi:hover::before {
+  background: rgba(15, 23, 42, 0.1);
+}
+
+.aimlink-task-schedule-popover__day--range-preview.aimlink-task-schedule-popover__day--range-between:hover::before,
+.aimlink-task-schedule-popover__day--range-preview.aimlink-task-schedule-popover__day--range-start:hover::after,
+.aimlink-task-schedule-popover__day--range-preview.aimlink-task-schedule-popover__day--range-end:hover::before,
+.aimlink-task-schedule-popover__day--range-preview.aimlink-task-schedule-popover__day--range-anchor-preview-lo:hover::after,
+.aimlink-task-schedule-popover__day--range-preview.aimlink-task-schedule-popover__day--range-anchor-preview-hi:hover::before {
+  background: rgba(15, 23, 42, 0.12);
+}
+
+/* [ mode | Set ] clustered with small gap; Clear on the right — avoids huge space between mode and Set from 3-item space-between */
+.aimlink-task-schedule-popover__links {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 12px;
+  margin-bottom: 12px;
+  min-width: 0;
+  width: 100%;
+}
+
+.aimlink-task-schedule-popover__links-start {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.aimlink-task-schedule-popover__links-mode-slot {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: 100%;
+  min-width: var(--aimlink-schedule-links-mode-min);
+  justify-content: flex-start;
+}
+
+.aimlink-task-schedule-popover__links-time-slot {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: 100%;
+  min-width: var(--aimlink-schedule-links-time-min);
+  justify-content: flex-start;
+}
+
+.aimlink-task-schedule-popover__links .aimlink-task-schedule-popover__link {
+  white-space: nowrap;
+}
+
+.aimlink-task-schedule-popover__link {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--primary-color, #5f6eea);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.aimlink-task-schedule-popover__link:hover {
+  text-decoration: underline;
+}
+
+.aimlink-task-schedule-popover__link--clear {
+  flex-shrink: 0;
+  color: #ea580c;
+}
+
+.aimlink-task-schedule-popover__link--clear:hover {
+  color: #c2410c;
+}
+
+.aimlink-task-schedule-popover__times {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.aimlink-task-schedule-popover__times--range-inline {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.aimlink-task-schedule-popover__times--range-inline .aimlink-task-schedule-popover__time-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.aimlink-task-schedule-popover__time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: rgba(15, 23, 42, 0.65);
+  margin: 0;
+}
+
+.aimlink-task-schedule-popover__time-label {
+  flex-shrink: 0;
+}
+
+.aimlink-task-schedule-popover__time-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  min-height: 32px;
+  box-sizing: border-box;
+}
+
+.aimlink-task-schedule-popover__shortcuts {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  min-width: 0;
+}
+
+.aimlink-task-schedule-popover__shortcut {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: rgba(15, 23, 42, 0.45);
+  cursor: pointer;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.aimlink-task-schedule-popover__shortcut:hover {
+  color: rgba(15, 23, 42, 0.72);
+}
+

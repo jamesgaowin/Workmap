@@ -5,6 +5,462 @@
 
 ---
 
+### 2026-05-02（任务 Schedule：起止时间同一行、Start 默认 9:00、点选时间可编辑）
+
+**用户原意 / 摘录**  
+- **两个 time 设置放在同一行**；**start 默认 9:00**；**鼠标直接点选时间值应能进入编辑**。
+
+**Assistant（实现后）**  
+- **区间 + Set specific time**：**Start** 与 **Due** 的 `<input type="time">` 使用 **`aimlink-task-schedule-popover__times--range-inline`**（**flex 行**、两列 **`flex:1`**），**同一行**展示。  
+- **默认值**：无库内开始时刻时 **`timeStartHh` 默认 9**（含 **`useState` 初值**与 **`syncDraftFromProps`**）；截止默认仍为 **18:00**。  
+- **点击编辑**：弹层 **`onMouseDown` preventDefault** 原阻断原生控件聚焦 —— 改为 **`input` / `textarea` / `select` / `[contenteditable]`** 上**不** **`preventDefault`**；时间输入 **`onClick`** 内 **`focus`** + 支持时 **`showPicker()`**。样式：**输入区 `flex:1`、`min-height: 32px`、`cursor: pointer`**。
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：Set 与 Deadline only 间距 — ch 槽宽 + gap 0）
+
+**用户原意 / 摘录**  
+- **Set** 与 **Deadline only** 之间**横向间距仍过大**（槽内留白 + 组内 gap）。
+
+**Assistant（实现后）**  
+- **`--aimlink-schedule-links-mode-min` / `time-min`**：由 **rem** 改为 **`15ch` / `17ch`**，贴合「Add start date」「Set specific time」长度，缩短 **Deadline only** 时模式槽右侧无效留白（相对原 **8.5rem / 8rem** 更紧）。  
+- **`links-start`**：**`gap: 0`**（原 4px）。  
+- **模式 / 时间槽**：保留 **`min-width`** 防切换横跳，补充 **`width: max-content`** + **`max-width: 100%`**；**`.links` 内 `.link`**：**`white-space: nowrap`** 防折行。
+
+**关联**  
+- `aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：模式与 Set 合拢 — links-start 4px gap）
+
+**用户原意 / 摘录**  
+- **Set** 与 **Deadline only** 之间**间距仍过大**。
+
+**Assistant（实现后）**  
+- 恢复 **`links-start`** 包裹 **模式槽 + 时间槽**，组内 **`gap: 4px`**；**`links`** 仅两子项（**`links-start` | Clear**）**`space-between`**，避免三子项 `space-between` 在模式与 Set 间塞入大块空白。  
+- **`time-slot`** 内 **`justify-content: flex-start`**，与模式同一基线。
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：链接行三子项 space-between、收槽宽）
+
+**用户原意 / 摘录**  
+- **Set** 还要**左移**；**两侧间距不均衡**。
+
+**Assistant（实现后）**  
+- 去掉 **`links-start` + `flex:1`**，**模式 / Set / Clear** 为 **`.links` 下三子项**，**`justify-content: space-between` + `column-gap: 10px`**，两段空隙由 flex 均分，避免中间一大块空在 Set 右侧。  
+- **槽宽**：**`--aimlink-schedule-links-mode-min: 8.5rem`**、**`time-min: 8rem`**，Set 整体更左；**`time-slot`** 内 **文字居中**。
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：撤回三列换行；恢复 slot + Set 略左移）
+
+**用户原意 / 摘录**  
+- 按钮换行了，**撤回**三列等分；**Set** 略**左移**，与左右留白**适中**。
+
+**Assistant（实现后）**  
+- 恢复 **`links-start` + `links-mode-slot` + `links-time-slot`**，**Clear** 单独 **`space-between`**，单行不换行。  
+- **`gap`**：**`links-start` 内 10px**（模式与 Set）；**`links` 与 Clear 间 12px**。  
+- **`--aimlink-schedule-links-mode-min: 9.25rem`**、**`time-min: 8.5rem`**（略收预留宽，Set 相对左移，仍压住最长英文不换行）。
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：三链等分栏 — 与 Clear 不挤、模式文案不抖）
+
+**用户原意 / 摘录**  
+- **Set** 与 **Clear** 又冲突；**三个按钮等距**，不随 **Add / only** 文案变宽而抖。
+
+**Assistant（实现后）**  
+- 链接行改为三格 **`links-cell`**，**`flex: 1 1 0`** 等分宽，每格内 **`justify-content: center`**；撤 **`links-start` / mode-slot / time-slot`** 与固定 **min-width** 变量。  
+- 链钮 **`max-width: 100%` + `white-space: normal`** 窄格可折行，避免与 **Clear** 叠字。
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：Set specific time 链位固定不随模式文案抖）
+
+**用户原意 / 摘录**  
+- 拖选已满意；**Set specific time** 左移过多，应**固定位置**，不随 **Deadline only** 等按钮文案变宽而抖。
+
+**Assistant（实现后）**  
+- **`links-mode-slot`** / **`links-time-slot`** 固定 **`min-width`**（**`--aimlink-schedule-links-mode-min` / `time-min`** 于 **`popover__inner`**），承载模式切换与 **Set specific time** / **Hide time**，避免左右文案长度差推动下一颗链。
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：预览实时 D 形端头 + 第二点点击不抖）
+
+**用户原意 / 摘录**  
+- 点第二点时首选日仍抖；预览时首选日应**实时**变为靠鼠标一侧为方的端头，**另一侧圆端**尽量不动。
+
+**Assistant（实现后）**  
+- **预览**：**`range-anchor-preview-lo/hi`** 与 **`range-anchor-pending`** 共用**同一 padding 盒**（**`capsule-pad-x`**），仅 **`border-radius`** 在靠轨一侧切平（**`999px 0 0 999px`** / 镜像），避免改宽度导致数字位移。  
+- **提交后**：**`range-start` / `range-end`** 改为 **`justify-content: center`**，**`.day-num`** 与预览端点**同一套 padding + min 尺寸**，与 **`range-anchor-preview-*`** 对齐，消除 **preview → committed** 的 flex 与 padding 跳变。
+
+**关联**  
+- `aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：首点双端头对称、预览只补一侧轨）
+
+**用户原意 / 摘录**  
+- 首次点选数字不应左移；第二点确定前首选日「端头才转向」也不好。  
+- 首选日可能是区间起点或终点；第一次点选后应**两端都是端头样式**，鼠标左或右只**补齐一端**，**另一端不动**。
+
+**Assistant（实现后）**  
+- **首点空闲 / 仅悬停本格**：**`range-anchor-pending`** — 与 **`range-single`** 相同的**居中对称体育场**（**`--range-anchor-pending`**）。  
+- **预览跨格**：锚点格仅用 **`range-anchor-preview-lo`**（**`::after`** 右半灰轨）或 **`range-anchor-preview-hi`**（**`::before`** 左半灰轨），**同一套对称 `.day-num`**，不改 D 形、不 **`flex-end`**。  
+- **非锚点**区间端仍用 **`range-start` / `range-end`**；**第二点提交后**起止日恢复标准 D 形连接。
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：左上移出仍抖 — 锚点作区间 hi 时勿用 range-end）
+
+**用户原意 / 摘录**  
+- 右下移已完美；左上移出日期数字仍明显抖；首次点选后单日 pill **右端为方**，左上移时 **右端头形状变化**抖动明显。
+
+**Assistant（实现后）**  
+- **根因**：悬停在锚点**左侧**时预览把锚点当作区间 **`hi`**，原 **`range-end`** 使用 **`flex-end` + 左平右圆 pill**，与空闲 **`range-anchor-open`**（**`flex-start` + 左圆右平**）在**水平位置与端帽**上双重不一致。  
+- **修复**：新增 **`range-anchor-preview-high`**（**`--range-anchor-preview-high`**）：与 **`range-anchor-open`** 相同 **`.day-num`** 与 **`justify-content: flex-start`**，并保留 **`::before`** 左半灰轨连接中段；首点点锚且 **`ymd === draftStartYmd === hi`** 时用此类，**不再**落入 **`range-end`**。
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：锚点移开指针仍抖 — 取消居中 capsule↔D 形切换）
+
+**用户原意 / 摘录**  
+- 点选后移开鼠标抖动依旧；日期数字明显抖；端头微小抖。**规律**：向右下离开 → 数字与左端左移；向左上离开 → 数字与右端右移。
+
+**Assistant（实现后）**  
+- **根因**：预览分支在 **`lo===hi`**（悬停仅在锚点）时用 **`range-single`**（`justify-content:center` + 对称 padding），跨格多日预览后锚点变为 **`range-start`**（`flex-start` + D 形 padding），移入移出格时在居中与左对齐之间切换。  
+- **修复**：等待第二点期间锚点**始终**用 **`range-anchor-open`**（与 `range-start` 同几何、无灰轨）；**单日预览**亦用 **`range-anchor-open`** 替代 **`range-single`**。已移除不再需要的 **`lastMultiDayRangePreviewRef`**。  
+- **样式**：日程格 **`button`** 设 **`outline: none`**、**`-webkit-tap-highlight-color: transparent`**，**`:focus-visible`** 内描边，减少焦点/触摸高亮带来的亚像素跳变。
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：锚点预览去抖、链接布 Clear、Clear 保留区间/截止模式）
+
+**用户原意 / 摘录**  
+- 多日预览移走后第一点日期仍有明显抖动；**Set specific time** 略左移，与 **Add start date / Deadline only** 更近、与 **Clear** 更远；点 **Clear** 不改变 **Add start date / Deadline only** 模式。
+
+**Assistant（实现后）**  
+- **`range-anchor-open`**：多日区间预览过后 **`lastMultiDayRangePreviewRef`** 为真时，锚点格保持与 **`range-start`** 相同的 **D 形 pill**（无灰轨 **`::after`**），避免回到居中 **`range-single`** 的几何跳变。  
+- **链接行**：**`links-start`**（**`gap: 8px`** + **`flex: 1`**）收纳模式切换与 **Set specific time**，**Clear** 单独靠右。  
+- **`rangeMode`**：**`syncDraftFromProps`** 不再写 **`rangeMode`**；独立 **`useEffect`** 按 **`planned_start_on` / `due_on`** 推断；**二者皆空且未切换 `taskId`** 时不 **`setRangeMode(false)`**，以便 **Clear** 保留当前截止/区间 UI；切换任务且双空仍默认截止 UI。
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：略加宽单日 pill、去 transition 与划选 hover、数字等宽）
+
+**用户原意 / 摘录**  
+- 单日 pill 过窄；**抖动**更明显；**鼠标经过**日期数字抖。
+
+**Assistant（实现后）**  
+- **`--aimlink-schedule-capsule-pad-x` = 10px**；**去掉** `.day-num` 与**灰轨**的 **transition**（形态切换不拖影）。  
+- **全格 `font-weight: 600` + `tabular-nums`**；区间中格数字同 **600**，避免 500/600 切换致宽变。  
+- **选区间第二点**时 **`grid--awaiting-range-end`**：关**空格里 hover 灰底**（含 **muted**），减少指针下闪动。  
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`  
+
+### 2026-05-02（任务 Schedule：缩短单日 pill、稳定网格与端点、Clear 上移）
+
+**用户原意 / 摘录**  
+- 单日 pill 略短；多日预览时**端点抖动**、**格子变窄抖动**；**Clear** 与 **Set specific time** 同行且**同字号**。
+
+**Assistant（实现后）**  
+- **`--aimlink-schedule-capsule-pad-x`** 降为 **7px**；区间 D 形 padding 略收。**网格**：**`repeat(7, minmax(0, 1fr))`**、格 **`min-width: 0`**、**`scrollbar-gutter: stable`**；**`.day-num`** 短时 **`transition`**。**Clear** 移至 **`links-tail`** 与 **Set specific time** 并列（**`0.8125rem`**）；底部快捷去掉 Clear。  
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`  
+
+### 2026-05-02（任务 Schedule：锚点/截止双圆胶囊 + 日历格尺寸统一）
+
+**用户原意 / 摘录**  
+- 区间第一点（鼠标未动）= **单日区间**：格内**两头圆** pill；**仅截止**选中同样；**日历格**各模式**尺寸一致不跳动**。
+
+**Assistant（实现后）**  
+- **逻辑**：锚点未悬停时 **`range-single`**（与单日区间同视觉）；去掉 **`range-pending`**。  
+- **样式**：**deadline** 与 **range-single** 共用居中 **stadium** pill；区间起止仍为 D 形；**`--aimlink-schedule-cell-size`** 固定格高，**`gap: 0`** 不再区分模式。  
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`  
+
+### 2026-05-02（任务 Schedule：截止/锚点药丸统一 + 离开日历预览防抖）
+
+**用户原意 / 摘录**  
+- 区间模式点第一日：底色为**略拉长的 pill**，与端头一致；**移开鼠标**另一端**不闪**。  
+- **截止模式**选中日与**区间第一日**样式一致。
+
+**Assistant（实现后）**  
+- **CSS**：**`--deadline` / `range-pending` / `range-start` 的 `.day-num`** 合并为同一 **D 形长 pill**（`--aimlink-schedule-pill-pl` / `pr`）；**离开网格**用 **`deferClearRangeHover`（~140ms）+ 入格 `updateRangeHoverFromPointer` 清定时器**，减轻预览条瞬断；轨 **`transition: background 0.15s`**。  
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss` · **验证**：`npx tsc --noEmit`  
+
+### 2026-05-02（任务 Schedule：区间灰条高度对齐 + 第二次点击前悬停预览）
+
+**用户原意 / 摘录**  
+- 区间中间日**灰底高度**应与首尾**蓝色底**一致；第一次点击后**悬停/触摸**应有区间**动态预览**。
+
+**Assistant（实现后）**  
+- **`--aimlink-schedule-track-h`**：中间日 **`::before`** 固定条高，与起止 **`::before`/`::after`** 及 **`day-num`** 同高；去掉满格灰底。  
+- **`rangeHoverYmd`**：**`onPointerEnter`** 更新预览；**`onPointerLeave`**（日历栅格）清空；切月 / 关浮层 / 完成第二点选等一并重置。预览态加 **`--range-preview`** 微调灰色。  
+
+**关联**  
+- `apps/web/src/components/tasks/TaskScheduleField.tsx`、`styles/aimlink-web-task-detail-drawer.scss` · **验证**：`npx tsc --noEmit`  
+
+### 2026-05-02（任务 Schedule：区间日历样式 + 快捷栏单行）
+
+**用户原意 / 摘录**  
+- 区间选择样式按设计图优化；快捷过多换行 — **移除 This week**；**This Friday** 改为 **Friday**；单行展示。
+
+**Assistant（实现后）**  
+- 区间态：**网格 gap 0**；**起/止** 主色 D 形端点 + **中间日** 浅灰满格；仅截止仍为环、单日区间为满圆。  
+- 快捷：**Today / Tomorrow / Friday / Next week** + **Clear**；**`shortcuts-main`** 与 Clear 分列；**nowrap**；popover 宽度略增。  
+
+**关联**  
+- `apps/web/src/components/tasks/TaskScheduleField.tsx`、`styles/aimlink-web-task-detail-drawer.scss` · **验证**：`npx tsc --noEmit`（`apps/web`）。  
+
+### 2026-05-02（任务详情：起止时间单字段弹层 — 截止 / 区间 / 时分 / 快捷）
+
+**用户原意 / 摘录**  
+- 任务详情中**起止时间**放在**一个字段**里选取，交互如设计图：默认**只选截止日期**；可**添加开始日期**（日历上选**区间**）；可**设置具体时间**（**时分**）；底部**快捷**与**清空**。
+
+**Assistant（实现后）**  
+- **`TaskScheduleField`** + **`task-schedule.ts`**（`composeDbSchedule` / `formatTaskScheduleSummary` / `normalizeScheduleOrder`）；**`TaskDetailDrawer`** 用其替换双 **`datetime-local`**，**`onCommit` → `saveScheduleFields`**。  
+- **样式**：**`aimlink-web-task-detail-drawer.scss`** 中 **`.aimlink-task-schedule-popover*`** / **`.aimlink-task-schedule-field*`**。  
+- **「Deadline only」**：若区间态下 **`draftDueYmd` 未就绪**，**回退**用当前 **`dueOn`** 的 **YMD** 写回仅截止，避免误清空。  
+
+**关联**  
+- `apps/web/src/components/tasks/TaskScheduleField.tsx`、`TaskDetailDrawer.tsx`、`lib/task-schedule.ts`、`styles/aimlink-web-task-detail-drawer.scss`  
+- **验证**：`npx tsc --noEmit`（`apps/web`）。  
+
+### 2026-05-02（WBS：节点仅一个 `#` 时间 → 默认映射任务截止时间）
+
+**用户原意 / 摘录**  
+- 脑图节点里**只有一个 `#` 时间**时，默认对应 task 的**截止时间**。
+
+**Assistant（实现后）**  
+- **`parseWbsTaskNodeLabel`**：**单个** schedule token → 只写 **`due_on`**；**两个** token → 依次为 **`planned_start_on`**、**`due_on`**，其后仍走 **`normalizeScheduleOrder`**。  
+
+**关联**  
+- `apps/web/src/lib/project-wbs-map.ts`  
+
+### 2026-05-02（任务起止时间：与脑图一致支持时分；互换时对齐）
+
+**用户原意 / 摘录**  
+- 任务的**起止时间**需跟**脑图上一样**支持**小时分钟**，并**互换时对齐**。
+
+**Assistant（实现后）**  
+- **`task-schedule.ts`**：统一解析/格式化；**`#yyyy/MM/dd`** 与 **`#yyyy/MM/dd HH:mm`** → DB；**`normalizeScheduleOrder`** 在起止颠倒时**对调**；**`dueInstantForOverdueCheck` / `isScheduleOverdue`** 区分仅日期（当日末）与含时刻。  
+- **`project-wbs-map`**：**`parseWbsTaskNodeLabel` / `formatWbsTaskNodeLabel`** 与脑图 token 对齐；解析后应用 **normalize**。  
+- **迁移 `20260502190000_tasks_planned_due_timestamptz.sql`**：**`tasks.planned_start_on` / `due_on`** → **`timestamptz`**；**`trg_tasks_sync_inbox_reminds`** 用 **`NEW.due_on`** 写 **`reminds_at`**。  
+- **`TaskDetailDrawer`**：**`datetime-local`** + **`saveScheduleFields`**（blur 后 normalize）。  
+- **表格/列表**：**`formatShortTableDate`**、**`bucketForDueOn`**、**Overdue** 筛选与 **ProjectDetail `formatOverdue`** 兼容含时刻的 due。  
+
+**关联**  
+- `apps/web/src/lib/task-schedule.ts`、`project-wbs-map.ts`、`ProjectDetailPage.tsx`、`TaskDetailDrawer.tsx`、`task-table-utils.ts`、`date-buckets.ts`、`TasksPage.tsx`、`ProjectListPage.tsx`、`supabase/migrations/20260502190000_tasks_planned_due_timestamptz.sql`  
+- **验证**：`npx tsc --noEmit`（`apps/web`）；部署迁移后测抽屉与 WBS **`#` + Save**。
+
+### 2026-05-02（项目 WBS：Save WBS 应同步节点移动/编辑/增删到 section 与 task）
+
+**用户原意 / 摘录**  
+- **Save WBS** 没有准确生效；脑图中**节点移动、内容编辑、新增、删除**，在 save 后应更新 **section** 与 **task**。
+
+**Assistant（实现后）**  
+- **`CB.onLabelChange`**：更新 **`treeRef.current`**，避免保存仍用旧标签（此前仅 **`setTree`**，**`treeRef`** 晚一拍）。  
+- **`ProjectDetailPage`**：**`wbsGetLatestDocumentRef`**，**`MindMapEditorPage`** 每帧赋值 **`() => documentFromEditorTree(treeRef, …)`**；**`saveProjectWbs`** **优先**调用 ref，避免 **400ms debounce** 的 **`onDocumentChange`** 落后。  
+- **`project-wbs-map`**：**`normalizeWbsTreeForSync`**（误挂到 **root** 的 **`wbs:task:`** 回到首节；**`wbs:sec:`** 抬到 **root** 下）后 **`parseProjectWbsTree`**。  
+- **`onNodeDragStop`（合成 WBS）**：任务不得拖成 **root** 直接子节点；**section** 不得以非 **root** 为 drop 父（防解析跳过 → 误删）。  
+
+**关联**  
+- `project-wbs-map.ts`、`MindMapEditorPage.tsx`、`ProjectDetailPage.tsx`  
+- **验证**：`npx tsc --noEmit`（`apps/web`）。
+
+### 2026-05-02（脑图：编辑态节点高度与阅读态一致不跳变）
+
+**用户原意 / 摘录**  
+- 节点进入编辑状态时，**保持节点高度与阅读状态一致**（不变化）。
+
+**Assistant（实现后）**  
+- **`MindNode`**：**阅读态**用 **`ResizeObserver`** 持续测量 **`.mm-node__body`** 高度写入 **`cachedReadBodyHeightPxRef`**；**编辑态** **`syncTextareaHeight`** 以 **`Math.max(scrollHeight, floor)`** + **`minHeight = floor`** 对齐首帧；**`useLayoutEffect([isEditing])`** + **`requestAnimationFrame`** 双同步；将原先仅 **`useLayoutEffect`** 缓存改为 **RO**，避免标签/字体加载后缓存陈旧。  
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- **验证**：`npx tsc --noEmit`（`apps/web`）。
+
+### 2026-05-02（脑图只读：多 @ 同一行、多 # 同一行）
+
+**用户原意 / 摘录**  
+- 多个 **`@` 放在同一行**，多个 **`#` 也放在同一行**（相对「标题一行 / @ 行 / # 行」的竖排结构不变）。
+
+**Assistant（实现后）**  
+- **`stackedRichLinesFromTokens`**：摘出所有 mention、所有 date 后，分别放入**一行**（**`mm-node__line--meta-row`** + **`flex` + `gap`**）；**非 mention/date 的 plain** 合并为 **tail** 行。  
+
+**关联**  
+- `MindMapEditorPage.tsx`、`aimlink-web-mindmap-editor.scss`  
+
+### 2026-05-02（脑图只读：@ / # 分行；编辑与 Text 模式不变）
+
+**用户原意 / 摘录**  
+- 脑图节点样式：**`@` 单独一行**，**`#` 单独一行**；**节点编辑状态**和**文本模式**维持现在样式。
+
+**Assistant（实现后）**  
+- **`MindMapEditorPage` · `MindNode`**：仅当 **`isTask && !d.isTextMode` 且非编辑** 时，用 **`stackedRichLinesFromTokens`** 将 **`parseLabel` 结果** 渲染为**首行标题**、**@ 行**、**# 行**（多 @ / 多 # 后文同一行内展示）；**`d.isTextMode`** 与**编辑中 textarea** 仍用原内联 rich。  
+- **`aimlink-web-mindmap-editor.scss`**：**`.mm-node__rich--stack`** 纵向 **`flex` + `gap`**，**`.mm-node__line`** 块级占满宽。  
+
+**关联**  
+- `MindMapEditorPage.tsx`、`aimlink-web-mindmap-editor.scss`  
+- **验证**：`npx tsc --noEmit`（`apps/web`）。
+
+### 2026-05-02（WBS：任务节点 @执行人检查人 #起止时间与 DB 双向映射）
+
+**用户原意 / 摘录**  
+- 已有 **task** 转成脑图节点时，**执行人、检查人** 用 **`@`** 写入节点，**起止时间** 用 **`#`** 写入节点；建立对应关系，**由节点内容更新 task** 时按此关系解析填入任务字段。
+
+**Assistant（实现前）**  
+- **`buildProjectWbsDocument`** 仅用 **`headline`**；**`syncProjectWbsFromDocument`** 仅用 **`node.title`→`headline`**，未同步 **`assignee_user_id` / `reviewer_user_id` / `planned_start_on` / `due_on`**。
+
+**Assistant（实现后）**  
+- **`project-wbs-map.ts`**：**`formatWbsAtHandle`**（无空格 **handle**，与脑图 `@` 分词一致；姓名含空格时优先 **email local**）、**`formatWbsTaskNodeLabel`**、**`parseWbsTaskNodeLabel`**（首个匹配 **`@`→Assignee、第二个→Reviewer**；首个 **`#日期→planned_start_on`、第二个→due_on**）；**`buildProjectWbsDocument(..., { atHandleForUserId })`**；同步时 **`updateTaskRow`/`createWorkTask`** 写入上述列；**`wbsMemberPairs`** 解析 **`@label→userId`**。  
+- **`ProjectDetailPage`**：**`fetchProfilesIdentityMap`** 供 **`formatWbsAtHandle`**；**`wbsMemberPairs`** 传入 **`syncProjectWbsFromDocument`**；**`existingTasks`** 携带四类字段。  
+
+**关联**  
+- `apps/web/src/lib/project-wbs-map.ts`、`apps/web/src/pages/ProjectDetailPage.tsx`  
+- **验证**：`npx tsc --noEmit`（`apps/web`）。
+
+### 2026-05-02（Work Map Freeform：改父后连线仍不更新 — 用 effect 在 tree 提交后同步边）
+
+**用户原意 / 摘录**  
+- 上版在 **`onNodeDragStop`** 里同步 **`setRfEdges`** 后，**仍无效**：切到 **Auto** 可看到树关系已变，**当前连线** 仍连原父。
+
+**Assistant（实现前）**  
+- 怀疑与 **React 批处理 / 同一次事件里 `setTree` 与 `setRfEdges` 的提交顺序** 有关，或 **受控边** 在随后子更新中被旧状态覆盖；**`onNodeDragStop` 内联 `setRfEdges` 不够可靠**。
+
+**Assistant（实现后）**  
+- 在 **`layoutMode === 'free'`** 且 **`dir !== 'Text'`** 时增加 **`useEffect([tree, dir, layoutMode])`**：用 **`id:parentId:collapsed` 结构签名**（**`freeEdgeStructureSigRef`**）在**仅改文案**时不重复 `setRfEdges`；**首次进入 free**（**`wasFreeLayoutModeRef`**）或**签名变化**时 **`setRfEdges(computeEdgesForTree(tree, dir))`**，在 **`tree` 状态已提交** 后执行。  
+- 去掉 **`onNodeDragStop` 内** 的改父后 **`setRfEdges`**，避免与 effect 重复。  
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- **验证**：`npx tsc --noEmit`；Freeform 下拖节点到另一节点上松手，连线应随新父更新；仅编辑节点文字不应无意义全量重绘边（签名字符串不变则跳过）。
+
+### 2026-05-02（Work Map Freeform：拖到其他节点改父后连线不更新）
+
+**用户原意 / 摘录**  
+- **Freeform** 下把节点拖到另一节点上关联新父节点，逻辑应支持；现象像是支持，但 **连线未更新**。
+
+**Assistant（实现前）**  
+- **自动整理** 下 `tree` 变更会触发 **`computeLayout`** effect 重写 **`rfEdges`**；**自由画布** 下该 effect 对 **`layoutMode === 'free'`** 直接 return，改父仅 **`moveSubtreeToParent` + `setTree`**，边集合仍为旧父–子关系。
+
+**Assistant（实现后 — 第一版）**  
+- 抽出 **`computeEdgesForTree`**，曾在 **`onNodeDragStop`** 改父分支 **`setRfEdges(...)`**（见上条：实践中仍不稳定，已改为 **effect 同步**）。
+
+### 2026-05-02（Work Map：Freeform 自由画布节点选中双蓝框闪动）
+
+**用户原意 / 摘录**  
+- Work Map 画布 **Freeform / free layout** 下，焦点节点异常，**两个节点**同时出现当前选中标识（蓝框）并 **闪动**。
+
+**Assistant（实现前）**  
+- 怀疑：`handleNodesChange` 丢弃 **`select`** 变更、`onSelectionChange` 与 **`selectedIds`** 回写 effect、点击 **`pendingSelectionFromClickRef`**（原 **`setTimeout(..., 0)`**）三者叠加，导致 RF 滞后事件在 guard 清空后覆盖单选。
+
+**Assistant（实现后）**  
+- **Free layout（`layoutMode === 'free'`）** 下 **不再过滤** `onNodesChange` 的 **`select`**，使 React Flow 内部选中与 `nodes[].selected` / `onSelectionChange` 一致。  
+- 将点击触发的 **pending 防护** 与 **`armPendingSelectionGuard`** 统一切到 **`PENDING_SELECTION_GUARD_MS = 100`**，避免较晚的 `onSelectionChange` 用陈旧多选覆盖单选。  
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`  
+- **验证**：`npx tsc --noEmit`（`apps/web`）；手动：Work Map → Freeform → 单击切换节点，不应再出现双蓝框交替闪动。
+
+### 2026-05-02（项目 WBS：主列 flex 补链修复画布高度与底栏挤压）
+
+**用户原意 / 摘录**  
+- 仍看不到脑图；底行快捷键提示与顶栏视图控件挤在一起，怀疑画布容器高度配置。
+
+**Assistant（实现后）**  
+- **根因**：WBS 页未挂 **`aimlink-project-detail--task-shell`**，主内容不在 **`flex:1 / min-height:0`** 链上；**`.aimlink-mindmap-port`** 的 **`height:100%`** 无法解析，**React Flow 可视高度≈0**，节点不见且 hint 紧贴 toolbar。  
+- **改动**：项目详情**始终**带 **`--task-shell`**；**standalone-tabs**（WBS 无侧栏布局）下 **`Spin` / ant-tabs / tabpane / Card body / `.aimlink-project-detail-wbs-editor`** 逐级 **`flex + min-height:0`**；WBS 编辑器 **`min-height: min(520px, …)`** 兜底。  
+
+**关联**  
+- `ProjectDetailPage.tsx`、`aimlink-web-project-port.scss`
+
+### 2026-05-02（项目 WBS：首次由 section/task 生成脑图 + 仅在看板挂载画布）
+
+**用户原意 / 摘录**  
+- 首次打开脑图须由 **WBS（section + task）自动转成**脑图数据再展示；之后才谈版本比对、提交同步等增量能力。
+
+**Assistant（实现后）**  
+- **`load()`**：**始终拉取 `tasks`**（与默认任务类型 **`pickTaskBlueprintOpenState`** 解耦；新建任务仍依赖 blueprint）。  
+- **`buildProjectWbsDocument`**：`list_id` 不在当前 sections 的任务归入 **首个 section**，避免孤立任务不出图。  
+- **展示**：仅在 **`detailTab === 'mind'`** 且 **`!pageLoading`** 时挂载 **`MindMapEditorPage`**（避免隐藏 Tab 下 React Flow 宽高为 0）；`**wbsWorkingDoc** 保留切页未提交的编辑。  
+- **验证**：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `ProjectDetailPage.tsx`、`project-wbs-map.ts`、`aimlink-web-project-port.scss`
+
+### 2026-05-02（项目 WBS map：Work Map 交互 + Save WBS 同步 section/task）
+
+**用户原意 / 摘录**  
+- 项目内 **WBS map** 完全复用 **Work Map** 前端交互，用 work map 展示 section、task、subtask。  
+- WBS 上节点修改需同步 **section / task** 增删改；原 **New task** 位置在有未保存变更时改为 **Save WBS**（去掉 New task）；提交后图上变更落库；新建 task 使用项目默认任务类型。
+
+**Assistant（实现后）**  
+- **`lib/project-wbs-map.ts`**：`buildProjectWbsDocument`、`serializeWbsDocumentForCompare`、`syncProjectWbsFromDocument`（节点 id：`wbs:sec:` / `wbs:task:`；临时节点 `n*`）；新建任务 **`createWorkTask`** + 默认蓝本 **`pickTaskBlueprintOpenState`**。  
+- **`MindMapEditorPage`**：`projectWbs` + 合成 **`workmap.mind_maps`** 行（**`PROJECT_WBS_SYNTHETIC_MAP_ID`**）；防抖回调替代 **`persistMindMapDocument`**；隐藏 Work Map AI 浮窗与侧栏。  
+- **`ProjectDetailPage`**：**WBS map** 页 **`ReactFlowProvider` + MindMapEditorPage**（**`key={wbsMapEpoch}`** 于保存后重挂载）；**Save WBS** 仅在 **`wbsDirty`** 时显示；基线与 **`wbsMapEpoch`** 协同避免误清 dirty。  
+- **样式**：**`aimlink-web-project-port.scss`** — WBS 编辑器区域最小高度。  
+- **验证**：`npx tsc --noEmit`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/lib/project-wbs-map.ts`、`MindMapEditorPage.tsx`、`ProjectDetailPage.tsx`、`aimlink-web-project-port.scss`
+
+### 2026-05-02（项目详情：切换项目 chevron 紧跟项目名）
+
+**用户原意 / 摘录**  
+- 项目详情内，切换项目的下拉 icon 需紧跟项目名称。
+
+**Assistant（实现后）**  
+- **根因**：**`.title-text`** 使用 **`flex: 1`**，短标题时 **h1** 仍占满 **`title-trigger`** 剩余宽度，视觉上 chevron 远离文案。  
+- **改动**：增加 **`title-dropdown-slot`**（吃掉顶栏剩余宽度）与 **`title-cluster`**（**`inline-flex`** + **`gap: 3px`**）包裹 **标题 + CaretDown**；**`title-trigger`** 改为 **`max-width: 100%`** 块级按钮；**`.title-text`** 保留 **`flex: 1 1 0%`** 仅在簇内参与截断。  
+- **关联**：`ProjectDetailPage.tsx`、`aimlink-web-project-port.scss`。
+
+### 2026-05-02（项目详情：去除全屏 Loading project 空白页）
+
+**用户原意 / 摘录**  
+- loading project 的加载页需去除，不要空白页 loading，应直接加载项目内页面结构。
+
+**Assistant（实现后）**  
+- **`ProjectDetailPage`**：删除全屏 **`<Spin tip="Loading project…">`** 早退；**顶栏 + Table/WBS 页签 + 分栏壳**在首屏即渲染。  
+- 主内容区用 **`Spin spinning={pageLoading}`** + **`aimlink-project-detail-content-spin`**（`aimlink-web-project-port.scss`：`min-height` 保证指示器有占位）。  
+- 加载中：项目名用 **`…`** 占位；**Project settings**、**最近项目**标题下拉临时 **`disabled`**；根节点 **`aria-busy`**。  
+- **验证**：从列表进入项目无整页白屏/仅转圈；数据未就绪时主区有 antd 覆盖层；`npm run typecheck`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/styles/aimlink-web-project-port.scss`
+
+### 2026-05-02（项目列表设置入口：与详情同一套 Project settings 浮窗）
+
+**用户原意 / 摘录**  
+- 项目列表页的设置 icon 入口，应进入与项目内 project settings 同一套的项目设置浮窗。
+
+**Assistant（实现后）**  
+- 抽取 **`ProjectSettingsModal`**（`components/projects/ProjectSettingsModal.tsx`）：左页签 **General / Task types / Access**、任务类型 options（含 **Inactive** 关联）、保存逻辑与 **Add participant** 子弹窗；打开时按 **`projectId`** 拉取项目/准入/成员档案。  
+- **`ProjectDetailPage`** 删除内联设置 **`Modal`**，改为渲染 **`ProjectSettingsModal`**，**`onSaved`** 调用原 **`load()`**。  
+- **`ProjectListPage`** 移除 **Quick project settings**（仅标题/摘要+归档）及 **`quickForm`**；设置按钮改为 **`setSettingsProjectId(r.id)`** + 同一 **`ProjectSettingsModal`**。  
+- **验证**：列表与详情点设置均进入相同浮窗；保存后列表/详情数据刷新；`npm run typecheck`（`apps/web`）。
+
+**关联**  
+- `apps/web/src/components/projects/ProjectSettingsModal.tsx`  
+- `apps/web/src/pages/ProjectDetailPage.tsx`  
+- `apps/web/src/pages/ProjectListPage.tsx`
+
 ### 2026-05-02（项目设置：左页签 + 去除 Project rules JSON）
 
 **用户原意 / 摘录**  

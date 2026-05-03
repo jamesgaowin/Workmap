@@ -170,9 +170,9 @@ export async function createWorkTask(params: {
   assigneeUserId: string | null;
   reviewerUserId?: string | null;
   parentTaskId?: string | null;
-  /** `YYYY-MM-DD` for `due_on` column */
+  /** Date (`YYYY-MM-DD`) or local datetime (`YYYY-MM-DDTHH:mm:00`) for `due_on` (timestamptz). */
   dueOn?: string | null;
-  /** `YYYY-MM-DD` for `planned_start_on` column */
+  /** Date or local datetime for `planned_start_on` (timestamptz). */
   plannedStartOn?: string | null;
 }): Promise<CreatedWorkTaskRow> {
   const headline = params.headline.trim();

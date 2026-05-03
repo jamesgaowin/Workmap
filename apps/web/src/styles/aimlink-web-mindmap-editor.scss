@@ -1109,6 +1109,26 @@
     white-space: normal; word-break: break-word; overflow-wrap: break-word;
     line-height: 1.45; min-width: 0;
   }
+  /* 地图模式任务只读：标题一行，@ 与 # 各单独一行（编辑 / Text 模式不启用） */
+  .mm-node__rich--stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2em;
+  }
+  .mm-node__line {
+    display: block;
+    width: 100%;
+    line-height: 1.45;
+    min-width: 0;
+  }
+  /* 同一行内多个 @ 或多个 #：横向排列 + 间距 */
+  .mm-node__line--meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35em;
+  }
   /* @人名、#时间 token 整体不断行（可换行到下一行，但内部不拆分） */
   .mm-token-mention, .mm-token-date { white-space: nowrap; }
   

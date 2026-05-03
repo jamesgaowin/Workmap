@@ -46,6 +46,8 @@ import {
   type PdcaPhase,
 } from '@/lib/task-pdca-workflow';
 import { toErrorMessage } from '@/lib/supabase-error';
+import { normalizeScheduleOrder } from '@/lib/task-schedule';
+import { TaskScheduleField } from '@/components/tasks/TaskScheduleField';
 import type { WorkspaceMemberMention } from '@/lib/workmap';
 
 const { Text, Paragraph } = Typography;
@@ -563,6 +565,23 @@ export function TaskDetailDrawer() {
     }
     if (!opts?.quiet) message.success('Saved.');
     setTask({ ...task, ...nextPatch });
+  };
+
+  const saveScheduleFields = async (patch: { planned_start_on?: string | null; due_on?: string | null }) => {
+    if (!task) return;
+    const nextPs = patch.planned_start_on !== undefined ? patch.planned_start_on : task.planned_start_on;
+    const nextDue = patch.due_on !== undefined ? patch.due_on : task.due_on;
+    const ord = normalizeScheduleOrder(nextPs ?? null, nextDue ?? null);
+    if (
+      ord.plannedStartOn === (task.planned_start_on ?? null) &&
+      ord.dueOn === (task.due_on ?? null)
+    ) {
+      return;
+    }
+    await saveField(
+      { planned_start_on: ord.plannedStartOn, due_on: ord.dueOn },
+      { quiet: true },
+    );
   };
 
   const onBlueprintChange = async (nextBlueprintId: string) => {
@@ -1287,33 +1306,15 @@ export function TaskDetailDrawer() {
                           (apply latest migration). Edit the title row tag after migration.
                         </Paragraph>
                       ) : null}
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <div className="aimlink-task-drawer__meta-label">Planned start</div>
-                          <Input
-                            type="date"
-                            key={`ps-${task.id}-${task.planned_start_on ?? ''}`}
-                            defaultValue={task.planned_start_on ?? ''}
-                            onBlur={(e) => {
-                              const v = e.target.value.trim() || null;
-                              if (v !== (task.planned_start_on ?? null))
-                                void saveField({ planned_start_on: v }, { quiet: true });
-                            }}
-                          />
-                        </div>
-                        <div>
-                          <div className="aimlink-task-drawer__meta-label">Due date</div>
-                          <Input
-                            type="date"
-                            key={`due-${task.id}-${task.due_on ?? ''}`}
-                            defaultValue={task.due_on ?? ''}
-                            onBlur={(e) => {
-                              const v = e.target.value.trim() || null;
-                              if (v !== (task.due_on ?? null)) void saveField({ due_on: v }, { quiet: true });
-                            }}
-                          />
-                        </div>
-                      </div>
+                      <TaskScheduleField
+                        taskId={task.id}
+                        plannedStartOn={task.planned_start_on}
+                        dueOn={task.due_on}
+                        getPopupContainer={(n) =>
+                          (n.closest('.aimlink-task-drawer') as HTMLElement) ?? document.body
+                        }
+                        onCommit={(patch) => void saveScheduleFields(patch)}
+                      />
                       <div>
                         <div className="aimlink-task-drawer__meta-label">Assignee</div>
                         <Select

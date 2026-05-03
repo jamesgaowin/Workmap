@@ -29,37 +29,44 @@ import {
   Modal,
   Popover,
   Select,
-  Space,
   Spin,
   Switch,
-  Table,
   Tabs,
-  Tree,
   Typography,
   message,
 } from 'antd';
 
 const { TabPane } = Tabs;
 import type { InputRef } from 'antd/es/input';
-import type { DataNode } from 'antd/es/tree';
+import { ReactFlowProvider } from '@xyflow/react';
+import type { MindMapDocumentV1 } from '@/lib/mind-map-document';
+import {
+  PROJECT_WBS_SYNTHETIC_MAP_ID,
+  buildProjectWbsDocument,
+  formatWbsAtHandle,
+  serializeWbsDocumentForCompare,
+  syncProjectWbsFromDocument,
+} from '@/lib/project-wbs-map';
+import { MindMapEditorPage } from '@/pages/mind-map/MindMapEditorPage';
 import { useTaskDrawer } from '@/context/TaskDrawerContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import {
   createWorkTask,
-  fetchProfilesMap,
+  fetchProfilesIdentityMap,
   getDefaultListId,
   pickTaskBlueprintOpenState,
 } from '@/lib/project-workflow';
 import { truncateMiddleByWidth } from '@/lib/breadcrumb-label';
-import { projectAccessLevelLabel } from '@/lib/role-labels';
 import { parseAllowedTaskBlueprintIds } from '@/lib/project-rules';
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
+import { dueInstantForOverdueCheck } from '@/lib/task-schedule';
 import DataTable from '@/components/vouchap-web/DataTable';
 import { buildTaskDataTableColumns } from '@/components/tasks/build-task-data-table-columns';
 import type { TaskDataTableLayout, TaskTableMetrics } from '@/components/tasks/task-table-types';
 import { compareDataTableSortValues } from '@/components/tasks/task-table-utils';
 import cn from 'classnames';
+import { ProjectSettingsModal } from '@/components/projects/ProjectSettingsModal';
 
 const { Text } = Typography;
 
@@ -89,9 +96,9 @@ function displayName(map: Map<string, { full_name: string | null }>, userId: str
 
 function formatOverdue(dueOn: string | null): string | null {
   if (!dueOn) return null;
-  const due = new Date(`${dueOn}T23:59:59`);
+  const due = dueInstantForOverdueCheck(dueOn);
   const now = new Date();
-  if (Number.isNaN(due.getTime())) return null;
+  if (!due || Number.isNaN(due.getTime())) return null;
   if (due >= now) return null;
   const diffMs = now.getTime() - due.getTime();
   const diffDays = Math.max(1, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
@@ -171,18 +178,15 @@ export function ProjectDetailPage() {
 
   const [projectTitle, setProjectTitle] = useState('');
   const [recentProjects, setRecentProjects] = useState<RecentProjectRow[]>([]);
-  const [projectSummary, setProjectSummary] = useState<string | null>(null);
   const [projWorkspaceId, setProjWorkspaceId] = useState<string | null>(null);
-  const [primaryResponsible, setPrimaryResponsible] = useState<string | null>(null);
-  /** When true, project is only visible to participants (`is_members_only`). */
-  const [membersOnlyProject, setMembersOnlyProject] = useState(false);
   const [taskTableLayout, setTaskTableLayout] = useState<TaskDataTableLayout | null>(null);
   const projectRulesRef = useRef<Record<string, unknown>>({});
   const layoutSaveTimerRef = useRef<number | null>(null);
 
   const [grants, setGrants] = useState<GrantRow[]>([]);
-  const [memberships, setMemberships] = useState<MemberRow[]>([]);
-  const [profileMap, setProfileMap] = useState<Map<string, { full_name: string | null }>>(new Map());
+  const [profileMap, setProfileMap] = useState<
+    Map<string, { full_name: string | null; email: string | null }>
+  >(new Map());
 
   const [lists, setLists] = useState<ListRow[]>([]);
   const [listFilter, setListFilter] = useState<string | 'all'>('all');
@@ -210,10 +214,6 @@ export function ProjectDetailPage() {
   /** From `projects.project_rules`; drives new-task blueprint resolution. */
   const [allowedBlueprintIds, setAllowedBlueprintIds] = useState<string[] | null>(null);
 
-  const [addOpen, setAddOpen] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [addForm] = Form.useForm<{ userId: string }>();
-
   const [taskOpen, setTaskOpen] = useState(false);
   const [taskCreating, setTaskCreating] = useState(false);
   const [taskForm] = Form.useForm<{
@@ -226,25 +226,22 @@ export function ProjectDetailPage() {
   }>();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsForm] = Form.useForm<{
-    title: string;
-    summary?: string;
-    membersOnly: boolean;
-    /** `project_task_blueprints` — task type picker in drawer is limited to these. */
-    linkedBlueprintIds: string[];
-  }>();
-
-  /** Workspace blueprints for Project settings → Task types multiselect. */
-  const [workspaceTaskTypeOptions, setWorkspaceTaskTypeOptions] = useState<{ value: string; label: string }[]>([]);
-  /** Current `project_task_blueprints` rows for this project (refreshed in `load`). */
-  const [linkedTaskTypeIds, setLinkedTaskTypeIds] = useState<string[]>([]);
 
   const [pageLoading, setPageLoading] = useState(true);
+  const [wbsMapEpoch, setWbsMapEpoch] = useState(0);
+  const [wbsDirty, setWbsDirty] = useState(false);
+  const [wbsSaving, setWbsSaving] = useState(false);
+  /** In-memory mind map document while editing; null = derive from lists/tasks (DB WBS → canvas). */
+  const [wbsWorkingDoc, setWbsWorkingDoc] = useState<MindMapDocumentV1 | null>(null);
   const [notFound, setNotFound] = useState(false);
   /** When `notFound` is true, distinguishes deleted/missing project vs wrong workspace (PD-012). */
   const [notFoundKind, setNotFoundKind] = useState<'missing' | 'wrong_workspace'>('missing');
 
   const quickTaskInputRef = useRef<InputRef | null>(null);
+  const wbsBaselineSerializedRef = useRef('');
+  const wbsLastDocRef = useRef<MindMapDocumentV1 | null>(null);
+  /** Set by `MindMapEditorPage` (project WBS) so Save reads current `treeRef`, not debounced React state. */
+  const wbsGetLatestDocumentRef = useRef<(() => MindMapDocumentV1) | null>(null);
   const detailTab = useMemo((): ProjectDetailTab => {
     const raw = searchParams.get('view');
     return isProjectDetailView(raw) ? raw : 'table';
@@ -355,16 +352,12 @@ export function ProjectDetailPage() {
     }
 
     setProjectTitle(proj.title);
-    setProjectSummary(proj.summary ?? null);
     setProjWorkspaceId(proj.workspace_id);
-    setPrimaryResponsible(proj.primary_responsible_user_id ?? null);
     const pr = proj as {
-      is_members_only?: boolean;
       project_rules?: Record<string, unknown> | null;
     };
     const projectRulesObj = (pr.project_rules ?? {}) as Record<string, unknown>;
     projectRulesRef.current = projectRulesObj;
-    setMembersOnlyProject(Boolean(pr.is_members_only));
     const rawLayout = projectRulesObj[PROJECT_RULES_TASK_TABLE_LAYOUT_KEY] as
       | { orderIds?: unknown; visibleIds?: unknown }
       | undefined;
@@ -410,10 +403,9 @@ export function ProjectDetailPage() {
     }
 
     const ms = (memRows ?? []) as MemberRow[];
-    setMemberships(ms);
 
     const ids = [...new Set([...gs.map((g) => g.granted_user_id), ...ms.map((m) => m.member_user_id)])];
-    const pmap = await fetchProfilesMap(ids);
+    const pmap = await fetchProfilesIdentityMap(ids);
     setProfileMap(pmap);
 
     const { data: listRows } = await supabase
@@ -424,179 +416,123 @@ export function ProjectDetailPage() {
       .order('sort_order', { ascending: true });
     setLists((listRows ?? []) as ListRow[]);
 
-    const [{ data: ptpData }, { data: tbData }] = await Promise.all([
-      supabase.from('project_task_blueprints').select('blueprint_id').eq('project_id', projectId),
-      supabase
-        .from('task_blueprints')
-        .select('id, title, internal_code')
-        .eq('workspace_id', proj.workspace_id)
-        .is('retired_at', null)
-        .order('title', { ascending: true }),
-    ]);
-    const linkedBlueprintIds = (ptpData ?? []).map((r) => r.blueprint_id as string).filter(Boolean);
-    setLinkedTaskTypeIds(linkedBlueprintIds);
-
-    type BpRow = { id: string; title: string | null; internal_code: string | null };
-    const activeRows = (tbData ?? []) as BpRow[];
-    const activeIdSet = new Set(activeRows.map((b) => b.id));
-    const retiredLinkedIds = linkedBlueprintIds.filter((id) => !activeIdSet.has(id));
-
-    let retiredLinkedRows: BpRow[] = [];
-    if (retiredLinkedIds.length > 0) {
-      const { data: retiredRows } = await supabase
-        .from('task_blueprints')
-        .select('id, title, internal_code')
-        .eq('workspace_id', proj.workspace_id)
-        .in('id', retiredLinkedIds)
-        .order('title', { ascending: true });
-      retiredLinkedRows = (retiredRows ?? []) as BpRow[];
-    }
-
-    const blueprintDisplayName = (b: BpRow) =>
-      (b.title ?? '').trim() || (b.internal_code ?? '').trim() || 'Task';
-
-    const retiredFetched = new Set(retiredLinkedRows.map((b) => b.id));
-    const orphanRetiredOptions = retiredLinkedIds
-      .filter((id) => !retiredFetched.has(id))
-      .map((id) => ({
-        value: id,
-        label: `Unknown type (${id.slice(0, 8)}…) (Inactive)`,
-      }));
-
-    setWorkspaceTaskTypeOptions([
-      ...activeRows.map((b) => ({
-        value: b.id,
-        label: blueprintDisplayName(b),
-      })),
-      ...retiredLinkedRows.map((b) => ({
-        value: b.id,
-        label: `${blueprintDisplayName(b)} (Inactive)`,
-      })),
-      ...orphanRetiredOptions,
-    ]);
-
     const bp = await pickTaskBlueprintOpenState(projectId, allowedBp);
     setBlueprintReady(!!bp);
 
-    if (bp) {
-      const { data: taskRows, error: tErr } = await supabase
-        .from('tasks')
-        .select(
-          'id, workspace_id, headline, list_id, blueprint_id, parent_task_id, assignee_user_id, reviewer_user_id, workflow_state_id, due_on, planned_start_on',
-        )
-        .eq('project_id', projectId)
-        .is('deleted_at', null)
-        .order('list_position', { ascending: true });
+    /** Always load tasks for Table + WBS map; blueprint only gates creating new tasks. */
+    const { data: taskRows, error: tErr } = await supabase
+      .from('tasks')
+      .select(
+        'id, workspace_id, headline, list_id, blueprint_id, parent_task_id, assignee_user_id, reviewer_user_id, workflow_state_id, due_on, planned_start_on',
+      )
+      .eq('project_id', projectId)
+      .is('deleted_at', null)
+      .order('list_position', { ascending: true });
 
-      if (tErr) {
-        message.error(toErrorMessage(tErr, 'Could not load tasks.'));
-        setBlueprintLabels(new Map());
-      } else {
-        const loadedTasks = (taskRows ?? []) as TaskRow[];
-        setTasks(loadedTasks);
-
-        const taskIds = loadedTasks.map((t) => t.id);
-        const predCount = new Map<string, number>();
-        const discCount = new Map<string, number>();
-        if (taskIds.length > 0) {
-          const [{ data: predRows }, { data: discRows, error: discErr }] = await Promise.all([
-            supabase.from('task_precedence_links').select('downstream_task_id').in('downstream_task_id', taskIds),
-            supabase.from('task_thread_messages').select('task_id, message_scope').in('task_id', taskIds),
-          ]);
-          for (const r of predRows ?? []) {
-            const id = (r as { downstream_task_id?: string }).downstream_task_id;
-            if (!id) continue;
-            predCount.set(id, (predCount.get(id) ?? 0) + 1);
-          }
-          if (discErr) {
-            console.warn('[ProjectDetailPage] discussion counts', discErr);
-          }
-          for (const m of discRows ?? []) {
-            const row = m as { task_id?: string; message_scope?: string };
-            if (row.message_scope === 'workflow_outcome') continue;
-            const tid = row.task_id;
-            if (!tid) continue;
-            discCount.set(tid, (discCount.get(tid) ?? 0) + 1);
-          }
-        }
-
-        const subCount = new Map<string, number>();
-        for (const t of loadedTasks) {
-          if (t.parent_task_id) subCount.set(t.parent_task_id, (subCount.get(t.parent_task_id) ?? 0) + 1);
-        }
-
-        const metrics: Record<string, TaskTableMetrics> = {};
-        for (const t of loadedTasks) {
-          metrics[t.id] = {
-            subtasks: subCount.get(t.id) ?? 0,
-            predecessors: predCount.get(t.id) ?? 0,
-            discussions: discCount.get(t.id) ?? 0,
-          };
-        }
-        setTaskTableMetrics(metrics);
-
-        const stateIds = [...new Set(loadedTasks.map((t) => t.workflow_state_id).filter((x): x is string => !!x))];
-        if (stateIds.length > 0) {
-          const { data: states } = await supabase
-            .from('task_workflow_status')
-            .select('id, display_label, list_position, internal_code')
-            .in('id', stateIds)
-            .order('list_position', { ascending: true });
-          const st = (states ?? []) as {
-            id: string;
-            display_label: string;
-            list_position: number | null;
-            internal_code: string | null;
-          }[];
-          const labelMap = new Map(st.map((s) => [s.id, s.display_label]));
-          for (const sid of stateIds) {
-            if (!labelMap.has(sid)) labelMap.set(sid, sid);
-          }
-          setStateLabels(labelMap);
-          const ordered = st.map((s) => s.id);
-          const missing = stateIds.filter((sid) => !ordered.includes(sid));
-          setStateOrder([...ordered, ...missing]);
-          const arch = st.find((s) => s.internal_code === 'archived');
-          setArchivedStateId(arch?.id ?? null);
-        } else {
-          setStateLabels(new Map());
-          setStateOrder([]);
-          setArchivedStateId(null);
-        }
-
-        const bpIds = [
-          ...new Set(loadedTasks.map((t) => t.blueprint_id).filter((x): x is string => !!x)),
-        ];
-        if (bpIds.length > 0) {
-          const { data: bpRows } = await supabase.from('task_blueprints').select('id, title').in('id', bpIds);
-          const bm = new Map<string, string>();
-          for (const r of (bpRows ?? []) as { id: string; title: string | null }[]) {
-            bm.set(r.id, (r.title ?? '').trim() || r.id);
-          }
-          for (const bid of bpIds) {
-            if (!bm.has(bid)) bm.set(bid, `${bid.slice(0, 8)}…`);
-          }
-          setBlueprintLabels(bm);
-        } else {
-          setBlueprintLabels(new Map());
-        }
-      }
-
-      const assignees = (taskRows ?? [])
-        .map((t) => [t.assignee_user_id, t.reviewer_user_id])
-        .flat()
-        .filter((x): x is string => !!x);
-      if (assignees.length) {
-        const extra = await fetchProfilesMap(assignees);
-        setProfileMap((prev) => new Map([...prev, ...extra]));
-      }
-    } else {
+    if (tErr) {
+      message.error(toErrorMessage(tErr, 'Could not load tasks.'));
       setTasks([]);
+      setBlueprintLabels(new Map());
       setStateLabels(new Map());
       setStateOrder([]);
       setArchivedStateId(null);
       setTaskTableMetrics({});
-      setBlueprintLabels(new Map());
+    } else {
+      const loadedTasks = (taskRows ?? []) as TaskRow[];
+      setTasks(loadedTasks);
+
+      const taskIds = loadedTasks.map((t) => t.id);
+      const predCount = new Map<string, number>();
+      const discCount = new Map<string, number>();
+      if (taskIds.length > 0) {
+        const [{ data: predRows }, { data: discRows, error: discErr }] = await Promise.all([
+          supabase.from('task_precedence_links').select('downstream_task_id').in('downstream_task_id', taskIds),
+          supabase.from('task_thread_messages').select('task_id, message_scope').in('task_id', taskIds),
+        ]);
+        for (const r of predRows ?? []) {
+          const id = (r as { downstream_task_id?: string }).downstream_task_id;
+          if (!id) continue;
+          predCount.set(id, (predCount.get(id) ?? 0) + 1);
+        }
+        if (discErr) {
+          console.warn('[ProjectDetailPage] discussion counts', discErr);
+        }
+        for (const m of discRows ?? []) {
+          const row = m as { task_id?: string; message_scope?: string };
+          if (row.message_scope === 'workflow_outcome') continue;
+          const tid = row.task_id;
+          if (!tid) continue;
+          discCount.set(tid, (discCount.get(tid) ?? 0) + 1);
+        }
+      }
+
+      const subCount = new Map<string, number>();
+      for (const t of loadedTasks) {
+        if (t.parent_task_id) subCount.set(t.parent_task_id, (subCount.get(t.parent_task_id) ?? 0) + 1);
+      }
+
+      const metrics: Record<string, TaskTableMetrics> = {};
+      for (const t of loadedTasks) {
+        metrics[t.id] = {
+          subtasks: subCount.get(t.id) ?? 0,
+          predecessors: predCount.get(t.id) ?? 0,
+          discussions: discCount.get(t.id) ?? 0,
+        };
+      }
+      setTaskTableMetrics(metrics);
+
+      const stateIds = [...new Set(loadedTasks.map((t) => t.workflow_state_id).filter((x): x is string => !!x))];
+      if (stateIds.length > 0) {
+        const { data: states } = await supabase
+          .from('task_workflow_status')
+          .select('id, display_label, list_position, internal_code')
+          .in('id', stateIds)
+          .order('list_position', { ascending: true });
+        const st = (states ?? []) as {
+          id: string;
+          display_label: string;
+          list_position: number | null;
+          internal_code: string | null;
+        }[];
+        const labelMap = new Map(st.map((s) => [s.id, s.display_label]));
+        for (const sid of stateIds) {
+          if (!labelMap.has(sid)) labelMap.set(sid, sid);
+        }
+        setStateLabels(labelMap);
+        const ordered = st.map((s) => s.id);
+        const missing = stateIds.filter((sid) => !ordered.includes(sid));
+        setStateOrder([...ordered, ...missing]);
+        const arch = st.find((s) => s.internal_code === 'archived');
+        setArchivedStateId(arch?.id ?? null);
+      } else {
+        setStateLabels(new Map());
+        setStateOrder([]);
+        setArchivedStateId(null);
+      }
+
+      const bpIds = [...new Set(loadedTasks.map((t) => t.blueprint_id).filter((x): x is string => !!x))];
+      if (bpIds.length > 0) {
+        const { data: bpRows } = await supabase.from('task_blueprints').select('id, title').in('id', bpIds);
+        const bm = new Map<string, string>();
+        for (const r of (bpRows ?? []) as { id: string; title: string | null }[]) {
+          bm.set(r.id, (r.title ?? '').trim() || r.id);
+        }
+        for (const bid of bpIds) {
+          if (!bm.has(bid)) bm.set(bid, `${bid.slice(0, 8)}…`);
+        }
+        setBlueprintLabels(bm);
+      } else {
+        setBlueprintLabels(new Map());
+      }
+
+      const assignees = loadedTasks
+        .map((t) => [t.assignee_user_id, t.reviewer_user_id])
+        .flat()
+        .filter((x): x is string => !!x);
+      if (assignees.length) {
+        const extra = await fetchProfilesIdentityMap(assignees);
+        setProfileMap((prev) => new Map([...prev, ...extra]));
+      }
     }
 
     {
@@ -628,6 +564,11 @@ export function ProjectDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    setWbsWorkingDoc(null);
+    wbsLastDocRef.current = null;
+  }, [projectId]);
 
   useEffect(
     () => () => {
@@ -692,7 +633,6 @@ export function ProjectDetailPage() {
   }, [projectId, pageLoading, notFound, searchParams, openTaskId, setTaskQuerySynced]);
 
   const grantedSet = new Set(grants.map((g) => g.granted_user_id));
-  const addCandidates = memberships.filter((m) => !grantedSet.has(m.member_user_id));
 
   const filteredTasks = useMemo(() => {
     if (listFilter === 'all') return tasks;
@@ -791,49 +731,6 @@ export function ProjectDetailPage() {
     }
     return [...groups.entries()].map(([key, value]) => ({ key, label: value.label, rows: value.rows }));
   }, [lists, profileMap, sortedTasksForView, stateLabels, tableGroupBy]);
-
-  const savePrimaryResponsible = async (userId: string | null) => {
-    if (!projectId) return;
-    if (userId && !grantedSet.has(userId)) {
-      message.error('Project Manager must be a project participant.');
-      return;
-    }
-    const { error } = await supabase
-      .from('projects')
-      .update({ primary_responsible_user_id: userId })
-      .eq('id', projectId);
-    if (error) {
-      message.error(toErrorMessage(error, 'Could not update Project Manager.'));
-      await load();
-      return;
-    }
-    setPrimaryResponsible(userId);
-    message.success('Project Manager updated.');
-  };
-
-  const onAddParticipant = async () => {
-    if (!projectId || !projWorkspaceId) return;
-    try {
-      const v = await addForm.validateFields();
-      setAdding(true);
-      const { error } = await supabase.from('project_access_grants').insert({
-        project_id: projectId,
-        workspace_id: projWorkspaceId,
-        granted_user_id: v.userId,
-        access_level: 'project_member',
-      });
-      if (error) throw error;
-      message.success('Participant added.');
-      setAddOpen(false);
-      addForm.resetFields();
-      await load();
-    } catch (e) {
-      if (e && typeof e === 'object' && 'errorFields' in e) return;
-      message.error(toErrorMessage(e, 'Could not add participant.'));
-    } finally {
-      setAdding(false);
-    }
-  };
 
   const openCreateSection = () => {
     sectionForm.setFieldsValue({ title: '' });
@@ -1009,7 +906,7 @@ export function ProjectDetailPage() {
       });
       const extraIds = [created.assignee_user_id, created.reviewer_user_id].filter((x): x is string => Boolean(x));
       if (extraIds.length) {
-        const extra = await fetchProfilesMap(extraIds);
+        const extra = await fetchProfilesIdentityMap(extraIds);
         setProfileMap((prev) => new Map([...prev, ...extra]));
       }
       if (listFilter !== 'all' && listFilter !== v.listId) {
@@ -1026,106 +923,127 @@ export function ProjectDetailPage() {
     }
   };
 
-  const saveProjectSettings = async () => {
-    if (!projectId) return;
+  const handleWbsDocumentChange = useCallback((doc: MindMapDocumentV1) => {
+    wbsLastDocRef.current = doc;
+    setWbsWorkingDoc(doc);
+    setWbsDirty(serializeWbsDocumentForCompare(doc) !== wbsBaselineSerializedRef.current);
+  }, []);
+
+  const wbsAtHandleForUser = useCallback(
+    (uid: string | null | undefined) => formatWbsAtHandle(uid ? profileMap.get(uid) ?? null : null),
+    [profileMap],
+  );
+
+  const wbsMemberPairs = useMemo(
+    () =>
+      [...profileMap.entries()]
+        .map(([userId, p]) => ({ userId, label: formatWbsAtHandle(p) ?? '' }))
+        .filter((x): x is { userId: string; label: string } => Boolean(x.label)),
+    [profileMap],
+  );
+
+  useEffect(() => {
+    if (!projectId || pageLoading || notFound) return;
+    const doc = buildProjectWbsDocument(projectTitle, lists, tasks, {
+      atHandleForUserId: wbsAtHandleForUser,
+    });
+    wbsBaselineSerializedRef.current = serializeWbsDocumentForCompare(doc);
+  }, [projectId, projectTitle, lists, tasks, pageLoading, notFound, wbsMapEpoch, wbsAtHandleForUser]);
+
+  useEffect(() => {
+    setWbsDirty(false);
+  }, [wbsMapEpoch]);
+
+  /** DB-backed WBS → mind map document; overridden by local canvas state while editing. */
+  const wbsDerivedDocument = useMemo(
+    () =>
+      buildProjectWbsDocument(projectTitle, lists, tasks, {
+        atHandleForUserId: wbsAtHandleForUser,
+      }),
+    [projectTitle, lists, tasks, wbsMapEpoch, wbsAtHandleForUser],
+  );
+
+  const wbsSeedDocument = useMemo(
+    () => wbsWorkingDoc ?? wbsDerivedDocument,
+    [wbsWorkingDoc, wbsDerivedDocument],
+  );
+
+  const projectWbsBindings = useMemo(
+    () =>
+      projWorkspaceId
+        ? {
+            seedDocument: wbsSeedDocument,
+            workspaceId: projWorkspaceId,
+            mapName: projectTitle,
+            onDocumentChange: handleWbsDocumentChange,
+            getLatestDocumentRef: wbsGetLatestDocumentRef,
+          }
+        : null,
+    [projWorkspaceId, wbsSeedDocument, projectTitle, handleWbsDocumentChange],
+  );
+
+  const saveProjectWbs = useCallback(async () => {
+    if (!projectId || !projWorkspaceId || !session?.user?.id) return;
+    const doc =
+      wbsGetLatestDocumentRef.current?.() ??
+      wbsWorkingDoc ??
+      wbsLastDocRef.current ??
+      buildProjectWbsDocument(projectTitle, lists, tasks, { atHandleForUserId: wbsAtHandleForUser });
+    const bp = await pickTaskBlueprintOpenState(projectId, allowedBlueprintIds);
+    if (!bp) {
+      message.error('No default task type is linked to this project.');
+      return;
+    }
+    setWbsSaving(true);
     try {
-      const v = await settingsForm.validateFields();
-
-      const nextLinked = (v.linkedBlueprintIds ?? []).filter(Boolean) as string[];
-      if (!nextLinked.length) {
-        message.error('Select at least one task type for this project.');
-        return;
-      }
-
-      const { data: taskBpRows, error: tbErr } = await supabase
-        .from('tasks')
-        .select('blueprint_id')
-        .eq('project_id', projectId)
-        .is('deleted_at', null);
-      if (tbErr) throw tbErr;
-      const inUse = new Set((taskBpRows ?? []).map((t) => t.blueprint_id as string).filter(Boolean));
-      for (const bid of inUse) {
-        if (!nextLinked.includes(bid)) {
-          message.error(
-            'Cannot remove a task type that is still used by one or more tasks. Reassign those tasks first.',
-          );
-          return;
-        }
-      }
-
-      const { data: existingLinks, error: linkReadErr } = await supabase
-        .from('project_task_blueprints')
-        .select('blueprint_id')
-        .eq('project_id', projectId);
-      if (linkReadErr) throw linkReadErr;
-      const current = new Set((existingLinks ?? []).map((r) => r.blueprint_id as string).filter(Boolean));
-      const next = new Set(nextLinked);
-      for (const bid of current) {
-        if (!next.has(bid)) {
-          const { error: delErr } = await supabase
-            .from('project_task_blueprints')
-            .delete()
-            .eq('project_id', projectId)
-            .eq('blueprint_id', bid);
-          if (delErr) throw delErr;
-        }
-      }
-      for (const bid of next) {
-        if (!current.has(bid)) {
-          const { error: insErr } = await supabase.from('project_task_blueprints').insert({
-            project_id: projectId,
-            blueprint_id: bid,
-          });
-          if (insErr) throw insErr;
-        }
-      }
-
-      const { error } = await supabase
-        .from('projects')
-        .update({
-          title: v.title.trim(),
-          summary: v.summary?.trim() || null,
-          is_members_only: v.membersOnly,
-        })
-        .eq('id', projectId);
-      if (error) throw error;
-      setProjectTitle(v.title.trim());
-      setProjectSummary(v.summary?.trim() || null);
-      setMembersOnlyProject(v.membersOnly);
-      setLinkedTaskTypeIds(nextLinked);
-      message.success('Project updated.');
-      setSettingsOpen(false);
+      await syncProjectWbsFromDocument({
+        supabase,
+        projectId,
+        workspaceId: projWorkspaceId,
+        userId: session.user.id,
+        document: doc,
+        existingLists: lists.map((l) => ({ id: l.id, title: l.title, is_default: l.is_default })),
+        existingTasks: tasks.map((t) => ({
+          id: t.id,
+          headline: t.headline,
+          list_id: t.list_id,
+          parent_task_id: t.parent_task_id,
+          assignee_user_id: t.assignee_user_id,
+          reviewer_user_id: t.reviewer_user_id,
+          planned_start_on: t.planned_start_on,
+          due_on: t.due_on,
+        })),
+        blueprintId: bp.blueprintId,
+        openStateId: bp.openStateId,
+        wbsMemberPairs,
+      });
+      message.success('WBS saved.');
+      setWbsWorkingDoc(null);
+      wbsLastDocRef.current = null;
+      setWbsMapEpoch((n) => n + 1);
       await load();
     } catch (e) {
-      if (e && typeof e === 'object' && 'errorFields' in e) return;
-      message.error(toErrorMessage(e, 'Could not save project settings.'));
+      message.error(toErrorMessage(e, 'Could not save WBS.'));
+    } finally {
+      setWbsSaving(false);
     }
-  };
-
-  const mindTreeData = useMemo((): DataNode[] => {
-    const byParent = new Map<string | null, TaskRow[]>();
-    for (const t of filteredTasksForView) {
-      const k = t.parent_task_id;
-      if (!byParent.has(k)) byParent.set(k, []);
-      byParent.get(k)!.push(t);
-    }
-    const build = (parent: string | null): DataNode[] =>
-      (byParent.get(parent) ?? []).map((t) => ({
-        title: t.headline,
-        key: t.id,
-        children: build(t.id).length ? build(t.id) : undefined,
-      }));
-    return build(null);
-  }, [filteredTasksForView]);
+  }, [
+    projectId,
+    projWorkspaceId,
+    session?.user?.id,
+    lists,
+    tasks,
+    allowedBlueprintIds,
+    load,
+    projectTitle,
+    wbsWorkingDoc,
+    wbsAtHandleForUser,
+    wbsMemberPairs,
+  ]);
 
   const participantOptions = grants.map((g) => ({
     value: g.granted_user_id,
     label: displayName(profileMap, g.granted_user_id),
-  }));
-
-  const addOptions = addCandidates.map((m) => ({
-    value: m.member_user_id,
-    label: displayName(profileMap, m.member_user_id),
   }));
 
   const listOptions = lists.map((l) => ({ value: l.id, label: l.title }));
@@ -1146,18 +1064,6 @@ export function ProjectDetailPage() {
 
   if (!projectId) {
     return <Text type="danger">Invalid project.</Text>;
-  }
-
-  if (pageLoading) {
-    return (
-      <div
-        className="aimlink-web-page aimlink-project-detail--loading"
-        aria-busy="true"
-        aria-live="polite"
-      >
-        <Spin size="large" tip="Loading project…" />
-      </div>
-    );
   }
 
   if (notFound) {
@@ -1466,6 +1372,9 @@ export function ProjectDetailPage() {
     </div>
   ) : null;
 
+  const topBarProjectTitle =
+    pageLoading && !(projectTitle ?? '').trim() ? '\u2026' : projectTitle;
+
   const detailTabs = (
     <Tabs
       activeKey={detailTab}
@@ -1512,22 +1421,26 @@ export function ProjectDetailPage() {
           </div>
         </TabPane>
         <TabPane tab="WBS map" key="mind">
-          <Card size="small" className="aimlink-project-detail-mind-card">
-            {mindTreeData.length === 0 ? (
-              <Text type="secondary">No root tasks in this filter.</Text>
-            ) : (
-              <Tree
-                className="aimlink-project-detail-mind-tree"
-                showLine
-                defaultExpandAll
-                treeData={mindTreeData}
-                onSelect={(keys) => {
-                  if (!keys[0]) return;
-                  blurQuickTaskInput();
-                  openTaskFromProject(String(keys[0]));
-                }}
-              />
-            )}
+          <Card size="small" className="aimlink-project-detail-mind-card aimlink-project-detail-mind-card--editor">
+            {!projWorkspaceId || lists.length === 0 ? (
+              <Text type="secondary">Load sections to edit the WBS map.</Text>
+            ) : detailTab === 'mind' && projectWbsBindings && !pageLoading ? (
+              <div className="aimlink-project-detail-wbs-editor">
+                <ReactFlowProvider>
+                  <MindMapEditorPage
+                    key={wbsMapEpoch}
+                    embedded
+                    mindMapId={PROJECT_WBS_SYNTHETIC_MAP_ID}
+                    titleOverride={projectTitle}
+                    projectWbs={projectWbsBindings}
+                  />
+                </ReactFlowProvider>
+              </div>
+            ) : detailTab === 'mind' && pageLoading ? (
+              <div className="aimlink-project-detail-wbs-editor aimlink-project-detail-wbs-editor--placeholder">
+                <Text type="secondary">Loading WBS…</Text>
+              </div>
+            ) : null}
           </Card>
         </TabPane>
       </Tabs>
@@ -1538,8 +1451,10 @@ export function ProjectDetailPage() {
       className={cn(
         'aimlink-web-page',
         'aimlink-project-detail',
-        showDisplayShell && 'aimlink-project-detail--task-shell',
+        /* Table + WBS both need flex height chain under `.aimlink-web-app-shell-main` so mind map canvas gets non-zero height. */
+        'aimlink-project-detail--task-shell',
       )}
+      aria-busy={pageLoading}
     >
       <div className="aimlink-project-detail-topbar">
         <div className="aimlink-project-detail-topbar__row aimlink-project-detail-topbar__row--head">
@@ -1548,32 +1463,35 @@ export function ProjectDetailPage() {
               <span>Project</span>
               <span className="aimlink-project-detail-topbar__breadcrumb-sep">/</span>
             </div>
-            <Dropdown overlay={recentProjectMenu} trigger={['click']} getPopupContainer={getProjectDetailPopupContainer}>
-              <button
-                type="button"
-                className="aimlink-project-detail-topbar__title-trigger"
-                aria-label="Switch recent project"
-                title={(projectTitle ?? '').trim() || undefined}
+            <div className="aimlink-project-detail-topbar__title-dropdown-slot">
+              <Dropdown
+                overlay={recentProjectMenu}
+                trigger={['click']}
+                disabled={pageLoading}
+                getPopupContainer={getProjectDetailPopupContainer}
               >
-                <ProjectDetailTopBarTitle title={projectTitle} />
-                <CaretDownOutlined className="aimlink-project-detail-topbar__title-trigger-icon" aria-hidden />
-              </button>
-            </Dropdown>
+                <button
+                  type="button"
+                  className="aimlink-project-detail-topbar__title-trigger"
+                  aria-label="Switch recent project"
+                  title={(topBarProjectTitle ?? '').trim() || undefined}
+                  disabled={pageLoading}
+                >
+                  <span className="aimlink-project-detail-topbar__title-cluster">
+                    <ProjectDetailTopBarTitle title={topBarProjectTitle} />
+                    <CaretDownOutlined className="aimlink-project-detail-topbar__title-trigger-icon" aria-hidden />
+                  </span>
+                </button>
+              </Dropdown>
+            </div>
           </div>
           <Button
             type="default"
             size="small"
             className="aimlink-project-detail-settings-btn"
             aria-label="Project settings"
-            onClick={() => {
-              settingsForm.setFieldsValue({
-                title: projectTitle,
-                summary: projectSummary ?? '',
-                membersOnly: membersOnlyProject,
-                linkedBlueprintIds: linkedTaskTypeIds.length ? linkedTaskTypeIds : [],
-              });
-              setSettingsOpen(true);
-            }}
+            onClick={() => setSettingsOpen(true)}
+            disabled={pageLoading}
           >
             Project settings
           </Button>
@@ -1603,16 +1521,17 @@ export function ProjectDetailPage() {
               </button>
             </div>
           </div>
-          {detailTab === 'mind' ? (
+          {detailTab === 'mind' && wbsDirty ? (
             <Button
               type="primary"
               size="small"
-              aria-label="Create new task"
+              aria-label="Save WBS map"
               className="aimlink-project-detail-topbar__new-task aimlink-project-detail-topbar__new-task--rail-end"
-              onClick={() => void openNewTaskModal()}
+              loading={wbsSaving}
+              onClick={() => void saveProjectWbs()}
               disabled={!blueprintReady || !lists.length}
             >
-              New task
+              Save WBS
             </Button>
           ) : null}
         </div>
@@ -1623,14 +1542,18 @@ export function ProjectDetailPage() {
           {showSectionSidebar ? taskSidebar : null}
           <div className="aimlink-project-details-task-right">
             <div ref={taskRightContentRef} className="aimlink-project-details-task-right-content">
-              {showTaskOperateShell ? projectTaskToolbarUnified : null}
-              {detailTabs}
+              <Spin spinning={pageLoading} wrapperClassName="aimlink-project-detail-content-spin">
+                {showTaskOperateShell ? projectTaskToolbarUnified : null}
+                {detailTabs}
+              </Spin>
             </div>
           </div>
         </div>
       ) : (
         <div ref={standaloneTabsRef} className="aimlink-project-details-standalone-tabs">
-          {detailTabs}
+          <Spin spinning={pageLoading} wrapperClassName="aimlink-project-detail-content-spin">
+            {detailTabs}
+          </Spin>
         </div>
       )}
 
@@ -1654,158 +1577,13 @@ export function ProjectDetailPage() {
         </Form>
       </Modal>
 
-      <Modal
-        title="Project settings"
-        visible={settingsOpen}
-        onOk={() => void saveProjectSettings()}
-        onCancel={() => setSettingsOpen(false)}
-        destroyOnClose
-        keyboard
-        maskClosable
-        width={920}
-        className="aimlink-project-settings-modal"
-        bodyStyle={{ paddingTop: 12 }}
-      >
-        <Form form={settingsForm} layout="vertical" className="aimlink-project-settings-modal__form">
-          <Tabs
-            tabPosition="left"
-            className="aimlink-project-settings-modal__tabs"
-            defaultActiveKey="general"
-            destroyInactiveTabPane={false}
-          >
-            <TabPane tab="General" key="general">
-              <div className="aimlink-project-settings-modal__pane">
-                <Form.Item name="title" label="Title" rules={[{ required: true, message: 'Required' }]}>
-                  <Input />
-                </Form.Item>
-                <Form.Item name="summary" label="Summary">
-                  <Input.TextArea rows={4} placeholder="Short description" />
-                </Form.Item>
-                <Form.Item
-                  name="membersOnly"
-                  label="Members-only project"
-                  valuePropName="checked"
-                  extra="When enabled, only workspace members granted access to this project can see it (not the entire workspace)."
-                >
-                  <Switch />
-                </Form.Item>
-              </div>
-            </TabPane>
-            <TabPane tab="Task types" key="task-types">
-              <div className="aimlink-project-settings-modal__pane">
-                <Form.Item
-                  name="linkedBlueprintIds"
-                  label="Task types for this project"
-                  rules={[
-                    {
-                      validator: async (_, value: string[] | undefined) => {
-                        if (value && value.length > 0) return;
-                        throw new Error('Select at least one task type');
-                      },
-                    },
-                  ]}
-                  extra="Only types selected here appear in the task drawer and can be assigned to tasks. New projects start with the default Task type; add other workspace types to allow switching. You cannot remove a type that existing tasks still use."
-                >
-                  <Select
-                    mode="multiple"
-                    placeholder="Select task types"
-                    options={workspaceTaskTypeOptions}
-                    optionFilterProp="label"
-                    showSearch
-                    getPopupContainer={getProjectDetailPopupContainer}
-                    listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
-                  />
-                </Form.Item>
-              </div>
-            </TabPane>
-            <TabPane tab="Access" key="access">
-              <div className="aimlink-project-settings-modal__pane">
-                <section className="aimlink-project-detail-settings-section">
-                  <h3>Project Manager</h3>
-                  <Space wrap>
-                    <Select
-                      allowClear
-                      placeholder="Unassigned"
-                      className="aimlink-project-detail-lead-select"
-                      style={{ minWidth: 260 }}
-                      value={primaryResponsible ?? undefined}
-                      options={participantOptions}
-                      onChange={(v) => void savePrimaryResponsible((v as string | undefined) ?? null)}
-                      disabled={participantOptions.length === 0}
-                      getPopupContainer={getProjectDetailPopupContainer}
-                      listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
-                    />
-                  </Space>
-                </section>
-                <section className="aimlink-project-detail-settings-section">
-                  <div className="aimlink-project-detail-settings-section__head">
-                    <h3>Participants</h3>
-                    <Button
-                      type="primary"
-                      size="small"
-                      aria-label="Add project participant"
-                      onClick={() => setAddOpen(true)}
-                      disabled={addOptions.length === 0}
-                    >
-                      Add participant
-                    </Button>
-                  </div>
-                  {grants.length === 0 ? (
-                    <Text type="secondary">No participants yet. Add workspace members who should access this project.</Text>
-                  ) : (
-                    <Table<GrantRow>
-                      rowKey="id"
-                      dataSource={grants}
-                      pagination={false}
-                      size="small"
-                      locale={{ emptyText: 'No data.' }}
-                      columns={[
-                        {
-                          title: 'User',
-                          dataIndex: 'granted_user_id',
-                          render: (uid: string) => displayName(profileMap, uid),
-                        },
-                        {
-                          title: 'Access',
-                          dataIndex: 'access_level',
-                          width: 160,
-                          render: (lvl: string) => projectAccessLevelLabel(lvl),
-                        },
-                      ]}
-                    />
-                  )}
-                </section>
-              </div>
-            </TabPane>
-          </Tabs>
-        </Form>
-      </Modal>
-
-      <Modal
-        title="Add participant"
-        visible={addOpen}
-        onCancel={() => {
-          setAddOpen(false);
-          addForm.resetFields();
-        }}
-        onOk={onAddParticipant}
-        confirmLoading={adding}
-        destroyOnClose
-        keyboard
-        maskClosable
-      >
-        <Form form={addForm} layout="vertical" className="mt-2">
-          <Form.Item name="userId" label="Workspace member" rules={[{ required: true, message: 'Required' }]}>
-            <Select
-              placeholder="Select user"
-              options={addOptions}
-              showSearch
-              optionFilterProp="label"
-              listHeight={PROJECT_DETAIL_SELECT_LIST_HEIGHT}
-            />
-          </Form.Item>
-        </Form>
-      </Modal>
+      <ProjectSettingsModal
+        open={settingsOpen}
+        projectId={projectId ?? null}
+        workspaceId={workspaceId}
+        onClose={() => setSettingsOpen(false)}
+        onSaved={() => void load()}
+      />
 
       <Modal
         title="New task"

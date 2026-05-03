@@ -5,6 +5,7 @@
 import {
   useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
   type MouseEvent as ReactMouseEvent,
+  type MutableRefObject,
 } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -28,6 +29,7 @@ import {
   type WorkmapMindMap,
   type WorkspaceMemberMention,
 } from '@/lib/workmap';
+import { PROJECT_WBS_SYNTHETIC_MAP_ID } from '@/lib/project-wbs-map';
 import {
   documentFromEditorTree,
   documentFromOutlinePreservingRoot,
@@ -66,6 +68,30 @@ interface MindMapEditorPageProps {
   embedded?: boolean;
   onBack?: () => void;
   titleOverride?: string;
+  /** Project detail WBS tab: seed from tasks/lists; changes reported via callback (no `workmap.mind_maps` row). */
+  projectWbs?: {
+    seedDocument: MindMapDocumentV1;
+    workspaceId: string;
+    mapName: string;
+    onDocumentChange: (doc: MindMapDocumentV1) => void;
+    /** Parent assigns ref; editor updates each render so Save WBS reads `treeRef` (not debounced state). */
+    getLatestDocumentRef?: MutableRefObject<(() => MindMapDocumentV1) | null>;
+  } | null;
+}
+
+function syntheticProjectWbsMindMap(workspaceId: string, name: string): WorkmapMindMap {
+  return {
+    id: PROJECT_WBS_SYNTHETIC_MAP_ID,
+    workspace_id: workspaceId,
+    folder_id: null,
+    name,
+    created_by: '',
+    doc_id: '',
+    mind_map_document: null,
+    process_map_document: null,
+    created_at: '',
+    updated_at: '',
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -416,6 +442,75 @@ function parseLabel(text: string, members: WorkspaceMemberMention[]): LabelToken
   return out;
 }
 
+/** Map view (non–text-mode) task display: title line; all @ on one line; all # on one line. */
+function stackedRichLinesFromTokens(tokens: LabelToken[]): React.ReactNode[] {
+  const lines: React.ReactNode[] = [];
+  let i = 0;
+  while (i < tokens.length && tokens[i].type === 'plain') i++;
+  const titleText = tokens
+    .slice(0, i)
+    .map(t => t.text)
+    .join('')
+    .replace(/\s+$/u, '');
+  if (titleText.trim()) {
+    lines.push(
+      <span key="mm-line-title" className="mm-node__line mm-node__line--title">
+        {titleText.trimEnd()}
+      </span>,
+    );
+  }
+
+  const mentionSpans: React.ReactNode[] = [];
+  const dateSpans: React.ReactNode[] = [];
+  const orphanChunks: string[] = [];
+
+  while (i < tokens.length) {
+    const t = tokens[i];
+    if (t.type === 'mention') {
+      mentionSpans.push(<span key={`mt-${i}`} className="mm-token-mention">{t.text}</span>);
+      i += 1;
+    } else if (t.type === 'date') {
+      dateSpans.push(<span key={`dt-${i}`} className="mm-token-date">{t.text}</span>);
+      i += 1;
+    } else {
+      if (t.text.trim()) orphanChunks.push(t.text);
+      i += 1;
+    }
+  }
+
+  if (mentionSpans.length > 0) {
+    lines.push(
+      <span
+        key="mm-line-mentions"
+        className="mm-node__line mm-node__line--meta-row mm-node__line--mentions-row"
+      >
+        {mentionSpans}
+      </span>,
+    );
+  }
+  if (dateSpans.length > 0) {
+    lines.push(
+      <span
+        key="mm-line-dates"
+        className="mm-node__line mm-node__line--meta-row mm-node__line--dates-row"
+      >
+        {dateSpans}
+      </span>,
+    );
+  }
+
+  const orphan = orphanChunks.join('').replace(/\s+/gu, ' ').trim();
+  if (orphan) {
+    lines.push(
+      <span key="mm-line-tail" className="mm-node__line mm-node__line--tail">
+        {orphan}
+      </span>,
+    );
+  }
+
+  return lines;
+}
+
 // ─────────────────────────────────────────────────────────────────
 // Layout
 // ─────────────────────────────────────────────────────────────────
@@ -733,6 +828,18 @@ function computeLayout(
   return computeLayoutLRRL(tree, dir, tPos, sPos, hidden, getNodeH);
 }
 
+/**
+ * Rebuild edges from the current tree (same parent links + collapse-hidden rules as `computeLayout`),
+ * without moving nodes. Used in freeform when the layout effect is skipped.
+ */
+function computeEdgesForTree(tree: MindTreeNode[], dir: LayoutDir): Edge[] {
+  const collapsed = new Set(tree.filter(n => n.collapsed).map(n => n.id));
+  const hidden    = new Set<string>();
+  collapsed.forEach(id => descendants(tree, id).forEach(d => hidden.add(d)));
+  const visible = tree.filter(n => !hidden.has(n.id));
+  return buildEdgeSpec(visible, hidden, dir);
+}
+
 // Default height getter — used before any node is measured
 function defaultNodeH(_id: string, depth: number): number {
   return NODE_H[depth] ?? TASK_H;
@@ -744,7 +851,15 @@ function areSetsEqual(a: Set<string>, b: Set<string>): boolean {
   return true;
 }
 
-/** Ignore stale `onSelectionChange` until next macrotask (same pattern as node click). */
+/**
+ * How long to keep `pendingSelectionFromClickRef` set after a programmatic selection.
+ * React Flow may emit `onSelectionChange` after the current task; a 0ms timeout cleared
+ * the guard before those events, allowing stale multi-select to overwrite single-click selection
+ * (double blue focus rings in freeform / free layout).
+ */
+const PENDING_SELECTION_GUARD_MS = 100;
+
+/** Ignore stale `onSelectionChange` for a short window (see `PENDING_SELECTION_GUARD_MS`). */
 function armPendingSelectionGuard(
   pendingRef: { current: Set<string> | null },
   timerRef: { current: number | null },
@@ -755,7 +870,7 @@ function armPendingSelectionGuard(
   timerRef.current = window.setTimeout(() => {
     pendingRef.current = null;
     timerRef.current = null;
-  }, 0);
+  }, PENDING_SELECTION_GUARD_MS);
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -884,6 +999,8 @@ function MindNode({ id, data, selected }: NodeProps) {
   const mentionListRef = useRef<HTMLDivElement>(null);
   const dateInputRef   = useRef<HTMLInputElement>(null);
   const nodeRef        = useRef<HTMLDivElement>(null);
+  /** Last `.mm-node__body` height while in read mode — used so edit textarea starts at the same height. */
+  const cachedReadBodyHeightPxRef = useRef<number | null>(null);
 
   // Report actual rendered height to parent via CB so layout can adapt
   const measureEpoch = d.measureEpoch ?? 0;
@@ -897,6 +1014,22 @@ function MindNode({ id, data, selected }: NodeProps) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [id, measureEpoch]);
+
+  // While reading, keep cached body height fresh (label / layout / fonts) for edit handoff without jump.
+  useEffect(() => {
+    if (d.isEditing) return;
+    const node = nodeRef.current;
+    if (!node) return;
+    const body = node.querySelector<HTMLElement>('.mm-node__body');
+    if (!body) return;
+    const sync = () => {
+      cachedReadBodyHeightPxRef.current = Math.round(body.getBoundingClientRect().height);
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(body);
+    return () => ro.disconnect();
+  }, [d.isEditing, d.label, d.depth, d.isTextMode, id]);
 
   const clearBlurTimer = () => {
     if (blurTimer.current) { clearTimeout(blurTimer.current); blurTimer.current = null; }
@@ -921,16 +1054,31 @@ function MindNode({ id, data, selected }: NodeProps) {
 
   useEffect(() => { if (!d.isEditing) setDraft(d.label); }, [d.label, d.isEditing]);
 
-  // Auto-resize textarea to match content (WYSIWYG)
-  const syncTextareaHeight = () => {
+  // Auto-resize textarea to match content (WYSIWYG); floor = read-mode body height to avoid edit flash.
+  const syncTextareaHeight = useCallback(() => {
     const el = inputRef.current;
     if (!el) return;
+    const floor = cachedReadBodyHeightPxRef.current;
     el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  };
+    const sh = el.scrollHeight;
+    const next =
+      floor != null && floor > 0 && d.isEditing ? Math.max(sh, floor) : sh;
+    el.style.height = `${next}px`;
+    if (floor != null && floor > 0 && d.isEditing) {
+      el.style.minHeight = `${floor}px`;
+    }
+  }, [d.isEditing]);
+
+  useLayoutEffect(() => {
+    if (!d.isEditing) return;
+    syncTextareaHeight();
+    const idr = requestAnimationFrame(() => syncTextareaHeight());
+    return () => cancelAnimationFrame(idr);
+  }, [d.isEditing, syncTextareaHeight]);
+
   useEffect(() => {
     if (d.isEditing) syncTextareaHeight();
-  }, [draft, d.isEditing]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [draft, d.isEditing, syncTextareaHeight]);
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const val    = e.target.value;
@@ -1199,18 +1347,25 @@ function MindNode({ id, data, selected }: NodeProps) {
         </div>
       ) : (
         <div className="mm-node__display" onDoubleClick={() => CB.setEditingId(id)}>
-          {/* Text 模式下所有节点都显示人员和时间识别，其他模式只有任务节点显示 */}
+          {/* Text 模式：内联 token（原样）。地图模式任务：标题一行，各 @ / # 单独一行。根/清单：纯文本 */}
           {(isTask || d.isTextMode) ? (
-            <span className="mm-node__rich">
-              {d.label
-                ? labelTokens.map((t, i) =>
-                    t.type === 'mention' ? <span key={i} className="mm-token-mention">{t.text}</span>
-                    : t.type === 'date'  ? <span key={i} className="mm-token-date">{t.text}</span>
-                    :                      <span key={i}>{t.text}</span>
-                  )
-                : <em className="mm-node__placeholder">Double-click to edit</em>
-              }
-            </span>
+            isTask && !d.isTextMode ? (
+              <span className="mm-node__rich mm-node__rich--stack">
+                {d.label
+                  ? stackedRichLinesFromTokens(labelTokens)
+                  : <em className="mm-node__placeholder">Double-click to edit</em>}
+              </span>
+            ) : (
+              <span className="mm-node__rich">
+                {d.label
+                  ? labelTokens.map((t, i) =>
+                      t.type === 'mention' ? <span key={i} className="mm-token-mention">{t.text}</span>
+                      : t.type === 'date'  ? <span key={i} className="mm-token-date">{t.text}</span>
+                      :                      <span key={i}>{t.text}</span>
+                    )
+                  : <em className="mm-node__placeholder">Double-click to edit</em>}
+              </span>
+            )
           ) : (
             <span className="mm-node__label">
               {d.label || <em className="mm-node__placeholder">Double-click to edit</em>}
@@ -1457,11 +1612,19 @@ const initNodes = initNodesComputed.map((n) => ({
 // ─────────────────────────────────────────────────────────────────
 // Main Component
 // ─────────────────────────────────────────────────────────────────
-export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOverride }: MindMapEditorPageProps = {}) {
+export function MindMapEditorPage({
+  mindMapId,
+  embedded = false,
+  onBack,
+  titleOverride,
+  projectWbs,
+}: MindMapEditorPageProps = {}) {
   const { session, workMapAiEnabled } = useWorkspace();
   const { id: routeId } = useParams<{ id: string }>();
   const id = mindMapId ?? routeId;
   const navigate = useNavigate();
+  const projectWbsRef = useRef(projectWbs);
+  projectWbsRef.current = projectWbs;
 
   const [mindMap,      setMindMap]      = useState<WorkmapMindMap | null>(null);
   const [loading,      setLoading]      = useState(true);
@@ -1735,6 +1898,9 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
   // Guard against React Flow emitting stale selection right after node click.
   const pendingSelectionFromClickRef = useRef<Set<string> | null>(null);
   const pendingSelectionClearTimerRef = useRef<number | null>(null);
+  /** Freeform: skip redundant `setRfEdges` when only labels change (same parent links + collapse). */
+  const freeEdgeStructureSigRef = useRef<string>('');
+  const wasFreeLayoutModeRef      = useRef(false);
 
   // Measured node heights from ResizeObserver (border-box)
   const measuredHeightsRef    = useRef<Map<string, number>>(new Map());
@@ -1816,7 +1982,11 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
 
   // Callbacks
   CB.onLabelChange = useCallback((nid: string, label: string) => {
-    setTree((prev: MindTreeNode[]) => setLabel(prev, nid, label));
+    setTree((prev: MindTreeNode[]) => {
+      const next = setLabel(prev, nid, label);
+      treeRef.current = next;
+      return next;
+    });
     setRfNodes((prev: Node[]) => prev.map((n: Node) =>
       n.id === nid ? { ...n, data: { ...n.data as NodeData, label } } : n
     ));
@@ -2154,16 +2324,38 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
     })));
   }, [selectedIds, editingId]);
 
-  // Filter onNodesChange: allow position/dimension, block React Flow's built-in select
+  // Freeform: auto-layout effect skips `setRfEdges`; keep edges in sync whenever tree topology
+  // (parent links / collapse) changes. Runs after `tree` state commits — reliable vs `setRfEdges`
+  // in the same handler as `setTree(re-parent)` (batching / ordering could leave stale edges).
+  useEffect(() => {
+    if (dir === 'Text') return;
+    if (layoutMode !== 'free') {
+      wasFreeLayoutModeRef.current = false;
+      return;
+    }
+    const sig = tree
+      .map((n) => `${n.id}:${n.parentId ?? ''}:${n.collapsed ? '1' : '0'}`)
+      .join('|');
+    const enteredFree = !wasFreeLayoutModeRef.current;
+    wasFreeLayoutModeRef.current = true;
+    if (!enteredFree && sig === freeEdgeStructureSigRef.current) return;
+    freeEdgeStructureSigRef.current = sig;
+    setRfEdges(computeEdgesForTree(tree, dir));
+  }, [tree, dir, layoutMode, setRfEdges]);
+
+  // Filter onNodesChange: allow position/dimension; in auto layout block RF `select` so it
+  // does not fight `computeLayout` refreshes. In free layout, apply `select` so internal RF
+  // selection stays aligned with `nodes[].selected` and `onSelectionChange` does not lag.
   const handleNodesChange: OnNodesChange = useCallback((changes: NodeChange[]) => {
     // Map layouts use explicit width/height from computeLayout + measuredHeightsRef; letting RF
     // apply `dimensions` after a whole-tree swap can fight layout and cause overlap.
     const ignoreRfDimensions = dir !== 'Text';
+    const allowRfSelect = layoutMode === 'free';
     const allowed = changes.filter(
-      c => c.type !== 'select' && !(ignoreRfDimensions && c.type === 'dimensions'),
+      c => (allowRfSelect || c.type !== 'select') && !(ignoreRfDimensions && c.type === 'dimensions'),
     );
     if (allowed.length) onRfNodesChange(allowed);
-  }, [onRfNodesChange, dir]);
+  }, [onRfNodesChange, dir, layoutMode]);
 
   // ── Drag: parent-with-children + sibling reorder ───────────────
   const onNodeDragStart = useCallback((_: ReactMouseEvent, node: Node) => {
@@ -2289,7 +2481,15 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
     if (!ord || ord.dragId !== node.id) { dragOrderRef.current = null; return; }
 
     // Drop on another node => re-parent as its child.
-    const dropParentId = inferDropParentId(treeRef.current, node, rfNodesRef.current);
+    let dropParentId = inferDropParentId(treeRef.current, node, rfNodesRef.current);
+    if (mindMap?.id === PROJECT_WBS_SYNTHETIC_MAP_ID && dropParentId) {
+      const rootId = treeRef.current.find((n) => !n.parentId)?.id ?? 'root';
+      const dragDepth = getDepth(treeRef.current, node.id);
+      // Tasks must stay under a section (or another task), never directly under project root.
+      if (dragDepth >= 2 && dropParentId === rootId) dropParentId = null;
+      // Sections are only direct children of root — cannot nest under tasks/other sections via drag target.
+      if (dragDepth === 1 && dropParentId !== rootId) dropParentId = null;
+    }
     if (dropParentId) {
       setTree((prev: MindTreeNode[]) => {
         const next = moveSubtreeToParent(prev, node.id, dropParentId);
@@ -2331,10 +2531,122 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
         setLayoutVersion(v => v + 1);
       }
     });
-  }, [layoutMode]);
+  }, [layoutMode, mindMap?.id]);
 
   // Load mind map row + tree from `mind_map_document`; @mentions from workspace members.
   useEffect(() => {
+    if (projectWbs && id === PROJECT_WBS_SYNTHETIC_MAP_ID) {
+      let cancelled = false;
+      setLoading(true);
+      setMindMap(null);
+      (async () => {
+        const pw = projectWbs;
+        let workspaceId: string | null = null;
+        try {
+          const mm = syntheticProjectWbsMindMap(pw.workspaceId, pw.mapName);
+          if (cancelled) return;
+          workspaceId = mm.workspace_id;
+          const doc = pw.seedDocument;
+          const nextTree = doc.tree.length ? doc.tree : setLabel([...DEFAULT_TREE], 'root', pw.mapName);
+
+          const resolvedDir: LayoutDir =
+            doc.layout?.dir === 'LR' || doc.layout?.dir === 'TB' || doc.layout?.dir === 'RL' || doc.layout?.dir === 'Text'
+              ? doc.layout.dir
+              : 'TB';
+          const resolvedLayout: 'free' | 'auto' =
+            doc.layout?.layoutMode === 'free' || doc.layout?.layoutMode === 'auto' ? doc.layout.layoutMode : 'auto';
+
+          if (heightRelayoutRaf.current !== null) {
+            cancelAnimationFrame(heightRelayoutRaf.current);
+            heightRelayoutRaf.current = null;
+          }
+          if (layoutSettleTimerRef.current != null) {
+            window.clearTimeout(layoutSettleTimerRef.current);
+            layoutSettleTimerRef.current = null;
+          }
+          layoutMeasureEpochRef.current += 1;
+          const loadMeasureEpoch = layoutMeasureEpochRef.current;
+          measuredHeightsRef.current.clear();
+          rootPosRef.current = null;
+          dragOrderRef.current = null;
+          pendingSelectionFromClickRef.current = null;
+          if (pendingSelectionClearTimerRef.current != null) {
+            window.clearTimeout(pendingSelectionClearTimerRef.current);
+            pendingSelectionClearTimerRef.current = null;
+          }
+
+          const rootId = nextTree.find((n) => !n.parentId)?.id ?? 'root';
+          setSelectedId(rootId);
+          setSelectedIds(new Set([rootId]));
+          setEditingId(null);
+
+          setTree(() => {
+            treeRef.current = nextTree;
+            return nextTree;
+          });
+          setDir(resolvedDir);
+          setLayoutMode(resolvedLayout);
+
+          if (resolvedDir === 'Text') {
+            const ttext = treeToText(nextTree);
+            textContentSyncedRef.current = ttext;
+            setTextContent(ttext);
+            const { nodes: tn, edges: te } = computeLayout(nextTree, 'Text', getNodeH);
+            const mappedTextNodes = tn.map((n) => ({
+              ...n,
+              selected: n.id === rootId,
+              data: { ...n.data as NodeData, isEditing: false, measureEpoch: loadMeasureEpoch },
+            }));
+            flushSync(() => {
+              setRfNodes(mappedTextNodes);
+              setRfEdges(te);
+            });
+            rfNodesRef.current = mappedTextNodes;
+          } else {
+            const { nodes: newNodes, edges: freshEdges } = computeLayout(nextTree, resolvedDir, getNodeH);
+            const mappedMapNodes = newNodes.map((n) => ({
+              ...n,
+              selected: n.id === rootId,
+              data: { ...n.data as NodeData, isEditing: false, measureEpoch: loadMeasureEpoch },
+            }));
+            flushSync(() => {
+              setRfNodes(mappedMapNodes);
+              setRfEdges(freshEdges);
+            });
+            rfNodesRef.current = mappedMapNodes;
+          }
+
+          if (resolvedLayout !== 'free') {
+            pendingInitialViewportMapIdRef.current = mm.id;
+          } else {
+            pendingInitialViewportMapIdRef.current = null;
+          }
+          setLayoutVersion((v) => v + 1);
+          setMindMap(mm);
+        } catch (e) {
+          console.error('Project WBS mind map init failed:', e);
+          pendingInitialViewportMapIdRef.current = null;
+          if (!cancelled) setMindMap(null);
+        }
+        if (workspaceId && !cancelled) {
+          try {
+            CB.members = await getWorkspaceMembersForMindMap(workspaceId);
+          } catch (e) {
+            console.error('getWorkspaceMembersForMindMap failed:', e);
+          }
+        }
+        if (!cancelled) setLoading(false);
+      })();
+
+      return () => {
+        cancelled = true;
+        if (layoutSettleTimerRef.current != null) {
+          window.clearTimeout(layoutSettleTimerRef.current);
+          layoutSettleTimerRef.current = null;
+        }
+      };
+    }
+
     if (!id) {
       pendingInitialViewportMapIdRef.current = null;
       setLoading(false);
@@ -2451,12 +2763,20 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
         layoutSettleTimerRef.current = null;
       }
     };
+    // Project WBS: parent remounts this component (`key={wbsMapEpoch}`) when DB sync completes; do not
+    // depend on `projectWbs` here or every seed rebuild would reset the canvas while editing.
   }, [id, getNodeH]);
 
-  // Debounced persist to `workmap.mind_maps` (same JSON contract as outline editor).
+  // Debounced persist to `workmap.mind_maps` (same JSON contract as outline editor), or project WBS callback.
   useEffect(() => {
     if (!mindMap || loading) return;
     const doc = documentFromEditorTree(tree, { dir, layoutMode });
+    if (mindMap.id === PROJECT_WBS_SYNTHETIC_MAP_ID) {
+      const t = setTimeout(() => {
+        projectWbsRef.current?.onDocumentChange(doc);
+      }, 400);
+      return () => clearTimeout(t);
+    }
     const t = setTimeout(() => {
       void persistMindMapDocument(mindMap.id, {
         mindMapDocument: doc,
@@ -2956,7 +3276,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
   );
 
   useEffect(() => {
-    if (!mindMap?.id) return;
+    if (!mindMap?.id || mindMap.id === PROJECT_WBS_SYNTHETIC_MAP_ID) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -2989,6 +3309,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
   const submitAiPrompt = useCallback(async () => {
     const prompt = aiDraft.trim();
     if (!prompt || !mindMap || !id) return;
+    if (mindMap.id === PROJECT_WBS_SYNTHETIC_MAP_ID) return;
     if (!workMapAiEnabled) {
       message.warning('Work Map AI is disabled for this workspace.');
       return;
@@ -3065,6 +3386,13 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
     const q = searchTerm.toLowerCase();
     return treeRef.current.filter(n => n.label.toLowerCase().includes(q));
   }, [searchTerm, tree]);
+
+  const isProjectWbsCanvas = mindMap?.id === PROJECT_WBS_SYNTHETIC_MAP_ID;
+
+  const pwLatest = projectWbsRef.current?.getLatestDocumentRef;
+  if (pwLatest && isProjectWbsCanvas) {
+    pwLatest.current = () => documentFromEditorTree(treeRef.current, { dir, layoutMode });
+  }
 
   if (loading) {
     return (
@@ -3604,7 +3932,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
                 pendingSelectionClearTimerRef.current = window.setTimeout(() => {
                   pendingSelectionFromClickRef.current = null;
                   pendingSelectionClearTimerRef.current = null;
-                }, 0);
+                }, PENDING_SELECTION_GUARD_MS);
                 return next;
               });
             } else {
@@ -3619,7 +3947,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
               pendingSelectionClearTimerRef.current = window.setTimeout(() => {
                 pendingSelectionFromClickRef.current = null;
                 pendingSelectionClearTimerRef.current = null;
-              }, 0);
+              }, PENDING_SELECTION_GUARD_MS);
             }
           }}
           onSelectionChange={(params: OnSelectionChangeParams<Node, Edge>) => {
@@ -3643,7 +3971,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
           <ZoomRulerToolbarPortal active={dir !== 'Text'} />
         </ReactFlow>
         </div>
-        {workMapAiEnabled && !aiPanelOpen ? (
+        {workMapAiEnabled && !isProjectWbsCanvas && !aiPanelOpen ? (
           <MindMapAiFloatingComposer
             draft={aiDraft}
             onDraftChange={setAiDraft}
@@ -3656,7 +3984,7 @@ export function MindMapEditorPage({ mindMapId, embedded = false, onBack, titleOv
           />
         ) : null}
         </div>
-        {workMapAiEnabled ? (
+        {workMapAiEnabled && !isProjectWbsCanvas ? (
           <MindMapAiAssistantPanel
             open={aiPanelOpen}
             onClose={() => setAiPanelOpen(false)}
