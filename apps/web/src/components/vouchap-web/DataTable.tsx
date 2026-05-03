@@ -56,6 +56,9 @@ export interface DataTableProps<T> {
     visibleIds?: string[];
   };
   onColumnLayoutChange?: (layout: { orderIds: string[]; visibleIds: string[] }) => void;
+  /** Persisted pixel widths by column id (e.g. shared task table cache). Applied on every render so data/realtime updates do not reset drag-resize. */
+  columnWidthsPx?: Record<string, number>;
+  onColumnWidthChange?: (columnId: string, widthPx: number) => void;
 }
 
 /** Resolved against nearest ancestor ` --aimlink-data-table-header-bg` when set (e.g. project detail table). */
@@ -136,6 +139,12 @@ function formatSectionAmount(amount: number, currency?: string): string {
   return `${symbol}${amount.toFixed(2)}`;
 }
 
+function clampDataTableColumnWidth<T>(col: DataTableColumn<T>, widthPx: number): number {
+  const minW = col.minWidth ?? 90;
+  const maxW = typeof col.maxWidth === 'number' ? col.maxWidth : 2000;
+  return Math.max(minW, Math.min(maxW, Math.round(widthPx)));
+}
+
 function TableGlobalStyles() {
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -182,6 +191,8 @@ export default function DataTable<T>({
   getRowClassName,
   columnLayout,
   onColumnLayoutChange,
+  columnWidthsPx,
+  onColumnWidthChange,
 }: DataTableProps<T>) {
   void storageKey;
   const hasSections = sectionsProp != null && sectionsProp.length > 0;
@@ -249,6 +260,15 @@ export default function DataTable<T>({
     });
     return result;
   }, [orderIds, visibleIds, idToColumn]);
+
+  const columnWidthStyle = useCallback(
+    (col: DataTableColumn<T>): React.CSSProperties => {
+      const w = columnWidthsPx?.[col.id];
+      if (w != null && Number.isFinite(w)) return { width: w, minWidth: w };
+      return { minWidth: col.minWidth ?? 90 };
+    },
+    [columnWidthsPx],
+  );
 
   useEffect(() => {
     const allIds = columns.map((c) => c.id);
@@ -615,7 +635,7 @@ export default function DataTable<T>({
                     data-column-id={col.id}
                     style={{
                       ...thStyle,
-                      minWidth: col.minWidth ?? 90,
+                      ...columnWidthStyle(col),
                       ...(col.maxWidth != null ? { maxWidth: col.maxWidth } : {}),
                       cursor: isSortable ? 'pointer' : 'default',
                       userSelect: 'none',
@@ -687,6 +707,19 @@ export default function DataTable<T>({
                           document.removeEventListener('mouseup', handleMouseUp);
                           document.body.style.cursor = '';
                           document.body.style.userSelect = '';
+                          const final = clampDataTableColumnWidth(col, th.offsetWidth);
+                          th.style.width = `${final}px`;
+                          th.style.minWidth = `${final}px`;
+                          const tableEl = th.closest('table');
+                          if (tableEl) {
+                            const tds = tableEl.querySelectorAll(`td:nth-child(${colIdx + 2})`);
+                            tds.forEach((td) => {
+                              const cell = td as HTMLElement;
+                              cell.style.width = `${final}px`;
+                              cell.style.minWidth = `${final}px`;
+                            });
+                          }
+                          onColumnWidthChange?.(col.id, final);
                           setTimeout(() => {
                             columnResizingRef.current = false;
                           }, 0);
@@ -823,7 +856,11 @@ export default function DataTable<T>({
                               {orderedVisibleColumns.map((c) => (
                                 <td
                                   key={c.id}
-                                  style={{ ...tdStyle, ...(c.maxWidth != null ? { maxWidth: c.maxWidth } : {}) }}
+                                  style={{
+                                    ...tdStyle,
+                                    ...columnWidthStyle(c),
+                                    ...(c.maxWidth != null ? { maxWidth: c.maxWidth } : {}),
+                                  }}
                                   onClick={c.stopRowPress ? (ev: React.MouseEvent) => ev.stopPropagation() : undefined}
                                 >
                                   <div>{c.getValue(row)}</div>
@@ -870,7 +907,11 @@ export default function DataTable<T>({
                     {orderedVisibleColumns.map((c) => (
                       <td
                         key={c.id}
-                        style={{ ...tdStyle, ...(c.maxWidth != null ? { maxWidth: c.maxWidth } : {}) }}
+                        style={{
+                          ...tdStyle,
+                          ...columnWidthStyle(c),
+                          ...(c.maxWidth != null ? { maxWidth: c.maxWidth } : {}),
+                        }}
                         onClick={c.stopRowPress ? (ev: React.MouseEvent) => ev.stopPropagation() : undefined}
                       >
                         <div>{c.getValue(row)}</div>

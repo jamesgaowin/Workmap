@@ -67,6 +67,7 @@ import type { TaskDataTableLayout, TaskTableMetrics } from '@/components/tasks/t
 import { compareDataTableSortValues } from '@/components/tasks/task-table-utils';
 import cn from 'classnames';
 import { ProjectSettingsModal } from '@/components/projects/ProjectSettingsModal';
+import { useSharedTaskTableColumnWidths } from '@/hooks/useSharedTaskTableColumnWidths';
 
 const { Text } = Typography;
 
@@ -180,6 +181,7 @@ export function ProjectDetailPage() {
   const [recentProjects, setRecentProjects] = useState<RecentProjectRow[]>([]);
   const [projWorkspaceId, setProjWorkspaceId] = useState<string | null>(null);
   const [taskTableLayout, setTaskTableLayout] = useState<TaskDataTableLayout | null>(null);
+  const { columnWidthsPx, onColumnWidthChange } = useSharedTaskTableColumnWidths();
   const projectRulesRef = useRef<Record<string, unknown>>({});
   const layoutSaveTimerRef = useRef<number | null>(null);
 
@@ -1413,6 +1415,8 @@ export function ProjectDetailPage() {
                 }}
                 columnLayout={taskTableLayout ?? undefined}
                 onColumnLayoutChange={persistTaskTableLayout}
+                columnWidthsPx={columnWidthsPx}
+                onColumnWidthChange={onColumnWidthChange}
                 emptyMessage="No data."
                 selectable={false}
               />

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Card, Input, InputNumber, Select, Space, Switch, Typography, message } from 'antd';
 import { supabase } from '@/lib/supabase';
+import { ensureRealtimeAuthFromSession } from '@/lib/realtime-auth';
 import { toErrorMessage } from '@/lib/supabase-error';
 import { useRealtimeDebouncedFn } from '@/lib/realtime-debounce';
 
@@ -171,21 +172,36 @@ export function WorkspaceCustomFieldsPanel({
 
   useEffect(() => {
     if (!workspaceId || !hostRecordId) return;
-    const ch = supabase
-      .channel(`workspace-field-values:${workspaceId}:${appliesTo}:${hostRecordId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'workspace_field_values',
-          filter: `host_record_id=eq.${hostRecordId}`,
-        },
-        debouncedLoad,
-      )
-      .subscribe();
+    let cancelled = false;
+    let ch: ReturnType<typeof supabase.channel> | null = null;
+    void (async () => {
+      try {
+        await ensureRealtimeAuthFromSession();
+      } catch (e) {
+        if (import.meta.env.DEV) console.warn('[WorkspaceCustomFieldsPanel realtime] setAuth', e);
+      }
+      if (cancelled) return;
+      ch = supabase
+        .channel(`workspace-field-values:${workspaceId}:${appliesTo}:${hostRecordId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'workspace_field_values',
+            filter: `host_record_id=eq.${hostRecordId}`,
+          },
+          debouncedLoad,
+        )
+        .subscribe();
+      if (cancelled && ch) {
+        void supabase.removeChannel(ch);
+        ch = null;
+      }
+    })();
     return () => {
-      void supabase.removeChannel(ch);
+      cancelled = true;
+      if (ch) void supabase.removeChannel(ch);
     };
   }, [workspaceId, hostRecordId, appliesTo, debouncedLoad]);
 

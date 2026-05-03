@@ -14,6 +14,7 @@ import { useWorkspace } from '@/context/WorkspaceContext';
 import { DATE_BUCKET_LABEL, DATE_BUCKET_ORDER, bucketForDueOn } from '@/lib/date-buckets';
 import { fetchProfilesMap } from '@/lib/project-workflow';
 import { supabase } from '@/lib/supabase';
+import { useSharedTaskTableColumnWidths } from '@/hooks/useSharedTaskTableColumnWidths';
 
 const { Text } = Typography;
 
@@ -78,6 +79,7 @@ export function TasksPage() {
   const [taskTableLayout, setTaskTableLayout] = useState<TaskDataTableLayout | null>(() =>
     typeof window !== 'undefined' ? readStoredTaskTableLayout() : null,
   );
+  const { columnWidthsPx, onColumnWidthChange } = useSharedTaskTableColumnWidths();
 
   const persistTaskTableLayout = useCallback((nextLayout: TaskDataTableLayout) => {
     setTaskTableLayout(nextLayout);
@@ -475,6 +477,8 @@ export function TasksPage() {
                     }}
                     columnLayout={taskTableLayout ?? undefined}
                     onColumnLayoutChange={persistTaskTableLayout}
+                    columnWidthsPx={columnWidthsPx}
+                    onColumnWidthChange={onColumnWidthChange}
                     emptyMessage="No data."
                     selectable
                     selectedIds={selectedRowKeys}

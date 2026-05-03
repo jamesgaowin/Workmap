@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Checkbox, Input, Select, Typography, message } from 'antd';
 import { supabase } from '@/lib/supabase';
+import { ensureRealtimeAuthFromSession } from '@/lib/realtime-auth';
 import { toErrorMessage } from '@/lib/supabase-error';
 import { useRealtimeDebouncedFn } from '@/lib/realtime-debounce';
 
@@ -55,16 +56,31 @@ export function TaskChecklistPanel({ workspaceId, taskId, members, onAssigneeSet
 
   useEffect(() => {
     if (!taskId) return;
-    const ch = supabase
-      .channel(`task-checklist:${taskId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'task_checklist_items', filter: `task_id=eq.${taskId}` },
-        debouncedLoad,
-      )
-      .subscribe();
+    let cancelled = false;
+    let ch: ReturnType<typeof supabase.channel> | null = null;
+    void (async () => {
+      try {
+        await ensureRealtimeAuthFromSession();
+      } catch (e) {
+        if (import.meta.env.DEV) console.warn('[TaskChecklistPanel realtime] setAuth', e);
+      }
+      if (cancelled) return;
+      ch = supabase
+        .channel(`task-checklist:${taskId}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'task_checklist_items', filter: `task_id=eq.${taskId}` },
+          debouncedLoad,
+        )
+        .subscribe();
+      if (cancelled && ch) {
+        void supabase.removeChannel(ch);
+        ch = null;
+      }
+    })();
     return () => {
-      void supabase.removeChannel(ch);
+      cancelled = true;
+      if (ch) void supabase.removeChannel(ch);
     };
   }, [taskId, debouncedLoad]);
 

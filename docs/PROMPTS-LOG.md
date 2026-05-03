@@ -5,6 +5,32 @@
 
 ---
 
+### 2026-05-03（任务表格：缓存列宽；数据/realtime 变化不自适配列宽）
+
+**用户原意 / 摘录**  
+- **缓存一套最新的列宽**用于**各处的任务表格**；**数据变化**时**不做适配计算和自动调整列宽**；表格数据需支持 **realtime**。
+
+**Assistant（实现后）**  
+- **根因**：列宽仅靠拖拽时写 **DOM `style`**，**React 重绘**（含 **realtime 刷新 `data`**）会用 **`td`/`th` 的 props 样式覆盖**，列宽被「打回」默认。  
+- **实现**：**`hooks/useSharedTaskTableColumnWidths.ts`** — **`localStorage`** 键 **`aimlink_task_table_column_widths_v1`**，按列 **`id`** 存 **px**（白名单列、**40–2000** 净化）；**`DataTable`** 增加 **`columnWidthsPx` / `onColumnWidthChange`**，表头与单元格每轮渲染合并**受控宽度**；拖拽结束 **`clampDataTableColumnWidth`** 后写回缓存；**`TasksPage`** 与 **`ProjectDetailPage`** 共用同一 hook，**Todo** 与**项目任务表**列宽一致。  
+- **Realtime**：仅 **`data`** 变，**`columnWidthsPx`** 来自 **localStorage 初始化 state**，不随任务行重算。
+
+**关联**  
+- `apps/web/src/hooks/useSharedTaskTableColumnWidths.ts`、`apps/web/src/components/vouchap-web/DataTable.tsx`、`apps/web/src/pages/TasksPage.tsx`、`apps/web/src/pages/ProjectDetailPage.tsx`
+
+### 2026-05-03（双账号同任务：一方更新另一方界面不实时）
+
+**用户原意 / 摘录**  
+- **测试**：两个**不同账号**打开**同一任务**，其中一人**更新任务**后，**另一个账号的界面没有实时更新**。
+
+**Assistant（实现后）**  
+- **根因（Web 客户端）**：首次 **`postgres_changes`** **join** 时若 Realtime 侧 **`accessTokenValue`** 尚未就绪，**join payload** 可能**不带用户 JWT**；服务端按 **RLS** 评估时等价于**未以 `authenticated` 会话订阅**，**`tasks`** 等对 **`authenticated`** 的策略下**不下发变更**，表现为双开不刷新。  
+- **修复**：**`apps/web/src/lib/realtime-auth.ts`** · **`ensureRealtimeAuthFromSession()`**（**`await supabase.realtime.setAuth()`**）；**`useTaskDetailDrawerRealtime`**、**`TaskChecklistPanel`**、**`WorkspaceCustomFieldsPanel`** 在 **`.subscribe()` 前**先执行；异步订阅用 **`cancelled`** 防止卸载泄漏；开发环境对非 **`SUBSCRIBED`** **`console.warn`**。  
+- **仍须**：数据库 **`supabase_realtime`** 已发布相关表（迁移 **`20260503180000_*`**）；两账号均须对任务行 **`SELECT`** 权限一致，否则 RLS 仍会挡事件。
+
+**关联**  
+- `apps/web/src/lib/realtime-auth.ts`、`apps/web/src/hooks/useTaskDetailDrawerRealtime.ts`、`apps/web/src/components/TaskChecklistPanel.tsx`、`apps/web/src/components/WorkspaceCustomFieldsPanel.tsx`
+
 ### 2026-05-03（任务详情：完整 Realtime，数据变化自动微刷新）
 
 **用户原意 / 摘录**  
