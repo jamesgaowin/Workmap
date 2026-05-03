@@ -5,6 +5,104 @@
 
 ---
 
+### 2026-05-02（任务 Schedule：区间模式下快捷栏不切回 Deadline）
+
+**用户原意 / 摘录**  
+- **区间模式**也需支持底部**快捷选择**；先前可以，**现在点快选会切成 deadline mode**。
+
+**Assistant（实现后）**  
+- **根因**：区间模式且 **`draftStartYmd` 仍为空**时，快捷只写入 **`due_on`**，库侧等同「仅截止」，**`planned_start_on`→props 的 effect** 把 **`rangeMode` 关掉**。  
+- **修复**：**`rangeMode && !draftStartYmd`** 时，快捷改为写入**同日区间**（**`planned_start_on` + `due_on`** 均为该日 + 对应时分），并同步 **draft 起止**。
+
+**关联**  
+- `TaskScheduleField.tsx` · **验证**：`npm run typecheck -w @aimlink/web`
+
+### 2026-05-02（任务 Schedule：模式钮文案显示当前模式 + Swap 图标药丸样式）
+
+**用户原意 / 摘录**  
+- **切换按钮文案对换**：**当前是什么模式就显示什么文案**；**增加切换 icon**，**更有引导操作效果的样式**。
+
+**Assistant（实现后）**  
+- 文案：**`rangeMode`** 时显示 **Start-Due mode**，否则 **Deadline mode**（表示**当前模式**，点击仍切到另一模式）。  
+- **`SwapOutlined`** + **`aria-label`**（英文说明切换目标）。  
+- 样式：**药丸**（**`border-radius: 999px`**）、**浅底 + 描边 + 轻阴影**，**`:hover` / `:active`** 强化反馈。
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：标题固定 Schedule；模式切换移至标题行右侧）
+
+**用户原意 / 摘录**  
+- **选择器标题固定为 Schedule**；**Start-Due mode / Deadline mode** 切换钮改在**标题行右端**。
+
+**Assistant（实现后）**  
+- 弹层标题**恒为「Schedule」**（不再 **Set deadline**）。  
+- **`header`**：**`header-start`**（图标 + 标题）与 **`header-mode`**（**Start-Due mode** ↔ **Deadline mode**）**`space-between`**；底栏 **`links`** 改为**两列**（**Specific time | Clear**），**`grid-template-columns: repeat(2, …)`**。  
+- **样式**：**`aimlink-task-schedule-popover__header-start`**、**`__header-mode`**（链式字色与 **`__link`** 一致）。
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：三链钮等分三列、文案互不挤位）
+
+**用户原意 / 摘录**  
+- 三个按钮**摆布均衡**；**各自位置不受其他按钮文案影响**。
+
+**Assistant（实现后）**  
+- 链接行改为 **`display: grid`**、**`grid-template-columns: repeat(3, minmax(0, 1fr))`**，三枚 **`aimlink-task-schedule-popover__links-col`** 内 **`justify-content: center`**：左 **Specific time**、中 **模式**、右 **Clear** 各占 **1/3** 宽，**Hide time / Deadline only** 等切换不推动邻列。  
+- 删除旧 **`links-edge` / `links-cluster` / 槽位 `min-width`** 与 **`--aimlink-schedule-links-mode-min`**。  
+- **文件**：`TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss` · **验证**：`npm run typecheck -w @aimlink/web`。
+
+### 2026-05-02（任务 Schedule：链接行居中 — 去掉 Specific time 槽 min-width）
+
+**用户原意 / 摘录**  
+- 链接行**仍没有居中**，认为 **`Specific time` 按钮容器宽度过大**。
+
+**Assistant（实现后）**  
+- **`links-time-slot`**：去掉 **`min-width: 17ch`**（旧时 **`Set specific time`** 预留）；改为 **`min-width: 0`**，宽度随 **Specific time / Hide time** 文案；删除未再使用的 **`--aimlink-schedule-links-time-min`**。  
+- **`links-cluster`**：**`gap: 6px`**，两钮间距不依赖槽内留白。  
+- **`links-mode-slot`** 仍保留 **`15ch`**，减轻 **Deadline only ↔ Start-Due** 切换横向抖动。
+
+**关联**  
+- `aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：Deadline only 左移、链接行在浮窗居中）
+
+**用户原意 / 摘录**  
+- **Deadline only** 按钮**左移**，放在**浮窗居中**（与 **Specific time** 整组相对弹层水平居中）。
+
+**Assistant（实现后）**  
+- 链接行由 **`space-between` 两格** 改为**三列**：**`links-edge`（`flex:1` 占位）| `links-cluster`（Specific time + 模式）| `links-edge--trailing`（`flex:1` + `justify-end` 放 Clear）**，中间簇在弹层内**视觉居中**；**Clear** 仍在最右。
+
+**关联**  
+- `TaskScheduleField.tsx`、`aimlink-web-task-detail-drawer.scss`
+
+### 2026-05-02（任务 Schedule：Specific time 与 Add start date 交换位置）
+
+**用户原意 / 摘录**  
+- **Specific time** 与 **Add start date** **交换位置**。
+
+**Assistant（实现后）**  
+- **`links-start`** 内顺序改为：**`links-time-slot`**（**Specific time / Hide time**）在前，**`links-mode-slot`**（**Add start date / Deadline only**）在后；样式槽 **`min-width`**（**`ch`**）不变。
+
+**关联**  
+- `TaskScheduleField.tsx`
+
+### 2026-05-02（任务 Schedule：清理区间/时间迭代冗余代码、收敛算法）
+
+**用户原意 / 摘录**  
+- 时间区间选择交互反复多轮，需**清理过程中的无用算法和代码**；**保证最终效果相关算法完整、无 bug**。
+
+**Assistant（实现后）**  
+- **`TaskScheduleField.tsx`**：删除与 **`awaitingRangeEnd`（`draftStartYmd && !draftDueYmd`）** 重复的 **`rangeAnchorRef`** 及全部读写；**第一拍 / 第二拍** 仅由 draft 状态区分。  
+- 提取 **`orderedYmdPair`**（**`<=` 序**与 **ISO** 日历串一致）、**`buildCalendarCells`**、**`parseTimeInputValue`**、**`PREVIEW_RIBBON_KINDS`**，去掉重复的 **lo/hi** 与 **时间 onChange** 逻辑。  
+- **`getDayVisualKind`** 与 **`onDayClick`** 用同一套序关系；**`onDayClick` / `applyShortcutDue`** 改为 **`useCallback`**。  
+- 修正误用 **`useMemo(() => new Date(), [])`** 导致 **Today** 等快捷日期冻结的问题（改回**每次渲染** `new Date()`）。  
+- **`task-schedule.ts`** 未改（**`normalizeScheduleOrder` / `composeDbSchedule`** 已满足需求）。**验证**：`npm run typecheck -w @aimlink/web`。
+
+**关联**  
+- `apps/web/src/components/tasks/TaskScheduleField.tsx`
+
 ### 2026-05-02（任务 Schedule：起止时间同一行、Start 默认 9:00、点选时间可编辑）
 
 **用户原意 / 摘录**  

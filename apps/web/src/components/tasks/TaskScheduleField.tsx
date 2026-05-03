@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Popover } from 'antd';
-import { CalendarOutlined } from '@ant-design/icons';
+import { CalendarOutlined, SwapOutlined } from '@ant-design/icons';
 import cn from 'classnames';
 import {
   composeDbSchedule,
@@ -17,8 +17,9 @@ function ymdFromDate(dt: Date): string {
   return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
 }
 
-function compareYmd(a: string, b: string): number {
-  return a.localeCompare(b);
+/** Lexicographic YYYY-MM-DD sort order equals chronological order for ISO dates. */
+function orderedYmdPair(a: string, b: string): { lo: string; hi: string } {
+  return a <= b ? { lo: a, hi: b } : { lo: b, hi: a };
 }
 
 /** Sunday at end of the week containing `d` (week aligned Monday–Sunday grid). */
@@ -46,6 +47,58 @@ function upcomingFriday(d: Date): Date {
   x.setDate(x.getDate() + add);
   return x;
 }
+
+function parseTimeInputValue(raw: string): { hh: number; mm: number } {
+  const [h, m] = raw.split(':').map((x) => +x);
+  return { hh: Number.isFinite(h) ? h : 0, mm: Number.isFinite(m) ? m : 0 };
+}
+
+type CalendarCell = { ymd: string; inMonth: boolean; label: number };
+
+/** Fixed 6×7 grid for month view (leading/trailing muted cells). */
+function buildCalendarCells(viewYear: number, viewMonth: number): CalendarCell[] {
+  const first = new Date(viewYear, viewMonth, 1);
+  const startWeekday = (first.getDay() + 6) % 7;
+  const dim = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const prevDim = new Date(viewYear, viewMonth, 0).getDate();
+  const cells: CalendarCell[] = [];
+  for (let i = 0; i < startWeekday; i++) {
+    const day = prevDim - startWeekday + i + 1;
+    const dt = new Date(viewYear, viewMonth - 1, day);
+    cells.push({ ymd: ymdFromDate(dt), inMonth: false, label: day });
+  }
+  for (let d = 1; d <= dim; d++) {
+    const dt = new Date(viewYear, viewMonth, d);
+    cells.push({ ymd: ymdFromDate(dt), inMonth: true, label: d });
+  }
+  let tail = 0;
+  while (cells.length % 7 !== 0 || cells.length < 42) {
+    tail++;
+    const dt = new Date(viewYear, viewMonth + 1, tail);
+    cells.push({ ymd: ymdFromDate(dt), inMonth: false, label: tail });
+  }
+  return cells.slice(0, 42);
+}
+
+/** Hover preview: ribbon contrast on in-range body cells (not anchor-only). */
+const PREVIEW_RIBBON_KINDS = new Set([
+  'range-start',
+  'range-end',
+  'range-anchor-preview-lo',
+  'range-anchor-preview-hi',
+  'range-between',
+]);
+
+type DayVisualKind =
+  | 'deadline'
+  | 'range-single'
+  | 'range-anchor-pending'
+  | 'range-anchor-preview-lo'
+  | 'range-anchor-preview-hi'
+  | 'range-start'
+  | 'range-end'
+  | 'range-between'
+  | null;
 
 type TaskScheduleFieldProps = {
   taskId: string;
@@ -75,11 +128,8 @@ export function TaskScheduleField({
   const [timeStartMm, setTimeStartMm] = useState(0);
   const [timeDueHh, setTimeDueHh] = useState(18);
   const [timeDueMm, setTimeDueMm] = useState(0);
-  /** Two-click range: first anchor YMD before second click commits (sync read). */
-  const rangeAnchorRef = useRef<string | null>(null);
   /** While waiting for the second click, hover previews [anchor … hovered]. */
   const [rangeHoverYmd, setRangeHoverYmd] = useState<string | null>(null);
-  /** Browser timer handle (`number`); avoids Node `Timeout` vs DOM mismatch in `tsc`. */
   const rangeHoverLeaveTimerRef = useRef<number | null>(null);
   const prevTaskIdForRangeUiRef = useRef(taskId);
 
@@ -122,7 +172,6 @@ export function TaskScheduleField({
     setTimeStartMm(p?.hasTime ? p.mm : 0);
     setTimeDueHh(d?.hasTime ? d.hh : 18);
     setTimeDueMm(d?.hasTime ? d.mm : 0);
-    rangeAnchorRef.current = null;
     clearRangeHover();
 
     const anchor = d ?? p;
@@ -162,7 +211,7 @@ export function TaskScheduleField({
     [plannedStartOn, dueOn],
   );
 
-  /** Choosing interval end: suppress idle-cell hover wash + reuse in grid class */
+  /** Interval mode: first endpoint chosen, second click still pending. */
   const awaitingRangeEnd = useMemo(
     () => !!(rangeMode && draftStartYmd && !draftDueYmd),
     [rangeMode, draftStartYmd, draftDueYmd],
@@ -196,63 +245,30 @@ export function TaskScheduleField({
     onCommit,
   ]);
 
-  const calendarCells = useMemo(() => {
-    const first = new Date(viewYear, viewMonth, 1);
-    const startWeekday = (first.getDay() + 6) % 7;
-    const dim = new Date(viewYear, viewMonth + 1, 0).getDate();
-    const prevDim = new Date(viewYear, viewMonth, 0).getDate();
-    const cells: { ymd: string; inMonth: boolean; label: number }[] = [];
-    for (let i = 0; i < startWeekday; i++) {
-      const day = prevDim - startWeekday + i + 1;
-      const dt = new Date(viewYear, viewMonth - 1, day);
-      cells.push({ ymd: ymdFromDate(dt), inMonth: false, label: day });
-    }
-    for (let d = 1; d <= dim; d++) {
-      const dt = new Date(viewYear, viewMonth, d);
-      cells.push({ ymd: ymdFromDate(dt), inMonth: true, label: d });
-    }
-    let tail = 0;
-    while (cells.length % 7 !== 0 || cells.length < 42) {
-      tail++;
-      const dt = new Date(viewYear, viewMonth + 1, tail);
-      cells.push({ ymd: ymdFromDate(dt), inMonth: false, label: tail });
-    }
-    return cells.slice(0, 42);
-  }, [viewYear, viewMonth]);
+  const calendarCells = useMemo(
+    () => buildCalendarCells(viewYear, viewMonth),
+    [viewYear, viewMonth],
+  );
 
-  /** Visual role for range / deadline day cells (connected bar + endpoint pills). */
   const getDayVisualKind = useCallback(
-    (ymd: string):
-      | 'deadline'
-      | 'range-single'
-      | 'range-anchor-pending'
-      | 'range-anchor-preview-lo'
-      | 'range-anchor-preview-hi'
-      | 'range-start'
-      | 'range-end'
-      | 'range-between'
-      | null => {
+    (ymd: string): DayVisualKind => {
       if (!rangeMode) {
         return draftDueYmd === ymd ? 'deadline' : null;
       }
-      /* Dynamic preview before second click: anchor cell keeps symmetric pill; only one side gets grey track */
       if (draftStartYmd && !draftDueYmd && rangeHoverYmd) {
-        const lo = compareYmd(draftStartYmd, rangeHoverYmd) <= 0 ? draftStartYmd : rangeHoverYmd;
-        const hi = compareYmd(draftStartYmd, rangeHoverYmd) <= 0 ? rangeHoverYmd : draftStartYmd;
+        const { lo, hi } = orderedYmdPair(draftStartYmd, rangeHoverYmd);
         if (ymd < lo || ymd > hi) return null;
         if (ymd === draftStartYmd) {
           if (lo === hi) return 'range-anchor-pending';
-          return compareYmd(draftStartYmd, rangeHoverYmd) <= 0 ? 'range-anchor-preview-lo' : 'range-anchor-preview-hi';
+          return draftStartYmd <= rangeHoverYmd ? 'range-anchor-preview-lo' : 'range-anchor-preview-hi';
         }
         if (ymd === lo) return 'range-start';
         if (ymd === hi) return 'range-end';
         return 'range-between';
       }
-      /* Awaiting second click, no hover: centered symmetric “both caps” pill */
       if (draftStartYmd === ymd && !draftDueYmd && !rangeHoverYmd) return 'range-anchor-pending';
       if (!draftStartYmd || !draftDueYmd) return null;
-      const lo = compareYmd(draftStartYmd, draftDueYmd) <= 0 ? draftStartYmd : draftDueYmd;
-      const hi = compareYmd(draftStartYmd, draftDueYmd) <= 0 ? draftDueYmd : draftStartYmd;
+      const { lo, hi } = orderedYmdPair(draftStartYmd, draftDueYmd);
       if (ymd < lo || ymd > hi) return null;
       if (lo === hi) return 'range-single';
       if (ymd === lo) return 'range-start';
@@ -262,53 +278,89 @@ export function TaskScheduleField({
     [rangeMode, draftStartYmd, draftDueYmd, rangeHoverYmd],
   );
 
-  const onDayClick = (ymd: string) => {
-    if (!rangeMode) {
-      setDraftDueYmd(ymd);
-      void onCommit({
-        planned_start_on: null,
-        due_on: composeDbSchedule(ymd, showTime, timeDueHh, timeDueMm),
-      });
-      return;
-    }
-    if (rangeAnchorRef.current === null) {
-      rangeAnchorRef.current = ymd;
-      setDraftStartYmd(ymd);
-      setDraftDueYmd(null);
+  const onDayClick = useCallback(
+    (ymd: string) => {
+      if (!rangeMode) {
+        setDraftDueYmd(ymd);
+        void onCommit({
+          planned_start_on: null,
+          due_on: composeDbSchedule(ymd, showTime, timeDueHh, timeDueMm),
+        });
+        return;
+      }
+      if (!awaitingRangeEnd) {
+        setDraftStartYmd(ymd);
+        setDraftDueYmd(null);
+        clearRangeHover();
+        return;
+      }
       clearRangeHover();
-      return;
-    }
-    const anchor = rangeAnchorRef.current;
-    rangeAnchorRef.current = null;
-    clearRangeHover();
-    const lo = compareYmd(anchor, ymd) <= 0 ? anchor : ymd;
-    const hi = compareYmd(anchor, ymd) <= 0 ? ymd : anchor;
-    setDraftStartYmd(lo);
-    setDraftDueYmd(hi);
-    const pl = composeDbSchedule(lo, showTime, timeStartHh, timeStartMm);
-    const du = composeDbSchedule(hi, showTime, timeDueHh, timeDueMm);
-    const ord = normalizeScheduleOrder(pl, du);
-    void onCommit({ planned_start_on: ord.plannedStartOn, due_on: ord.dueOn });
-  };
+      const anchor = draftStartYmd!;
+      const { lo, hi } = orderedYmdPair(anchor, ymd);
+      setDraftStartYmd(lo);
+      setDraftDueYmd(hi);
+      const pl = composeDbSchedule(lo, showTime, timeStartHh, timeStartMm);
+      const du = composeDbSchedule(hi, showTime, timeDueHh, timeDueMm);
+      const ord = normalizeScheduleOrder(pl, du);
+      void onCommit({ planned_start_on: ord.plannedStartOn, due_on: ord.dueOn });
+    },
+    [
+      rangeMode,
+      awaitingRangeEnd,
+      draftStartYmd,
+      showTime,
+      timeDueHh,
+      timeDueMm,
+      timeStartHh,
+      timeStartMm,
+      onCommit,
+      clearRangeHover,
+    ],
+  );
 
-  const applyShortcutDue = (dt: Date) => {
-    clearRangeHover();
-    const ymd = ymdFromDate(dt);
-    setDraftDueYmd(ymd);
-    if (!rangeMode) {
-      void onCommit({
-        planned_start_on: null,
-        due_on: composeDbSchedule(ymd, showTime, timeDueHh, timeDueMm),
-      });
-      return;
-    }
-    const pl = draftStartYmd
-      ? composeDbSchedule(draftStartYmd, showTime, timeStartHh, timeStartMm)
-      : null;
-    const du = composeDbSchedule(ymd, showTime, timeDueHh, timeDueMm);
-    const ord = normalizeScheduleOrder(pl, du);
-    void onCommit({ planned_start_on: ord.plannedStartOn, due_on: ord.dueOn });
-  };
+  const applyShortcutDue = useCallback(
+    (dt: Date) => {
+      clearRangeHover();
+      const ymd = ymdFromDate(dt);
+      if (!rangeMode) {
+        setDraftDueYmd(ymd);
+        void onCommit({
+          planned_start_on: null,
+          due_on: composeDbSchedule(ymd, showTime, timeDueHh, timeDueMm),
+        });
+        return;
+      }
+      /**
+       * Range mode with no start date yet: committing only `due_on` matches deadline-only in DB and
+       * the props-driven effect forces `rangeMode` off. Use a same-day interval so both columns stay set.
+       */
+      if (!draftStartYmd) {
+        const pl = composeDbSchedule(ymd, showTime, timeStartHh, timeStartMm);
+        const du = composeDbSchedule(ymd, showTime, timeDueHh, timeDueMm);
+        const ord = normalizeScheduleOrder(pl, du);
+        void onCommit({ planned_start_on: ord.plannedStartOn, due_on: ord.dueOn });
+        setDraftStartYmd(ymd);
+        setDraftDueYmd(ymd);
+        return;
+      }
+      setDraftDueYmd(ymd);
+      const pl = composeDbSchedule(draftStartYmd, showTime, timeStartHh, timeStartMm);
+      const du = composeDbSchedule(ymd, showTime, timeDueHh, timeDueMm);
+      const ord = normalizeScheduleOrder(pl, du);
+      void onCommit({ planned_start_on: ord.plannedStartOn, due_on: ord.dueOn });
+    },
+    [
+      clearRangeHover,
+      rangeMode,
+      draftStartYmd,
+      showTime,
+      timeDueHh,
+      timeDueMm,
+      timeStartHh,
+      timeStartMm,
+      onCommit,
+    ],
+  );
 
   const now = new Date();
 
@@ -341,8 +393,6 @@ export function TaskScheduleField({
     </div>
   );
 
-  const title = rangeMode ? 'Schedule' : 'Set deadline';
-
   const activateTimeInput = useCallback((e: React.MouseEvent<HTMLInputElement>) => {
     const el = e.currentTarget;
     el.focus();
@@ -364,8 +414,35 @@ export function TaskScheduleField({
       }}
     >
       <div className="aimlink-task-schedule-popover__header">
-        <CalendarOutlined className="aimlink-task-schedule-popover__header-icon" aria-hidden />
-        <span>{title}</span>
+        <div className="aimlink-task-schedule-popover__header-start">
+          <CalendarOutlined className="aimlink-task-schedule-popover__header-icon" aria-hidden />
+          <span>Schedule</span>
+        </div>
+        <button
+          type="button"
+          className="aimlink-task-schedule-popover__header-mode"
+          aria-label={
+            rangeMode
+              ? 'Switch to deadline-only mode (single due date)'
+              : 'Switch to start–due range mode'
+          }
+          onClick={() => {
+            if (!rangeMode) {
+              setRangeMode(true);
+              clearRangeHover();
+              return;
+            }
+            setRangeMode(false);
+            clearRangeHover();
+            const ymdFromDue = dueOn ? parseDbScheduleComponents(dueOn)?.ymd : null;
+            const ymd = draftDueYmd ?? ymdFromDue ?? null;
+            const du = ymd ? composeDbSchedule(ymd, showTime, timeDueHh, timeDueMm) : null;
+            void onCommit({ planned_start_on: null, due_on: du });
+          }}
+        >
+          <SwapOutlined className="aimlink-task-schedule-popover__header-mode-icon" aria-hidden />
+          <span>{rangeMode ? 'Start-Due mode' : 'Deadline mode'}</span>
+        </button>
       </div>
       <div className="aimlink-task-schedule-popover__month-nav">
         <button
@@ -420,12 +497,7 @@ export function TaskScheduleField({
             !!rangeHoverYmd &&
             awaitingRangeEnd &&
             kind != null &&
-            (kind === 'range-start' ||
-              kind === 'range-end' ||
-              kind === 'range-anchor-preview-lo' ||
-              kind === 'range-anchor-preview-hi' ||
-              kind === 'range-between' ||
-              kind === 'range-single');
+            PREVIEW_RIBBON_KINDS.has(kind);
           return (
             <button
               key={`${c.ymd}-${idx}`}
@@ -456,54 +528,23 @@ export function TaskScheduleField({
         })}
       </div>
       <div className="aimlink-task-schedule-popover__links">
-        <div className="aimlink-task-schedule-popover__links-start">
-          <span className="aimlink-task-schedule-popover__links-mode-slot">
-            {!rangeMode ? (
-              <button
-                type="button"
-                className="aimlink-task-schedule-popover__link"
-                onClick={() => {
-                  setRangeMode(true);
-                  rangeAnchorRef.current = null;
-                  clearRangeHover();
-                }}
-              >
-                Add start date
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="aimlink-task-schedule-popover__link"
-                onClick={() => {
-                  setRangeMode(false);
-                  rangeAnchorRef.current = null;
-                  clearRangeHover();
-                  const ymdFromDue = dueOn ? parseDbScheduleComponents(dueOn)?.ymd : null;
-                  const ymd = draftDueYmd ?? ymdFromDue ?? null;
-                  const du = ymd ? composeDbSchedule(ymd, showTime, timeDueHh, timeDueMm) : null;
-                  void onCommit({ planned_start_on: null, due_on: du });
-                }}
-              >
-                Deadline only
-              </button>
-            )}
-          </span>
-          <span className="aimlink-task-schedule-popover__links-time-slot">
-            <button type="button" className="aimlink-task-schedule-popover__link" onClick={() => setShowTime((t) => !t)}>
-              {showTime ? 'Hide time' : 'Set specific time'}
-            </button>
-          </span>
+        <div className="aimlink-task-schedule-popover__links-col">
+          <button type="button" className="aimlink-task-schedule-popover__link" onClick={() => setShowTime((t) => !t)}>
+            {showTime ? 'Hide time' : 'Specific time'}
+          </button>
         </div>
-        <button
-          type="button"
-          className="aimlink-task-schedule-popover__link aimlink-task-schedule-popover__link--clear"
-          onClick={() => {
-            clearRangeHover();
-            void onCommit({ planned_start_on: null, due_on: null });
-          }}
-        >
-          Clear
-        </button>
+        <div className="aimlink-task-schedule-popover__links-col">
+          <button
+            type="button"
+            className="aimlink-task-schedule-popover__link aimlink-task-schedule-popover__link--clear"
+            onClick={() => {
+              clearRangeHover();
+              void onCommit({ planned_start_on: null, due_on: null });
+            }}
+          >
+            Clear
+          </button>
+        </div>
       </div>
       {showTime ? (
         <div
@@ -522,9 +563,9 @@ export function TaskScheduleField({
                   value={`${pad2(timeStartHh)}:${pad2(timeStartMm)}`}
                   onClick={activateTimeInput}
                   onChange={(e) => {
-                    const [h, m] = e.target.value.split(':').map((x) => +x);
-                    setTimeStartHh(Number.isFinite(h) ? h : 0);
-                    setTimeStartMm(Number.isFinite(m) ? m : 0);
+                    const { hh, mm } = parseTimeInputValue(e.target.value);
+                    setTimeStartHh(hh);
+                    setTimeStartMm(mm);
                   }}
                   onBlur={() => commitDraft()}
                 />
@@ -537,9 +578,9 @@ export function TaskScheduleField({
                   value={`${pad2(timeDueHh)}:${pad2(timeDueMm)}`}
                   onClick={activateTimeInput}
                   onChange={(e) => {
-                    const [h, m] = e.target.value.split(':').map((x) => +x);
-                    setTimeDueHh(Number.isFinite(h) ? h : 0);
-                    setTimeDueMm(Number.isFinite(m) ? m : 0);
+                    const { hh, mm } = parseTimeInputValue(e.target.value);
+                    setTimeDueHh(hh);
+                    setTimeDueMm(mm);
                   }}
                   onBlur={() => commitDraft()}
                 />
@@ -554,9 +595,9 @@ export function TaskScheduleField({
                 value={`${pad2(timeDueHh)}:${pad2(timeDueMm)}`}
                 onClick={activateTimeInput}
                 onChange={(e) => {
-                  const [h, m] = e.target.value.split(':').map((x) => +x);
-                  setTimeDueHh(Number.isFinite(h) ? h : 0);
-                  setTimeDueMm(Number.isFinite(m) ? m : 0);
+                  const { hh, mm } = parseTimeInputValue(e.target.value);
+                  setTimeDueHh(hh);
+                  setTimeDueMm(mm);
                 }}
                 onBlur={() => commitDraft()}
               />
