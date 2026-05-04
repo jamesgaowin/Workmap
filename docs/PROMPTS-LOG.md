@@ -5,6 +5,41 @@
 
 ---
 
+### 2026-05-03（任务类型 task：有 assignee 且开始已过仍为 planning）
+
+**用户原意 / 摘录**  
+- 现在任务类型为 **task** 的，有 **assignee** 且**开始时间已过**的，却仍然是 **planning** 状态。
+
+**Assistant（实现后）**  
+- **根因**：**`20260502203000_tasks_auto_planning_to_doing.sql`** 仅在 **`preferences.workflow_state_control = auto`** 时执行；默认 **Task** 蓝本 **`preferences`** 常为空，**`coalesce(...,'manual')`** 导致**从不**触发自动 **planning→doing**。  
+- **修复**：迁移 **`20260503210000_auto_planning_to_doing_system_default_task.sql`** — 重写 **`internal_try_auto_planning_to_doing_for_task`** / **`internal_batch_auto_planning_to_doing`**：在 **`workflow_state_control = auto`**，或（**`is_system_blueprint`** 且 **`internal_code` ∈ task/general** 且 **`preferences.workflow_state_control` 显式不为 `manual`**）时允许同一套条件自动推进；**显式 `manual`** 仍关闭。部署时 **`DO` 块**执行一次 **`internal_batch_auto_planning_to_doing()`** 修复存量。  
+- **文档**：**`docs/DATABASE-SCHEMA.md`** **`tasks`** 行、**`docs/PRD.md`** · **REQ-WORKFLOW-PDCA-001** 补充。
+
+**关联**  
+- `supabase/migrations/20260503210000_auto_planning_to_doing_system_default_task.sql`
+
+### 2026-05-03（Todo 任务表 Project 列最大宽度 ×3）
+
+**用户原意 / 摘录**  
+- **加大** **Todo 模块**任务表格中 **Project** 列的**最大列宽限制**，加大到**现在的 3 倍**。
+
+**Assistant（实现后）**  
+- **`PROJECT_NAME_COL_MAX_WIDTH`**：**200 → 600**（**`task-table-utils.ts`**）；仅 **`build-task-data-table-columns`** 在传入 **`projectColumn`** 时使用的 **`project`** 列 **`maxWidth`** 与 **`DataTable`** 拖拽 **`clamp`**。
+
+**关联**  
+- `apps/web/src/components/tasks/task-table-utils.ts`
+
+### 2026-05-03（任务表 Task title 列最大宽度加倍）
+
+**用户原意 / 摘录**  
+- 已有列宽缓存机制，**放宽**自动计算的 **task title** 列**最大列宽**，加大到**现在最大宽度的 2 倍**。
+
+**Assistant（实现后）**  
+- **`TASK_TITLE_COL_MAX_WIDTH`**：**420 → 840**（**`task-table-utils.ts`**），**`build-task-data-table-columns`** 中 **headline** 的 **`maxWidth`** 与 **`DataTable`** 拖拽 **`clamp`** 一并放宽。
+
+**关联**  
+- `apps/web/src/components/tasks/task-table-utils.ts`
+
 ### 2026-05-03（任务表格：缓存列宽；数据/realtime 变化不自适配列宽）
 
 **用户原意 / 摘录**  

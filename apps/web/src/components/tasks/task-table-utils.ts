@@ -1,10 +1,10 @@
 import { formatScheduleLocalDateTime, parseDbScheduleComponents } from '@/lib/task-schedule';
 
-/** Task title column max width (px) — matches project detail table. */
-export const TASK_TITLE_COL_MAX_WIDTH = 420;
+/** Task title column max width (px) — shared Todo + project table; resize clamp; was 420, doubled after column-width cache. */
+export const TASK_TITLE_COL_MAX_WIDTH = 840;
 
-/** Project name column in Todo table: cap layout width; cell uses middle truncation. */
-export const PROJECT_NAME_COL_MAX_WIDTH = 200;
+/** Project name column in Todo table only (`projectColumn`); cap + resize clamp; was 200px, tripled. */
+export const PROJECT_NAME_COL_MAX_WIDTH = 600;
 
 export function taskTableProfileDisplayName(
   map: Map<string, { full_name: string | null }>,
