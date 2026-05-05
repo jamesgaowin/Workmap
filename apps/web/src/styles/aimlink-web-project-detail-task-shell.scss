@@ -569,6 +569,11 @@
   min-height: 0;
 }
 
+/* WBS map tab: flush content to subnav (remove ~8px gap from `--margin-sm`). */
+.aimlink-pc .aimlink-project-detail--wbs-tab .aimlink-project-details-standalone-tabs {
+  margin-top: 0;
+}
+
 .aimlink-pc .aimlink-project-details-standalone-tabs .ant-tabs-content {
   padding-top: 0;
 }

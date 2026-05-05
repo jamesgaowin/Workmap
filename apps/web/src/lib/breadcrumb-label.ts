@@ -1,3 +1,7 @@
+/** Project detail top bar / breadcrumb project name: max 40 Unicode scalars; ends ~19 + … + ~19 when truncating. */
+export const PROJECT_DETAIL_TOPBAR_TITLE_MAX_UNITS = 40;
+export const PROJECT_DETAIL_TOPBAR_TITLE_TRUNC_EDGE = 19;
+
 /**
  * Breadcrumb / compact title: max `maxLen` Unicode scalars before middle truncation;
  * when longer, show first `edge` + … + last `edge` (defaults align with ~15 Hanzi total, ~7 per end).

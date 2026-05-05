@@ -3422,9 +3422,15 @@ export function MindMapEditorPage({
     );
   }
 
+  const hideEmbeddedCanvasTitle = embedded && isProjectWbsCanvas;
+
   return (
     <div className="aimlink-mindmap-port">
-    <div className={`mindmap-editor-page${embedded ? ' mindmap-editor-page--embedded' : ''}`} ref={containerRef} tabIndex={-1}>
+    <div
+      className={`mindmap-editor-page${embedded ? ' mindmap-editor-page--embedded' : ''}${hideEmbeddedCanvasTitle ? ' mindmap-editor-page--embedded-wbs' : ''}`}
+      ref={containerRef}
+      tabIndex={-1}
+    >
       {/* Toolbar */}
       <div className="mindmap-toolbar">
         {!embedded ? (
@@ -3432,11 +3438,16 @@ export function MindMapEditorPage({
             <ArrowLeft size={14} /> Back
           </button>
         ) : null}
-        <div className="mindmap-title">
-          <div className="mindmap-title__name" title={titleOverride || mindMap.name}>
-            {titleOverride || mindMap.name}
+        {!hideEmbeddedCanvasTitle ? (
+          <div className="mindmap-title">
+            <div className="mindmap-title__name" title={titleOverride || mindMap.name}>
+              {titleOverride || mindMap.name}
+            </div>
           </div>
-        </div>
+        ) : (
+          /* Same flex behavior as `.mindmap-title` so zoom + controls stay right-aligned after title removal (WBS embed). */
+          <div className="mindmap-toolbar-leading-spacer" aria-hidden />
+        )}
         {dir !== 'Text' ? (
           <div className="mm-zoom-toolbar-slot" id={MM_ZOOM_TOOLBAR_SLOT_ID} aria-label="Canvas zoom" />
         ) : null}

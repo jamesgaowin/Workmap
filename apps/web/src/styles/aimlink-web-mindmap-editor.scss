@@ -48,6 +48,20 @@
   .mindmap-editor-page--embedded {
     height: 100%;
   }
+
+  /* Project detail WBS tab: toolbar without duplicate project title (Work Map embedded keeps title). */
+  .mindmap-editor-page--embedded-wbs .mindmap-toolbar {
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+  }
+
+  /* Replaces `.mindmap-title { flex: 1 }` when title is hidden — keeps zoom slot + actions on the right. */
+  .mindmap-toolbar-leading-spacer {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    align-self: stretch;
+  }
   
   .mindmap-loading {
     padding: 3rem;

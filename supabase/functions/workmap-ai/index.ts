@@ -404,11 +404,16 @@ async function generateContentJsonText(input: {
   apiKey: string;
 }): Promise<{ text: string; status: number; apiMessage: string }> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(input.model)}:generateContent?key=${encodeURIComponent(input.apiKey)}`;
+  // Use top-level `systemInstruction` (Content) per GenerateContentRequest; some models + JSON mode
+  // reject or mis-handle “two user text parts” in a single content block.
   const body = {
+    systemInstruction: {
+      parts: [{ text: input.systemInstruction }],
+    },
     contents: [
       {
         role: 'user',
-        parts: [{ text: input.systemInstruction }, { text: `User request:\n${input.userText}` }],
+        parts: [{ text: `User request:\n${input.userText}` }],
       },
     ],
     generationConfig: {

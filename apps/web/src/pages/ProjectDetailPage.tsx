@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -56,7 +55,11 @@ import {
   getDefaultListId,
   pickTaskBlueprintOpenState,
 } from '@/lib/project-workflow';
-import { truncateMiddleByWidth } from '@/lib/breadcrumb-label';
+import {
+  PROJECT_DETAIL_TOPBAR_TITLE_MAX_UNITS,
+  PROJECT_DETAIL_TOPBAR_TITLE_TRUNC_EDGE,
+  truncateBreadcrumbSegment,
+} from '@/lib/breadcrumb-label';
 import { parseAllowedTaskBlueprintIds } from '@/lib/project-rules';
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
@@ -106,44 +109,22 @@ function formatOverdue(dueOn: string | null): string | null {
   return `Overdue ${diffDays}d`;
 }
 
-/** Project name in the sub-header: full text when it fits; middle truncation only when it overflows the row. */
+/** Project name next to breadcrumb: up to 30 Unicode scalars; middle ellipsis when longer (not width-based). */
 function ProjectDetailTopBarTitle({ title }: { title: string }) {
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  /** Large initial budget so the first pass does not over-truncate before layout measurement. */
-  const [textWidthPx, setTextWidthPx] = useState(16_384);
-  const [measureFont, setMeasureFont] = useState(
-    '700 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif',
-  );
-
-  useLayoutEffect(() => {
-    const el = titleRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const sync = () => {
-      const w = el.clientWidth || 0;
-      setTextWidthPx(Math.max(24, Math.floor(w)));
-      const cs = window.getComputedStyle(el);
-      const font = `${cs.fontWeight || '700'} ${cs.fontSize || '22px'} ${cs.fontFamily || '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif'}`;
-      setMeasureFont(font);
-    };
-    const ro = new ResizeObserver(() => {
-      sync();
-    });
-    ro.observe(el);
-    sync();
-    return () => ro.disconnect();
-  }, []);
-
   const trimmed = (title ?? '').trim();
   const shown = useMemo(
-    () => (trimmed ? truncateMiddleByWidth(trimmed, textWidthPx, measureFont) : title ?? ''),
-    [trimmed, title, textWidthPx, measureFont],
+    () =>
+      trimmed
+        ? truncateBreadcrumbSegment(
+            trimmed,
+            PROJECT_DETAIL_TOPBAR_TITLE_MAX_UNITS,
+            PROJECT_DETAIL_TOPBAR_TITLE_TRUNC_EDGE,
+          )
+        : title ?? '',
+    [trimmed, title],
   );
 
-  return (
-    <h1 ref={titleRef} className="aimlink-project-detail-topbar__title-text">
-      {shown}
-    </h1>
-  );
+  return <h1 className="aimlink-project-detail-topbar__title-text">{shown}</h1>;
 }
 
 /** Mount overlays inside project detail so z-index stacks under global Modal (PD-236). */
@@ -1457,6 +1438,7 @@ export function ProjectDetailPage() {
         'aimlink-project-detail',
         /* Table + WBS both need flex height chain under `.aimlink-web-app-shell-main` so mind map canvas gets non-zero height. */
         'aimlink-project-detail--task-shell',
+        detailTab === 'mind' && 'aimlink-project-detail--wbs-tab',
       )}
       aria-busy={pageLoading}
     >

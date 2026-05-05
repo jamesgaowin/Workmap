@@ -566,6 +566,14 @@ $prefix: aimlink-project-list;
   padding-top: 12px;
 }
 
+/* WBS map tab: remove default Tabs content top inset above the canvas card. */
+.aimlink-project-detail--task-shell.aimlink-project-detail--wbs-tab
+  .ant-tabs
+  > .ant-tabs-content-holder {
+  padding-top: 0;
+  margin-top: 0;
+}
+
 .aimlink-project-detail-topbar {
   display: flex;
   flex-direction: column;

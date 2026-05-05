@@ -3,6 +3,7 @@
 import type { MindMapDocumentV1 } from '@/lib/mind-map-document';
 import { documentFromOutlinePreservingRoot } from '@/lib/mind-map-document';
 import { supabase } from '@/lib/supabase';
+import { FunctionsHttpError } from '@supabase/supabase-js';
 
 type WorkMapGeminiAction = 'generate_wbs' | 'refine_outline';
 
@@ -52,6 +53,29 @@ function formatLocalYmd(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+/** Non-2xx Edge Function bodies are JSON `{ error: string }`; surface that instead of the generic client message. */
+async function messageFromEdgeFunctionFailure(
+  err: unknown,
+  response: Response | undefined,
+): Promise<string | null> {
+  if (!(err instanceof FunctionsHttpError) || !response) return null;
+  try {
+    const ct = (response.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
+    if (ct === 'application/json') {
+      const body = (await response.json()) as { error?: unknown };
+      if (typeof body?.error === 'string' && body.error.trim()) {
+        return body.error.trim();
+      }
+    } else {
+      const text = (await response.text()).trim();
+      if (text) return text.length > 800 ? `${text.slice(0, 800)}…` : text;
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
 async function invokeWorkMapGemini(params: {
   action: WorkMapGeminiAction;
   userText: string;
@@ -79,11 +103,12 @@ async function invokeWorkMapGemini(params: {
     }
   }
 
-  const { data, error } = await supabase.functions.invoke('workmap-ai', {
+  const { data, error, response } = await supabase.functions.invoke('workmap-ai', {
     body: payload,
   });
   if (error) {
-    throw new Error(error.message || 'Could not reach AI service.');
+    const detail = await messageFromEdgeFunctionFailure(error, response);
+    throw new Error(detail || error.message || 'Could not reach AI service.');
   }
 
   const raw = (data ?? {}) as WorkMapGeminiEdgeResponse;

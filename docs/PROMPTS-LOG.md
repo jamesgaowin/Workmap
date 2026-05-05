@@ -5,6 +5,76 @@
 
 ---
 
+### 2026-05-02（撤回：WBS 去掉 Card 顶边框 — 恢复双线；与 Table 页签下边线粗细一致）
+
+**用户原意 / 摘录**  
+- **撤回**上一（去掉 Card **顶边框**、页签与操作行间改单线）一步：**单线太细**，且与 **Table** 页不一致；**Table / WBS** 两页**页签行下边线**应一致。
+
+**Assistant（实现后）**  
+- **删除** **`aimlink-web-project-port.scss`** 中 **`.aimlink-project-detail--wbs-tab .aimlink-project-detail-mind-card--editor.ant-card { border-top: none }`** 及相关注释；恢复 **antd `Card`** 默认顶边与次顶栏 **`border-bottom`** 相邻的叠线视觉（与 **Table** 侧同一 **topbar** 分隔语义）。  
+- **`docs/PRD.md`**：移除 **`border-top: none`** 的补充约束与变更记录行。
+
+**关联**  
+- `aimlink-web-project-port.scss`、`docs/PRD.md`
+
+### 2026-05-04（项目详情：面包屑旁项目名缩略 + WBS 画布工具栏与留白）
+
+**用户原意 / 摘录**  
+- 项目详情内，**面包屑上的项目名称缩略过度**，应 **最大宽度 30 个汉字**，超过则 **中间缩略**。  
+- **WBS map** 页面去除画布操作行的 **项目名称**（**Work Map** 模块画布维持）；去除画布上方（**Table / WBS map** 页签下方）的 **留空**。
+
+**Assistant（实现后）**  
+- **`ProjectDetailTopBarTitle`**：**不再**使用 **`truncateMiddleByWidth` + `ResizeObserver`**，改为 **`truncateBreadcrumbSegment(title, 30, 14)`**（**`breadcrumb-label.ts`** 导出 **`PROJECT_DETAIL_TOPBAR_TITLE_MAX_UNITS` / `…_TRUNC_EDGE`**）。  
+- **`MindMapEditorPage`**：当 **`embedded`** 且 **`PROJECT_WBS_SYNTHETIC_MAP_ID`** 时**不渲染**工具栏内 **`mindmap-title`**，并加 **`mindmap-editor-page--embedded-wbs`**；**Work Map** 嵌入（真实 map id）**仍显示**标题。  
+- **`ProjectDetailPage`**：WBS 页签为根节点加 **`aimlink-project-detail--wbs-tab`**；**`aimlink-web-project-port.scss`** 对 WBS 页签下 **`.ant-tabs-content-holder`** 去顶 **`padding`/`margin`**；**`aimlink-web-mindmap-editor.scss`** 略压 **embedded WBS** 工具栏上下 **padding**。
+
+**关联**  
+- `ProjectDetailPage.tsx`、`MindMapEditorPage.tsx`、`breadcrumb-label.ts`、`aimlink-web-project-port.scss`、`aimlink-web-mindmap-editor.scss`
+
+### 2026-05-04（项目详情：项目名 40 字 + WBS 工具栏靠右 + 去页签下 8px）
+
+**用户原意 / 摘录**  
+- 去掉画布操作行项目名后，**缩放标尺和按钮**仍须维持**原先靠右**位置。  
+- 面包屑项目名最大显示从 **30 汉字** 增为 **40 汉字**。  
+- 页签与操作行之间仍有 **8px** 空行，应去除。
+
+**Assistant（实现后）**  
+- **`PROJECT_DETAIL_TOPBAR_TITLE_MAX_UNITS` = 40**、**`TRUNC_EDGE` = 19**；**`mindmap-toolbar-leading-spacer`**（`flex: 1`）替代已删标题的拉伸占位。  
+- **`.aimlink-project-detail--wbs-tab .aimlink-project-details-standalone-tabs { margin-top: 0 }`**，去除原 **`--margin-sm`** 所致页签下缝隙。
+
+**关联**  
+- `breadcrumb-label.ts`、`MindMapEditorPage.tsx`、`aimlink-web-mindmap-editor.scss`、`aimlink-web-project-detail-task-shell.scss`、`docs/PRD.md`
+
+### 2026-05-04（AI 报错 systemInstruction is required）
+
+**用户原意 / 摘录**  
+- **`systemInstruction is required.`**
+
+**Assistant（实现前）**  
+- 当前仓库 **`workmap-ai`** **不会**返回该英文句；多见于两类情况：**(1)** Supabase 上仍运行**旧版** Edge Function（当时要求客户端 body 带 **`systemInstruction`**，与现网「服务端拼装、客户端忽略」不一致）；**(2)** Gemini **`generateContent`** 对部分模型 / **`responseMimeType: application/json`** 组合更期望 **GenerateContentRequest** 顶层 **`systemInstruction`**（Content），而非把系统提示与用户请求挤在同一 **`contents[0].parts`** 里。
+
+**Assistant（实现后）**  
+- **`supabase/functions/workmap-ai/index.ts`**：**`generateContentJsonText`** 改为 **`systemInstruction: { parts: [{ text }] }` + `contents` 仅用户回合**，与官方请求体一致。  
+- **运维**：从本仓库 **`supabase functions deploy workmap-ai`**（或 Dashboard 部署当前 `index.ts`），确保线上与客户端 **`gemini-work-map-wbs.ts`** 行为匹配。
+
+**关联**  
+- `supabase/functions/workmap-ai/index.ts`
+
+### 2026-05-04（AI 生成脑图 Edge Function non-2xx）
+
+**用户原意 / 摘录**  
+- **aim.link-v2** 项目中调用 AI 生成脑图报错 **Edge Function returned a non-2xx status code**。
+
+**Assistant（实现前）**  
+- **原因链**：客户端 **`supabase.functions.invoke('workmap-ai')`** 在 HTTP 非 2xx 时 **`FunctionsHttpError`** 的 **`message` 固定**为上述英文，**真实原因**在响应体 **`{ "error": "..." }`**（见 **`supabase/functions/workmap-ai/index.ts`**）。常见：**403** **`Origin not allowed`**（**`WORKMAP_AI_ALLOWED_ORIGINS`** 未含当前前端 Origin）、**503** **`Server is missing GEMINI_API_KEY`**、**502/422** Gemini 侧失败、**400** 参数校验、**401** 会话/JWT。
+
+**Assistant（实现后）**  
+- **`gemini-work-map-wbs.ts`**：对 **`FunctionsHttpError`** 解析 **`response`** 的 JSON **`error`** 字段（或文本截断），**抛出让 UI 可见的具体文案**；便于区分 CORS / 缺密钥 / 模型错误等。  
+- **验证**：再次触发 AI 生成；若仍失败，界面应显示 **`workmap-ai`** 返回的 **`error` 字符串**而非仅 generic non-2xx。运维侧：Supabase **Secrets** 配置 **`GEMINI_API_KEY`**、部署 **`workmap-ai`**；本地 dev 若配了 **`WORKMAP_AI_ALLOWED_ORIGINS`**，需包含 **`http://localhost:…`** 或设为 **`*`/留空**。
+
+**关联**  
+- `apps/web/src/lib/gemini-work-map-wbs.ts`、`supabase/functions/workmap-ai/index.ts`
+
 ### 2026-05-03（任务类型 task：有 assignee 且开始已过仍为 planning）
 
 **用户原意 / 摘录**  
