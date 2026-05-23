@@ -640,8 +640,9 @@
     display: none;
   }
   
-  /* Make-way animation: non-dragged nodes slide smoothly */
-  .react-flow__node { transition: transform 0.14s ease; }
+  /* Keep node transform immediate by default; otherwise descendants "lag elastically"
+   * behind dragged parents because only the dragging node has transition disabled. */
+  .react-flow__node { transition: none; }
   /* Opening another mind map: suppress one-frame position transition after sync viewport (avoids “slide from corner”). */
   .mindmap-flow-container.mm-instant-pos .react-flow__node {
     transition: none !important;

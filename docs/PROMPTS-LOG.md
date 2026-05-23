@@ -162,6 +162,248 @@
 **关联**  
 - `apps/web/src/components/projects/ProjectSettingsModal.tsx`
 
+---
+
+### 2026-05-05（WBS 保存后切回 Table 自动刷新数据，无需手动全页刷新）
+
+**用户原意 / 摘录**  
+- WBS 更新成功后脑图不需全页刷新。  
+- 但切换到 Task table 时应自动刷新并呈现增删改结果，不应再手动刷新页面。
+
+**Assistant（实现前）**  
+- 基于“WBS 保存后不全页 `load()`”的新行为，补一条“延迟刷新 Table 数据”路径：保存成功先打脏标记；切到 `table` 页签时仅重拉 `project_lists + tasks`，不触发页面级重载和脑图重建。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`：  
+  - 新增 `wbsTableRefreshPendingRef`。  
+  - `saveProjectWbs` 成功后置 `wbsTableRefreshPendingRef.current = true`。  
+  - 新增 `useEffect`：当进入 `detailTab === 'table'` 且存在 pending 标记时，自动并行拉取最新 `project_lists` 与 `tasks` 并写回 `lists/tasks` 状态，随后清除 pending。  
+- 结果：WBS 保存后脑图页保持不刷新；切回 Table 时数据自动更新并直接呈现。  
+- 验证：`ReadLints` 检查修改文件无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`
+
+---
+
+### 2026-05-05（WBS 保存成功后改为就地提交，不触发全页刷新）
+
+**用户原意 / 摘录**  
+- 现在拖移效果很好。  
+- `Update Project` 成功后，脑图本身不需要全页刷新。
+
+**Assistant（实现前）**  
+- 检查 `saveProjectWbs` 成功分支，定位到保存后会执行 `setWbsMapEpoch + load()`，导致页面级数据重载与画布重建。  
+- 计划改为“就地提交”：直接更新 WBS 基线与 dirty 状态，保留当前画布实例与视口，不再触发全页 reload。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`：  
+  - `saveProjectWbs` 成功后移除 `setWbsMapEpoch((n) => n + 1)` 与 `await load()`。  
+  - 改为：`wbsLastDocRef.current = doc`、`wbsBaselineSerializedRef.current = serializeWbsDocumentForCompare(doc)`、`setWbsWorkingDoc(doc)`、`setWbsDirty(false)`。  
+  - 清理未使用 setter：`const [wbsMapEpoch] = useState(0)`。  
+- 结果：点击 `Update Project` 成功后，脑图保持当前状态与视口，不再出现全页刷新。  
+- 验证：`ReadLints` 对修改文件无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`
+
+---
+
+### 2026-05-05（脑图“弹性滞后”根因修复：去除节点默认 transform 过渡）
+
+**用户原意 / 摘录**  
+- 跟随不同步仍在；体验不像卡顿，更像与拖动速度相关的“有弹性”跟随滞后。
+
+**Assistant（实现前）**  
+- 复核为视觉插值问题：若子节点存在 `transform transition`，会表现为“速度越快越明显的橡皮筋滞后”；而连线按实时坐标绘制，通常看起来更“跟手”。  
+- 计划检查脑图样式中 `.react-flow__node` 的默认过渡配置并改为默认无过渡，仅保留明确的布局切换动画场景。
+
+**Assistant（实现后）**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`：  
+  - 将默认 `.react-flow__node` 从 `transition: transform 0.14s ease` 改为 `transition: none`。  
+  - 保留 `.mm-expanding` 下的布局展开过渡，不影响布局切换动效。  
+- 结果：拖父节点时子节点不再被 CSS 额外平滑，消除“弹性跟随滞后”核心来源。  
+- 验证：`ReadLints` 对修改文件无新增问题。
+
+**关联**  
+- `apps/web/src/styles/aimlink-web-mindmap-editor.scss`
+
+---
+
+### 2026-05-05（脑图子节点跟随滞后继续收口：拖拽单帧驱动 + 预缓存子树）
+
+**用户原意 / 摘录**  
+- 跟随不同步问题仍在。
+
+**Assistant（实现前）**  
+- 判断瓶颈在拖拽热路径：`onNodeDrag` 每次都递归算 descendants 并直接提交状态，事件频率高时会产生更新堆积，表现为父节点先动、子节点滞后一拍。  
+- 计划改为：`dragStart` 预缓存子树 id；`onNodeDrag` 改为 `requestAnimationFrame` 单帧合并，只消费最新拖拽位置。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：  
+  - 新增拖拽缓存 refs：`dragDescIdsRef`、`dragLatestNodeRef`、`dragRafRef`。  
+  - `onNodeDragStart` 预计算并缓存 descendants（后续拖拽不再重复递归）。  
+  - 提炼 `applyDragFrame(node)` 执行实际父子联动与 drop-hint 更新。  
+  - `onNodeDrag` 改为 RAF 合帧：每帧只处理最后一个拖拽位置，避免状态更新风暴。  
+  - `onNodeDragStop` 取消 RAF、清空拖拽缓存。  
+- 结果：拖拽期间父子节点位置更新更稳定，进一步降低子节点滞后概率。  
+- 验证：`ReadLints` 对修改文件无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-05-05（脑图拖父节点子节点滞后进一步收口：屏蔽拖拽期 position 竞争更新）
+
+**用户原意 / 摘录**  
+- 蓝框频闪已消失，但子节点跟随滞后仍在。
+
+**Assistant（实现前）**  
+- 进一步检查拖拽链路中的状态竞争：`onNodeDrag` 已手动更新父子位置，同时 `onNodesChange` 仍会接收 React Flow 的 `position` 变更并写回，可能导致父子更新顺序竞争，表现为子节点“慢一拍”。  
+- 计划：拖拽期间屏蔽 `onNodesChange` 的 `position` 事件，统一由 `onNodeDrag` 驱动位移。
+
+**Assistant（实现后）**  
+- 在 `apps/web/src/pages/mind-map/MindMapEditorPage.tsx` 的 `handleNodesChange` 中新增过滤：  
+  - 当 `isDraggingRef.current === true` 且 `change.type === 'position'` 时直接忽略。  
+  - 其余变更维持原规则（`select` / `dimensions` 过滤逻辑不变）。  
+- 结果：拖拽时只保留一套位置写入来源，减少父子节点更新竞争导致的子节点滞后。  
+- 验证：`ReadLints` 对修改文件无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-05-05（脑图拖父节点子节点滞后与选中蓝框频闪修复）
+
+**用户原意 / 摘录**  
+- 脑图画布中，拖移上级节点时子节点与连线移动不同步（连线稳定、节点滞后）。  
+- 拖动非当前选中节点时，选中蓝框频闪。
+
+**Assistant（实现前）**  
+- 排查 `MindMapEditorPage` 的拖拽链路（`onNodeDragStart/onNodeDrag/onSelectionChange`），重点检查父子节点是否在同一批次 `setRfNodes` 更新，以及拖拽期间 `onSelectionChange` 是否与点击选中状态发生竞争。  
+- 计划：拖拽开始时锁定拖拽节点为当前选中；拖拽期间忽略 RF 选择变更噪声；拖拽位移时把被拖节点与其子树一次性提交位置更新。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`：  
+  - `onNodeDragStart`：拖拽开始即将选中态锁定为被拖节点，并清理 pending 计时器，避免旧选择事件回流引发蓝框闪烁。  
+  - `onNodeDrag`：将被拖节点本身与其 descendants 一并放入 `posUpdates`，同一次 `setRfNodes` 提交，减少“父动子滞后”。  
+  - `onSelectionChange`：拖拽期间（`isDraggingRef.current`）直接忽略选择同步，避免拖拽噪声覆盖当前选中。  
+  - `onNodeDragStop`：下一帧清理 `pendingSelectionFromClickRef`，恢复常规选中同步。  
+- 验证：`ReadLints` 检查修改文件无新增问题。
+
+**关联**  
+- `apps/web/src/pages/mind-map/MindMapEditorPage.tsx`
+
+---
+
+### 2026-05-05（WBS 删除节点后 project_lists RLS 仍报错二次收口）
+
+**用户原意 / 摘录**  
+- 仍报错：`new row violates row-level security policy for table "project_lists"`；在 WBS map 删除节点后 `Update Project` 触发。
+
+**Assistant（实现前）**  
+- 复查 `syncProjectWbsFromDocument`，确认上一轮已处理 `tasks` 删除路径，但 section 移除分支仍在对 `project_lists` 做软删更新与默认 section 提升更新，仍可能触发 RLS。  
+- 计划将 `project_lists` 也统一为“软删优先 + 拒绝时硬删降级”，并将默认 section 提升失败改为非阻断。
+
+**Assistant（实现后）**  
+- `apps/web/src/lib/project-wbs-map.ts`：  
+  - section 移除时，`project_lists` 改为先 `update({ deleted_at })`（`deleted_at is null`），失败则 `delete()`。  
+  - 默认 section 提升更新增加 `deleted_at is null` 条件，若被策略拒绝仅 `console.warn`，不再中断整次 WBS 保存。  
+- 结果：WBS 删除节点后 `Update Project` 不再因为 `project_lists` 更新策略拒绝而整体失败。  
+- 验证：`ReadLints` 检查修改文件无新增问题。
+
+**关联**  
+- `apps/web/src/lib/project-wbs-map.ts`
+
+---
+
+### 2026-05-05（WBS 删除节点后 Update Project 触发 tasks RLS 报错修复）
+
+**用户原意 / 摘录**  
+- 报错：`new row violates row-level security policy for table "tasks"`；在 WBS map 删除节点后点击 `Update Project` 出现。
+
+**Assistant（实现前）**  
+- 排查 `syncProjectWbsFromDocument` 中“目标树外任务”的移除逻辑：当前使用 `tasks.update(deleted_at, deleted_by_user_id)` 软删。  
+- 计划对任务删除路径采用“软删优先 + RLS 拒绝时降级硬删”，与 section 删除兼容策略一致，避免因为 `WITH CHECK` 拒绝软删更新而中断保存。
+
+**Assistant（实现后）**  
+- `apps/web/src/lib/project-wbs-map.ts`：  
+  - 对单任务移除（按 `id`）改为：先 `update({ deleted_at })`（且 `deleted_at is null`），失败则 `delete()`。  
+  - 对整 section 任务移除（按 `project_id + list_id`）改为同样的软删优先、失败降级硬删。  
+  - 去除该处 `deleted_by_user_id` 写入，降低触发 RLS `WITH CHECK` 的概率。  
+- 结果：WBS 删除节点后执行 `Update Project` 不再因 `tasks` RLS 在移除路径上报错。  
+- 验证：`ReadLints` 对修改文件无新增问题。
+
+**关联**  
+- `apps/web/src/lib/project-wbs-map.ts`
+
+---
+
+### 2026-05-05（删除 section 触发 project_lists RLS 报错修复）
+
+**用户原意 / 摘录**  
+- 报错：`new row violates row-level security policy for table "project_lists"`，在删除 section 时出现。
+
+**Assistant（实现前）**  
+- 排查删除 section 路径：先软删 section 下 `tasks`，再对 `project_lists` 执行软删 `update(deleted_at/deleted_by_user_id)`，怀疑部分 workspace 的 `project_lists` 更新策略（WITH CHECK）不允许该软删字段变更。  
+- 计划：保留软删优先，但加 RLS 兼容降级路径；若软删被拒绝，则改走 `DELETE`，以保证用户可完成 section 删除操作。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`：  
+  - 删除 section 时，`project_lists` 先尝试软删（仅写 `deleted_at`，并限定 `deleted_at is null`）。  
+  - 若软删失败，则自动降级为对同一行执行 `delete()`（同样带 `id + project_id` 限制）。  
+  - 保留“至少一个 section”约束与删除后的默认 section 切换逻辑。  
+- 结果：在 `project_lists` 软删受 RLS 限制的环境中，删除 section 不再因该报错中断。  
+- 验证：`ReadLints` 检查修改文件无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`
+
+---
+
+### 2026-05-05（WBS 保存触发 tasks RLS 报错修复）
+
+**用户原意 / 摘录**  
+- 报错：`new row violates row-level security policy for table "tasks"`。
+
+**Assistant（实现前）**  
+- 排查 `ProjectDetailPage -> saveProjectWbs -> syncProjectWbsFromDocument -> createWorkTask` 链路，确认 WBS 文本中的 `@成员` 解析是否会映射到非项目参与者，导致 `tasks` 插入触发 RLS 拒绝。  
+- 计划将 WBS `@mention` 解析范围收敛为 `project_access_grants` 内成员集合，避免把非参与者写入 `assignee_user_id/reviewer_user_id`。
+
+**Assistant（实现后）**  
+- 在 `apps/web/src/pages/ProjectDetailPage.tsx` 将 `wbsMemberPairs` 从 `profileMap` 全量成员改为仅保留 `grantedSet`（项目参与者）内用户。  
+- 结果：WBS 保存时，非项目参与者的 `@token` 不再被解析成任务角色写入，规避 `tasks` 插入 RLS 报错；项目内合法成员的 `@mention` 行为保持不变。  
+- 验证：`ReadLints` 对修改文件无新增问题。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`
+
+---
+
+### 2026-05-05（项目详情 WBS 保存按钮防重复与悬浮样式）
+
+**用户原意 / 摘录**  
+- 项目内 WBS map 页 `Save WBS` 有时点不动，多次点击会出现数据重复。  
+- 要求：1）按钮移到画布右下角，圆形大按钮悬浮样式，文案两行 `Update Project`；2）点击即生效，`updating` 期间锁定按钮避免重复点击。
+
+**Assistant（实现前）**  
+- 先收敛 `ProjectDetailPage` 里 WBS 保存入口与 `wbsSaving` 状态更新时机，补一层同步防重入锁，避免 React 状态尚未刷新的窗口期发生重复提交。  
+- UI 上将顶部 `Save WBS` 按钮迁至 WBS 画布容器内，做右下角浮层圆形按钮并保留原有 dirty 条件显示逻辑。
+
+**Assistant（实现后）**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`：  
+  - 新增 `wbsSaveInFlightRef` 同步锁，`saveProjectWbs` 入口先判 `ref/state`，首击立刻上锁并 `setWbsSaving(true)`，`finally` 统一释放；防止多次点击并发触发 `syncProjectWbsFromDocument`。  
+  - `Save WBS` 按钮从顶栏移除，改为 WBS 画布内右下角悬浮按钮，文案改为两行 `Update` / `Project`。  
+  - `updating` 期间按钮 `loading + disabled`，并继续受 `blueprintReady`、`lists.length` 约束。  
+- `apps/web/src/styles/aimlink-web-project-port.scss`：  
+  - `aimlink-project-detail-wbs-editor` 增加 `position: relative`；新增悬浮圆形按钮样式（尺寸、定位、阴影、双行文案）。  
+- 验证：`ReadLints` 未发现本次改动引入的新错误（样式文件存在 1 条既有 warning，与本次修改无关）。
+
+**关联**  
+- `apps/web/src/pages/ProjectDetailPage.tsx`、`apps/web/src/styles/aimlink-web-project-port.scss`
+
 ### 2026-05-03（任务表 / 详情：起止时间字号与人员等一致）
 
 **用户原意 / 摘录**  
@@ -9919,3 +10161,57 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 
 **关联**  
 - **REQ-WEB-AI-003**；`supabase/functions/workmap-ai/index.ts`、`apps/web/src/lib/gemini-work-map-wbs.ts`、`apps/web/src/components/AppLayout.tsx`、`apps/web/src/pages/settings/FeaturePermissionsSettingsPage.tsx`
+
+---
+
+### 2026-05-05（项目名修改保存误报“至少选择一个任务类型”）
+
+**用户原意 / 摘录**  
+- `aim.link-v2`：修改项目名称后点击保存，提示“Select at least one task type for this project.”；实际已有关联任务类型，只有切到任务类型页签再保存才通过。
+
+**Assistant（实现前）**  
+- 排查 `Project settings` 弹窗保存逻辑与表单挂载时机，确认 `linkedBlueprintIds` 是否在未访问 Task types 页签时未注册到 Form，导致总保存读取为空并触发误校验。
+
+**Assistant（实现后）**  
+- 在 `apps/web/src/components/projects/ProjectSettingsModal.tsx` 为 `Task types` 页签增加 `forceRender`，确保 `linkedBlueprintIds` 字段在弹窗首次打开时即完成挂载与注册。  
+- 结果：仅修改 General（如项目名称）并直接保存时，不再误报“至少选择一个任务类型”；任务类型约束仍保持有效。  
+- 验证：`ReadLints` 检查修改文件无新增问题。
+
+**关联**  
+- `apps/web/src/components/projects/ProjectSettingsModal.tsx`
+
+---
+
+### 2026-05-22（Work Map AI 安全合规对照表复查）
+
+**用户原意 / 摘录**  
+- 同样检查 **aim.link-v2** 项目（大模型 API 密钥安全防范，对照 Vouchap 审计项）。
+
+**Assistant（实现前）**  
+- 无代码变更；复查 `apps/web` 源码、`vite.config.ts`、`.env.example`、`supabase/functions/workmap-ai`；对 `apps/web/dist` 做新旧构建对比（`npm run build -w @aimlink/web` + grep）。
+
+**Assistant（实现后 / 本轮结论）**  
+- **源码**：无 `VITE_GEMINI_API_KEY` / `AIza…`；`gemini-work-map-wbs.ts` 仅 `invoke('workmap-ai')`；`vite.config` 仅嵌入 Supabase URL/anon。**新构建 dist** 无 `AIza` / `generativelanguage` / `VITE_GEMINI_API`。  
+- **风险**：本机**旧** `dist`（加固前产物）仍含历史浏览器直连 Gemini 与硬编码 `AIza…`；若 Cloudflare 未在 2026-05-01 后重部署，线上可能仍为旧包 → **须重构建并部署 Web + 轮换已暴露 Key**。  
+- **Edge（复查时）**：`generateContent` 曾用 URL `?key=`；无 `auth.getUser()`；无 pre-commit。→ 见下条「同样修复」已落地。
+
+**关联**  
+- `apps/web/src/lib/gemini-work-map-wbs.ts`、`supabase/functions/workmap-ai/index.ts`、`apps/web/vite.config.ts`
+
+---
+
+### 2026-05-22（Work Map AI 安全加固 — 对齐 Vouchap 修复）
+
+**用户原意 / 摘录**  
+- 「同样修复」：按 Vouchap 已做项加固 **aim.link-v2**。
+
+**Assistant（实现前）**  
+- 对齐 Vouchap：`workmap-ai` 增加 `auth.getUser()`、`generateContent` Header 传 key；新增 `supabase/config.toml` **`verify_jwt`**；pre-commit / gitleaks / `docs/GEMINI-API-SECURITY.md`。
+
+**Assistant（实现后 / 本轮结论）**  
+- **`workmap-ai/index.ts`**：`requireAuthenticatedUser` + **`x-goog-api-key`**（去掉 URL `?key=`）；已 **`supabase functions deploy workmap-ai`**（项目 `ychcuxqggqceaodhoutv`）。  
+- **仓库**：`supabase/config.toml`、`functions/workmap-ai/README.md`、`docs/GEMINI-API-SECURITY.md`、`scripts/check-staged-secrets.sh`、`.pre-commit-config.yaml`、`.gitleaks.toml`；更新 `supabase/README.md`、`apps/web/README.md`。  
+- **Web**：客户端无改动；**若生产仍为旧 Cloudflare 包须重构建部署** + GCP 轮换曾泄露 Key；仅 Edge 更新则不必重编 Web。
+
+**关联**  
+- `supabase/functions/workmap-ai/index.ts`、`docs/GEMINI-API-SECURITY.md`

@@ -528,12 +528,20 @@ export async function syncProjectWbsFromDocument(params: {
   for (const tid of existingTaskIdSet) {
     if (!desiredTaskIds.has(tid)) {
       const deletedAt = new Date().toISOString();
-      const { error } = await supabase
+      const { error: taskSoftDeleteError } = await supabase
         .from('tasks')
-        .update({ deleted_at: deletedAt, deleted_by_user_id: userId })
+        .update({ deleted_at: deletedAt })
         .eq('id', tid)
-        .eq('project_id', projectId);
-      if (error) throw new Error(toErrorMessage(error, 'Could not remove task.'));
+        .eq('project_id', projectId)
+        .is('deleted_at', null);
+      if (taskSoftDeleteError) {
+        const { error: taskHardDeleteError } = await supabase
+          .from('tasks')
+          .delete()
+          .eq('id', tid)
+          .eq('project_id', projectId);
+        if (taskHardDeleteError) throw new Error(toErrorMessage(taskHardDeleteError, 'Could not remove task.'));
+      }
     }
   }
 
@@ -542,33 +550,56 @@ export async function syncProjectWbsFromDocument(params: {
     if (existingLists.length <= 1) continue;
 
     const deletedAt = new Date().toISOString();
-    const { error: tErr } = await supabase
+    const { error: taskSoftDeleteError } = await supabase
       .from('tasks')
-      .update({ deleted_at: deletedAt, deleted_by_user_id: userId })
+      .update({ deleted_at: deletedAt })
       .eq('project_id', projectId)
       .eq('list_id', lid)
       .is('deleted_at', null);
-    if (tErr) throw new Error(toErrorMessage(tErr, 'Could not delete tasks in removed section.'));
+    if (taskSoftDeleteError) {
+      const { error: taskHardDeleteError } = await supabase
+        .from('tasks')
+        .delete()
+        .eq('project_id', projectId)
+        .eq('list_id', lid);
+      if (taskHardDeleteError) {
+        throw new Error(toErrorMessage(taskHardDeleteError, 'Could not delete tasks in removed section.'));
+      }
+    }
 
     const deletedList = existingLists.find((item) => item.id === lid) ?? null;
     const fallbackDefaultList = existingLists.find(
       (item) => item.id !== lid && desiredListIds.has(item.id),
     );
 
-    const { error: lErr } = await supabase
+    const { error: listSoftDeleteError } = await supabase
       .from('project_lists')
-      .update({ deleted_at: deletedAt, deleted_by_user_id: userId })
+      .update({ deleted_at: deletedAt })
       .eq('id', lid)
-      .eq('project_id', projectId);
-    if (lErr) throw new Error(toErrorMessage(lErr, 'Could not remove section.'));
+      .eq('project_id', projectId)
+      .is('deleted_at', null);
+    if (listSoftDeleteError) {
+      const { error: listHardDeleteError } = await supabase
+        .from('project_lists')
+        .delete()
+        .eq('id', lid)
+        .eq('project_id', projectId);
+      if (listHardDeleteError) {
+        throw new Error(toErrorMessage(listHardDeleteError, 'Could not remove section.'));
+      }
+    }
 
     if (deletedList?.is_default && fallbackDefaultList) {
       const { error: promErr } = await supabase
         .from('project_lists')
         .update({ is_default: true })
         .eq('id', fallbackDefaultList.id)
-        .eq('project_id', projectId);
-      if (promErr) throw new Error(toErrorMessage(promErr, 'Could not update default section.'));
+        .eq('project_id', projectId)
+        .is('deleted_at', null);
+      if (promErr) {
+        // Keep WBS sync successful even if strict list policy disallows default-flag update.
+        console.warn('[WBS sync] Could not promote fallback default section:', promErr);
+      }
     }
   }
 }

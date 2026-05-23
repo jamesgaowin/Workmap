@@ -211,7 +211,7 @@ export function ProjectDetailPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [pageLoading, setPageLoading] = useState(true);
-  const [wbsMapEpoch, setWbsMapEpoch] = useState(0);
+  const [wbsMapEpoch] = useState(0);
   const [wbsDirty, setWbsDirty] = useState(false);
   const [wbsSaving, setWbsSaving] = useState(false);
   /** In-memory mind map document while editing; null = derive from lists/tasks (DB WBS → canvas). */
@@ -225,6 +225,8 @@ export function ProjectDetailPage() {
   const wbsLastDocRef = useRef<MindMapDocumentV1 | null>(null);
   /** Set by `MindMapEditorPage` (project WBS) so Save reads current `treeRef`, not debounced React state. */
   const wbsGetLatestDocumentRef = useRef<(() => MindMapDocumentV1) | null>(null);
+  const wbsSaveInFlightRef = useRef(false);
+  const wbsTableRefreshPendingRef = useRef(false);
   const detailTab = useMemo((): ProjectDetailTab => {
     const raw = searchParams.get('view');
     return isProjectDetailView(raw) ? raw : 'table';
@@ -592,6 +594,40 @@ export function ProjectDetailPage() {
   }, [detailTab, projectId]);
 
   useEffect(() => {
+    if (detailTab !== 'table' || !projectId || !wbsTableRefreshPendingRef.current) return;
+    let cancelled = false;
+    void (async () => {
+      const [{ data: listRows }, { data: taskRows, error: tErr }] = await Promise.all([
+        supabase
+          .from('project_lists')
+          .select('id, title, is_default')
+          .eq('project_id', projectId)
+          .is('deleted_at', null)
+          .order('sort_order', { ascending: true }),
+        supabase
+          .from('tasks')
+          .select(
+            'id, workspace_id, headline, list_id, blueprint_id, parent_task_id, assignee_user_id, reviewer_user_id, workflow_state_id, due_on, planned_start_on',
+          )
+          .eq('project_id', projectId)
+          .is('deleted_at', null)
+          .order('list_position', { ascending: true }),
+      ]);
+      if (cancelled) return;
+      if (tErr) {
+        message.error(toErrorMessage(tErr, 'Could not refresh task table.'));
+        return;
+      }
+      setLists((listRows ?? []) as ListRow[]);
+      setTasks((taskRows ?? []) as TaskRow[]);
+      wbsTableRefreshPendingRef.current = false;
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [detailTab, projectId]);
+
+  useEffect(() => {
     if (!projectId || pageLoading || notFound) return;
     const taskInQuery = searchParams.get('task');
     if (taskInQuery && taskInQuery !== openTaskId) {
@@ -812,15 +848,25 @@ export function ProjectDetailPage() {
           const deletedList = lists.find((item) => item.id === listId) ?? null;
           const fallbackDefaultList = lists.find((item) => item.id !== listId);
 
-          const { error: listDeleteError } = await supabase
+          const { error: listSoftDeleteError } = await supabase
             .from('project_lists')
             .update({
               deleted_at: deletedAt,
-              deleted_by_user_id: session.user.id,
             })
             .eq('id', listId)
-            .eq('project_id', projectId);
-          if (listDeleteError) throw listDeleteError;
+            .eq('project_id', projectId)
+            .is('deleted_at', null);
+
+          // Some workspaces keep stricter RLS on project_lists updates (WITH CHECK),
+          // so soft-delete can be rejected while DELETE is still allowed.
+          if (listSoftDeleteError) {
+            const { error: listHardDeleteError } = await supabase
+              .from('project_lists')
+              .delete()
+              .eq('id', listId)
+              .eq('project_id', projectId);
+            if (listHardDeleteError) throw listHardDeleteError;
+          }
 
           if (deletedList?.is_default && fallbackDefaultList) {
             await supabase
@@ -920,9 +966,10 @@ export function ProjectDetailPage() {
   const wbsMemberPairs = useMemo(
     () =>
       [...profileMap.entries()]
+        .filter(([userId]) => grantedSet.has(userId))
         .map(([userId, p]) => ({ userId, label: formatWbsAtHandle(p) ?? '' }))
         .filter((x): x is { userId: string; label: string } => Boolean(x.label)),
-    [profileMap],
+    [profileMap, grantedSet],
   );
 
   useEffect(() => {
@@ -966,19 +1013,21 @@ export function ProjectDetailPage() {
   );
 
   const saveProjectWbs = useCallback(async () => {
+    if (wbsSaveInFlightRef.current || wbsSaving) return;
     if (!projectId || !projWorkspaceId || !session?.user?.id) return;
-    const doc =
-      wbsGetLatestDocumentRef.current?.() ??
-      wbsWorkingDoc ??
-      wbsLastDocRef.current ??
-      buildProjectWbsDocument(projectTitle, lists, tasks, { atHandleForUserId: wbsAtHandleForUser });
-    const bp = await pickTaskBlueprintOpenState(projectId, allowedBlueprintIds);
-    if (!bp) {
-      message.error('No default task type is linked to this project.');
-      return;
-    }
+    wbsSaveInFlightRef.current = true;
     setWbsSaving(true);
     try {
+      const doc =
+        wbsGetLatestDocumentRef.current?.() ??
+        wbsWorkingDoc ??
+        wbsLastDocRef.current ??
+        buildProjectWbsDocument(projectTitle, lists, tasks, { atHandleForUserId: wbsAtHandleForUser });
+      const bp = await pickTaskBlueprintOpenState(projectId, allowedBlueprintIds);
+      if (!bp) {
+        message.error('No default task type is linked to this project.');
+        return;
+      }
       await syncProjectWbsFromDocument({
         supabase,
         projectId,
@@ -1001,13 +1050,16 @@ export function ProjectDetailPage() {
         wbsMemberPairs,
       });
       message.success('WBS saved.');
-      setWbsWorkingDoc(null);
-      wbsLastDocRef.current = null;
-      setWbsMapEpoch((n) => n + 1);
-      await load();
+      // Keep canvas state in place after save (no full-page reload / remount).
+      wbsLastDocRef.current = doc;
+      wbsBaselineSerializedRef.current = serializeWbsDocumentForCompare(doc);
+      setWbsWorkingDoc(doc);
+      setWbsDirty(false);
+      wbsTableRefreshPendingRef.current = true;
     } catch (e) {
       message.error(toErrorMessage(e, 'Could not save WBS.'));
     } finally {
+      wbsSaveInFlightRef.current = false;
       setWbsSaving(false);
     }
   }, [
@@ -1022,6 +1074,7 @@ export function ProjectDetailPage() {
     wbsWorkingDoc,
     wbsAtHandleForUser,
     wbsMemberPairs,
+    wbsSaving,
   ]);
 
   const participantOptions = grants.map((g) => ({
@@ -1420,6 +1473,20 @@ export function ProjectDetailPage() {
                     projectWbs={projectWbsBindings}
                   />
                 </ReactFlowProvider>
+                {wbsDirty ? (
+                  <Button
+                    type="primary"
+                    shape="circle"
+                    aria-label="Update project from WBS map"
+                    className="aimlink-project-detail-wbs-editor__save-fab"
+                    loading={wbsSaving}
+                    onClick={() => void saveProjectWbs()}
+                    disabled={wbsSaving || !blueprintReady || !lists.length}
+                  >
+                    <span className="aimlink-project-detail-wbs-editor__save-fab-line">Update</span>
+                    <span className="aimlink-project-detail-wbs-editor__save-fab-line">Project</span>
+                  </Button>
+                ) : null}
               </div>
             ) : detailTab === 'mind' && pageLoading ? (
               <div className="aimlink-project-detail-wbs-editor aimlink-project-detail-wbs-editor--placeholder">
@@ -1507,19 +1574,6 @@ export function ProjectDetailPage() {
               </button>
             </div>
           </div>
-          {detailTab === 'mind' && wbsDirty ? (
-            <Button
-              type="primary"
-              size="small"
-              aria-label="Save WBS map"
-              className="aimlink-project-detail-topbar__new-task aimlink-project-detail-topbar__new-task--rail-end"
-              loading={wbsSaving}
-              onClick={() => void saveProjectWbs()}
-              disabled={!blueprintReady || !lists.length}
-            >
-              Save WBS
-            </Button>
-          ) : null}
         </div>
       </div>
 

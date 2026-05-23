@@ -1895,6 +1895,9 @@ export function MindMapEditorPage({
   };
   const dragOrderRef  = useRef<DragOrderState | null>(null);
   const dragDropParentRef = useRef<string | null>(null);
+  const dragDescIdsRef = useRef<string[]>([]);
+  const dragLatestNodeRef = useRef<Node | null>(null);
+  const dragRafRef = useRef<number | null>(null);
   // Guard against React Flow emitting stale selection right after node click.
   const pendingSelectionFromClickRef = useRef<Set<string> | null>(null);
   const pendingSelectionClearTimerRef = useRef<number | null>(null);
@@ -2351,9 +2354,10 @@ export function MindMapEditorPage({
     // apply `dimensions` after a whole-tree swap can fight layout and cause overlap.
     const ignoreRfDimensions = dir !== 'Text';
     const allowRfSelect = layoutMode === 'free';
-    const allowed = changes.filter(
-      c => (allowRfSelect || c.type !== 'select') && !(ignoreRfDimensions && c.type === 'dimensions'),
-    );
+    const allowed = changes.filter((c) => {
+      if (isDraggingRef.current && c.type === 'position') return false;
+      return (allowRfSelect || c.type !== 'select') && !(ignoreRfDimensions && c.type === 'dimensions');
+    });
     if (allowed.length) onRfNodesChange(allowed);
   }, [onRfNodesChange, dir, layoutMode]);
 
@@ -2361,6 +2365,16 @@ export function MindMapEditorPage({
   const onNodeDragStart = useCallback((_: ReactMouseEvent, node: Node) => {
     isDraggingRef.current = true;
     dragDropParentRef.current = null;
+    // Lock selection to the dragged node during drag, preventing RF transient
+    // selection events from flashing previous selection outlines.
+    const dragSelection = new Set([node.id]);
+    setSelectedId(node.id);
+    setSelectedIds(dragSelection);
+    pendingSelectionFromClickRef.current = dragSelection;
+    if (pendingSelectionClearTimerRef.current != null) {
+      window.clearTimeout(pendingSelectionClearTimerRef.current);
+      pendingSelectionClearTimerRef.current = null;
+    }
     setRfNodes((prev: Node[]) => prev.map((n: Node) => ({
       ...n,
       data: { ...(n.data as NodeData), isDropTarget: false },
@@ -2368,6 +2382,7 @@ export function MindMapEditorPage({
     // 1. Capture start positions of dragged node + its descendants
     const map   = new Map<string, { x: number; y: number }>();
     const descs = descendants(treeRef.current, node.id);
+    dragDescIdsRef.current = descs;
     rfNodesRef.current.forEach(n => {
       if (n.id === node.id || descs.includes(n.id))
         map.set(n.id, { x: n.position.x, y: n.position.y });
@@ -2395,16 +2410,17 @@ export function MindMapEditorPage({
     dragOrderRef.current = { dragId: node.id, parentId: tNode.parentId, axis, nodeW, nodeH, slots };
   }, [dir]);
 
-  const onNodeDrag = useCallback((_: ReactMouseEvent, node: Node) => {
+  const applyDragFrame = useCallback((node: Node) => {
     const startPos = dragStartRef.current.get(node.id);
     if (!startPos) return;
     const dx = node.position.x - startPos.x;
     const dy = node.position.y - startPos.y;
 
-    const descs = descendants(treeRef.current, node.id);
+    const descs = dragDescIdsRef.current;
     const posUpdates = new Map<string, { x: number; y: number }>();
 
     // Move descendants with parent
+    posUpdates.set(node.id, { x: node.position.x, y: node.position.y });
     for (const desc of descs) {
       const orig = dragStartRef.current.get(desc);
       if (orig) posUpdates.set(desc, { x: orig.x + dx, y: orig.y + dy });
@@ -2462,9 +2478,26 @@ export function MindMapEditorPage({
     }
   }, [layoutMode, setRfNodes]);
 
+  const onNodeDrag = useCallback((_: ReactMouseEvent, node: Node) => {
+    dragLatestNodeRef.current = node;
+    if (dragRafRef.current != null) return;
+    dragRafRef.current = requestAnimationFrame(() => {
+      dragRafRef.current = null;
+      const latest = dragLatestNodeRef.current;
+      if (!latest) return;
+      applyDragFrame(latest);
+    });
+  }, [applyDragFrame]);
+
   // ── Drag stop: finalise sibling order ──────────────────────────
   const onNodeDragStop = useCallback((_: ReactMouseEvent, node: Node) => {
     isDraggingRef.current = false;
+    if (dragRafRef.current != null) {
+      cancelAnimationFrame(dragRafRef.current);
+      dragRafRef.current = null;
+    }
+    dragLatestNodeRef.current = null;
+    dragDescIdsRef.current = [];
     dragDropParentRef.current = null;
     setRfNodes((prev: Node[]) => prev.map((n: Node) => {
       if (!(n.data as NodeData).isDropTarget) return n;
@@ -2530,6 +2563,7 @@ export function MindMapEditorPage({
         heightRelayoutRaf.current = null;
         setLayoutVersion(v => v + 1);
       }
+      pendingSelectionFromClickRef.current = null;
     });
   }, [layoutMode, mindMap?.id]);
 
@@ -3962,6 +3996,7 @@ export function MindMapEditorPage({
             }
           }}
           onSelectionChange={(params: OnSelectionChangeParams<Node, Edge>) => {
+            if (isDraggingRef.current) return;
             if (params.nodes.length > 0) {
               const ids = new Set<string>(params.nodes.map((n: Node) => n.id));
               const pending = pendingSelectionFromClickRef.current;

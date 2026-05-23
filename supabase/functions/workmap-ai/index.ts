@@ -8,8 +8,10 @@
  * - GEMINI_MODEL_ALLOWLIST: optional comma-separated model ids; if set, only these may run (after cascade order)
  * - GEMINI_MODEL_FIXED: optional single model id; if set, only this model is used (must satisfy allowlist when set)
  *
- * Deploy: keep JWT verification enabled for this function in Supabase (verify_jwt / Dashboard).
+ * Deploy: supabase functions deploy workmap-ai (see supabase/config.toml verify_jwt).
  */
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const LONG_PROMPT_CHARS = 10_000;
 const GEMINI_PRIMARY_MODEL = 'gemini-1.5-flash';
@@ -102,6 +104,30 @@ function jsonResponse(
     status,
     headers: { ...cors, 'Content-Type': 'application/json' },
   });
+}
+
+async function requireAuthenticatedUser(
+  req: Request,
+  corsHeaders: Record<string, string>,
+): Promise<{ userId: string } | Response> {
+  const authHeader = req.headers.get('Authorization');
+  if (!authHeader?.startsWith('Bearer ')) {
+    return jsonResponse({ error: 'Unauthorized' }, 401, corsHeaders);
+  }
+  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+  if (!supabaseUrl || !anonKey) {
+    return jsonResponse({ error: 'Server misconfigured.' }, 503, corsHeaders);
+  }
+  const supabase = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: authHeader } },
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user?.id) {
+    return jsonResponse({ error: 'Unauthorized' }, 401, corsHeaders);
+  }
+  return { userId: user.id };
 }
 
 function buildModelOrder(promptCharLength: number): string[] {
@@ -403,7 +429,7 @@ async function generateContentJsonText(input: {
   systemInstruction: string;
   apiKey: string;
 }): Promise<{ text: string; status: number; apiMessage: string }> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(input.model)}:generateContent?key=${encodeURIComponent(input.apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(input.model)}:generateContent`;
   // Use top-level `systemInstruction` (Content) per GenerateContentRequest; some models + JSON mode
   // reject or mis-handle “two user text parts” in a single content block.
   const body = {
@@ -424,7 +450,10 @@ async function generateContentJsonText(input: {
   };
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': input.apiKey,
+    },
     body: JSON.stringify(body),
   });
   const raw = (await res.json()) as GeminiGenerateResponse;
@@ -463,6 +492,9 @@ Deno.serve(async (req) => {
   }
 
   try {
+    const auth = await requireAuthenticatedUser(req, corsHeaders);
+    if (auth instanceof Response) return auth;
+
     const apiKey = (Deno.env.get('GEMINI_API_KEY') || '').trim();
     if (!apiKey) {
       return jsonResponse({ error: 'Server is missing GEMINI_API_KEY.' }, 503, corsHeaders);

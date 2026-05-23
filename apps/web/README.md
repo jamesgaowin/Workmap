@@ -82,8 +82,8 @@ Apply migration **`20260409140000_workspace_default_blueprint_project_lead.sql`*
 | `VITE_SUPABASE_URL` | **Build time** (Vite embeds into the bundle) |
 | `VITE_SUPABASE_ANON_KEY` | **Build time** |
 | `SUPABASE_*` / `PUBLIC_SUPABASE_*` | **Build time** (same values; accepted as fallbacks) |
-| `GEMINI_API_KEY` | **Supabase Edge Function secret** (`workmap-ai`); never exposed to browser bundle. |
-| `WORKMAP_AI_ALLOWED_ORIGINS` / `GEMINI_MODEL_ALLOWLIST` / `GEMINI_MODEL_FIXED` | **Edge Function** env (optional hardening); see `supabase/README.md`. |
+| `GEMINI_API_KEY` | **Supabase Edge Function secret** (`workmap-ai`); never exposed to browser bundle. Do **not** use `VITE_GEMINI_API_KEY` on Cloudflare. |
+| `WORKMAP_AI_ALLOWED_ORIGINS` / `GEMINI_MODEL_ALLOWLIST` / `GEMINI_MODEL_FIXED` | **Edge Function** env (optional hardening); see `supabase/README.md` and **`docs/GEMINI-API-SECURITY.md`**. |
 
 **Cloudflare Pages:** add both in **Settings → Environment variables** for **Production** and **Preview**, then redeploy. Without them, production shows an on-page “Configuration required” notice instead of the app.
 

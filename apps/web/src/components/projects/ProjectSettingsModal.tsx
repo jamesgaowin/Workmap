@@ -387,7 +387,7 @@ export function ProjectSettingsModal({
                   </Form.Item>
                 </div>
               </TabPane>
-              <TabPane tab="Task types" key="task-types">
+              <TabPane tab="Task types" key="task-types" forceRender>
                 <div className="aimlink-project-settings-modal__pane">
                   <Form.Item
                     name="linkedBlueprintIds"

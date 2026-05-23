@@ -1,0 +1,7 @@
+# Supabase CLI config (migrations, Edge Functions).
+# See: https://supabase.com/docs/guides/functions/function-configuration
+
+# Work Map AI: gateway JWT + function re-validates via auth.getUser().
+# Optional secret WORKMAP_AI_ALLOWED_ORIGINS=comma-separated origins (else *).
+[functions.workmap-ai]
+verify_jwt = true

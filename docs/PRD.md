@@ -247,6 +247,7 @@
 | 2026-05-02 | **REQ-WEB-UI-002**：项目详情 **WBS map** 复用 **`MindMapEditorPage`**；**Save WBS** 同步 **`project_lists` + `tasks`**；未保存时次顶栏 **Save WBS** 取代 **New task** | `PROMPTS-LOG.md` 2026-05-02（项目 WBS map：Work Map 交互 + Save WBS） |
 | 2026-05-02 | **REQ-WEB-UI-002**：**WBS map** 首次展示由 **`project_lists` + `tasks`** 经 **`buildProjectWbsDocument`** 生成画布；**`tasks`** 与默认蓝本解耦加载；仅在 **WBS 页签激活**且主内容 **非 loading** 时挂载画布（避免隐藏 Tab 下尺寸为 0） | `PROMPTS-LOG.md` 2026-05-02（项目 WBS：首次由 section/task 生成脑图 + 仅在看板挂载画布） |
 | 2026-05-01 | **REQ-WEB-AI-003** / **REQ-WEB-AI-001** / **REQ-WEB-AI-002**：**`workmap-ai`** 服务端拼装系统提示词；移除浏览器 **`VITE_GEMINI_MODEL`**；可选 **`WORKMAP_AI_ALLOWED_ORIGINS`** / **`GEMINI_MODEL_ALLOWLIST`** / **`GEMINI_MODEL_FIXED`**；payload 上限；**`preferences.v2.workMapAiEnabled`** 关停 Work Map AI | `PROMPTS-LOG.md` 2026-05-01（Work Map AI 安全加固全量执行） |
+| 2026-05-22 | **REQ-WEB-AI-003**：**`workmap-ai`** 增加 **`auth.getUser()`** 二次校验；Gemini 调用改 **`x-goog-api-key`**；**`supabase/config.toml`** **`verify_jwt`**；pre-commit 防泄漏与 **`docs/GEMINI-API-SECURITY.md`** | `PROMPTS-LOG.md` 2026-05-22（Work Map AI 安全加固 — 对齐 Vouchap 修复） |
 | 2026-05-01 | **REQ-WEB-UI-001**：Web 顶栏消息铃铛与相邻图标对齐（**16px** 与 Help/Settings 一致；**Badge** 用 **inline-flex** 居中 glyph，不拉满按钮以免角标错位） | `PROMPTS-LOG.md` 2026-05-01（Web 顶栏：通知 icon 与相邻 icon 对齐） |
 | 2026-05-01 | **REQ-WEB-UI-001**：Web 顶栏消息铃铛与相邻设置/帮助图标同色（覆盖 **Badge** 默认深字色，继承导航浅色） | `PROMPTS-LOG.md` 2026-05-01（Web 顶栏：通知 icon 与设置同色） |
 | 2026-04-30 | **REQ-WEB-DOMAIN-001**：项目主页 List 视图按设计图复刻：行内三段结构（Project / Status / Progress）与列宽重配，状态/进度信息的文案层级与对齐方式统一，保留既有交互 | `PROMPTS-LOG.md` 2026-04-30（项目页列表：按设计图复刻布局） |
@@ -691,6 +692,17 @@
 | 2026-04-29 | **REQ-WORKFLOW-PDCA-001**：工作流画布 **滚轮与横向滚动**：**`ReactFlow` `preventScrolling={false}`**（避免 **`wheel` `preventDefault`** 阻断外层滚动）；内层 **`width: max(100%,960px)`** + **`scrollbar-gutter:stable`** | `PROMPTS-LOG.md` 2026-04-29（工作流画布：滚轮不滚动 / 无横向滚动条） |
 | 2026-04-29 | **REQ-WORKFLOW-PDCA-001**：工作流画布 **节点边界**：**`ResizeObserver`** + **`nodeExtent`/`translateExtent`** 与 **`WF_NODE_W/H`** 对齐可视区；持久化/自动布局 **`clamp`**；内层 **`width:100%`** 不依赖横向条 | `PROMPTS-LOG.md` 2026-04-29（工作流画布：限制节点不可拖出画布） |
 | 2026-04-29 | **REQ-WORKFLOW-PDCA-001**：**`nodeExtent` 横向** 用 **`WF_NODE_EXTENT_W=148`**（**`.aimlink-wf-node` min-width**），**不再**用贪心用 **`WF_NODE_W` 176** 做 **`maxNX`**，避免右侧未到边即停 | `PROMPTS-LOG.md` 2026-04-29（工作流画布：右侧未到边缘即被限制） |
+| 2026-05-05 | **REQ-WEB-DOMAIN-001**：项目详情 **WBS map** 保存入口改为画布右下角悬浮圆形按钮（双行 **Update Project**），并在保存函数增加同步防重入锁（首击即锁 + `updating` 期间禁点）以避免重复写入 | `PROMPTS-LOG.md` 2026-05-05（项目详情 WBS 保存按钮防重复与悬浮样式） |
+| 2026-05-05 | **REQ-WEB-DOMAIN-001**：项目详情 **WBS map** 的 `@mention` 角色解析仅允许项目参与者（`project_access_grants`），避免保存时向 `tasks` 写入非参与者角色触发 RLS 拒绝 | `PROMPTS-LOG.md` 2026-05-05（WBS 保存触发 tasks RLS 报错修复） |
+| 2026-05-05 | **REQ-WEB-DOMAIN-001**：删除 section 时 `project_lists` 采用“软删优先 + RLS 拒绝时降级硬删”策略，兼容不同 workspace 的 RLS 更新约束，避免删除流程被策略拒绝中断 | `PROMPTS-LOG.md` 2026-05-05（删除 section 触发 project_lists RLS 报错修复） |
+| 2026-05-05 | **REQ-WEB-DOMAIN-001**：WBS 节点移除同步到任务删除时，`tasks` 采用“软删优先 + RLS 拒绝时降级硬删”策略，避免 `Update Project` 因删除路径的策略校验失败中断 | `PROMPTS-LOG.md` 2026-05-05（WBS 删除节点后 Update Project 触发 tasks RLS 报错修复） |
+| 2026-05-05 | **REQ-WEB-DOMAIN-001**：WBS 节点移除涉及 section 删除时，`project_lists` 同步采用“软删优先 + RLS 拒绝时降级硬删”，并将默认 section 提升失败降级为非阻断，确保 `Update Project` 完整成功 | `PROMPTS-LOG.md` 2026-05-05（WBS 删除节点后 project_lists RLS 仍报错二次收口） |
+| 2026-05-05 | **REQ-WEB-DOMAIN-001**：脑图拖拽交互稳定性收口——拖父节点时父子节点位置同批更新，拖拽期间冻结选择同步并锁定被拖节点选中，修复子节点滞后与蓝框频闪 | `PROMPTS-LOG.md` 2026-05-05（脑图拖父节点子节点滞后与选中蓝框频闪修复） |
+| 2026-05-05 | **REQ-WEB-DOMAIN-001**：脑图拖拽期屏蔽 `onNodesChange(position)`，由 `onNodeDrag` 统一驱动位置更新，消除父子节点位移竞争造成的跟随滞后 | `PROMPTS-LOG.md` 2026-05-05（脑图拖父节点子节点滞后进一步收口：屏蔽拖拽期 position 竞争更新） |
+| 2026-05-05 | **REQ-WEB-DOMAIN-001**：脑图拖拽热路径优化为“`dragStart` 预缓存子树 + `requestAnimationFrame` 单帧消费最新拖拽位置”，降低拖拽事件堆积导致的子节点跟随滞后 | `PROMPTS-LOG.md` 2026-05-05（脑图子节点跟随滞后继续收口：拖拽单帧驱动 + 预缓存子树） |
+| 2026-05-05 | **REQ-WEB-DOMAIN-001**：脑图节点默认 `transform` 过渡关闭（`transition: none`），仅保留布局展开场景动画，修复拖拽时子节点“弹性跟随滞后” | `PROMPTS-LOG.md` 2026-05-05（脑图“弹性滞后”根因修复：去除节点默认 transform 过渡） |
+| 2026-05-05 | **REQ-WEB-DOMAIN-001**：WBS `Update Project` 成功后改为就地提交（更新本地基线与 dirty），不再执行 `load()` 触发全页刷新/画布重建 | `PROMPTS-LOG.md` 2026-05-05（WBS 保存成功后改为就地提交，不触发全页刷新） |
+| 2026-05-05 | **REQ-WEB-DOMAIN-001**：WBS 保存后引入“切到 Table 时按需刷新 `project_lists + tasks`”机制，兼顾脑图页无刷新与任务表结果即时可见 | `PROMPTS-LOG.md` 2026-05-05（WBS 保存后切回 Table 自动刷新数据，无需手动全页刷新） |
 
 ---
 
