@@ -21,7 +21,7 @@ supabase functions deploy workmap-ai
 Optional Edge env:
 
 - `WORKMAP_AI_ALLOWED_ORIGINS` — production web Origins (e.g. `https://appv2.aim.link`)
-- `GEMINI_MODEL_ALLOWLIST` / `GEMINI_MODEL_FIXED` — server-side model policy
+- `GEMINI_MODEL_ALLOWLIST` / `GEMINI_MODEL_FIXED` / `GEMINI_MODEL_DEFAULT` — server-side model policy. Do **not** use retired IDs such as `gemini-1.5-flash` (404). Default cascade: `gemini-3.5-flash` → `gemini-3-flash` → `gemini-2.5-flash` → `gemini-3.1-flash-lite` → `gemini-2.5-flash-lite` (see `workmap-ai/gemini-free-tier-models.ts`).
 
 ## Do not
 

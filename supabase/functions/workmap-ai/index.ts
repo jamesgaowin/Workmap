@@ -6,24 +6,21 @@
  * - GEMINI_API_KEY (required)
  * - WORKMAP_AI_ALLOWED_ORIGINS: comma-separated origins, or empty / "*" for Access-Control-Allow-Origin: *
  * - GEMINI_MODEL_ALLOWLIST: optional comma-separated model ids; if set, only these may run (after cascade order)
- * - GEMINI_MODEL_FIXED: optional single model id; if set, only this model is used (must satisfy allowlist when set)
+ * - GEMINI_MODEL_FIXED: optional single model id; if set, only this model is used (blocked/retired ids remap to gemini-3.5-flash)
+ * - GEMINI_MODEL_DEFAULT: optional default when fixed/allowlist not set (do not use gemini-1.5-flash — 404)
  *
  * Deploy: supabase functions deploy workmap-ai (see supabase/config.toml verify_jwt).
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import {
+  buildFreeTierModelOrder,
+  filterFreeTierModels,
+  normalizeGeminiModelId,
+  pickAllowedGeminiModel,
+} from './gemini-free-tier-models.ts';
 
 const LONG_PROMPT_CHARS = 10_000;
-const GEMINI_PRIMARY_MODEL = 'gemini-1.5-flash';
-const GEMINI_PRO_FALLBACK_MODEL = 'gemini-2.5-pro';
-const GEMINI_MODEL_TAIL = [
-  'gemini-2.5-flash-lite',
-  'gemini-2.0-flash-lite',
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
-  'gemini-3-flash-preview',
-  'gemini-3-pro-preview',
-] as const;
 
 const MAX_USER_TEXT_CHARS = 48_000;
 const MAX_OUTLINE_CHARS = 120_000;
@@ -131,11 +128,7 @@ async function requireAuthenticatedUser(
 }
 
 function buildModelOrder(promptCharLength: number): string[] {
-  const preferProAfterFlash = promptCharLength >= LONG_PROMPT_CHARS;
-  if (preferProAfterFlash) {
-    return [GEMINI_PRIMARY_MODEL, GEMINI_PRO_FALLBACK_MODEL, ...GEMINI_MODEL_TAIL];
-  }
-  return [GEMINI_PRIMARY_MODEL, ...GEMINI_MODEL_TAIL, GEMINI_PRO_FALLBACK_MODEL];
+  return buildFreeTierModelOrder(promptCharLength >= LONG_PROMPT_CHARS);
 }
 
 function uniqueModels(models: string[]): string[] {
@@ -163,14 +156,18 @@ function filterModelsByAllowlist(models: string[], allowlist: string[] | null): 
 }
 
 function resolveModelsToTry(systemInstruction: string, userText: string): string[] {
+  const envDefault = (Deno.env.get('GEMINI_MODEL_DEFAULT') || '').trim();
   const fixed = (Deno.env.get('GEMINI_MODEL_FIXED') || '').trim();
   const allowlist = parseModelAllowlist();
   if (fixed) {
-    const one = filterModelsByAllowlist([fixed], allowlist);
+    const one = filterModelsByAllowlist(
+      [pickAllowedGeminiModel(fixed, envDefault)],
+      allowlist,
+    );
     return one;
   }
   const seedLen = systemInstruction.length + userText.length;
-  const ordered = uniqueModels(buildModelOrder(seedLen));
+  const ordered = filterFreeTierModels(uniqueModels(buildModelOrder(seedLen)));
   return filterModelsByAllowlist(ordered, allowlist);
 }
 
@@ -528,7 +525,17 @@ Deno.serve(async (req) => {
     }
 
     let lastError = 'All Gemini model attempts failed.';
-    for (const model of modelsToTry) {
+    for (const requestedModel of modelsToTry) {
+      const model = pickAllowedGeminiModel(
+        requestedModel,
+        (Deno.env.get('GEMINI_MODEL_DEFAULT') || '').trim(),
+      );
+      if (normalizeGeminiModelId(requestedModel) !== normalizeGeminiModelId(model)) {
+        console.info(
+          '[workmap-ai] remapped Gemini model',
+          JSON.stringify({ requested: requestedModel, used: model }),
+        );
+      }
       const { text, status, apiMessage } = await generateContentJsonText({
         model,
         userText,

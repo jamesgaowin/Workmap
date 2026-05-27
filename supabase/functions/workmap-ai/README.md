@@ -27,6 +27,9 @@ After code changes, redeploy only — no new web build unless client invoke path
 | `WORKMAP_AI_ALLOWED_ORIGINS` | No |
 | `GEMINI_MODEL_ALLOWLIST` | No |
 | `GEMINI_MODEL_FIXED` | No |
+| `GEMINI_MODEL_DEFAULT` | No — prefer `gemini-3.5-flash`; **do not** use `gemini-1.5-flash` (404) |
+
+**Free-tier try order** (when fixed/allowlist not set): `gemini-3.5-flash` → `gemini-3-flash` → `gemini-2.5-flash` → `gemini-3.1-flash-lite` → `gemini-2.5-flash-lite`. Pro / 1.5 / 2.0 models are skipped. Long prompts use `gemini-3.1-flash-lite` after the primary model (not `gemini-2.5-pro`).
 
 Use exact name **`GEMINI_API_KEY`** (not `gemini_api_key`).
 

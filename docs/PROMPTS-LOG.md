@@ -10215,3 +10215,17 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 
 **关联**  
 - `supabase/functions/workmap-ai/index.ts`、`docs/GEMINI-API-SECURITY.md`
+
+### 2026-05-26（workmap-ai：Gemini free tier 模型顺序对齐 Vouchap）
+
+**用户原意 / 摘录**  
+- 模型选择的修改同样修改 **aim.link-v2** 项目的 edge function（Gemini free tier：3.5 Flash → 3 Flash → 2.5 Flash → 3.1 Flash Lite → 2.5 Flash Lite；避免 0 配额 Pro/1.5/2.0）。
+
+**Assistant（实现后）**  
+- 新增 **`supabase/functions/workmap-ai/gemini-free-tier-models.ts`**；**`workmap-ai/index.ts`** 采用与 Vouchap **`gemini-proxy`** 一致的 allowlist / remap（含 **`gemini-1.5-flash` → `gemini-3.5-flash`**）。  
+- 长 prompt 兜底改为 **`gemini-3.1-flash-lite`**（非 **`gemini-2.5-pro`**）。  
+- 更新 **`workmap-ai/README.md`**、**`docs/GEMINI-API-SECURITY.md`**、**`docs/PRD.md`** 变更表。  
+- 验证：`supabase functions deploy workmap-ai`（Web 客户端无改动）。
+
+**关联**  
+- `supabase/functions/workmap-ai/`、`docs/PRD.md` REQ-WEB-AI-001 / REQ-WEB-AI-003
