@@ -19,6 +19,7 @@ import {
   normalizeGeminiModelId,
   pickAllowedGeminiModel,
 } from './gemini-free-tier-models.ts';
+import { parseWorkMapModelJson } from './parse-model-json.ts';
 
 const LONG_PROMPT_CHARS = 10_000;
 
@@ -31,11 +32,18 @@ const REFINE_CONTEXT_BLOCK_MAX_CHARS = 10_000;
 const DATE_TOKEN_RULE =
   'Each date token MUST match #YYYY/MM/DD or #YYYY-MM-DD, optionally followed by a space and HH:mm (24h, e.g. #2026/05/20 17:30).';
 
+type GeminiContentPart = {
+  text?: string;
+  /** Present on thinking-model reasoning parts; must not be treated as the JSON payload. */
+  thought?: boolean;
+};
+
 type GeminiGenerateResponse = {
   error?: { message?: string };
   promptFeedback?: { blockReason?: string };
   candidates?: Array<{
-    content?: { parts?: Array<{ text?: string }> };
+    finishReason?: string;
+    content?: { parts?: GeminiContentPart[] };
   }>;
 };
 
@@ -172,10 +180,26 @@ function resolveModelsToTry(systemInstruction: string, userText: string): string
 }
 
 function shouldRetryWithNextModel(status: number, apiMessage: string): boolean {
-  if (status === 404 || status === 429 || status === 503) return true;
-  return /no longer available|not supported for generatecontent|not found|does not exist|invalid.*model|unsupported.*model|model.*not found|resource exhausted|unavailable/i.test(
+  if (status === 400 || status === 404 || status === 429 || status === 503) return true;
+  return /no longer available|not supported for generatecontent|not found|does not exist|invalid.*model|unsupported.*model|model.*not found|resource exhausted|unavailable|response_schema|response schema|thinking/i.test(
     apiMessage.toLowerCase(),
   );
+}
+
+/** Prefer non-thought parts; JSON payload is often the last non-thought text part. */
+function extractGeminiResponseText(
+  candidate: NonNullable<GeminiGenerateResponse['candidates']>[number] | undefined,
+): string {
+  const parts = candidate?.content?.parts ?? [];
+  const nonThought = parts
+    .filter((p) => !p.thought && typeof p.text === 'string' && p.text.trim())
+    .map((p) => p.text!.trim());
+  if (nonThought.length > 0) return nonThought[nonThought.length - 1]!;
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const t = parts[i]?.text;
+    if (typeof t === 'string' && t.trim()) return t.trim();
+  }
+  return '';
 }
 
 function truncateRefineContextBlock(text: string, max = REFINE_CONTEXT_BLOCK_MAX_CHARS): string {
@@ -425,7 +449,7 @@ async function generateContentJsonText(input: {
   userText: string;
   systemInstruction: string;
   apiKey: string;
-}): Promise<{ text: string; status: number; apiMessage: string }> {
+}): Promise<{ text: string; status: number; apiMessage: string; finishReason: string }> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(input.model)}:generateContent`;
   // Use top-level `systemInstruction` (Content) per GenerateContentRequest; some models + JSON mode
   // reject or mis-handle “two user text parts” in a single content block.
@@ -443,6 +467,14 @@ async function generateContentJsonText(input: {
       temperature: 0.35,
       maxOutputTokens: 16_384,
       responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'OBJECT',
+        properties: {
+          mapName: { type: 'STRING' },
+          outline: { type: 'STRING' },
+        },
+        required: ['mapName', 'outline'],
+      },
     },
   };
   const res = await fetch(url, {
@@ -455,21 +487,22 @@ async function generateContentJsonText(input: {
   });
   const raw = (await res.json()) as GeminiGenerateResponse;
   const apiMessage = raw?.error?.message || `Gemini HTTP ${res.status}`;
-  if (!res.ok) return { text: '', status: res.status, apiMessage };
+  if (!res.ok) return { text: '', status: res.status, apiMessage, finishReason: '' };
 
   const candidate = raw.candidates?.[0];
   if (!candidate) {
     const blocked = raw.promptFeedback?.blockReason
       ? `Prompt blocked: ${raw.promptFeedback.blockReason}`
       : 'No response candidate from Gemini.';
-    return { text: '', status: res.status, apiMessage: blocked };
+    return { text: '', status: res.status, apiMessage: blocked, finishReason: '' };
   }
 
-  const text = candidate.content?.parts?.[0]?.text;
-  if (typeof text !== 'string' || !text.trim()) {
-    return { text: '', status: res.status, apiMessage: 'Empty model output.' };
+  const finishReason = typeof candidate.finishReason === 'string' ? candidate.finishReason : '';
+  const text = extractGeminiResponseText(candidate);
+  if (!text) {
+    return { text: '', status: res.status, apiMessage: 'Empty model output.', finishReason };
   }
-  return { text: text.trim(), status: res.status, apiMessage: '' };
+  return { text, status: res.status, apiMessage: '', finishReason };
 }
 
 Deno.serve(async (req) => {
@@ -536,7 +569,7 @@ Deno.serve(async (req) => {
           JSON.stringify({ requested: requestedModel, used: model }),
         );
       }
-      const { text, status, apiMessage } = await generateContentJsonText({
+      const { text, status, apiMessage, finishReason } = await generateContentJsonText({
         model,
         userText,
         systemInstruction,
@@ -554,7 +587,31 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: lastError }, 502, corsHeaders);
       }
 
-      return jsonResponse({ text, modelUsed: model, action }, 200, corsHeaders);
+      const parsed = parseWorkMapModelJson(text);
+      if (!parsed) {
+        lastError =
+          finishReason === 'MAX_TOKENS'
+            ? 'Model output was truncated (MAX_TOKENS). Try a shorter brief or retry.'
+            : 'Model did not return valid Work Map JSON (mapName + outline).';
+        const retryJson =
+          modelsToTry.length > 1 &&
+          (finishReason === 'MAX_TOKENS' || shouldRetryWithNextModel(status, lastError));
+        if (retryJson) continue;
+        return jsonResponse({ error: lastError }, 502, corsHeaders);
+      }
+
+      const normalizedText = JSON.stringify({ mapName: parsed.mapName, outline: parsed.outline });
+      return jsonResponse(
+        {
+          text: normalizedText,
+          mapName: parsed.mapName,
+          outline: parsed.outline,
+          modelUsed: model,
+          action,
+        },
+        200,
+        corsHeaders,
+      );
     }
 
     return jsonResponse({ error: lastError }, 502, corsHeaders);

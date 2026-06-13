@@ -2,6 +2,7 @@
 
 import type { MindMapDocumentV1 } from '@/lib/mind-map-document';
 import { documentFromOutlinePreservingRoot } from '@/lib/mind-map-document';
+import { resolveWorkMapModelPayload } from '@/lib/workmap-ai-model-json';
 import { supabase } from '@/lib/supabase';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
@@ -9,6 +10,8 @@ type WorkMapGeminiAction = 'generate_wbs' | 'refine_outline';
 
 type WorkMapGeminiEdgeResponse = {
   text?: unknown;
+  mapName?: unknown;
+  outline?: unknown;
   modelUsed?: unknown;
   error?: unknown;
 };
@@ -76,6 +79,20 @@ async function messageFromEdgeFunctionFailure(
   return null;
 }
 
+function filterMentionableMemberNames(names: string[] | undefined): string[] {
+  if (!names?.length) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of names) {
+    const n = raw.trim();
+    if (!n || /\s/.test(n) || n.includes('@') || n.includes('#')) continue;
+    if (seen.has(n)) continue;
+    seen.add(n);
+    out.push(n);
+  }
+  return out;
+}
+
 async function invokeWorkMapGemini(params: {
   action: WorkMapGeminiAction;
   userText: string;
@@ -86,7 +103,7 @@ async function invokeWorkMapGemini(params: {
     priorCompletedTurns?: WorkMapWbsGeminiOptions['priorCompletedTurns'];
     priorModelOutputsForSameInstruction?: WorkMapWbsGeminiOptions['priorModelOutputsForSameInstruction'];
   };
-}): Promise<{ text: string; modelUsed: string }> {
+}): Promise<{ mapName: string; outline: string; modelUsed: string }> {
   const payload: Record<string, unknown> = {
     action: params.action,
     userText: params.userText,
@@ -116,30 +133,43 @@ async function invokeWorkMapGemini(params: {
     throw new Error(raw.error.trim());
   }
 
-  const text = typeof raw.text === 'string' ? raw.text.trim() : '';
   const modelUsed = typeof raw.modelUsed === 'string' ? raw.modelUsed.trim() : '';
-  if (!text) {
-    throw new Error('AI service returned empty output.');
+  const resolved = resolveWorkMapModelPayload(raw);
+  if (!resolved) {
+    throw new Error('Model did not return valid JSON.');
   }
-  return { text, modelUsed: modelUsed || 'gemini' };
+  return { ...resolved, modelUsed: modelUsed || 'gemini' };
 }
 
 /**
  * Calls Gemini `generateContent` with JSON output, then {@link documentFromOutlinePreservingRoot}.
  * System prompts and model routing run in the Edge Function (API keys and allowlists never enter the web bundle).
  */
-function filterMentionableMemberNames(names: string[] | undefined): string[] {
-  if (!names?.length) return [];
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const raw of names) {
-    const n = raw.trim();
-    if (!n || /\s/.test(n) || n.includes('@') || n.includes('#')) continue;
-    if (seen.has(n)) continue;
-    seen.add(n);
-    out.push(n);
+function buildDocumentFromModelPayload(
+  payload: { mapName: string; outline: string },
+  modelUsed: string,
+): {
+  mapName: string;
+  document: MindMapDocumentV1;
+  modelUsed: string;
+} {
+  const outlineRaw = payload.outline.trim();
+  if (!outlineRaw) {
+    throw new Error('Model returned an empty outline.');
   }
-  return out;
+
+  const firstLine = outlineRaw.split(/\r?\n/).find((l) => l.replace(/^[ \t]+/, '').length > 0);
+  const rootGuess = firstLine ? firstLine.replace(/^[ \t]+/, '').trim() : 'Project';
+  const mapNameRaw = payload.mapName.trim();
+  const mapName = (mapNameRaw || rootGuess).slice(0, 200);
+
+  try {
+    const document = documentFromOutlinePreservingRoot(outlineRaw);
+    return { mapName, document, modelUsed };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    throw new Error(`Could not build mind map from outline: ${msg}`);
+  }
 }
 
 export async function generateWorkMapWbsFromGemini(
@@ -158,37 +188,13 @@ export async function generateWorkMapWbsFromGemini(
   }
   const mentionableNames = filterMentionableMemberNames(options?.memberMentionNames);
   const planningAnchorDate = formatLocalYmd(new Date());
-  const { text, modelUsed } = await invokeWorkMapGemini({
+  const modelPayload = await invokeWorkMapGemini({
     action: 'generate_wbs',
     userText: trimmed,
     planningAnchorDate,
     mentionableNames,
   });
-
-  let parsed: { mapName?: unknown; outline?: unknown };
-  try {
-    parsed = JSON.parse(text) as { mapName?: unknown; outline?: unknown };
-  } catch {
-    throw new Error('Model did not return valid JSON.');
-  }
-
-  const mapNameRaw = typeof parsed.mapName === 'string' ? parsed.mapName.trim() : '';
-  const outlineRaw = typeof parsed.outline === 'string' ? parsed.outline.trim() : '';
-  if (!outlineRaw) {
-    throw new Error('Model returned an empty outline.');
-  }
-
-  const firstLine = outlineRaw.split(/\r?\n/).find((l) => l.replace(/^[ \t]+/, '').length > 0);
-  const rootGuess = firstLine ? firstLine.replace(/^[ \t]+/, '').trim() : 'Project';
-  const mapName = (mapNameRaw || rootGuess).slice(0, 200);
-
-  try {
-    const document = documentFromOutlinePreservingRoot(outlineRaw);
-    return { mapName, document, modelUsed };
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    throw new Error(`Could not build mind map from outline: ${msg}`);
-  }
+  return buildDocumentFromModelPayload(modelPayload, modelPayload.modelUsed);
 }
 
 /**
@@ -211,7 +217,7 @@ export async function refineMindMapOutlineFromGemini(
   }
   const mentionableNames = filterMentionableMemberNames(options?.memberMentionNames);
   const planningAnchorDate = formatLocalYmd(new Date());
-  const { text, modelUsed } = await invokeWorkMapGemini({
+  const modelPayload = await invokeWorkMapGemini({
     action: 'refine_outline',
     userText: trimmed,
     planningAnchorDate,
@@ -222,29 +228,5 @@ export async function refineMindMapOutlineFromGemini(
       priorModelOutputsForSameInstruction: options?.priorModelOutputsForSameInstruction,
     },
   });
-
-  let parsed: { mapName?: unknown; outline?: unknown };
-  try {
-    parsed = JSON.parse(text) as { mapName?: unknown; outline?: unknown };
-  } catch {
-    throw new Error('Model did not return valid JSON.');
-  }
-
-  const mapNameRaw = typeof parsed.mapName === 'string' ? parsed.mapName.trim() : '';
-  const outlineRaw = typeof parsed.outline === 'string' ? parsed.outline.trim() : '';
-  if (!outlineRaw) {
-    throw new Error('Model returned an empty outline.');
-  }
-
-  const firstLine = outlineRaw.split(/\r?\n/).find((l) => l.replace(/^[ \t]+/, '').length > 0);
-  const rootGuess = firstLine ? firstLine.replace(/^[ \t]+/, '').trim() : 'Project';
-  const mapName = (mapNameRaw || rootGuess).slice(0, 200);
-
-  try {
-    const document = documentFromOutlinePreservingRoot(outlineRaw);
-    return { mapName, document, modelUsed };
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    throw new Error(`Could not build mind map from outline: ${msg}`);
-  }
+  return buildDocumentFromModelPayload(modelPayload, modelPayload.modelUsed);
 }

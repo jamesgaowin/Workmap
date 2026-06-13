@@ -5,6 +5,23 @@
 
 ---
 
+### 2026-06-12（AI 生成脑图：Gemini 200 但前端解析失败）
+
+**用户原意 / 摘录**  
+- **aim.link-v2** 项目中调用 AI 生成脑图时报错；**Gemini API key 的 log 显示调用返回正常**。
+
+**Assistant（实现前）**  
+- **根因链**：Gemini **`generateContent`** HTTP **200** 只说明模型侧成功；**`workmap-ai`** 原先只读 **`candidates[0].content.parts[0].text`**。新版模型（如 **`gemini-3.5-flash`**）可能在 **`parts[0]`** 返回 **`thought: true`** 的推理文本，或在 **`parts[0]`** 返回非 JSON 前缀，导致 Edge Function 仍 **200** 回传 **`text`**，但 Web 端 **`JSON.parse`** 失败（**`Model did not return valid JSON.`**）。另：截断（**`MAX_TOKENS`**）、markdown fence、**`outline`** 为数组等也会触发同类错误。
+
+**Assistant（实现后）**  
+- **`supabase/functions/workmap-ai/index.ts`**：**`extractGeminiResponseText`** 跳过 **`thought`** part、优先取**最后一个**非 thought 文本；增加 **`responseSchema`**（**`mapName` + `outline`**）；服务端 **`parseWorkMapModelJson`** 校验后再返回 **`mapName` / `outline` / `text`**；无效 JSON 或 **`MAX_TOKENS`** 时按模型级联重试。  
+- **新增** **`parse-model-json.ts`**（Edge）与 **`apps/web/src/lib/workmap-ai-model-json.ts`**（客户端 **`resolveWorkMapModelPayload`** 兜底）。  
+- **`gemini-work-map-wbs.ts`**：优先使用 Edge 返回的结构化 **`outline`**，不再裸 **`JSON.parse(text)`**。  
+- **已部署** **`workmap-ai`**（项目 **`ychcuxqggqceaodhoutv`**）。验证：Work Map Chat 或编辑器 AI 再生成一次；失败时应显示 Edge **`error`** 具体文案而非 generic non-2xx。
+
+**关联**  
+- `supabase/functions/workmap-ai/index.ts`、`parse-model-json.ts`、`apps/web/src/lib/gemini-work-map-wbs.ts`、`apps/web/src/lib/workmap-ai-model-json.ts`
+
 ### 2026-05-02（撤回：WBS 去掉 Card 顶边框 — 恢复双线；与 Table 页签下边线粗细一致）
 
 **用户原意 / 摘录**  

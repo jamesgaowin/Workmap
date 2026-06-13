@@ -199,6 +199,7 @@
 
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
+| 2026-06-12 | **REQ-WEB-AI-003**：**`workmap-ai`** 修复 Gemini **200** 但 **`parts[0]`** 非 JSON（thinking part / 多 part）导致 Web **`JSON.parse`** 失败；服务端 **`extractGeminiResponseText` + `responseSchema` + `parseWorkMapModelJson`**，响应增加 **`mapName` / `outline`**；客户端 **`workmap-ai-model-json.ts`** 兜底 | `PROMPTS-LOG.md` 2026-06-12（AI 生成脑图：Gemini 200 但前端解析失败） |
 | 2026-05-02 | **REQ-WEB-DOMAIN-001**：**撤回** WBS **`Card` `border-top: none`**，恢复与 **Table** 共用的次顶栏底边 + Card 顶边叠线，**页签行下边**视觉与 **Table** 一致 | `PROMPTS-LOG.md` 2026-05-02（撤回 WBS 去掉 Card 顶边框） |
 | 2026-05-04 | **REQ-WEB-DOMAIN-001**：项目详情项目名 **≤40** Unicode 标量；**WBS** 嵌入 **`mindmap-toolbar-leading-spacer`** 维持缩放/按钮靠右；**WBS** 页签 **`standalone-tabs`** 去 **`margin-top` ~8px** | `PROMPTS-LOG.md` **2026-05-04**（项目详情：项目名 40 字 + WBS 工具栏靠右 + 去页签下 8px） |
 | 2026-05-02 | **REQ-DOMAIN-001** / **Web**：**`composeDbSchedule` 等** 以**设备时区墙钟** → **`toISOString()`** 写 **`timestamptz`**；**`scheduleInstantEqual`** 去重；读仍经 **`parseDbScheduleComponents`（本地显示）** | `PROMPTS-LOG.md` 2026-05-02（任务 Schedule：设备时区记录 / 解析 — ISO UTC 落库） |
