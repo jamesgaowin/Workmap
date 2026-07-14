@@ -54,8 +54,8 @@
 ### REQ-DB-001 — Supabase 核心域模型（空间 / 项目 / 任务 / 待办 / 通知 / OAuth 桥）
 
 - **描述**：在 **`supabase/migrations`** 落地与产品能力域对齐的表结构；**表名与字段名为业务语义英文命名**（如 `workspaces`、`workspace_memberships`、`tasks`、`uploaded_assets`、`personal_inbox_items`、`user_alert_feed` 等），不绑定历史/Vouchap 字面命名。覆盖：**多租户**、**项目与准入**（`project_access_grants`）、**任务蓝本与工作流**、**协作评论与附件**、**个人收件箱**、**提醒与出队/活动流占位**、**外部 IdP 关联**（`linked_oauth_profiles`）。与 **REQ-DOMAIN-001** 对齐后，另含 **`task_workflow_status.internal_code`**（归一化四态）、**`task_canonical_phase_registry`**、**`task_default_accountable_party`**、**`task_workflow_status.canonical_phase_anchor`**、**`task_blueprints.is_system_blueprint`**、**`projects.project_rules`**、**`task_checklist_items`**、**`workspace_project_maps`**、成员/组织 **`external_sync`**、**`user_alert_feed.audience_task_role`** 等。配套 **RLS** 与 **`docs/DATABASE-SCHEMA.md`**。角色相关列与枚举的存储命名对齐见迁移 **`20260430180000_role_storage_naming_alignment.sql`**。从 Web **创建 workspace** 须部署 **`20260417180000_workspace_create_triggers_bypass_rls.sql`**：**`AFTER INSERT ON workspaces`** 触发器在 **`SECURITY DEFINER`** 下仍受会话 **RLS** 约束，须在触发器（及可选 **`create_workspace_as_owner`** RPC）内 **`SET LOCAL row_security = off`**，否则嵌套写入 **`workspace_memberships` / `task_blueprints`** 等会失败并回滚（常被误报为 **`workspaces`** RLS）；**`workspace_memberships_insert`** 另允许 **`created_by_user_id = auth.uid()`** 的 workspace 上由本人插入 **`primary_admin`** 行。
-- **验收**：迁移可在 Supabase 项目执行无语法错误；`docs/DATABASE-SCHEMA.md` 与当前迁移一致；Storage 与 Realtime 按运维步骤补齐；**`/organization`** 创建组织在已部署 **`20260417180000_*`** 的前提下成功。
-- **来源**：`PROMPTS-LOG.md` 2026-04-08（数据库域）；2026-04-08 命名修订条；2026-04-17（创建 workspace RLS）；2026-04-20（任务域模型对齐迁移）；2026-04-20（阶段注册表、锚定状态、项目规则 JSON）；2026-04-30（角色存储命名与 **`20260430180000_*`**）。
+- **验收**：迁移可在 Supabase 项目执行无语法错误；`docs/DATABASE-SCHEMA.md` 与当前迁移一致；Storage 与 Realtime 按运维步骤补齐；**`/organization`** 创建组织在已部署 **`20260417180000_*`** 与 **`20260714180000_fix_workspace_default_blueprint_pdca.sql`**（默认蓝本种子写 **`task_workflow_status`** PDCA，非已删的 **`task_workflow_states`** / open·done）的前提下成功。
+- **来源**：`PROMPTS-LOG.md` 2026-04-08（数据库域）；2026-04-08 命名修订条；2026-04-17（创建 workspace RLS）；2026-04-20（任务域模型对齐迁移）；2026-04-20（阶段注册表、锚定状态、项目规则 JSON）；2026-04-30（角色存储命名与 **`20260430180000_*`**）；2026-07-14（新用户创建首个空间：默认蓝本触发器 schema 漂移）。
 
 ### REQ-DOMAIN-001 — Task-first 业务域模型（实现与库表须一致）
 
@@ -199,6 +199,7 @@
 
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
+| 2026-07-14 | **REQ-DB-001** / **REQ-AUTH-001**：修复新用户无法创建首个组织——**`after_workspace_insert_default_task_blueprint`** 仍写已删表 **`task_workflow_states`** 与非法 **`open`/`done`**，导致 workspace INSERT 整单回滚；迁移 **`20260714180000_fix_workspace_default_blueprint_pdca.sql`** 改为种子 **`task_workflow_status`** PDCA + 默认规则（已 **`db push`**） | `PROMPTS-LOG.md` 2026-07-14（网页端新注册用户无法创建第一个新空间） |
 | 2026-06-12 | **REQ-WEB-AI-003**：**`workmap-ai`** 修复 Gemini **200** 但 **`parts[0]`** 非 JSON（thinking part / 多 part）导致 Web **`JSON.parse`** 失败；服务端 **`extractGeminiResponseText` + `responseSchema` + `parseWorkMapModelJson`**，响应增加 **`mapName` / `outline`**；客户端 **`workmap-ai-model-json.ts`** 兜底 | `PROMPTS-LOG.md` 2026-06-12（AI 生成脑图：Gemini 200 但前端解析失败） |
 | 2026-05-02 | **REQ-WEB-DOMAIN-001**：**撤回** WBS **`Card` `border-top: none`**，恢复与 **Table** 共用的次顶栏底边 + Card 顶边叠线，**页签行下边**视觉与 **Table** 一致 | `PROMPTS-LOG.md` 2026-05-02（撤回 WBS 去掉 Card 顶边框） |
 | 2026-05-04 | **REQ-WEB-DOMAIN-001**：项目详情项目名 **≤40** Unicode 标量；**WBS** 嵌入 **`mindmap-toolbar-leading-spacer`** 维持缩放/按钮靠右；**WBS** 页签 **`standalone-tabs`** 去 **`margin-top` ~8px** | `PROMPTS-LOG.md` **2026-05-04**（项目详情：项目名 40 字 + WBS 工具栏靠右 + 去页签下 8px） |

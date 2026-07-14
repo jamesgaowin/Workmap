@@ -10246,3 +10246,22 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 
 **关联**  
 - `supabase/functions/workmap-ai/`、`docs/PRD.md` REQ-WEB-AI-001 / REQ-WEB-AI-003
+
+### 2026-07-14（网页端新注册用户无法创建第一个新空间）
+
+**用户原意 / 摘录**  
+- aim.link v2 项目中，网页端新注册用户无法创建第一个新空间，检查问题并修复。
+
+**Assistant（实现前）**  
+- 入口：`/organization` → `createWorkspaceAsOwner` → RPC `create_workspace_as_owner` / `INSERT workspaces`。  
+- 怀疑 AFTER INSERT 触发器 `after_workspace_insert_default_task_blueprint`（`20260430214000`）仍写入已改名表 `task_workflow_states` 与非法 `open`/`done`，导致事务回滚。
+
+**Assistant（实现后）**  
+- 新增迁移 **`20260714180000_fix_workspace_default_blueprint_pdca.sql`**：重写触发器，向 **`task_workflow_status`** 种子 PDCA 四态 + 默认 **`task_workflow_rules`**（对齐 `task-workflow-default-seed.ts`），并设 **`is_system_blueprint=true`**。  
+- 已对 linked 项目 **`ychcuxqggqceaodhoutv`** 执行 **`supabase db push`**。  
+- 前端 `workspace-registry.ts` 错误提示补充该迁移文件名。  
+- 同步 **`docs/DATABASE-SCHEMA.md`**、**`docs/PRD.md`**（REQ-DB-001 验收 + 变更记录）。  
+- 验证：新账号在 `/organization` 点 **Create organization** 应成功并进入 `/app`。
+
+**关联**  
+- `supabase/migrations/20260714180000_fix_workspace_default_blueprint_pdca.sql`、`apps/web/src/lib/workspace-registry.ts`、REQ-DB-001 / REQ-AUTH-001

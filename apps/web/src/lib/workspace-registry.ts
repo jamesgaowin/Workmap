@@ -78,7 +78,7 @@ export async function createWorkspaceAsOwner(displayName: string): Promise<strin
       throw new Error(
         toErrorMessage(
           error,
-          'Could not create organization. Apply migration 20260417180000_workspace_create_triggers_bypass_rls.sql on Supabase (triggers + create_workspace_as_owner RPC), then retry.',
+          'Could not create organization. Apply migrations 20260417180000_workspace_create_triggers_bypass_rls.sql and 20260714180000_fix_workspace_default_blueprint_pdca.sql on Supabase, then retry.',
         ),
       );
     }
@@ -88,7 +88,7 @@ export async function createWorkspaceAsOwner(displayName: string): Promise<strin
   throw new Error(
     toErrorMessage(
       rpc.error,
-      'Could not create organization. Apply migration 20260417180000_workspace_create_triggers_bypass_rls.sql on Supabase, then retry.',
+      'Could not create organization. Apply migrations 20260417180000_workspace_create_triggers_bypass_rls.sql and 20260714180000_fix_workspace_default_blueprint_pdca.sql on Supabase, then retry.',
     ),
   );
 }
