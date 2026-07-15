@@ -20,7 +20,6 @@ import {
 } from '@/lib/auth-helpers';
 import { navigateToPostAuthLanding } from '@/lib/workspace-gate';
 import { supabase } from '@/lib/supabase';
-import { LegalModal } from '@/components/LegalModal';
 import { AIMLINK_LOGO_DARK_ON_LIGHT } from '@/lib/brand-logos';
 import googleImg from '@/assets/img/google.png';
 import registerUserImg from '@/assets/en/register_user.svg';
@@ -29,6 +28,9 @@ import blueLeft from '@/assets/home/blueLeft.svg';
 
 /** BEM prefix for auth panel styles (`login-panel.scss`). */
 const loginPanelPrefix = 'aimlink-login-panel';
+
+const TERMS_OF_SERVICE_URL = 'https://aim.link/terms';
+const PRIVACY_POLICY_URL = 'https://aim.link/privacy';
 
 type View = 'login' | 'register' | 'register-done' | 'forgot' | 'forgot-sent';
 
@@ -52,8 +54,6 @@ export function AuthLoginPanel({ initialNav = 'login', postAuthRedirect = null }
   const [iconType, setIconType] = useState<'next' | 'wait'>('next');
   const [errText, setErrText] = useState<string | null>(null);
   const [sentHint, setSentHint] = useState('');
-  const [showTerms, setShowTerms] = useState(false);
-  const [showPrivacy, setShowPrivacy] = useState(false);
   const [resendTargetEmail, setResendTargetEmail] = useState<string | null>(null);
   const [resendNotice, setResendNotice] = useState<string | null>(null);
   const [resendBusy, setResendBusy] = useState(false);
@@ -678,6 +678,7 @@ export function AuthLoginPanel({ initialNav = 'login', postAuthRedirect = null }
                         <Form.Item
                           name="agree"
                           valuePropName="checked"
+                          className={`${loginPanelPrefix}-register-agree`}
                           rules={[
                             {
                               validator: async (_, v) => {
@@ -688,30 +689,28 @@ export function AuthLoginPanel({ initialNav = 'login', postAuthRedirect = null }
                           ]}
                         >
                           <Checkbox className={`${loginPanelPrefix}-register-check`}>
-                            I agree to the{' '}
-                            <Button
-                              type="link"
-                              className={`${loginPanelPrefix}-header-tips-resend`}
-                              style={{ padding: 0, height: 'auto' }}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                setShowTerms(true);
-                              }}
-                            >
-                              Terms
-                            </Button>{' '}
-                            and{' '}
-                            <Button
-                              type="link"
-                              className={`${loginPanelPrefix}-header-tips-resend`}
-                              style={{ padding: 0, height: 'auto' }}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                setShowPrivacy(true);
-                              }}
-                            >
-                              Privacy Policy
-                            </Button>
+                            <span className={`${loginPanelPrefix}-register-check-text`}>
+                              I agree to the{' '}
+                              <a
+                                href={TERMS_OF_SERVICE_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`${loginPanelPrefix}-agree-item`}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                Terms of Service
+                              </a>
+                              {' '}and{' '}
+                              <a
+                                href={PRIVACY_POLICY_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`${loginPanelPrefix}-agree-item`}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                Privacy Policy
+                              </a>
+                            </span>
                           </Checkbox>
                         </Form.Item>
                         <Form.Item>
@@ -839,17 +838,6 @@ export function AuthLoginPanel({ initialNav = 'login', postAuthRedirect = null }
             </>
           )}
         </div>
-
-      <LegalModal open={showTerms} title="Terms of Service" onClose={() => setShowTerms(false)}>
-        <div className={`${loginPanelPrefix}-agree-content`}>
-          <p>Placeholder terms for aim.link v2.</p>
-        </div>
-      </LegalModal>
-      <LegalModal open={showPrivacy} title="Privacy Policy" onClose={() => setShowPrivacy(false)}>
-        <div className={`${loginPanelPrefix}-agree-content`}>
-          <p>Placeholder privacy policy.</p>
-        </div>
-      </LegalModal>
     </>
   );
 }

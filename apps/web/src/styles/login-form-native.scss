@@ -134,16 +134,42 @@ button.aimlink-login-panel-user-form-submit:disabled {
   cursor: not-allowed;
 }
 
-.aimlink-login-panel-register-check {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: var(--font-size-sm);
+.aimlink-login-panel-register-agree.ant-form-item {
   margin-bottom: 16px;
 }
 
-.aimlink-login-panel-register-check input {
-  margin-top: 3px;
+.aimlink-login-panel-register-check.ant-checkbox-wrapper {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: #666666;
+  white-space: normal;
+}
+
+.aimlink-login-panel-register-check .ant-checkbox {
+  top: 0.2em;
+  align-self: flex-start;
+}
+
+.aimlink-login-panel-register-check-text {
+  display: inline;
+  color: #666666;
+}
+
+.aimlink-login-panel-agree-item {
+  color: #2253c5;
+  text-decoration: none;
+  font-weight: 500;
+  white-space: nowrap;
+
+  &:hover,
+  &:focus-visible {
+    color: #1a42a0;
+    text-decoration: underline;
+  }
 }
 
 .aimlink-login-panel-banner-error {

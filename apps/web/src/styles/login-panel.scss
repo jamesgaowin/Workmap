@@ -1289,6 +1289,14 @@ $prefix: aimlink-login-panel;
     &-item {
       cursor: pointer;
       color: #2253C5;
+      font-weight: 500;
+      text-decoration: none;
+
+      &:hover,
+      &:focus-visible {
+        color: #1a42a0;
+        text-decoration: underline;
+      }
     }
 
     &-content {

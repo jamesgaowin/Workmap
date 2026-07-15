@@ -10265,3 +10265,19 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 
 **关联**  
 - `supabase/migrations/20260714180000_fix_workspace_default_blueprint_pdca.sql`、`apps/web/src/lib/workspace-registry.ts`、REQ-DB-001 / REQ-AUTH-001
+
+### 2026-07-15（注册页用户协议与隐私权协议样式与正确 URL）
+
+**用户原意 / 摘录**  
+- aim.link-v2 项目，web 端注册页的用户协议和隐私权协议的样式优化一下，并链接正确的 url：https://aim.link/terms https://aim.link/privacy
+
+**Assistant（实现前）**  
+- 注册勾选原为站内 LegalModal 占位文案 + Ant Design `Button type="link"`（复用 `header-tips-resend`，样式易错乱）。改为官网外链并整理勾选行排版。
+
+**Assistant（实现后）**  
+- **`AuthLoginPanel`**：Terms / Privacy 改为 `<a target="_blank">` 指向 **https://aim.link/terms**、**https://aim.link/privacy**；移除 LegalModal 与相关 state。  
+- **`login-form-native.scss` / `login-panel.scss`**：优化 checkbox 与链接对齐、字色、悬停下划线。  
+- 更新 **REQ-AUTH-001** 与变更记录；删除已无引用的 **`LegalModal.tsx`**。
+
+**关联**  
+- `apps/web/src/pages/AuthLoginPanel.tsx`、`login-form-native.scss`、`login-panel.scss`、REQ-AUTH-001
