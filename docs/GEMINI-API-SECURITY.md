@@ -1,4 +1,4 @@
-# Gemini API security (aim.link v2 Web)
+# Gemini API security (Workmap Web)
 
 ## Architecture
 
@@ -13,7 +13,7 @@ Build-time env (Cloudflare Pages / local): only **`VITE_SUPABASE_URL`** and **`V
 ## Configure secrets (server only)
 
 ```bash
-cd aim.link-v2   # repo root
+cd Workmap   # repo root
 supabase secrets set GEMINI_API_KEY=your_key_here
 supabase functions deploy workmap-ai
 ```

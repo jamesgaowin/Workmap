@@ -1,13 +1,13 @@
 {
-  "name": "aimlink-v2",
+  "name": "workmap",
   "private": true,
   "workspaces": [
     "apps/web"
   ],
   "scripts": {
-    "build": "node scripts/log-build-env.mjs && npm run build -w @aimlink/web",
-    "dev": "npm run dev -w @aimlink/web",
-    "typecheck": "npm run typecheck -w @aimlink/web"
+    "build": "node scripts/log-build-env.mjs && npm run build -w @workmap/web",
+    "dev": "npm run dev -w @workmap/web",
+    "typecheck": "npm run typecheck -w @workmap/web"
   },
   "engines": {
     "node": ">=18"

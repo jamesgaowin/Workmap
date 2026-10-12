@@ -14,6 +14,8 @@ export type MindMapAiVersion = {
   errorMessage?: string;
   /** Full document JSON at generation time when outline was applied successfully (same mind map file, versioned). */
   documentSnapshot?: MindMapDocumentV1 | null;
+  /** Unified file when the snapshot includes schedule and links. */
+  storedFile?: unknown;
 };
 
 export type MindMapAiTurn = {

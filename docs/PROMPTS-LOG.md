@@ -1,9 +1,111 @@
-# 用户提示词归档（aim.link v2）
+# 用户提示词归档（Workmap）
 
 > **用途**：按时间保留用户原话或忠实摘录，与 `docs/PRD.md` 的 REQ 双向可追溯。  
 > **维护**：每轮有实质内容的用户输入由助手追加；不修改 Vouchap 仓库文档。
 
 ---
+
+### 2026-09-07（aim.link-v2 更名为 Workmap）
+
+**用户原意 / 摘录**  
+- aim.link-v2 项目的代码库和关联项目全部更名为 Workmap。
+
+**Assistant（实现前）**  
+- GitHub `aim.link-v2` → `Workmap`，本地 `/Users/macbook/aim.link-v2` → `/Users/macbook/Workmap`；关联官网 `aim-link-website` → `Workmap-website`。npm 包 `workmap` / `@workmap/web`。不改 Hub `product_id=aimlink`、不改 Supabase 项目 ref。不改历史提示词条目原文。
+
+**Assistant（实现后）**  
+- 仓库、远程、目录与当前文档标题已更名。CRM 顶栏展示名为 Workmap。Cloudflare Pages 项目已是 **`workmap`**（域名含 `workmap.aim.link` / `aim-link-v2.pages.dev`），Git 已绑定 **`jamesgao27/Workmap`**；`wrangler.toml` `name = "workmap"` 与线上一致。
+
+**关联**  
+- `https://github.com/jamesgao27/Workmap`  
+- `https://github.com/jamesgao27/Workmap-website`
+
+### 2026-09-07（Cloudflare / Vercel 默认域名能否改）
+
+**用户原意 / 摘录**  
+- cloudflare 上的默认域名 aim-link-v2.pages.dev 可以改么？还有 vercel 上的域名 vouchap-crm.vercel.app。
+
+**Assistant（实现前）**  
+- 查 Pages / Vercel 项目名与官方限制，不删重建项目。
+
+**Assistant（实现后）**  
+- CF：`*.pages.dev` 不能改，除非删项目重建；正式域用 `workmap.aim.link`。Vercel 项目已是 `adaven-crm`，`vouchap-crm.vercel.app` 仍可用，`adaven-crm.vercel.app` 现 404；正式域用 `crm.vouchap.com`。无代码变更。
+
+**关联**  
+- Cloudflare Pages `workmap`；Vercel `adaven-crm`
+
+---
+
+### 2026-09-07（Cloudflare 已绑定更名后的 Git 库）
+
+**用户原意 / 摘录**  
+- git 项目你已经更名，cloudflare 上我已经重新绑定更名后的 git 库。
+
+**Assistant（实现前）**  
+- 核对 Pages 项目名与 `wrangler.toml`，避免 CLI 部署打到新项目。
+
+**Assistant（实现后）**  
+- 线上 Pages **`workmap`** 已接 Git；与 `wrangler.toml` 一致。未改业务代码。
+
+**关联**  
+- Cloudflare Pages `workmap`
+
+### 2026-09-04（Adaven-CRM 跨产品运营）
+
+**用户原意 / 摘录**  
+- Vouchap-crm 调整成 Adaven-CRM，把 Vouchap、Portalflow、Wholestore、aim.link-v2 等各应用的客户 space 运营管理整合到一起。  
+- 独立 CRM 鉴权 + 服务端适配器；四个产品都要 SKU + 订单 + 权益（aim.link 也要新做订阅）。
+
+**Assistant（实现前）**  
+- 在 aim.link 增加 `crm` schema（`workspace_orders` / `get_workspace_entitlements`），创建 workspace 插入试用；门闩：邀请、建项目、`workmap-ai`。
+
+**Assistant（实现后）**  
+- 迁移 `20260904180000_crm_workspace_entitlements.sql`；Web 邀请/建项/AI 带 workspaceId 并消费额度；PRD **REQ-BILLING-001** + `DATABASE-SCHEMA.md`。
+
+**关联**  
+- `REQ-BILLING-001`
+
+### 2026-08-21（提交身份还原统一为 james.zjgao@gmail.com）
+
+**用户原意 / 摘录**  
+- 提交身份还原统一成 Cursor 账号：`james.zjgao@gmail.com`。
+
+**Assistant（实现前）**  
+- 无产品代码、无 REQ。撤销本仓库 local `user.email`，改回继承全局 Cursor 邮箱。
+
+**Assistant（实现后）**  
+- 本仓库无 local `user.email`；生效身份 `James <james.zjgao@gmail.com>`。未改 `docs/PRD.md`。
+
+**关联**  
+- `.git/config`（unset `user.email`）
+
+### 2026-08-21（jamesgao27 提交邮箱改为 jamesgao27@gmail.com）
+
+**用户原意 / 摘录**  
+- 关联到 `jamesgao27` 的，提交身份的邮箱改为 `jamesgao27@gmail.com`。
+
+**Assistant（实现前）**  
+- 无产品代码、无 REQ。为本仓库设置 local `user.email`。
+
+**Assistant（实现后）**  
+- 本仓库 local / 生效身份为 `James <jamesgao27@gmail.com>`。仅影响之后的新提交。未改 `docs/PRD.md`。
+
+**关联**  
+- `.git/config` `user.email`
+
+### 2026-08-21（GitHub 用户名 jameszjgao → jamesgao27：本地关联；james-aim-link 不变）
+
+**用户原意 / 摘录**  
+- GitHub 代码库账户用户名由 `jameszjgao` 改为 `jamesgao27`；本地要做调整以正确关联。另一个账户 `james-aim-link` 不变。
+
+**Assistant（实现前）**  
+- 无产品代码、无 REQ。仅把本仓库 `origin` 从 `jameszjgao/aim.link-v2` 改为 `jamesgao27/aim.link-v2`；不改 `aim.link/` 下 `James-aim-link` remote。
+
+**Assistant（实现后）**  
+- `origin` 现为 `https://github.com/jamesgao27/aim.link-v2.git`；`git ls-remote --heads origin` 成功。本条不纳入产品规格，未改 `docs/PRD.md`。
+
+**关联**  
+- `.git/config` `remote.origin.url`
 
 ### 2026-06-12（AI 生成脑图：Gemini 200 但前端解析失败）
 

@@ -2,6 +2,7 @@
  * Persisted AI assistant thread for Canvas mind maps (`workmap.mind_map_ai_turns` + `mind_map_ai_versions`).
  */
 
+import { isUnifiedWorkMapFile } from '@/lib/map-view-align';
 import { supabase } from '@/lib/supabase';
 import type { MindMapAiThread, MindMapAiTurn, MindMapAiVersion } from '@/lib/mind-map-ai-thread-storage';
 import { parseMindMapDocument, type MindMapDocumentV1 } from '@/lib/mind-map-document';
@@ -66,6 +67,7 @@ export async function fetchMindMapAiThreadFromDb(mindMapId: string): Promise<Min
       outlineText: row.outline_text ?? '',
       errorMessage: row.error_message ?? undefined,
       documentSnapshot: docRaw != null ? parseMindMapDocument(docRaw, DOC_FALLBACK_TITLE) : null,
+      storedFile: isUnifiedWorkMapFile(docRaw) ? docRaw : undefined,
     });
   }
 
@@ -102,7 +104,7 @@ export async function insertMindMapAiVersion(params: {
   outlineText: string;
   errorMessage?: string | null;
   /** Persisted as jsonb when the model returned a valid map snapshot. */
-  mindMapDocument?: MindMapDocumentV1 | null;
+  mindMapDocument?: MindMapDocumentV1 | Record<string, unknown> | null;
 }): Promise<{ id: string; createdAt: string }> {
   const { data, error } = await workmapDb()
     .from('mind_map_ai_versions')

@@ -13,7 +13,7 @@ Server-side Work Map AI (`generate_wbs` / `refine_outline`). Uses Google Gemini;
 ## Deploy
 
 ```bash
-cd /path/to/aim.link-v2
+cd /path/to/Workmap
 supabase functions deploy workmap-ai
 ```
 

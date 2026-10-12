@@ -1,6 +1,6 @@
-# aim.link (v2) — 产品需求文档（独立）
+# Workmap — 产品需求文档（独立）
 
-> **范围**：仅描述 aim.link v2。不替代、不合并 Vouchap 任何 PRD。  
+> **范围**：仅描述 **Workmap**（原 aim.link v2）。不替代、不合并 Vouchap 任何 PRD。仓库与 GitHub 项目为 **`Workmap`**。  
 > **输入源**：用户提示词见 `docs/PROMPTS-LOG.md`；REQ 由此提炼并持续增量更新。
 
 ---
@@ -195,10 +195,18 @@
 
 ---
 
+### REQ-BILLING-001 — Workspace 订阅与运营权益（Adaven-CRM）
+
+- **描述**：每个 **workspace** 通过 **`crm.workspace_orders`** 挂载 **`crm.sku_edition`**。注册/创建 workspace 自动插入 **`WORKSPACE_TRIAL_30`**（30 天，`source=registration`）。运营在 **Adaven-CRM Hub** 经服务端适配器写入订单（`ops_grant`）。聚合 RPC **`crm.get_workspace_entitlements(p_workspace_id)`**。门闩：邀请成员对照 `members`；**`create_workspace_project`** 对照 `projects`；**`workmap-ai`** 调用 **`crm.consume_workmap_ai_turn`**（模块开关 + 月额度 + credit 包）。标识只用 `workspace` / `crm`，不用 Firm/Client/Dealer 等 UI 词。
+- **验收**：迁移 **`20260904180000_crm_workspace_entitlements.sql`** 可 `db push`；无在服订阅时邀请/建项/AI 被拒绝；CRM 下单后权益立即变化。
+- **来源**：`PROMPTS-LOG.md` 2026-09-04（Adaven-CRM 跨产品运营）。
+
 ## 4. 变更记录
 
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
+| 2026-09-07 | 代码仓库 / GitHub / 关联官网项目更名为 **Workmap**（官网仓库 **Workmap-website**）。Hub 产品展示名同步；内部 `product_id=aimlink` 不变。 | `PROMPTS-LOG.md` 2026-09-07（aim.link-v2 更名为 Workmap） |
+| 2026-09-04 | 新增 **REQ-BILLING-001**：`crm` schema、`workspace_orders`、试用订单、成员/项目/Work Map AI 门闩；运营写入走 Adaven-CRM Hub | `PROMPTS-LOG.md` 2026-09-04（Adaven-CRM 跨产品运营） |
 | 2026-07-15 | **REQ-AUTH-001**：注册页协议勾选样式优化；**Terms of Service** / **Privacy Policy** 外链至 **https://aim.link/terms**、**https://aim.link/privacy**（去掉占位 LegalModal） | `PROMPTS-LOG.md` 2026-07-15（注册页用户协议与隐私权协议样式与正确 URL） |
 | 2026-07-14 | **REQ-DB-001** / **REQ-AUTH-001**：修复新用户无法创建首个组织——**`after_workspace_insert_default_task_blueprint`** 仍写已删表 **`task_workflow_states`** 与非法 **`open`/`done`**，导致 workspace INSERT 整单回滚；迁移 **`20260714180000_fix_workspace_default_blueprint_pdca.sql`** 改为种子 **`task_workflow_status`** PDCA + 默认规则（已 **`db push`**） | `PROMPTS-LOG.md` 2026-07-14（网页端新注册用户无法创建第一个新空间） |
 | 2026-06-12 | **REQ-WEB-AI-003**：**`workmap-ai`** 修复 Gemini **200** 但 **`parts[0]`** 非 JSON（thinking part / 多 part）导致 Web **`JSON.parse`** 失败；服务端 **`extractGeminiResponseText` + `responseSchema` + `parseWorkMapModelJson`**，响应增加 **`mapName` / `outline`**；客户端 **`workmap-ai-model-json.ts`** 兜底 | `PROMPTS-LOG.md` 2026-06-12（AI 生成脑图：Gemini 200 但前端解析失败） |

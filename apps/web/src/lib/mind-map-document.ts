@@ -1,5 +1,5 @@
 /**
- * Mind map payload stored in `workspace_project_maps.mind_map_document` (jsonb).
+ * Mind-map tree stored inside `workmap.mind_maps.mind_map_document` (one JSON file with the schedule and links).
  * Tree shape matches the standalone Project-map editor export (array of MindTreeNode).
  * Outline (indent text) rules: **4 leading spaces** (or tab = 4 space-width units) = one child level (Work Map Text mode).
  */

@@ -1,6 +1,6 @@
 # UI source map (v2 → archived Aim.link desktop app)
 
-Maps **aim.link-v2** routes/components to **legacy Aim.link desktop Web tree** sources for **layout and class names** (UI replication). Legacy code is reference-only; v2 implements behavior against Supabase.
+Maps **Workmap** routes/components to **legacy Aim.link desktop Web tree** sources for **layout and class names** (UI replication). Legacy code is reference-only; v2 implements behavior against Supabase.
 
 | v2 route / page | Legacy primary files | Ported SCSS in v2 |
 |-----------------|----------------------|-------------------|

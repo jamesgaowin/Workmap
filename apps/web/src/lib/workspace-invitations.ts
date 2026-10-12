@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { describeEntitlementError } from '@/lib/workspace-entitlements';
 
 export type WorkspaceInvitationRole = 'admin' | 'member' | 'guest';
 export type WorkspaceInvitationStatus =
@@ -50,7 +51,13 @@ export async function createWorkspaceInvitation(
     p_invited_role: invitedRole,
     p_expires_in_hours: 24 * 7,
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    const code = error.message?.split(/\s+/)[0];
+    const friendly = describeEntitlementError(code);
+    throw new Error(
+      friendly !== 'This action is not allowed by the current plan.' ? friendly : error.message,
+    );
+  }
   const row = (data ?? [])[0];
   if (!row?.invitation_id || !row?.invitation_token || !row?.expires_at) {
     throw new Error('Could not create invitation.');

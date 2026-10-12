@@ -3,10 +3,44 @@
  * Mirrors `supabase/functions/workmap-ai/parse-model-json.ts`.
  */
 
+export type WorkMapModelLink = {
+  from: number;
+  to: number;
+  type: 'FS' | 'FF' | 'SS' | 'SF';
+  lag: number;
+};
+
 export type WorkMapModelJson = {
   mapName: string;
   outline: string;
+  links: WorkMapModelLink[];
 };
+
+const LINK_TYPES = new Set(['FS', 'FF', 'SS', 'SF']);
+
+function asInt(value: unknown, fallback: number): number {
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.trunc(value);
+  if (typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) return Math.trunc(Number(value));
+  return fallback;
+}
+
+export function normalizeWorkMapLinks(value: unknown): WorkMapModelLink[] {
+  if (!Array.isArray(value)) return [];
+  const links: WorkMapModelLink[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const link = raw as Record<string, unknown>;
+    const typeRaw = typeof link.type === 'string' ? link.type.trim().toUpperCase() : 'FS';
+    const type = LINK_TYPES.has(typeRaw) ? (typeRaw as WorkMapModelLink['type']) : 'FS';
+    links.push({
+      from: asInt(link.from, -1),
+      to: asInt(link.to, -1),
+      type,
+      lag: asInt(link.lag, 0),
+    });
+  }
+  return links;
+}
 
 function stripMarkdownJsonFence(raw: string): string {
   let t = raw.trim();
@@ -89,7 +123,7 @@ export function parseWorkMapModelJson(rawText: string): WorkMapModelJson | null 
     const outline = normalizeOutlineValue(o.outline);
     if (!outline) continue;
     const mapNameRaw = typeof o.mapName === 'string' ? o.mapName.trim() : '';
-    return { mapName: mapNameRaw, outline };
+    return { mapName: mapNameRaw, outline, links: normalizeWorkMapLinks(o.links) };
   }
   return null;
 }
@@ -98,11 +132,12 @@ export function resolveWorkMapModelPayload(raw: {
   text?: unknown;
   mapName?: unknown;
   outline?: unknown;
+  links?: unknown;
 }): WorkMapModelJson | null {
   const outlineDirect = normalizeOutlineValue(raw.outline);
   if (outlineDirect) {
     const mapNameRaw = typeof raw.mapName === 'string' ? raw.mapName.trim() : '';
-    return { mapName: mapNameRaw, outline: outlineDirect };
+    return { mapName: mapNameRaw, outline: outlineDirect, links: normalizeWorkMapLinks(raw.links) };
   }
   if (typeof raw.text === 'string' && raw.text.trim()) {
     return parseWorkMapModelJson(raw.text);

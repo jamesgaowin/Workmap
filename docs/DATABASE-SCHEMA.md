@@ -1,4 +1,4 @@
-# aim.link v2 — Database schema (Supabase / Postgres)
+# Workmap — Database schema (Supabase / Postgres)
 
 Business-oriented table and column names. App UI copy stays English.
 
@@ -140,6 +140,21 @@ RLS: `owner_user_id = auth.uid()` only.
 | `user_alert_feed` | In-app alerts for `recipient_user_id`; optional **`audience_task_role`** hint for task-centric Message routing（任务侧典型值：**`assignee`**、**`reviewer`**、**`observer`**、**`assigner`**、**`creator`** 等；迁移 **`20260430180000_*`** 将历史 **`executor` / `supervisor`** 数据更新为新键）。**Peer insert**：除 **`user_alert_rw`**（本人收件）外，迁移 **`20260429203000_user_alert_feed_task_urge_insert.sql`** 增加 **`user_alert_task_peer_insert`**，允许 **`category = task_urge`**、`about_kind = task` 且发送者对 **`about_id`** 任务 **`may_open_project`**、收件人与发送人同属 **`workspace_id`** 时向**他人**插入提醒（任务 **Urge**）。 |
 | `outbound_message_jobs` | Async delivery (authenticated denied; use `service_role`). |
 | `workspace_activity_feed` | Append-only feed for realtime / websocket fanout. |
+
+## Billing (`crm` schema)
+
+Adaven-CRM product adapter reads/writes these tables with the Hub service role. Members read entitlements via RPC.
+
+| Table / RPC | Purpose |
+|-------------|---------|
+| `crm.sku_edition` | Plan catalog (`WORKSPACE_TRIAL_30`, `WORKSPACE_TEAM_MONTHLY`, `WORKSPACE_TEAM_YEARLY`, `WORKMAP_AI_CREDIT_PACK`). |
+| `crm.sku_addon` | Reference add-on pricing. |
+| `crm.workspace_orders` | Orders keyed by **`workspace_id`** (not `space_id`). `source` = `registration` \| `ops_grant` \| `purchase`. |
+| `crm.workspace_ai_monthly_usage` | UTC-month Work Map AI turn counts. |
+| `crm.get_workspace_entitlements(p_workspace_id)` | Member-readable snapshot: subscription, members, projects, AI quota. |
+| `crm.assert_can_invite_member` / `assert_can_create_project` / `consume_workmap_ai_turn` | Gates used by invitation RPC, project RPC, and `workmap-ai`. |
+
+Creating a workspace fires **`trg_workspaces_crm_on_created`** → 30-day `WORKSPACE_TRIAL_30` order.
 
 ## RLS helpers
 

@@ -264,6 +264,8 @@
 }
 
 .aimlink-pc .work-map-history-head {
+  position: relative;
+  z-index: 5;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -279,10 +281,48 @@
 }
 
 .aimlink-pc .work-map-history-head__actions {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+}
+
+.aimlink-pc .work-map-create-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 168px;
+  padding: 4px;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+}
+
+.aimlink-pc .work-map-create-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  padding: 7px 8px;
+  font-size: 13px;
+  color: var(--color-text-main, #0f172a);
+  cursor: pointer;
+  text-align: left;
+}
+
+.aimlink-pc .work-map-create-menu--up {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+.aimlink-pc .work-map-create-menu button:hover {
+  background: #f8fafc;
 }
 
 .aimlink-pc .work-map-history-head__icon-btn {
@@ -874,6 +914,10 @@
   flex: 1;
 }
 
+.aimlink-pc .work-map-chat-shell__submit-wrap {
+  position: relative;
+}
+
 .aimlink-pc .work-map-chat-shell__submit {
   width: 44px;
   height: 44px;
@@ -932,6 +976,38 @@
   padding: 6px 12px;
   display: flex;
   align-items: center;
+  gap: 12px;
+}
+
+.aimlink-pc .work-map-view-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--color-G20, #f1f5f9);
+  gap: 2px;
+}
+
+.aimlink-pc .work-map-view-toggle button {
+  border: 0;
+  background: transparent;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-text-secondary, #64748b);
+  cursor: pointer;
+}
+
+.aimlink-pc .work-map-view-toggle button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--color-text-main, #0f172a);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.aimlink-pc .work-map-view-toggle button:disabled {
+  cursor: progress;
 }
 
 .aimlink-pc .work-map-main__head h3 {
@@ -950,7 +1026,8 @@
   color: var(--color-text-secondary);
   white-space: nowrap;
   overflow: hidden;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
 }
 
 .aimlink-pc .work-map-main__crumb {
@@ -979,7 +1056,8 @@
   overflow: hidden;
 }
 
-.aimlink-pc .work-map-main__editor > .aimlink-mindmap-port {
+.aimlink-pc .work-map-main__editor > .aimlink-mindmap-port,
+.aimlink-pc .work-map-main__editor > .flowchart-editor {
   flex: 1;
   min-height: 0;
   height: 100%;

@@ -2,7 +2,9 @@
 
 import type { MindMapDocumentV1 } from '@/lib/mind-map-document';
 import { documentFromOutlinePreservingRoot } from '@/lib/mind-map-document';
-import { resolveWorkMapModelPayload } from '@/lib/workmap-ai-model-json';
+import { documentsFromGeneratedOutline } from '@/lib/map-view-align';
+import type { FlowchartDocumentV1 } from '@/lib/flowchart-document';
+import { resolveWorkMapModelPayload, type WorkMapModelJson } from '@/lib/workmap-ai-model-json';
 import { supabase } from '@/lib/supabase';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
@@ -12,6 +14,8 @@ type WorkMapGeminiEdgeResponse = {
   text?: unknown;
   mapName?: unknown;
   outline?: unknown;
+  items?: unknown;
+  links?: unknown;
   modelUsed?: unknown;
   error?: unknown;
 };
@@ -41,6 +45,7 @@ export type WorkMapWbsGeminiOptions = {
    * When `false`, blocks the call (workspace admin disabled third-party Work Map AI). Omitted defaults to allowed.
    */
   workMapAiEnabled?: boolean;
+  workspaceId?: string;
 };
 
 function assertWorkMapAiAllowed(options?: WorkMapWbsGeminiOptions): void {
@@ -93,22 +98,24 @@ function filterMentionableMemberNames(names: string[] | undefined): string[] {
   return out;
 }
 
-async function invokeWorkMapGemini(params: {
+async function invokeWorkMapGeminiRaw(params: {
   action: WorkMapGeminiAction;
   userText: string;
   planningAnchorDate: string;
   mentionableNames: string[];
+  workspaceId?: string;
   refine?: {
     currentOutlineText: string;
     priorCompletedTurns?: WorkMapWbsGeminiOptions['priorCompletedTurns'];
     priorModelOutputsForSameInstruction?: WorkMapWbsGeminiOptions['priorModelOutputsForSameInstruction'];
   };
-}): Promise<{ mapName: string; outline: string; modelUsed: string }> {
+}): Promise<WorkMapGeminiEdgeResponse & { modelUsed: string }> {
   const payload: Record<string, unknown> = {
     action: params.action,
     userText: params.userText,
     planningAnchorDate: params.planningAnchorDate,
     mentionableNames: params.mentionableNames,
+    workspaceId: params.workspaceId,
   };
   if (params.refine) {
     payload.currentOutlineText = params.refine.currentOutlineText;
@@ -134,11 +141,27 @@ async function invokeWorkMapGemini(params: {
   }
 
   const modelUsed = typeof raw.modelUsed === 'string' ? raw.modelUsed.trim() : '';
+  return { ...raw, modelUsed: modelUsed || 'gemini' };
+}
+
+async function invokeWorkMapGemini(params: {
+  action: WorkMapGeminiAction;
+  userText: string;
+  planningAnchorDate: string;
+  mentionableNames: string[];
+  workspaceId?: string;
+  refine?: {
+    currentOutlineText: string;
+    priorCompletedTurns?: WorkMapWbsGeminiOptions['priorCompletedTurns'];
+    priorModelOutputsForSameInstruction?: WorkMapWbsGeminiOptions['priorModelOutputsForSameInstruction'];
+  };
+}): Promise<{ mapName: string; outline: string; links: WorkMapModelJson['links']; modelUsed: string }> {
+  const raw = await invokeWorkMapGeminiRaw(params);
   const resolved = resolveWorkMapModelPayload(raw);
   if (!resolved) {
     throw new Error('Model did not return valid JSON.');
   }
-  return { ...resolved, modelUsed: modelUsed || 'gemini' };
+  return { ...resolved, modelUsed: raw.modelUsed };
 }
 
 /**
@@ -172,6 +195,40 @@ function buildDocumentFromModelPayload(
   }
 }
 
+export async function generateWorkMapFromGemini(
+  userInput: string,
+  options?: WorkMapWbsGeminiOptions,
+): Promise<{
+  mapName: string;
+  document: MindMapDocumentV1;
+  flow: FlowchartDocumentV1;
+  outlineText: string;
+  modelUsed: string;
+}> {
+  assertWorkMapAiAllowed(options);
+  const trimmed = userInput.trim();
+  if (!trimmed) throw new Error('Input is empty.');
+  const mentionableNames = filterMentionableMemberNames(options?.memberMentionNames);
+  const modelPayload = await invokeWorkMapGemini({
+    action: 'generate_wbs',
+    userText: trimmed,
+    planningAnchorDate: formatLocalYmd(new Date()),
+    mentionableNames,
+    workspaceId: options?.workspaceId,
+  });
+  try {
+    const built = documentsFromGeneratedOutline({
+      mapName: modelPayload.mapName,
+      outline: modelPayload.outline,
+      links: modelPayload.links,
+    });
+    return { ...built, document: built.mind, modelUsed: modelPayload.modelUsed };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    throw new Error(`Could not build work map from outline: ${msg}`);
+  }
+}
+
 export async function generateWorkMapWbsFromGemini(
   userInput: string,
   options?: WorkMapWbsGeminiOptions,
@@ -181,20 +238,8 @@ export async function generateWorkMapWbsFromGemini(
   /** Model id that produced the returned document (for AI thread / audit). */
   modelUsed: string;
 }> {
-  assertWorkMapAiAllowed(options);
-  const trimmed = userInput.trim();
-  if (!trimmed) {
-    throw new Error('Input is empty.');
-  }
-  const mentionableNames = filterMentionableMemberNames(options?.memberMentionNames);
-  const planningAnchorDate = formatLocalYmd(new Date());
-  const modelPayload = await invokeWorkMapGemini({
-    action: 'generate_wbs',
-    userText: trimmed,
-    planningAnchorDate,
-    mentionableNames,
-  });
-  return buildDocumentFromModelPayload(modelPayload, modelPayload.modelUsed);
+  const generated = await generateWorkMapFromGemini(userInput, options);
+  return { mapName: generated.mapName, document: generated.document, modelUsed: generated.modelUsed };
 }
 
 /**
@@ -222,6 +267,7 @@ export async function refineMindMapOutlineFromGemini(
     userText: trimmed,
     planningAnchorDate,
     mentionableNames,
+    workspaceId: options?.workspaceId,
     refine: {
       currentOutlineText,
       priorCompletedTurns: options?.priorCompletedTurns,
@@ -230,3 +276,4 @@ export async function refineMindMapOutlineFromGemini(
   });
   return buildDocumentFromModelPayload(modelPayload, modelPayload.modelUsed);
 }
+

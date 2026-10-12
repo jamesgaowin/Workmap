@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import { toErrorMessage } from '@/lib/supabase-error';
 import { parseAllowedTaskBlueprintIds } from '@/lib/project-rules';
+import { describeEntitlementError } from '@/lib/workspace-entitlements';
 
 export async function createProjectWithBlueprint(params: {
   workspaceId: string;
@@ -10,6 +11,13 @@ export async function createProjectWithBlueprint(params: {
 }): Promise<string> {
   const title = params.title.trim();
   if (!title) throw new Error('Title is required.');
+  const preflight = await supabase.schema('crm').rpc('assert_can_create_project', {
+    p_workspace_id: params.workspaceId,
+  });
+  if (preflight.error && !/Could not find the function|schema cache|PGRST202|Invalid schema|does not exist/i.test(preflight.error.message)) {
+    const code = preflight.error.message.split(/\s+/)[0];
+    throw new Error(describeEntitlementError(code));
+  }
 
   const summary = params.summary?.trim() || null;
 

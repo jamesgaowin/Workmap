@@ -1,4 +1,4 @@
-# aim.link v2 Web — deployment checklist
+# Workmap Web — deployment checklist
 
 ## Environment
 

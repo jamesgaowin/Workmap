@@ -7,7 +7,6 @@ import { OnboardingPage } from '@/pages/OnboardingPage';
 import { OrganizationPage } from '@/pages/OrganizationPage';
 import { ProjectDetailPage } from '@/pages/ProjectDetailPage';
 import { ProjectListPage } from '@/pages/ProjectListPage';
-import { WorkMapDraftEditorPage } from '@/pages/WorkMapDraftEditorPage';
 import { WorkMapPage } from '@/pages/WorkMapPage';
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { SearchPage } from '@/pages/SearchPage';
@@ -64,7 +63,6 @@ export function App() {
           <Route path="projects/:projectId" element={<ProjectDetailPage />} />
           <Route path="activity" element={<ActivityPage />} />
           <Route path="work-map" element={<WorkMapPage />} />
-          <Route path="work-map/drafts/:draftId" element={<WorkMapDraftEditorPage />} />
           <Route path="work-map/mind/:id" element={<WorkMapMindMapRouteRedirect />} />
           <Route path="search" element={<SearchPage />} />
           <Route path="messages" element={<MessagesPage />} />

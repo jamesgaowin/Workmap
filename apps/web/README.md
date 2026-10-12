@@ -1,4 +1,4 @@
-# aim.link web (v2)
+# Workmap web
 
 Web **`/signin`** UI follows legacy **`saas-weblogin`** page **`login.new`** (Git branch **`origin/master-oversea`** for reference): white **`aimlink-auth-shell`** layout, **`aimlink-login-panel`** BEM prefix in SCSS (ported from `login.new/components/login/index.scss`), assets under `src/assets/home` and `src/assets/en` (e.g. `register_user.svg`, `login-new-top-mark.svg` — byte copy of legacy `saas-weblogin` `home/antLoge.svg` on `origin/master-oversea`). This is **not** the long-scroll `home.email` marketing `/signin` layout.
 
@@ -98,7 +98,7 @@ npm install
 npm run dev
 ```
 
-From the **monorepo root**, use `npm run dev` (workspace) or `npm run dev -w @aimlink/web`.
+From the **monorepo root**, use `npm run dev` (workspace) or `npm run dev -w @workmap/web`.
 
 ## Build (e.g. Cloudflare Pages)
 

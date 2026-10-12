@@ -8,11 +8,18 @@ import {
   ArrowUpOutlined,
 } from '@ant-design/icons';
 import { message, Spin } from 'antd';
-import { generateWorkMapWbsFromGemini } from '@/lib/gemini-work-map-wbs';
+import { generateWorkMapFromGemini } from '@/lib/gemini-work-map-wbs';
 import { ReactFlowProvider } from '@xyflow/react';
 import { useWorkspace } from '@/context/WorkspaceContext';
-import { defaultMindMapDocument, parseMindMapDocument, treeToText, type MindMapDocumentV1 } from '@/lib/mind-map-document';
+import {
+  alignMapDocuments,
+  packWorkMapFile,
+  publishMapSnapshot,
+  storedWorkMapPair,
+  takeMapSnapshot,
+} from '@/lib/map-view-align';
 import { toErrorMessage } from '@/lib/supabase-error';
+import { FlowchartEditor } from '@/components/flowchart/FlowchartEditor';
 import { MindMapEditorPage } from '@/pages/mind-map/MindMapEditorPage';
 import {
   createFolder as createWorkmapFolder,
@@ -26,28 +33,45 @@ import {
   isWorkmapSchemaError,
   moveFolder,
   moveMindMap,
+  persistMindMapDocument,
   renameFolder,
   renameMindMap,
+  type WorkmapMapKind,
 } from '@/lib/workmap';
 import { isKeyboardEventFromImeComposition } from '@/lib/keyboard-ime';
 import { insertMindMapAiTurn, insertMindMapAiVersion } from '@/lib/workmap-mind-map-ai-thread';
 import folderClosedIcon from '@/assets/workmap-icons/folder-closed.svg';
 import folderOpenIcon from '@/assets/workmap-icons/folder-open.svg';
 import mapFileIcon from '@/assets/workmap-icons/mindmap-file.svg';
+import flowchartFileIcon from '@/assets/workmap-icons/flowchart-file.svg';
 import newFileIcon from '@/assets/workmap-icons/new-file.svg';
 import newFolderIcon from '@/assets/workmap-icons/new-folder.svg';
 type FolderTreeNode = {
   id: string | null;
   name: string;
   kind: 'root' | 'folder' | 'map';
+  mapKind?: WorkmapMapKind;
   children: FolderTreeNode[];
 };
 
 type PendingCreate = {
   kind: 'folder' | 'map';
+  mapKind?: WorkmapMapKind;
   parentId: string | null;
   value: string;
 };
+
+function iconForMap(kind: WorkmapMapKind | undefined): string {
+  return kind === 'flowchart' ? flowchartFileIcon : mapFileIcon;
+}
+
+function patchMapKind(node: FolderTreeNode, mapId: string, kind: WorkmapMapKind): FolderTreeNode {
+  return {
+    ...node,
+    mapKind: node.kind === 'map' && node.id === mapId ? kind : node.mapKind,
+    children: node.children.map((child) => patchMapKind(child, mapId, kind)),
+  };
+}
 
 const RECYCLE_BIN_INTERNAL_NAME = '__system_recycle_bin__';
 
@@ -61,6 +85,7 @@ function isValidMindMapQueryParam(raw: string | null): raw is string {
 
 type MindMapDeepLinkPlacement = {
   name: string;
+  mapKind: WorkmapMapKind;
   parentFolderId: string | null;
   folderChainToExpand: string[];
   folderNameChain: string[];
@@ -83,6 +108,7 @@ function findMindMapPlacementInWorkmapTree(
       if (child.kind === 'map' && child.id === mapId) {
         return {
           name: child.name,
+          mapKind: child.mapKind === 'flowchart' ? 'flowchart' : 'mind',
           parentFolderId,
           folderChainToExpand: chain,
           folderNameChain: nameChain,
@@ -117,7 +143,9 @@ export function WorkMapPage() {
   const [expandedFolderIds, setExpandedFolderIds] = useState<Set<string>>(new Set());
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
   const [selectedMapId, setSelectedMapId] = useState<string | null>(null);
+  const [selectedMapKind, setSelectedMapKind] = useState<WorkmapMapKind>('mind');
   const [selectedMapName, setSelectedMapName] = useState<string>('Work Map');
+  const [createMenuOpen, setCreateMenuOpen] = useState(false);
   /** Initial `true` so `?map=` deep-link effect never runs against an empty tree before the first `loadWorkmap` completes (avoids false "not found" + stripped query). */
   const [workmapLoading, setWorkmapLoading] = useState(true);
   const [workmapSchemaHint, setWorkmapSchemaHint] = useState<string | null>(null);
@@ -128,6 +156,7 @@ export function WorkMapPage() {
   const [submitting, setSubmitting] = useState(false);
   const [recycleOpen, setRecycleOpen] = useState(false);
   const [chatHomeDraft, setChatHomeDraft] = useState('');
+  const [viewSwitching, setViewSwitching] = useState(false);
   const [wbsGenerating, setWbsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -137,11 +166,28 @@ export function WorkMapPage() {
   const prevWorkspaceIdRef = useRef<string | null>(null);
   const recycleOpenRef = useRef(false);
   const recyclePanelRef = useRef<HTMLDivElement | null>(null);
+  const createMenuRef = useRef<HTMLDivElement | null>(null);
   const recycleIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     selectedMapIdRef.current = selectedMapId;
   }, [selectedMapId]);
+
+  useEffect(() => {
+    if (!createMenuOpen) return;
+    const onDown = (event: MouseEvent) => {
+      if (!createMenuRef.current?.contains(event.target as Node)) setCreateMenuOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setCreateMenuOpen(false);
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [createMenuOpen]);
 
   useEffect(() => {
     recycleOpenRef.current = recycleOpen;
@@ -227,8 +273,9 @@ export function WorkMapPage() {
         );
         const mapChildren: FolderTreeNode[] = maps.map((m) => ({
           id: m.id,
-          name: m.name?.trim() || 'Untitled mind map',
+          name: m.name?.trim() || (m.map_kind === 'flowchart' ? 'Untitled flowchart' : 'Untitled mind map'),
           kind: 'map',
+          mapKind: m.map_kind === 'flowchart' ? 'flowchart' : 'mind',
           children: [],
         }));
         return {
@@ -325,6 +372,7 @@ export function WorkMapPage() {
     }
 
     setSelectedMapId(mapId);
+    setSelectedMapKind(placement.mapKind);
     setSelectedMapName(placement.name);
     setExpandedFolderIds((prev) => {
       const next = new Set(prev);
@@ -348,7 +396,7 @@ export function WorkMapPage() {
     );
   }, [searchParams, treeRoot, recycleBinNode, workmapLoading, setSearchParams]);
 
-  const submitChatHomeWbs = useCallback(async () => {
+  const submitChatHome = useCallback(async () => {
     const q = chatHomeDraft.trim();
     if (!q || wbsGenerating) return;
     if (!workMapAiEnabled) {
@@ -362,15 +410,13 @@ export function WorkMapPage() {
       const memberMentionNames = memberRows
         .map((r) => (r.name && r.name.trim() ? r.name.trim() : ''))
         .filter(Boolean);
-      const { mapName, document, modelUsed } = await generateWorkMapWbsFromGemini(q, {
-        memberMentionNames,
-        workMapAiEnabled,
+      const aiOptions = { memberMentionNames, workMapAiEnabled, workspaceId };
+      const generated = await generateWorkMapFromGemini(q, aiOptions);
+      const row = await createMindMap(workspaceId, generated.mapName, workmapCurrentFolderId, session.user.id, generated.document, {
+        kind: 'mind',
+        flow: generated.flow,
       });
-      const row = await createMindMap(workspaceId, mapName, workmapCurrentFolderId, session.user.id, document);
       try {
-        const merged: MindMapDocumentV1 = { ...document };
-        const parsed = parseMindMapDocument(merged, row.name?.trim() || mapName);
-        const outlineStored = treeToText(parsed.tree.length ? parsed.tree : []);
         const turn = await insertMindMapAiTurn({
           mindMapId: row.id,
           workspaceId,
@@ -379,9 +425,9 @@ export function WorkMapPage() {
         await insertMindMapAiVersion({
           mindMapId: row.id,
           turnId: turn.id,
-          modelName: modelUsed,
-          outlineText: outlineStored,
-          mindMapDocument: merged,
+          modelName: generated.modelUsed,
+          outlineText: generated.outlineText,
+          mindMapDocument: packWorkMapFile(generated.document, generated.flow),
         });
       } catch (threadErr) {
         console.error(threadErr);
@@ -391,17 +437,18 @@ export function WorkMapPage() {
           );
         } else {
           message.warning(
-            toErrorMessage(threadErr, 'Mind map was created, but the initial prompt was not saved to AI history.'),
+            toErrorMessage(threadErr, 'The map was created, but the initial prompt was not saved to AI history.'),
           );
         }
       }
       setChatHomeDraft('');
       setSelectedMapId(row.id);
-      setSelectedMapName(row.name?.trim() || mapName);
+      setSelectedMapKind('mind');
+      setSelectedMapName(row.name?.trim() || generated.mapName);
       await loadWorkmap();
-      message.success('Mind map created from your brief.');
+      message.success('Work map created from your brief.');
     } catch (e) {
-      const msg = toErrorMessage(e, 'Could not generate mind map.');
+      const msg = toErrorMessage(e, 'Could not generate work map.');
       setError(msg);
       message.error(msg);
     } finally {
@@ -409,18 +456,59 @@ export function WorkMapPage() {
     }
   }, [chatHomeDraft, wbsGenerating, workspaceId, workmapCurrentFolderId, session.user.id, loadWorkmap, workMapAiEnabled]);
 
+  const switchMapView = useCallback(async (next: WorkmapMapKind) => {
+    if (!selectedMapId || next === selectedMapKind || viewSwitching) return;
+    setViewSwitching(true);
+    try {
+      const snapshot = takeMapSnapshot(selectedMapId);
+      const row = snapshot ? null : await getMindMapById(selectedMapId);
+      const title = row?.name?.trim() || selectedMapName;
+      const stored = row ? storedWorkMapPair(row, title) : null;
+      const aligned = alignMapDocuments({
+        mind: snapshot ? snapshot.mind : stored?.mind ?? null,
+        flow: snapshot ? snapshot.flow : stored!.flow,
+        active: selectedMapKind,
+        title,
+      });
+      await persistMindMapDocument(selectedMapId, {
+        mind: aligned.mind,
+        flow: aligned.flow,
+        mapKind: next,
+      });
+      publishMapSnapshot(selectedMapId, aligned);
+      setSelectedMapKind(next);
+      setTreeRoot((prev) => patchMapKind(prev, selectedMapId, next));
+      setRecycleBinNode((prev) => (prev ? patchMapKind(prev, selectedMapId, next) : prev));
+    } catch (e) {
+      message.error(toErrorMessage(e, 'Could not switch map view.'));
+    } finally {
+      setViewSwitching(false);
+    }
+  }, [selectedMapId, selectedMapKind, selectedMapName, viewSwitching]);
+
   const submitPendingCreate = async () => {
     if (!pendingCreate || submitting) return;
-    const name = pendingCreate.value.trim() || (pendingCreate.kind === 'folder' ? 'Untitled folder' : 'Untitled mind map');
+    const creatingFlowchart = pendingCreate.kind === 'map' && pendingCreate.mapKind === 'flowchart';
+    const name = pendingCreate.value.trim() || (pendingCreate.kind === 'folder' ? 'Untitled folder' : creatingFlowchart ? 'Untitled flowchart' : 'Untitled mind map');
     setSubmitting(true);
     try {
       if (pendingCreate.kind === 'folder') {
         await createWorkmapFolder(workspaceId, name, pendingCreate.parentId, session.user.id);
         message.success('Folder created.');
-      } else {
-        const doc = defaultMindMapDocument(name);
-        const row = await createMindMap(workspaceId, name, pendingCreate.parentId, session.user.id, doc);
+      } else if (creatingFlowchart) {
+        const row = await createMindMap(workspaceId, name, pendingCreate.parentId, session.user.id, undefined, {
+          kind: 'flowchart',
+        });
         setSelectedMapId(row.id);
+        setSelectedMapKind('flowchart');
+        setSelectedMapName(row.name);
+        message.success('Flowchart created.');
+      } else {
+        const row = await createMindMap(workspaceId, name, pendingCreate.parentId, session.user.id, undefined, {
+          kind: 'mind',
+        });
+        setSelectedMapId(row.id);
+        setSelectedMapKind('mind');
         setSelectedMapName(row.name);
         message.success('Mind map created.');
       }
@@ -507,7 +595,8 @@ export function WorkMapPage() {
       copyName,
       targetFolderId,
       session.user.id,
-      source.mind_map_document as any,
+      source.mind_map_document as Record<string, unknown>,
+      { kind: source.map_kind },
     );
     return row;
   };
@@ -528,7 +617,8 @@ export function WorkMapPage() {
           `${child.name} (Copy)`,
           copiedFolder.id,
           session.user.id,
-          mapSource.mind_map_document as any,
+          mapSource.mind_map_document as Record<string, unknown>,
+          { kind: mapSource.map_kind },
         );
       }
       if (child.kind === 'folder') {
@@ -538,10 +628,11 @@ export function WorkMapPage() {
     return copiedFolder;
   };
 
-  const openCreateRow = (kind: 'folder' | 'map') => {
+  const openCreateRow = (kind: 'folder' | 'map', mapKind?: WorkmapMapKind) => {
     setPendingRename(null);
     setRowMenuId(null);
-    setPendingCreate({ kind, parentId: workmapCurrentFolderId, value: '' });
+    setCreateMenuOpen(false);
+    setPendingCreate({ kind, mapKind, parentId: workmapCurrentFolderId, value: '' });
   };
 
   const goToChatHome = useCallback(() => {
@@ -591,10 +682,14 @@ export function WorkMapPage() {
     return (
       <li key={`create-${pendingCreate.kind}-${pendingCreate.parentId ?? 'root'}`} className="aimlink-sidebar-menu work-map-tree__menu">
         <div className="aimlink-sidebar-menu-wrapper work-map-tree__row-edit" style={{ paddingLeft: `${16 + depth * 16}px` }}>
-          {pendingCreate.kind === 'folder' ? <img src={folderClosedIcon} alt="" className="aimlink-sidebar-menu-icon work-map-icon-img" /> : <img src={mapFileIcon} alt="" className="aimlink-sidebar-menu-icon work-map-icon-img" />}
+          {pendingCreate.kind === 'folder' ? (
+            <img src={folderClosedIcon} alt="" className="aimlink-sidebar-menu-icon work-map-icon-img" />
+          ) : (
+            <img src={iconForMap(pendingCreate.mapKind)} alt="" className="aimlink-sidebar-menu-icon work-map-icon-img" />
+          )}
           <input
             className="work-map-tree__input"
-            placeholder={pendingCreate.kind === 'folder' ? 'Folder name' : 'Mind map name'}
+            placeholder={pendingCreate.kind === 'folder' ? 'Folder name' : pendingCreate.mapKind === 'flowchart' ? 'Flowchart name' : 'Mind map name'}
             value={pendingCreate.value}
             onChange={(e) => setPendingCreate((prev) => (prev ? { ...prev, value: e.target.value } : prev))}
             onKeyDown={(e) => {
@@ -634,10 +729,11 @@ export function WorkMapPage() {
                 onClick={() => {
                   if (!child.id) return;
                   setSelectedMapId(child.id);
+                  setSelectedMapKind(child.mapKind === 'flowchart' ? 'flowchart' : 'mind');
                   setSelectedMapName(child.name);
                 }}
               >
-                <img src={mapFileIcon} alt="" className="aimlink-sidebar-menu-icon work-map-icon-img" />
+                <img src={iconForMap(child.mapKind)} alt="" className="aimlink-sidebar-menu-icon work-map-icon-img" />
                 {isRenaming ? (
                   <input
                     className="work-map-tree__input"
@@ -829,7 +925,7 @@ export function WorkMapPage() {
                 <div className="work-map-sidebar__history">
                   <div className="work-map-history-head">
                     <span className="work-map-section-title work-map-history-head__title">History</span>
-                    <div className="work-map-history-head__actions">
+                    <div className="work-map-history-head__actions" ref={createMenuRef}>
                       <button
                         type="button"
                         className={`work-map-history-head__icon-btn${pendingCreate?.kind === 'folder' ? ' work-map-history-head__icon-btn--active' : ''}`}
@@ -841,13 +937,26 @@ export function WorkMapPage() {
                       </button>
                       <button
                         type="button"
-                        className={`work-map-history-head__icon-btn${pendingCreate?.kind === 'map' ? ' work-map-history-head__icon-btn--active' : ''}`}
-                        aria-pressed={pendingCreate?.kind === 'map'}
-                        title="New mind map"
-                        onClick={() => openCreateRow('map')}
+                        className={`work-map-history-head__icon-btn${pendingCreate?.kind === 'map' || createMenuOpen ? ' work-map-history-head__icon-btn--active' : ''}`}
+                        aria-pressed={pendingCreate?.kind === 'map' || createMenuOpen}
+                        aria-expanded={createMenuOpen}
+                        title="New map"
+                        onClick={() => setCreateMenuOpen((open) => !open)}
                       >
                         <img src={newFileIcon} alt="" className="work-map-history-head__icon-img" />
                       </button>
+                      {createMenuOpen ? (
+                        <div className="work-map-create-menu" role="menu" aria-label="New map">
+                          <button type="button" role="menuitem" onClick={() => openCreateRow('map', 'mind')}>
+                            <img src={mapFileIcon} alt="" className="work-map-icon-img" />
+                            Mind map
+                          </button>
+                          <button type="button" role="menuitem" onClick={() => openCreateRow('map', 'flowchart')}>
+                            <img src={flowchartFileIcon} alt="" className="work-map-icon-img" />
+                            Flowchart
+                          </button>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                   <ul className="aimlink-sidebar-wrapper work-map-tree">{renderChildren(treeRoot.children, 0, null)}</ul>
@@ -926,18 +1035,40 @@ export function WorkMapPage() {
                 ))}
                 {selectedMapBreadcrumbParts.length ? <span className="work-map-main__crumb-sep">/</span> : null}
               </div>
+              <div className="work-map-view-toggle" role="group" aria-label="Map view">
+                <button
+                  type="button"
+                  aria-pressed={selectedMapKind === 'mind'}
+                  disabled={viewSwitching}
+                  onClick={() => void switchMapView('mind')}
+                >
+                  Mind map
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={selectedMapKind === 'flowchart'}
+                  disabled={viewSwitching}
+                  onClick={() => void switchMapView('flowchart')}
+                >
+                  Flowchart
+                </button>
+              </div>
             </div>
           ) : null}
           {selectedMapId ? (
             <div className="work-map-main__editor">
-              <ReactFlowProvider>
-                <MindMapEditorPage
-                  key={selectedMapId}
-                  mindMapId={selectedMapId}
-                  embedded
-                  titleOverride={selectedMapDisplayName}
-                />
-              </ReactFlowProvider>
+              {selectedMapKind === 'flowchart' ? (
+                <FlowchartEditor key={`${selectedMapId}:flowchart`} mindMapId={selectedMapId} />
+              ) : (
+                <ReactFlowProvider>
+                  <MindMapEditorPage
+                    key={`${selectedMapId}:mind`}
+                    mindMapId={selectedMapId}
+                    embedded
+                    titleOverride={selectedMapDisplayName}
+                  />
+                </ReactFlowProvider>
+              )}
             </div>
           ) : (
             <div className="work-map-chat-shell">
@@ -954,10 +1085,11 @@ export function WorkMapPage() {
                             onClick={() => {
                               if (!mapNode.id) return;
                               setSelectedMapId(mapNode.id);
+                              setSelectedMapKind(mapNode.mapKind === 'flowchart' ? 'flowchart' : 'mind');
                               setSelectedMapName(mapNode.name);
                             }}
                           >
-                            <img src={mapFileIcon} alt="" className="work-map-chat-shell__recent-icon" aria-hidden />
+                            <img src={iconForMap(mapNode.mapKind)} alt="" className="work-map-chat-shell__recent-icon" aria-hidden />
                             <span className="work-map-chat-shell__recent-name">{mapNode.name}</span>
                           </button>
                         </li>
@@ -972,10 +1104,11 @@ export function WorkMapPage() {
                             onClick={() => {
                               if (!mapNode.id) return;
                               setSelectedMapId(mapNode.id);
+                              setSelectedMapKind(mapNode.mapKind === 'flowchart' ? 'flowchart' : 'mind');
                               setSelectedMapName(mapNode.name);
                             }}
                           >
-                            <img src={mapFileIcon} alt="" className="work-map-chat-shell__recent-icon" aria-hidden />
+                            <img src={iconForMap(mapNode.mapKind)} alt="" className="work-map-chat-shell__recent-icon" aria-hidden />
                             <span className="work-map-chat-shell__recent-name">{mapNode.name}</span>
                           </button>
                         </li>
@@ -1001,23 +1134,23 @@ export function WorkMapPage() {
                       if (isKeyboardEventFromImeComposition(e)) return;
                       e.preventDefault();
                       if (!chatHomeDraft.trim() || wbsGenerating || !workMapAiEnabled) return;
-                      void submitChatHomeWbs();
+                      void submitChatHome();
                     }}
                   />
                   <div className="work-map-chat-shell__composer-row">
                     <span className="work-map-chat-shell__hint-spacer" />
-                    <button
-                      type="button"
-                      className="work-map-chat-shell__submit"
-                      title="Send"
-                      aria-busy={wbsGenerating}
-                      disabled={!chatHomeDraft.trim() || wbsGenerating || !workMapAiEnabled}
-                      onClick={() => {
-                        void submitChatHomeWbs();
-                      }}
-                    >
-                      {wbsGenerating ? <Spin size="small" /> : <ArrowUpOutlined />}
-                    </button>
+                    <div className="work-map-chat-shell__submit-wrap">
+                      <button
+                        type="button"
+                        className="work-map-chat-shell__submit"
+                        title="Generate work map"
+                        aria-busy={wbsGenerating}
+                        disabled={!chatHomeDraft.trim() || wbsGenerating || !workMapAiEnabled}
+                        onClick={() => void submitChatHome()}
+                      >
+                        {wbsGenerating ? <Spin size="small" /> : <ArrowUpOutlined />}
+                      </button>
+                    </div>
                   </div>
                   <p className="work-map-chat-shell__disclaimer">
                     {workMapAiEnabled ? (

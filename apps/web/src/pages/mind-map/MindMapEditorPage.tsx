@@ -5,6 +5,7 @@
 import {
   useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
   type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type MutableRefObject,
 } from 'react';
 import { createPortal, flushSync } from 'react-dom';
@@ -29,6 +30,8 @@ import {
   type WorkmapMindMap,
   type WorkspaceMemberMention,
 } from '@/lib/workmap';
+import type { FlowchartDocumentV1 } from '@/lib/flowchart-document';
+import { alignMapDocuments, publishMapSnapshot, storedWorkMapPair } from '@/lib/map-view-align';
 import { PROJECT_WBS_SYNTHETIC_MAP_ID } from '@/lib/project-wbs-map';
 import {
   documentFromEditorTree,
@@ -54,6 +57,14 @@ import { toErrorMessage } from '@/lib/supabase-error';
 import { MindMapAiFloatingComposer } from '@/components/mind-map/MindMapAiFloatingComposer';
 import { MindMapAiAssistantPanel } from '@/components/mind-map/MindMapAiAssistantPanel';
 import { DatePicker, MentionPicker } from '@/components/mind-map/TokenPickers';
+import {
+  defaultDatetime,
+  findDateAnchor,
+  findMentionAnchor,
+  formatDatetimeForToken,
+  getCaretPortalStyle,
+  withLeadingSpaceForTokenPrefix,
+} from '@/lib/label-mentions';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { message } from 'antd';
 import '@/styles/aimlink-web-mindmap-editor.scss';
@@ -87,8 +98,8 @@ function syntheticProjectWbsMindMap(workspaceId: string, name: string): WorkmapM
     name,
     created_by: '',
     doc_id: '',
+    map_kind: 'mind',
     mind_map_document: null,
-    process_map_document: null,
     created_at: '',
     updated_at: '',
   };
@@ -296,11 +307,28 @@ function addChild(tree: MindTreeNode[], parentId: string): [MindTreeNode[], stri
   const lastIdx = descs.length ? Math.max(...descs.map(d => tree.findIndex(n => n.id === d))) : pIdx;
   return [[...tree.slice(0, lastIdx + 1), { id, label: '', parentId, collapsed: false }, ...tree.slice(lastIdx + 1)], id];
 }
-function removeNode(tree: MindTreeNode[], id: string): [MindTreeNode[], string | null] {
-  const node = tree.find(n => n.id === id);
-  if (!node || node.parentId === null) return [tree, null];
-  const remove = new Set([id, ...descendants(tree, id)]);
-  return [tree.filter(n => !remove.has(n.id)), node.parentId];
+/** Drop every selected node and its subtree. The root stays. A node already inside another selected subtree is not removed twice. */
+function removeNodes(tree: MindTreeNode[], ids: Iterable<string>): { next: MindTreeNode[]; removed: Set<string> } {
+  const wanted = new Set(ids);
+  const removed = new Set<string>();
+  for (const id of wanted) {
+    const node = tree.find((n) => n.id === id);
+    if (!node || node.parentId === null) continue;
+    let ancestor: string | null = node.parentId;
+    let covered = false;
+    while (ancestor) {
+      if (wanted.has(ancestor)) {
+        covered = true;
+        break;
+      }
+      ancestor = tree.find((n) => n.id === ancestor)?.parentId ?? null;
+    }
+    if (covered) continue;
+    removed.add(id);
+    for (const desc of descendants(tree, id)) removed.add(desc);
+  }
+  if (removed.size === 0) return { next: tree, removed };
+  return { next: tree.filter((n) => !removed.has(n.id)), removed };
 }
 const setLabel      = (tree: MindTreeNode[], id: string, label: string) => tree.map(n => n.id === id ? { ...n, label } : n);
 const toggleCollapse= (tree: MindTreeNode[], id: string) => tree.map(n => n.id === id ? { ...n, collapsed: !n.collapsed } : n);
@@ -521,10 +549,10 @@ const HANDLE_POS: Record<LayoutDir, { target: Position; source: Position }> = {
   Text: { target: Position.Top,    source: Position.Bottom },
 };
 
-// Node sizes — 与 CSS 的固定 width/height 完全对应（box-sizing: border-box）
-const NODE_W: Record<number, number> = { 0: 224, 1: 224 };
-const NODE_H: Record<number, number> = { 0: 36,  1: 36  };
+// Node sizes — 与 CSS `.mm-node` 的固定 width/height 完全对应（box-sizing: border-box）
 const TASK_W = 296, TASK_H = 36;
+const NODE_W: Record<number, number> = { 0: TASK_W, 1: TASK_W };
+const NODE_H: Record<number, number> = { 0: TASK_H, 1: TASK_H };
 
 // Spacing constants
 const LR_V_GAP    = 14;  // vertical gap between sibling subtree blocks (LR/RL)
@@ -883,88 +911,6 @@ const CB = {
   onNodeHeightChange: (_id: string, _h: number, _epoch?: number) => {},
   members:            [] as WorkspaceMemberMention[],
 };
-
-// ─────────────────────────────────────────────────────────────────
-// Anchor detection
-// ─────────────────────────────────────────────────────────────────
-function findMentionAnchor(text: string, cursor: number) {
-  for (let i = cursor - 1; i >= 0; i--) {
-    if (/\s/.test(text[i] ?? '')) return null;
-    if (text[i] === '@' || text[i] === '＠') {
-      return { start: i, query: text.slice(i + 1, cursor) };
-    }
-    if (text[i] === '#' || text[i] === '＃') return null;
-  }
-  return null;
-}
-function findDateAnchor(text: string, cursor: number) {
-  for (let i = cursor - 1; i >= 0; i--) {
-    if (/\s/.test(text[i] ?? '')) return null;
-    if (text[i] === '#' || text[i] === '＃') {
-      return { start: i };
-    }
-    if (text[i] === '@' || text[i] === '＠') return null;
-  }
-  return null;
-}
-
-// Default datetime: today 18:00
-function defaultDatetime() {
-  const d   = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T18:00`;
-}
-
-function formatDatetimeForToken(value: string) {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const [y, m, d] = value.split('-');
-    return `${y}/${m}/${d}`;
-  }
-  const dt = new Date(value);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${dt.getFullYear()}/${pad(dt.getMonth() + 1)}/${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
-}
-
-function withLeadingSpaceForTokenPrefix(before: string): string {
-  if (!before) return before;
-  return /\s$/.test(before) ? before : `${before} `;
-}
-
-function getCaretPortalStyle(el: HTMLTextAreaElement): React.CSSProperties {
-  const rect = el.getBoundingClientRect();
-  const cs = window.getComputedStyle(el);
-  const mirror = document.createElement('div');
-  mirror.style.position = 'fixed';
-  mirror.style.left = `${rect.left}px`;
-  mirror.style.top = `${rect.top}px`;
-  mirror.style.width = `${rect.width}px`;
-  mirror.style.height = `${rect.height}px`;
-  mirror.style.visibility = 'hidden';
-  mirror.style.whiteSpace = 'pre-wrap';
-  mirror.style.wordWrap = 'break-word';
-  mirror.style.overflow = 'hidden';
-  mirror.style.font = cs.font;
-  mirror.style.lineHeight = cs.lineHeight;
-  mirror.style.letterSpacing = cs.letterSpacing;
-  mirror.style.padding = cs.padding;
-  mirror.style.border = cs.border;
-  mirror.style.boxSizing = cs.boxSizing;
-  mirror.style.tabSize = cs.tabSize;
-  const idx = el.selectionStart ?? 0;
-  mirror.textContent = el.value.slice(0, idx);
-  const caret = document.createElement('span');
-  caret.textContent = '\u200b';
-  mirror.appendChild(caret);
-  document.body.appendChild(mirror);
-  const caretRect = caret.getBoundingClientRect();
-  document.body.removeChild(mirror);
-  return {
-    position: 'fixed',
-    top: caretRect.bottom + 6,
-    left: Math.min(caretRect.left, window.innerWidth - 280),
-    zIndex: 99999,
-  };
-}
 
 // ─────────────────────────────────────────────────────────────────
 // Custom Node
@@ -1632,6 +1578,8 @@ export function MindMapEditorPage({
   const [tree,         setTree]         = useState<MindTreeNode[]>(DEFAULT_TREE);
   const [selectedId,   setSelectedId]   = useState<string>('root'); // 主选中节点（用于向后兼容）
   const [selectedIds,  setSelectedIds]  = useState<Set<string>>(new Set(['root'])); // 多选节点集合
+  const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [rightPanning, setRightPanning] = useState(false);
   const [editingId,    setEditingId]    = useState<string | null>(null);
   const [layoutVersion,setLayoutVersion]= useState(0);
   const [clipboard,    setClipboard]    = useState<MindTreeNode[] | null>(null);
@@ -1913,6 +1861,104 @@ export function MindMapEditorPage({
   const layoutSettleTimerRef  = useRef<number | null>(null);
   // 跟踪拖拽状态，避免拖拽过程中触发布局重算导致 removeChild 报错
   const isDraggingRef          = useRef(false);
+  /** True while a left-drag marquee is active, so select changes match the drawn rect. */
+  const boxSelectingRef        = useRef(false);
+  const marqueeDragRef = useRef<{ pointerId: number; sx0: number; sy0: number } | null>(null);
+  const rightPanRef = useRef<{ pointerId: number; x: number; y: number; vx: number; vy: number; zoom: number } | null>(null);
+
+  const canvasPoint = (el: HTMLElement, clientX: number, clientY: number) => {
+    const bounds = el.getBoundingClientRect();
+    return { sx: clientX - bounds.left, sy: clientY - bounds.top };
+  };
+
+  const selectMarquee = (el: HTMLElement, sx: number, sy: number, sw: number, sh: number) => {
+    const bounds = el.getBoundingClientRect();
+    const ids = new Set<string>();
+    el.querySelectorAll<HTMLElement>('.react-flow__node').forEach((nodeEl) => {
+      const id = nodeEl.getAttribute('data-id');
+      if (!id) return;
+      const rect = nodeEl.getBoundingClientRect();
+      const nx = rect.left - bounds.left;
+      const ny = rect.top - bounds.top;
+      if (nx < sx + sw && nx + rect.width > sx && ny < sy + sh && ny + rect.height > sy) ids.add(id);
+    });
+    setSelectedIds(ids);
+    const primary = Array.from(ids).at(-1);
+    if (primary) setSelectedId(primary);
+  };
+
+  const onCanvasPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button === 2) {
+      event.preventDefault();
+      event.stopPropagation();
+      const vp = reactFlowInstance.getViewport();
+      rightPanRef.current = {
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        vx: vp.x,
+        vy: vp.y,
+        zoom: vp.zoom,
+      };
+      setRightPanning(true);
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
+    if (event.button !== 0) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('.react-flow__node, .react-flow__edge, .react-flow__panel, .mm-zoom-ruler, .mm-node__badge, button, input, textarea')) return;
+    if (!target.closest('.react-flow__pane')) return;
+    const point = canvasPoint(event.currentTarget, event.clientX, event.clientY);
+    marqueeDragRef.current = { pointerId: event.pointerId, sx0: point.sx, sy0: point.sy };
+    boxSelectingRef.current = true;
+    pendingSelectionFromClickRef.current = null;
+    setMarquee({ x: point.sx, y: point.sy, w: 0, h: 0 });
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const onCanvasPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const pan = rightPanRef.current;
+    if (pan && event.pointerId === pan.pointerId) {
+      reactFlowInstance.setViewport({
+        x: pan.vx + (event.clientX - pan.x),
+        y: pan.vy + (event.clientY - pan.y),
+        zoom: pan.zoom,
+      });
+      return;
+    }
+    const drag = marqueeDragRef.current;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const point = canvasPoint(event.currentTarget, event.clientX, event.clientY);
+    const sx = Math.min(drag.sx0, point.sx);
+    const sy = Math.min(drag.sy0, point.sy);
+    const sw = Math.abs(point.sx - drag.sx0);
+    const sh = Math.abs(point.sy - drag.sy0);
+    setMarquee({ x: sx, y: sy, w: sw, h: sh });
+    if (sw < 4 && sh < 4) return;
+    selectMarquee(event.currentTarget, sx, sy, sw, sh);
+  };
+
+  const endCanvasPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (rightPanRef.current?.pointerId === event.pointerId) {
+      rightPanRef.current = null;
+      setRightPanning(false);
+    }
+    const drag = marqueeDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    marqueeDragRef.current = null;
+    setMarquee(null);
+    const point = canvasPoint(event.currentTarget, event.clientX, event.clientY);
+    const sw = Math.abs(point.sx - drag.sx0);
+    const sh = Math.abs(point.sy - drag.sy0);
+    if (sw < 4 && sh < 4) {
+      const empty = new Set<string>();
+      setSelectedIds(empty);
+      armPendingSelectionGuard(pendingSelectionFromClickRef, pendingSelectionClearTimerRef, empty);
+    }
+    window.setTimeout(() => {
+      boxSelectingRef.current = false;
+    }, 0);
+  };
   // 首次布局重算延后到 React Flow 首帧渲染之后，避免挂载即 replace nodes 导致 removeChild
   const layoutEffectHasRunRef  = useRef(false);
   // 切换布局方向时的过渡：先收起 → 移动画布 → 逐级展开，并记住用户之前的展开/收起
@@ -2108,8 +2154,9 @@ export function MindMapEditorPage({
     setTimeout(step, 120);
   }, []);
 
-  // 仅在自动整理模式下，当 dir 或 layoutVersion 变化时移动画布到该模式下的根节点目标位置
-  // 自由画布模式下完全不调整视口，让用户自由控制；逐级展开过程中也不调整，避免根节点抖动
+  // 自动整理只在首次打开或切换方向时把镜头移到根节点。
+  // 增删节点、测高重排只改 layoutVersion，不移动视口。
+  // 自由画布模式下完全不调整视口；逐级展开过程中也不调整，避免根节点抖动
   const lastViewportAdjustRef = useRef<{ dir: LayoutDir; layoutVersion: number } | null>(null);
   /** Set when a mind map row finishes loading; cleared after first successful auto-viewport (useLayoutEffect or delayed effect). */
   const pendingInitialViewportMapIdRef = useRef<string | null>(null);
@@ -2227,12 +2274,11 @@ export function MindMapEditorPage({
     if (layoutMode === 'free') return;
     if (isExpandingRef.current) return;
 
-    const triggerChanged =
-      lastViewportAdjustRef.current?.dir !== dir ||
-      lastViewportAdjustRef.current?.layoutVersion !== layoutVersion;
-    if (!triggerChanged) return;
+    const neverAdjusted = lastViewportAdjustRef.current === null;
+    const dirChanged = lastViewportAdjustRef.current != null && lastViewportAdjustRef.current.dir !== dir;
+    if (!neverAdjusted && !dirChanged) return;
 
-    const isFirstAdjust = lastViewportAdjustRef.current === null;
+    const isFirstAdjust = neverAdjusted;
     const delay =
       isFirstAdjust && pendingInitialViewportMapIdRef.current ? 0 : isFirstAdjust ? 250 : 120;
     const timer = setTimeout(() => {
@@ -2353,7 +2399,7 @@ export function MindMapEditorPage({
     // Map layouts use explicit width/height from computeLayout + measuredHeightsRef; letting RF
     // apply `dimensions` after a whole-tree swap can fight layout and cause overlap.
     const ignoreRfDimensions = dir !== 'Text';
-    const allowRfSelect = layoutMode === 'free';
+    const allowRfSelect = layoutMode === 'free' || boxSelectingRef.current;
     const allowed = changes.filter((c) => {
       if (isDraggingRef.current && c.type === 'position') return false;
       return (allowRfSelect || c.type !== 'select') && !(ignoreRfDimensions && c.type === 'dimensions');
@@ -2801,7 +2847,20 @@ export function MindMapEditorPage({
     // depend on `projectWbs` here or every seed rebuild would reset the canvas while editing.
   }, [id, getNodeH]);
 
-  // Debounced persist to `workmap.mind_maps` (same JSON contract as outline editor), or project WBS callback.
+  const pairedPersistRef = useRef<{ id: string; mind: ReturnType<typeof documentFromEditorTree>; flow: FlowchartDocumentV1 } | null>(null);
+  useEffect(() => {
+    return () => {
+      const pair = pairedPersistRef.current;
+      pairedPersistRef.current = null;
+      if (!pair) return;
+      void persistMindMapDocument(pair.id, {
+        mind: pair.mind,
+        flow: pair.flow,
+      }).catch((e) => console.error('persistMindMapDocument failed:', e));
+    };
+  }, []);
+
+  // Debounced persist of both relationship documents, or project WBS callback.
   useEffect(() => {
     if (!mindMap || loading) return;
     const doc = documentFromEditorTree(tree, { dir, layoutMode });
@@ -2811,10 +2870,18 @@ export function MindMapEditorPage({
       }, 400);
       return () => clearTimeout(t);
     }
+    const aligned = alignMapDocuments({
+      mind: doc,
+      flow: storedWorkMapPair(mindMap, mindMap.name).flow,
+      active: 'mind',
+      title: mindMap.name,
+    });
+    pairedPersistRef.current = { id: mindMap.id, mind: aligned.mind, flow: aligned.flow };
+    publishMapSnapshot(mindMap.id, aligned);
     const t = setTimeout(() => {
       void persistMindMapDocument(mindMap.id, {
-        mindMapDocument: doc,
-        processMapDocument: mindMap.process_map_document,
+        mind: aligned.mind,
+        flow: aligned.flow,
       }).catch((e) => console.error('persistMindMapDocument failed:', e));
     }, 1000);
     return () => clearTimeout(t);
@@ -2912,22 +2979,30 @@ export function MindMapEditorPage({
   }, [selectedId, layoutMode, freeInsertNode]);
 
   const doDelete = useCallback(() => {
-    const [next, newSel] = removeNode(treeRef.current, selectedId);
+    const before = treeRef.current;
+    const ids = selectedIds.size > 0 ? selectedIds : [selectedId];
+    const { next, removed } = removeNodes(before, ids);
+    if (removed.size === 0) return;
     treeRef.current = next;
     setTree(next);
-    if (newSel) {
-      setSelectedId(newSel);
-      setSelectedIds(new Set([newSel]));
+    const primary = before.find((n) => n.id === selectedId);
+    const parentId = primary?.parentId ?? null;
+    const focus = parentId && next.some((n) => n.id === parentId)
+      ? parentId
+      : next.find((n) => !n.parentId)?.id ?? null;
+    if (focus) {
+      const sel = new Set([focus]);
+      armPendingSelectionGuard(pendingSelectionFromClickRef, pendingSelectionClearTimerRef, sel);
+      setSelectedId(focus);
+      setSelectedIds(sel);
     }
     if (layoutMode === 'auto') {
       setLayoutVersion(v => v + 1);
     } else {
-      // 自由模式：直接从 rfNodes/rfEdges 移除已删节点及其子树
-      const removed = new Set([selectedId, ...descendants(next, selectedId)]);
       setRfNodes((prev: Node[]) => prev.filter((n: Node) => !removed.has(n.id)));
       setRfEdges((prev: Edge[]) => prev.filter((e: Edge) => !removed.has(e.source) && !removed.has(e.target)));
     }
-  }, [selectedId, layoutMode]);
+  }, [selectedId, selectedIds, layoutMode]);
 
   // Keyboard
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
@@ -3295,6 +3370,9 @@ export function MindMapEditorPage({
       }
       if (!found) return;
       if (found.documentSnapshot) {
+        if (found.storedFile) {
+          setMindMap((prev) => (prev ? { ...prev, mind_map_document: found.storedFile } : prev));
+        }
         // Keep current view style unchanged (dir/layoutMode) while switching content.
         applyMindMapAiOutline(found.documentSnapshot);
         return;
@@ -3378,6 +3456,7 @@ export function MindMapEditorPage({
           memberMentionNames,
           priorCompletedTurns: priorCompletedTurns.length ? priorCompletedTurns : undefined,
           workMapAiEnabled,
+          workspaceId: mindMap.workspace_id,
         });
         const merged: MindMapDocumentV1 = { ...document, layout: { dir, layoutMode } };
         const parsed = parseMindMapDocument(merged, mindMap.name);
@@ -3944,7 +4023,14 @@ export function MindMapEditorPage({
         )}
 
         {/* React Flow 画布始终挂载，仅通过样式隐藏，避免卸载时 removeChild 异常 */}
-        <div className={`mindmap-flow-container${isExpanding ? ' mm-expanding' : ''}${dir === 'Text' ? ' mindmap-flow-container--hidden' : ''}`}>
+        <div
+          className={`mindmap-flow-container${isExpanding ? ' mm-expanding' : ''}${dir === 'Text' ? ' mindmap-flow-container--hidden' : ''}${rightPanning ? ' mm-panning' : ''}`}
+          onContextMenu={(event) => event.preventDefault()}
+          onPointerDownCapture={onCanvasPointerDown}
+          onPointerMove={onCanvasPointerMove}
+          onPointerUp={endCanvasPointer}
+          onPointerCancel={endCanvasPointer}
+        >
           <ReactFlow
           nodes={rfNodes} edges={rfEdges}
           nodeTypes={nodeTypes}
@@ -3996,7 +4082,7 @@ export function MindMapEditorPage({
             }
           }}
           onSelectionChange={(params: OnSelectionChangeParams<Node, Edge>) => {
-            if (isDraggingRef.current) return;
+            if (isDraggingRef.current || boxSelectingRef.current) return;
             if (params.nodes.length > 0) {
               const ids = new Set<string>(params.nodes.map((n: Node) => n.id));
               const pending = pendingSelectionFromClickRef.current;
@@ -4006,16 +4092,29 @@ export function MindMapEditorPage({
             }
           }}
           multiSelectionKeyCode={['Meta', 'Control']}
-          selectionOnDrag
+          selectionOnDrag={false}
+          panOnDrag={false}
+          onPaneContextMenu={(event: ReactMouseEvent) => event.preventDefault()}
+          onNodeContextMenu={(event: ReactMouseEvent) => event.preventDefault()}
+          onSelectionContextMenu={(event: ReactMouseEvent) => event.preventDefault()}
           onNodeDragStart={onNodeDragStart}
           onNodeDrag={onNodeDrag}
           onNodeDragStop={onNodeDragStop}
           minZoom={ZOOM_MIN} maxZoom={ZOOM_MAX}
+          zoomOnScroll={false}
+          panOnScroll
+          panOnScrollSpeed={1}
+          preventScrolling
+          zoomOnPinch
+          zoomActivationKeyCode={null}
           deleteKeyCode={null}
           nodesFocusable={false}
         >
           <ZoomRulerToolbarPortal active={dir !== 'Text'} />
         </ReactFlow>
+        {marquee && (marquee.w > 0 || marquee.h > 0) ? (
+          <div className="mm-marquee" style={{ left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h }} />
+        ) : null}
         </div>
         {workMapAiEnabled && !isProjectWbsCanvas && !aiPanelOpen ? (
           <MindMapAiFloatingComposer

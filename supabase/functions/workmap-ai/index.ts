@@ -60,6 +60,7 @@ type PriorSameOutput = {
 
 type InvokeBody = {
   action?: 'generate_wbs' | 'refine_outline';
+  workspaceId?: string;
   userText?: string;
   planningAnchorDate?: string;
   mentionableNames?: unknown;
@@ -305,11 +306,22 @@ function buildWbsJsonInstruction(opts: { planningAnchorDate: string; mentionable
 ## Outline mechanics (must be machine-parseable)
 - First line = root (no leading spaces).
 - Every nested line MUST use exactly **4 ASCII spaces** per indent level (no tabs).
+- Direct children of the root (exactly 4 leading spaces) are **sections**.
+- Every deeper line is a **task**. Parent-child is the outline indent, not a link.
+
+## Predecessor links
+Return \`links\` for sequence between tasks. Do not invent a link for every pair, and do not turn a parent into a predecessor of its child.
+- \`from\` and \`to\` are **zero-based indexes of task lines only**, counted top to bottom. Skip the root and the section lines.
+- \`type\` is exactly one of FS, FF, SS, SF.
+- \`lag\` is an integer number of **days**. Positive delays the successor. FS with lag 3 means the successor starts 3 days after the predecessor finishes. Use 0 when the next task can start as soon as the dependency is met.
+- No self-links. No duplicate from/to pairs.
+- Summary mode should return \`"links": []\` unless the user asks for a sequence.
 
 Respond with ONLY one JSON object (no markdown fences):
 {
   "mapName": "Short title for the file (max 80 chars; file-name friendly; may differ slightly from root)",
-  "outline": "First line root\\n    second line... (valid JSON string: use \\n between lines)"
+  "outline": "First line root\\n    section\\n        task... (valid JSON string: use \\n between lines)",
+  "links": [{ "from": 0, "to": 1, "type": "FS", "lag": 0 }]
 }
 
 ${mentionBlock}
@@ -444,11 +456,43 @@ function buildSystemInstruction(body: InvokeBody): { ok: true; systemInstruction
   return { ok: false, error: 'Unsupported action.' };
 }
 
+const OUTLINE_RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    mapName: { type: 'STRING' },
+    outline: { type: 'STRING' },
+  },
+  required: ['mapName', 'outline'],
+};
+
+const MAP_RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    mapName: { type: 'STRING' },
+    outline: { type: 'STRING' },
+    links: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          from: { type: 'INTEGER' },
+          to: { type: 'INTEGER' },
+          type: { type: 'STRING' },
+          lag: { type: 'INTEGER' },
+        },
+        required: ['from', 'to', 'type', 'lag'],
+      },
+    },
+  },
+  required: ['mapName', 'outline', 'links'],
+};
+
 async function generateContentJsonText(input: {
   model: string;
   userText: string;
   systemInstruction: string;
   apiKey: string;
+  responseSchema: Record<string, unknown>;
 }): Promise<{ text: string; status: number; apiMessage: string; finishReason: string }> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(input.model)}:generateContent`;
   // Use top-level `systemInstruction` (Content) per GenerateContentRequest; some models + JSON mode
@@ -467,14 +511,7 @@ async function generateContentJsonText(input: {
       temperature: 0.35,
       maxOutputTokens: 16_384,
       responseMimeType: 'application/json',
-      responseSchema: {
-        type: 'OBJECT',
-        properties: {
-          mapName: { type: 'STRING' },
-          outline: { type: 'STRING' },
-        },
-        required: ['mapName', 'outline'],
-      },
+      responseSchema: input.responseSchema,
     },
   };
   const res = await fetch(url, {
@@ -531,6 +568,33 @@ Deno.serve(async (req) => {
     }
 
     const body = (await req.json().catch(() => ({}))) as InvokeBody;
+    const workspaceId = typeof body.workspaceId === 'string' ? body.workspaceId.trim() : '';
+    if (workspaceId) {
+      const supabaseUrl = Deno.env.get('SUPABASE_URL');
+      const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+      const authHeader = req.headers.get('Authorization') ?? '';
+      if (supabaseUrl && anonKey) {
+        const sb = createClient(supabaseUrl, anonKey, {
+          global: { headers: { Authorization: authHeader } },
+          auth: { autoRefreshToken: false, persistSession: false },
+        });
+        const { error: quotaError } = await sb.schema('crm').rpc('consume_workmap_ai_turn', {
+          p_workspace_id: workspaceId,
+        });
+        if (quotaError) {
+          const code = quotaError.message.split(/\s+/)[0];
+          const friendly =
+            code === 'SUBSCRIPTION_REQUIRED'
+              ? 'An active workspace subscription is required.'
+              : code === 'WORKMAP_AI_DISABLED'
+                ? 'Work Map AI is not included in the current plan.'
+                : code === 'WORKMAP_AI_QUOTA'
+                  ? 'Work Map AI quota is exhausted for this billing period.'
+                  : quotaError.message;
+          return jsonResponse({ error: friendly }, 402, corsHeaders);
+        }
+      }
+    }
     const action = body.action;
     if (action !== 'generate_wbs' && action !== 'refine_outline') {
       return jsonResponse({ error: 'Unsupported action.' }, 400, corsHeaders);
@@ -574,6 +638,7 @@ Deno.serve(async (req) => {
         userText,
         systemInstruction,
         apiKey,
+        responseSchema: action === 'generate_wbs' ? MAP_RESPONSE_SCHEMA : OUTLINE_RESPONSE_SCHEMA,
       });
       if (!text) {
         lastError = apiMessage || `Gemini request failed (${model}).`;
@@ -600,12 +665,13 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: lastError }, 502, corsHeaders);
       }
 
-      const normalizedText = JSON.stringify({ mapName: parsed.mapName, outline: parsed.outline });
+      const normalizedText = JSON.stringify({ mapName: parsed.mapName, outline: parsed.outline, links: parsed.links });
       return jsonResponse(
         {
           text: normalizedText,
           mapName: parsed.mapName,
           outline: parsed.outline,
+          links: parsed.links,
           modelUsed: model,
           action,
         },
