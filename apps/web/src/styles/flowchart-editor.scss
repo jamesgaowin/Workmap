@@ -1,4 +1,5 @@
 .flowchart-editor {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -7,6 +8,31 @@
   flex-direction: column;
   background: #f8fafc;
   color: #0f172a;
+}
+
+.flowchart-ai-host {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  background: transparent;
+}
+
+.aimlink-pc .flowchart-ai-host.aimlink-mindmap-port {
+  height: 100%;
+  max-height: 100%;
+  background: transparent;
+}
+
+.flowchart-ai-host .mindmap-main,
+.flowchart-ai-host .mindmap-main__editor {
+  pointer-events: none;
+  background: transparent;
+}
+
+.flowchart-ai-host .mindmap-ai-float,
+.flowchart-ai-host .mindmap-ai-panel {
+  pointer-events: auto;
 }
 
 .flowchart-editor--status {
@@ -297,6 +323,16 @@
   pointer-events: none;
 }
 
+.flowchart-group {
+  position: absolute;
+  z-index: 0;
+  box-sizing: border-box;
+  border: 1px solid rgba(95, 110, 234, 0.28);
+  border-radius: 8px;
+  background: rgba(95, 110, 234, 0.07);
+  pointer-events: none;
+}
+
 .flowchart-board__links {
   position: absolute;
   inset: 0;
@@ -308,14 +344,22 @@
   fill: none;
   stroke: #64748b;
   stroke-width: 1.5;
-  pointer-events: stroke;
-  cursor: pointer;
+  pointer-events: none;
 }
 
+.flowchart-link--hot,
 .flowchart-link--selected,
 .flowchart-link--draft {
   stroke: #4f46e5;
   stroke-width: 2;
+}
+
+.flowchart-link__hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18;
+  pointer-events: stroke;
+  cursor: pointer;
 }
 
 .flowchart-link-label {
@@ -330,7 +374,12 @@
   font-size: 11px;
   font-weight: 700;
   line-height: 18px;
-  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.flowchart-link-label--shown {
+  opacity: 1;
 }
 
 .flowchart-link-label--selected {
@@ -425,6 +474,44 @@
 
 .flowchart-item__resize--end {
   right: 0;
+}
+
+.flowchart-item__kids {
+  position: absolute;
+  z-index: 6;
+  left: -9px;
+  bottom: -9px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  color: #4d5cd0;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(34, 49, 104, 0.18);
+  cursor: pointer;
+}
+
+.flowchart-item__kids:hover {
+  background: #eef2ff;
+  color: #4d5cd0;
+}
+
+.flowchart-item__kids--collapsed {
+  background: #5f6eea;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(95, 110, 234, 0.32);
+}
+
+.flowchart-item__kids--collapsed:hover {
+  background: #4d5cd0;
+  color: #fff;
 }
 
 .flowchart-tip-anchor {
@@ -542,8 +629,8 @@
 .flowchart-link-editor {
   position: fixed;
   z-index: 80;
-  width: 220px;
-  padding: 10px;
+  width: 280px;
+  padding: 8px;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
   background: #fff;
@@ -552,19 +639,23 @@
 
 .flowchart-link-editor__types {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 4px;
 }
 
-.flowchart-link-editor__types button,
-.flowchart-link-editor__actions button {
+.flowchart-link-editor__types button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
   border: 1px solid #e2e8f0;
   background: #fff;
   border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
-  padding: 4px 0;
+  padding: 0;
   cursor: pointer;
+  color: #334155;
 }
 
 .flowchart-link-editor__types button[aria-pressed='true'] {
@@ -573,40 +664,38 @@
   color: #312e81;
 }
 
+.flowchart-link-editor__remove {
+  color: #b91c1c;
+}
+
 .flowchart-link-editor__lag {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 8px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
   font-size: 12px;
+  font-weight: 700;
   color: #475569;
 }
 
-.flowchart-link-editor__lag input {
+.flowchart-link-editor__lag input,
+.flowchart-link-editor__lag select {
   height: 28px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
-  padding: 0 8px;
+  background: #fff;
   font-size: 13px;
-}
-
-.flowchart-link-editor__preview {
-  margin: 8px 0 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: #312e81;
-}
-
-.flowchart-link-editor__actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.flowchart-link-editor__actions button {
-  flex: 1;
-  padding: 4px 8px;
   font-weight: 600;
+  color: #1e293b;
+}
+
+.flowchart-link-editor__lag input {
+  min-width: 0;
+  flex: 1;
+  padding: 0 8px;
+}
+
+.flowchart-link-editor__lag select {
+  padding: 0 4px;
 }
 

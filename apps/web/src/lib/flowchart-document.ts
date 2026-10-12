@@ -1,9 +1,10 @@
-import { isTimeGrain, MINUTES_PER_DAY, type TimeGrain } from '@/lib/schedule-time';
+import { isTimeGrain, MINUTES_PER_DAY, MINUTES_PER_HOUR, type TimeGrain } from '@/lib/schedule-time';
 
 export const FLOWCHART_DOCUMENT_SCHEMA_VERSION = 1 as const;
 
 export type FlowchartViewMode = 'schedule' | 'order';
 export type FlowchartLinkType = 'FS' | 'FF' | 'SS' | 'SF';
+export type LagUnit = 'month' | 'week' | 'day' | 'hour';
 
 export type FlowchartItem = {
   id: string;
@@ -20,8 +21,10 @@ export type FlowchartLink = {
   from: string;
   to: string;
   type: FlowchartLinkType;
-  /** Days. Positive delays the successor; negative allows overlap. */
+  /** Count of `lagUnit`. Positive delays the successor; negative allows overlap. */
   lag: number;
+  /** Absent values are days. */
+  lagUnit?: LagUnit;
 };
 
 export type FlowchartDocumentV1 = {
@@ -43,6 +46,24 @@ export type FlowchartDocumentV1 = {
 };
 
 const LINK_TYPES: readonly FlowchartLinkType[] = ['FS', 'FF', 'SS', 'SF'];
+const LAG_UNITS: readonly LagUnit[] = ['month', 'week', 'day', 'hour'];
+
+export function lagUnitOf(value: unknown): LagUnit {
+  return LAG_UNITS.includes(value as LagUnit) ? (value as LagUnit) : 'day';
+}
+
+function lagMinutes(lag: number, unit: LagUnit | undefined): number {
+  switch (lagUnitOf(unit)) {
+    case 'hour':
+      return lag * MINUTES_PER_HOUR;
+    case 'week':
+      return lag * 7 * MINUTES_PER_DAY;
+    case 'month':
+      return lag * 30 * MINUTES_PER_DAY;
+    default:
+      return lag * MINUTES_PER_DAY;
+  }
+}
 
 export function defaultFlowchartDocument(): FlowchartDocumentV1 {
   return {
@@ -87,6 +108,7 @@ function normalizeLink(raw: unknown, itemIds: Set<string>): FlowchartLink | null
     to: raw.to,
     type,
     lag: asInt(raw.lag, 0),
+    lagUnit: lagUnitOf(raw.lagUnit),
   };
 }
 
@@ -134,9 +156,12 @@ export function itemDuration(item: FlowchartItem): number {
   return Math.max(1, item.end - item.start);
 }
 
-export function formatLinkLabel(type: FlowchartLinkType, lag: number): string {
+const LAG_MARK: Record<LagUnit, string> = { hour: 'h', day: 'd', week: 'w', month: 'mo' };
+
+export function formatLinkLabel(type: FlowchartLinkType, lag: number, unit?: LagUnit): string {
   if (!lag) return type;
-  return lag > 0 ? `${type}+${lag}` : `${type}${lag}`;
+  const mark = LAG_MARK[lagUnitOf(unit)];
+  return lag > 0 ? `${type}+${lag}${mark}` : `${type}${lag}${mark}`;
 }
 
 /** True when adding `from -> to` would close a cycle (including a self-link). */
@@ -162,12 +187,79 @@ export function wouldCycle(links: FlowchartLink[], from: string, to: string): bo
 }
 
 /**
+ * Nearest flowchart-item ancestor. Sections and the root are skipped.
+ * `parentOf.get(child) === parent` means `child` sits inside `parent`.
+ */
+export function flowchartParentOf(
+  items: { id: string }[],
+  nodes: { id: string; parentId: string | null }[],
+): Map<string, string> {
+  const itemIds = new Set(items.map((item) => item.id));
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const parentOf = new Map<string, string>();
+  for (const item of items) {
+    let parentId = nodeById.get(item.id)?.parentId ?? null;
+    const seen = new Set<string>();
+    while (parentId && !seen.has(parentId)) {
+      seen.add(parentId);
+      if (itemIds.has(parentId)) {
+        parentOf.set(item.id, parentId);
+        break;
+      }
+      parentId = nodeById.get(parentId)?.parentId ?? null;
+    }
+  }
+  return parentOf;
+}
+
+function childrenByParent(parentOf: Map<string, string>): Map<string, string[]> {
+  const childrenOf = new Map<string, string[]>();
+  for (const [id, parent] of parentOf) {
+    const list = childrenOf.get(parent) ?? [];
+    list.push(id);
+    childrenOf.set(parent, list);
+  }
+  return childrenOf;
+}
+
+function groupIds(id: string, childrenOf: Map<string, string[]>): string[] {
+  const ids = [id];
+  const stack = [...(childrenOf.get(id) ?? [])];
+  const seen = new Set<string>([id]);
+  while (stack.length) {
+    const childId = stack.pop();
+    if (!childId || seen.has(childId)) continue;
+    seen.add(childId);
+    ids.push(childId);
+    for (const grand of childrenOf.get(childId) ?? []) stack.push(grand);
+  }
+  return ids;
+}
+
+/** Own stored range plus every descendant. This is the parent's schedule interval. */
+function groupSpan(id: string, byId: Map<string, FlowchartItem>, childrenOf: Map<string, string[]>): { start: number; end: number } {
+  let start = Number.POSITIVE_INFINITY;
+  let end = Number.NEGATIVE_INFINITY;
+  for (const memberId of groupIds(id, childrenOf)) {
+    const member = byId.get(memberId);
+    if (!member) continue;
+    start = Math.min(start, member.start);
+    end = Math.max(end, member.end);
+  }
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+    const item = byId.get(id);
+    return item ? { start: item.start, end: item.end } : { start: 0, end: 1 };
+  }
+  return { start, end };
+}
+
+/**
  * Earliest successor start that satisfies one dependency.
  * Duration of the successor is preserved when the constraint is on its finish.
  */
 export function earliestSuccessorStart(pred: FlowchartItem, succ: FlowchartItem, link: FlowchartLink): number {
   const duration = itemDuration(succ);
-  const lag = link.lag * MINUTES_PER_DAY;
+  const lag = lagMinutes(link.lag, link.lagUnit);
   switch (link.type) {
     case 'FS':
       return pred.end + lag;
@@ -183,16 +275,54 @@ export function earliestSuccessorStart(pred: FlowchartItem, succ: FlowchartItem,
 }
 
 /**
+ * After a parent group has moved on the chart, store each parent's displayed span
+ * (its own times plus every descendant) so the saved interval matches the bar.
+ */
+function writeDisplayedSpans(
+  byId: Map<string, FlowchartItem>,
+  rootId: string,
+  childrenOf: Map<string, string[]>,
+): void {
+  const parents = groupIds(rootId, childrenOf).filter((id) => (childrenOf.get(id) ?? []).length > 0);
+  const spans = new Map<string, { start: number; end: number }>();
+  for (const id of parents) spans.set(id, groupSpan(id, byId, childrenOf));
+  for (const id of parents) {
+    const item = byId.get(id);
+    const span = spans.get(id);
+    if (!item || !span || (item.start === span.start && item.end === span.end)) continue;
+    byId.set(id, { ...item, start: span.start, end: span.end });
+  }
+}
+
+/** Parents in a moved group take the span shown on the chart. Leaves keep their own times. */
+export function matchMovedParentSpans(
+  items: FlowchartItem[],
+  leaderId: string,
+  parentOf: Map<string, string>,
+): FlowchartItem[] {
+  const byId = new Map(items.map((item) => [item.id, { ...item }]));
+  writeDisplayedSpans(byId, leaderId, childrenByParent(parentOf));
+  return items.map((item) => byId.get(item.id) ?? item);
+}
+
+/**
  * Push successors forward so every link is satisfied. Predecessors stay put.
  * Successors that are already late enough are not pulled earlier.
+ * A parent is scheduled by the span of itself and its subtasks. Moving that group
+ * shifts every member, then the parent's stored interval becomes the span on the chart.
  */
-export function propagateSchedule(items: FlowchartItem[], links: FlowchartLink[]): FlowchartItem[] {
+export function propagateSchedule(
+  items: FlowchartItem[],
+  links: FlowchartLink[],
+  parentOf: Map<string, string> = new Map(),
+): FlowchartItem[] {
   const byId = new Map<string, FlowchartItem>();
   for (const item of items) {
     const duration = itemDuration(item);
     const start = Math.max(0, item.start);
     byId.set(item.id, { ...item, start, end: start + duration, lane: Math.max(0, item.lane) });
   }
+  const childrenOf = childrenByParent(parentOf);
 
   const incoming = new Map<string, FlowchartLink[]>();
   const outgoing = new Map<string, string[]>();
@@ -229,17 +359,28 @@ export function propagateSchedule(items: FlowchartItem[], links: FlowchartLink[]
   for (const id of order) {
     const item = byId.get(id);
     if (!item) continue;
-    const duration = item.end - item.start;
-    let minStart = item.start;
+    const span = groupSpan(id, byId, childrenOf);
+    let minStart = span.start;
     for (const link of incoming.get(id) ?? []) {
       const pred = byId.get(link.from);
       if (!pred) continue;
-      const need = earliestSuccessorStart(pred, item, link);
+      const predSpan = groupSpan(link.from, byId, childrenOf);
+      const need = earliestSuccessorStart(
+        { ...pred, start: predSpan.start, end: predSpan.end },
+        { ...item, start: span.start, end: span.end },
+        link,
+      );
       if (need > minStart) minStart = need;
     }
-    if (minStart > item.start) {
-      const start = Math.max(0, minStart);
-      byId.set(id, { ...item, start, end: start + duration });
+    if (minStart > span.start) {
+      const delta = minStart - span.start;
+      for (const memberId of groupIds(id, childrenOf)) {
+        const member = byId.get(memberId);
+        if (!member) continue;
+        const start = member.start + delta;
+        byId.set(memberId, { ...member, start, end: start + (member.end - member.start) });
+      }
+      writeDisplayedSpans(byId, id, childrenOf);
     }
   }
 

@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { isKeyboardEventFromImeComposition } from '@/lib/keyboard-ime';
-import { Send } from 'lucide-react';
+import { Minus, Send } from 'lucide-react';
+import aiAssistantIcon from '@/assets/workmap-icons/ai-assistant.png';
 
 export type MindMapAiFloatingComposerProps = {
   draft: string;
@@ -23,9 +25,31 @@ export function MindMapAiFloatingComposer({
   disabled,
   busy,
 }: MindMapAiFloatingComposerProps) {
+  const [minimized, setMinimized] = useState(false);
+  if (minimized) {
+    return (
+      <button
+        type="button"
+        className="mindmap-ai-float mindmap-ai-float--collapsed"
+        aria-label="Open AI assistant"
+        onClick={() => setMinimized(false)}
+      >
+        <img src={aiAssistantIcon} alt="" />
+      </button>
+    );
+  }
   return (
     <div className="mindmap-ai-float" role="region" aria-label="AI assistant prompt">
       <div className="mindmap-ai-float__card">
+        <button
+          type="button"
+          className="mindmap-ai-float__minimize"
+          aria-label="Minimize"
+          title="Minimize"
+          onClick={() => setMinimized(true)}
+        >
+          <Minus size={16} strokeWidth={2} />
+        </button>
         <textarea
           className="mindmap-ai-float__input"
           rows={3}

@@ -15,6 +15,8 @@ import {
 import {
   FLOWCHART_DOCUMENT_SCHEMA_VERSION,
   defaultFlowchartDocument,
+  flowchartParentOf,
+  lagUnitOf,
   parseFlowchartDocument,
   propagateSchedule,
   type FlowchartDocumentV1,
@@ -495,7 +497,7 @@ function flowFromUnified(raw: Record<string, unknown>, mind: MindMapDocumentV1 |
       if (!itemIds.has(entry.from) || !itemIds.has(entry.to) || entry.from === entry.to) continue;
       const type = LINK_TYPES.includes(entry.type as FlowchartLinkType) ? (entry.type as FlowchartLinkType) : 'FS';
       if (links.some((link) => link.from === entry.from && link.to === entry.to)) continue;
-      links.push({ id: entry.id, from: entry.from, to: entry.to, type, lag: asInt(entry.lag, 0) });
+      links.push({ id: entry.id, from: entry.from, to: entry.to, type, lag: asInt(entry.lag, 0), lagUnit: lagUnitOf(entry.lagUnit) });
     }
   }
   const originDate = typeof raw.originDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.originDate) ? raw.originDate : undefined;
@@ -561,7 +563,7 @@ export function documentsFromGeneratedOutline(input: {
     if (links.some((existing) => existing.from === from.id && existing.to === to.id)) continue;
     links.push({ id: crypto.randomUUID(), from: from.id, to: to.id, type, lag });
   }
-  const items = propagateSchedule(seeded.flow.items, links);
+  const items = propagateSchedule(seeded.flow.items, links, flowchartParentOf(seeded.flow.items, seeded.mind.tree));
   return {
     mapName,
     mind: seeded.mind,
