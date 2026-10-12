@@ -309,11 +309,22 @@ function buildWbsJsonInstruction(opts: { planningAnchorDate: string; mentionable
 - Direct children of the root (exactly 4 leading spaces) are **sections**.
 - Every deeper line is a **task**. Parent-child is the outline indent, not a link.
 
-## Predecessor links
-Return \`links\` for sequence between tasks. Do not invent a link for every pair, and do not turn a parent into a predecessor of its child.
+## Predecessor links (execution mode — second pass, after the WBS)
+The outline order is the work breakdown, not the order work happens. After the outline is finished, walk every task again and write the real process dependencies. A chain that only follows outline order is incomplete.
+
+\`from\` is the predecessor (work that must happen first). \`to\` is the successor (work that waits).
 - \`from\` and \`to\` are **zero-based indexes of task lines only**, counted top to bottom. Skip the root and the section lines.
+- Outline index is not time. \`from\` may be **greater than** \`to\`. If task 0 cannot start until task 7 finishes, the link is \`{ "from": 7, "to": 0, "type": "FS", "lag": 0 }\`. Do not reverse it, and do not drop it because 7 is written lower in the outline.
+- Do not link a task only to the next line. Neighbors in the outline are often siblings, not a sequence.
+- Do not invent a link for every pair. Do not link a parent with its own child; indent already says that.
+- For each task, ask what must already be finished or started before this task can start or finish. Search the **whole** task list, including tasks in later branches and later sections. If the business logic has that dependency, add the link. A task may have several predecessors.
+- Check these misses explicitly:
+  - An earlier branch consumes an output that a later branch produces (data, design, access, environment, content, approval).
+  - A task near the top of the outline is actually late in the process (integration, review, UAT, launch, handover) and waits on tasks listed below it.
+  - Parallel branches join. The join task waits on every branch, including branches written underneath it.
+- Prefer FS with lag 0 when the successor can start as soon as the predecessor finishes. Use SS, FF, SF, or a positive lag only when the timing really is shared start, shared finish, or a waiting period.
 - \`type\` is exactly one of FS, FF, SS, SF.
-- \`lag\` is an integer number of **days**. Positive delays the successor. FS with lag 3 means the successor starts 3 days after the predecessor finishes. Use 0 when the next task can start as soon as the dependency is met.
+- \`lag\` is an integer number of **days**. Positive delays the successor. FS with lag 3 means the successor starts 3 days after the predecessor finishes.
 - No self-links. No duplicate from/to pairs.
 - Summary mode should return \`"links": []\` unless the user asks for a sequence.
 
@@ -321,7 +332,7 @@ Respond with ONLY one JSON object (no markdown fences):
 {
   "mapName": "Short title for the file (max 80 chars; file-name friendly; may differ slightly from root)",
   "outline": "First line root\\n    section\\n        task... (valid JSON string: use \\n between lines)",
-  "links": [{ "from": 0, "to": 1, "type": "FS", "lag": 0 }]
+  "links": [{ "from": 7, "to": 0, "type": "FS", "lag": 0 }, { "from": 0, "to": 2, "type": "FS", "lag": 0 }]
 }
 
 ${mentionBlock}
