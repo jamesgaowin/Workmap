@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash2, LayoutGrid, Maximize2, Minimize2, Search, Download, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { message } from 'antd';
 import { useWorkspace } from '@/context/WorkspaceContext';
@@ -7,8 +7,10 @@ import {
   formatLinkLabel,
   orderColumns,
   flowchartParentOf,
+  labelHasScheduleDate,
   matchMovedParentSpans,
   propagateSchedule,
+  scheduleDisplaySpans,
   wouldCycle,
   type FlowchartDocumentV1,
   type FlowchartItem,
@@ -17,6 +19,7 @@ import {
   type FlowchartViewMode,
   type LagUnit,
 } from '@/lib/flowchart-document';
+import { arrangeScheduleLanes } from '@/lib/flowchart-layout';
 import { MindMapAiAssistantPanel } from '@/components/mind-map/MindMapAiAssistantPanel';
 import { MindMapAiFloatingComposer } from '@/components/mind-map/MindMapAiFloatingComposer';
 import { refineMindMapOutlineFromGemini } from '@/lib/gemini-work-map-wbs';
@@ -45,6 +48,7 @@ import {
   timeGrainLabel,
   type TimeGrain,
 } from '@/lib/schedule-time';
+import { isKeyboardEventFromImeComposition } from '@/lib/keyboard-ime';
 import { toErrorMessage } from '@/lib/supabase-error';
 import { fetchMindMapAiThreadFromDb, insertMindMapAiTurn, insertMindMapAiVersion } from '@/lib/workmap-mind-map-ai-thread';
 import { getMindMapById, getWorkspaceMembersForMindMap, isWorkmapSchemaError, persistMindMapDocument, type WorkspaceMemberMention } from '@/lib/workmap';
@@ -112,6 +116,15 @@ function todayYmd(): string {
 function minuteAt(localX: number, px: number): number {
   if (px <= 0) return 0;
   return Math.max(0, (localX - PAD_X) / px);
+}
+
+/** A click that does not drag fills the one grain cell under the pointer. */
+function grainClickSpan(minute: number, grain: TimeGrain, origin: string): { start: number; end: number } {
+  let end = snapCeil(minute, grain, origin);
+  if (end <= 0) end = addGrain(0, grain, origin, 1);
+  const start = addGrain(end, grain, origin, -1);
+  if (start >= end) return { start: 0, end: addGrain(0, grain, origin, 1) };
+  return { start, end };
 }
 
 /** A one-hour bar is a finish instant: only a deadline, no dragged span. */
@@ -202,6 +215,40 @@ function snappedSpan(a: number, b: number, scale: TimeScale): { start: number; e
   let end = snapCeil(Math.max(a, b), scale.grain, scale.origin);
   if (end <= start) end = addGrain(start, scale.grain, scale.origin, 1);
   return { start, end };
+}
+
+/** Stored interval as the pointer is moving it. Descendants ride along on a move. A parent keeps its own interval, not the rolled-up bar. */
+function draggedInterval(
+  row: FlowchartItem,
+  drag: DragSession,
+  items: FlowchartItem[],
+  parentOf: Map<string, string>,
+  scale: TimeScale,
+): { start: number; end: number } {
+  if (drag.kind === 'create' || drag.kind === 'link' || drag.kind === 'marquee' || Math.hypot(drag.dx, drag.dy) < CLICK_PX) {
+    return { start: row.start, end: row.end };
+  }
+  if (drag.kind === 'move' && (row.id === drag.itemId || descendantOf(parentOf, drag.itemId, row.id))) {
+    const shift = groupShift(items, drag.itemId, parentOf, drag.dx, drag.dy, scale, 'schedule');
+    return { start: row.start + shift.startDelta, end: row.end + shift.startDelta };
+  }
+  if (drag.kind === 'resize-end' && row.id === drag.itemId) {
+    let end = snapCeil(drag.originEnd + drag.dx / scale.px, scale.grain, scale.origin);
+    if (end <= drag.originStart) end = addGrain(drag.originStart, scale.grain, scale.origin, 1);
+    return {
+      start: drag.rollup ? drag.originOwnStart : drag.originStart,
+      end: drag.rollup ? Math.max(drag.originOwnStart + 1, end) : end,
+    };
+  }
+  if (drag.kind === 'resize-start' && row.id === drag.itemId) {
+    let start = snapFloor(Math.max(0, drag.originStart + drag.dx / scale.px), scale.grain, scale.origin);
+    if (start >= drag.originEnd) start = Math.max(0, addGrain(drag.originEnd, scale.grain, scale.origin, -1));
+    return {
+      start: drag.rollup ? Math.max(0, Math.min(drag.originOwnEnd - 1, start)) : start,
+      end: drag.rollup ? drag.originOwnEnd : drag.originEnd,
+    };
+  }
+  return { start: row.start, end: row.end };
 }
 
 function movedRange(item: FlowchartItem, dx: number, scale: TimeScale): { start: number; end: number } {
@@ -376,6 +423,7 @@ function buildFlowHierarchy(items: FlowchartItem[], tree: MindTreeNode[], layout
       for (const grand of childrenOf.get(childId) ?? []) stack.push(grand);
     }
   };
+  const spanOf = scheduleDisplaySpans(items, parentOf, (id) => labelHasScheduleDate(nodeById.get(id)?.label));
   const spanWith = (id: string, ownStart: number, ownEnd: number) => {
     let start = ownStart;
     let end = ownEnd;
@@ -386,8 +434,6 @@ function buildFlowHierarchy(items: FlowchartItem[], tree: MindTreeNode[], layout
     if (end <= start) end = start + 1;
     return { start, end };
   };
-  const spanOf = new Map<string, { start: number; end: number }>();
-  for (const item of items) spanOf.set(item.id, spanWith(item.id, item.start, item.end));
 
   const overlaps = (a: { start: number; end: number }, b: { start: number; end: number }) => a.start < b.end && b.start < a.end;
   const rowOf = new Map<string, number>();
@@ -411,6 +457,9 @@ function buildFlowHierarchy(items: FlowchartItem[], tree: MindTreeNode[], layout
 
 /** First-fit rows for the one-time automatic arrangement. Later drags keep the stored lane. */
 function compactLanes(items: FlowchartItem[], tree: MindTreeNode[], layout: PackLayout): FlowchartItem[] {
+  if (layout.mode === 'schedule') {
+    return arrangeScheduleLanes(items, tree, { px: layout.px, grain: layout.grain, origin: layout.origin });
+  }
   const info = buildFlowHierarchy(items, tree, layout);
   const overlaps = (a: { start: number; end: number }, b: { start: number; end: number }) => a.start < b.end && b.start < a.end;
   const packed: { start: number; end: number }[][] = [];
@@ -551,6 +600,133 @@ function applyGroupToggle(
     const lane = landing.get(item.id);
     return lane == null ? item : { ...item, lane };
   });
+}
+
+function insertAfterSubtree(tree: MindTreeNode[], anchorId: string, node: MindTreeNode): MindTreeNode[] {
+  const descendant = new Set<string>();
+  const stack = [anchorId];
+  const seen = new Set<string>([anchorId]);
+  while (stack.length) {
+    const id = stack.pop();
+    if (!id) break;
+    for (const row of tree) {
+      if (row.parentId !== id || seen.has(row.id)) continue;
+      seen.add(row.id);
+      descendant.add(row.id);
+      stack.push(row.id);
+    }
+  }
+  let insertAt = tree.findIndex((row) => row.id === anchorId);
+  tree.forEach((row, index) => {
+    if (descendant.has(row.id)) insertAt = Math.max(insertAt, index);
+  });
+  const next = tree.slice();
+  next.splice(Math.max(0, insertAt) + 1, 0, node);
+  return next;
+}
+
+/** Enter adds a successor sibling. Tab adds a child that starts with the selected item, and opens that parent. */
+function relateFlowItem(
+  items: FlowchartItem[],
+  links: FlowchartLink[],
+  tree: MindTreeNode[],
+  sourceId: string,
+  kind: 'sibling' | 'child',
+  layout: PackLayout,
+): { items: FlowchartItem[]; links: FlowchartLink[]; tree: MindTreeNode[]; id: string } | null {
+  const source = items.find((item) => item.id === sourceId);
+  const sourceNode = tree.find((node) => node.id === sourceId);
+  if (!source || !sourceNode) return null;
+  const duration = Math.max(1, source.end - source.start);
+  const start = kind === 'sibling' ? source.end : source.start;
+  const end = start + duration;
+  const id = newId();
+  const wasCollapsed = kind === 'child' && sourceNode.collapsed;
+  const opened = kind === 'child'
+    ? tree.map((node) => (node.id === sourceId ? { ...node, collapsed: false } : node))
+    : tree;
+  const placed = wasCollapsed ? applyGroupToggle(items, sourceId, opened, true, layout) : items;
+  const info = buildFlowHierarchy(placed, opened, layout);
+  const lane = info.rowForInterval(
+    layout.mode === 'schedule' ? start : 0,
+    layout.mode === 'schedule' ? end : 1,
+    source.lane + 1,
+  );
+  const item: FlowchartItem = { id, name: '', lane, start, end };
+  const parentId = kind === 'child' ? sourceId : sourceNode.parentId;
+  if (!parentId) return null;
+  const nextTree = insertAfterSubtree(opened, sourceId, {
+    id,
+    label: '',
+    parentId,
+    collapsed: false,
+  });
+  const nextLinks = kind === 'sibling'
+    ? [...links, { id: newId(), from: sourceId, to: id, type: 'FS' as const, lag: 0 }]
+    : links;
+  return { items: [...placed, item], links: nextLinks, tree: nextTree, id };
+}
+
+function nearestInDirection(
+  selectedId: string,
+  nodes: { id: string; cx: number; cy: number; parentId: string | null }[],
+  key: 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown',
+): string | undefined {
+  const selected = nodes.find((node) => node.id === selectedId);
+  if (!selected) return;
+  const candidates: { id: string; score: number; distance: number; directionPenalty: number; directRelationRank: number }[] = [];
+  for (const node of nodes) {
+    if (node.id === selectedId) continue;
+    const dx = node.cx - selected.cx;
+    const dy = node.cy - selected.cy;
+    let primary = 0;
+    let orth = 0;
+    if (key === 'ArrowRight') {
+      primary = dx;
+      orth = Math.abs(dy);
+    } else if (key === 'ArrowLeft') {
+      primary = -dx;
+      orth = Math.abs(dy);
+    } else if (key === 'ArrowDown') {
+      primary = dy;
+      orth = Math.abs(dx);
+    } else {
+      primary = -dy;
+      orth = Math.abs(dx);
+    }
+    if (primary <= 0.5) continue;
+    const isDirectParent = selected.parentId === node.id;
+    const isDirectChild = node.parentId === selectedId;
+    const directRelationRank = isDirectParent || isDirectChild ? 0 : 1;
+    const distance = Math.hypot(primary, orth);
+    const directionPenalty = orth / (primary + 0.0001);
+    const score = distance * (1 + directionPenalty * 0.65);
+    candidates.push({ id: node.id, score, distance, directionPenalty, directRelationRank });
+  }
+  candidates.sort((a, b) => {
+    if (a.score !== b.score) return a.score - b.score;
+    if (a.distance !== b.distance) return a.distance - b.distance;
+    if (a.directionPenalty !== b.directionPenalty) return a.directionPenalty - b.directionPenalty;
+    return a.directRelationRank - b.directRelationRank;
+  });
+  return candidates[0]?.id;
+}
+
+function revealFlowBox(scroller: HTMLElement, box: Box) {
+  const margin = 48;
+  const viewLeft = scroller.scrollLeft;
+  const viewTop = scroller.scrollTop;
+  const viewRight = viewLeft + scroller.clientWidth;
+  const viewBottom = viewTop + scroller.clientHeight;
+  let nextLeft = viewLeft;
+  let nextTop = viewTop;
+  if (box.x < viewLeft + margin) nextLeft = Math.max(0, box.x - margin);
+  else if (box.x + box.w > viewRight - margin) nextLeft = box.x + box.w - (scroller.clientWidth - margin);
+  if (box.y < viewTop + margin) nextTop = Math.max(0, box.y - margin);
+  else if (box.y + box.h > viewBottom - margin) nextTop = box.y + box.h - (scroller.clientHeight - margin);
+  if (nextLeft !== viewLeft || nextTop !== viewTop) {
+    scroller.scrollTo({ left: Math.max(0, nextLeft), top: Math.max(0, nextTop), behavior: 'smooth' });
+  }
 }
 
 function groupShift(
@@ -733,7 +909,7 @@ function TimeRuler({
   );
 }
 
-export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
+export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title?: string }) {
   const { workspaceId, workMapAiEnabled, session } = useWorkspace();
   const [doc, setDoc] = useState<FlowchartDocumentV1 | null>(null);
   const [members, setMembers] = useState<WorkspaceMemberMention[]>([]);
@@ -760,6 +936,9 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
   const [aiThread, setAiThread] = useState<MindMapAiThread>({ mindMapId: '', updatedAt: '', turns: [] });
   const [aiBusy, setAiBusy] = useState(false);
   const [aiPanelError, setAiPanelError] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
   const aiSubmitterName = useMemo(() => {
     const meta = (session.user.user_metadata ?? {}) as Record<string, unknown>;
     const candidates = [meta.full_name, meta.name, meta.display_name, session.user.email?.split('@')[0]];
@@ -770,12 +949,24 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
   }, [session.user.user_metadata, session.user.email]);
 
   const boardRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const docRef = useRef<FlowchartDocumentV1 | null>(null);
   const dragLive = useRef<DragSession | null>(null);
   const skipSave = useRef(true);
   const mindRef = useRef<MindMapDocumentV1 | null>(null);
-  const titleRef = useRef('Untitled flowchart');
+  const titleRef = useRef('Untitled flow map');
+  const mapTitle = title?.trim() || 'Untitled flow map';
+  const searchRef = useRef<HTMLInputElement>(null);
+  const pendingFocusId = useRef<string | null>(null);
+  useEffect(() => {
+    if (title?.trim()) titleRef.current = title.trim();
+  }, [title]);
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(document.fullscreenElement === editorRef.current);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
   const pairedPersistRef = useRef<{ id: string; mind: MindMapDocumentV1; flow: FlowchartDocumentV1 } | null>(null);
   const zoomAnchor = useRef<{ minute: number; offset: number } | null>(null);
   docRef.current = doc;
@@ -798,12 +989,12 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
         ]);
         if (cancelled) return;
         setMembers(people);
-        titleRef.current = row.name?.trim() || 'Untitled flowchart';
+        titleRef.current = row.name?.trim() || 'Untitled flow map';
         const stored = storedWorkMapPair(row, titleRef.current);
         mindRef.current = stored.mind;
         setDoc(stored.flow);
       } catch (e) {
-        if (!cancelled) setError(toErrorMessage(e, 'Could not load flowchart.'));
+        if (!cancelled) setError(toErrorMessage(e, 'Could not load flow map.'));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -949,7 +1140,7 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
         mind: pair.mind,
         flow: pair.flow,
       }).catch((e) => {
-        message.error(toErrorMessage(e, 'Could not save flowchart.'));
+        message.error(toErrorMessage(e, 'Could not save flow map.'));
       });
     };
   }, []);
@@ -980,7 +1171,7 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
         mind: aligned.mind,
         flow: aligned.flow,
       }).catch((e) => {
-        message.error(toErrorMessage(e, 'Could not save flowchart.'));
+        message.error(toErrorMessage(e, 'Could not save flow map.'));
       });
     }, 500);
     return () => window.clearTimeout(handle);
@@ -1113,74 +1304,41 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
     return boxes;
   }, [columns, doc, hierarchy, scale]);
 
+  useLayoutEffect(() => {
+    const id = pendingFocusId.current;
+    if (!id) return;
+    const box = baseBoxes.get(id);
+    const scroller = scrollerRef.current;
+    if (!box || !scroller) return;
+    pendingFocusId.current = null;
+    scroller.scrollTo({
+      left: Math.max(0, box.x + box.w / 2 - scroller.clientWidth / 2),
+      top: Math.max(0, box.y + box.h / 2 - scroller.clientHeight / 2),
+      behavior: 'smooth',
+    });
+  }, [baseBoxes]);
+
+  const liveSpanOf = useMemo(() => {
+    if (!doc || !scale || doc.viewMode !== 'schedule' || !drag) return null;
+    if (drag.kind === 'create' || drag.kind === 'link' || drag.kind === 'marquee') return null;
+    if (Math.hypot(drag.dx, drag.dy) < CLICK_PX) return null;
+    const hasOwnDates = (id: string) => labelHasScheduleDate(mindRef.current?.tree.find((node) => node.id === id)?.label);
+    const items = doc.items.map((row) => {
+      const span = draggedInterval(row, drag, doc.items, hierarchy.parentOf, scale);
+      return span.start === row.start && span.end === row.end ? row : { ...row, start: span.start, end: span.end };
+    });
+    return scheduleDisplaySpans(items, hierarchy.parentOf, hasOwnDates);
+  }, [doc, drag, hierarchy.parentOf, scale]);
+
   const displayBox = useCallback(
     (id: string): Box | null => {
       const box = baseBoxes.get(id);
       if (!box || !doc || !scale) return null;
-      const item = doc.items.find((row) => row.id === id);
-      if (!item) return box;
-      const ownTimes = (row: FlowchartItem): { start: number; end: number } => {
-        if (!drag || drag.kind === 'create' || drag.kind === 'link' || drag.kind === 'marquee' || Math.hypot(drag.dx, drag.dy) < CLICK_PX || doc.viewMode !== 'schedule') {
-          return { start: row.start, end: row.end };
-        }
-        if (drag.kind === 'move' && (row.id === drag.itemId || descendantOf(hierarchy.parentOf, drag.itemId, row.id))) {
-          const shift = groupShift(doc.items, drag.itemId, hierarchy.parentOf, drag.dx, drag.dy, scale, 'schedule');
-          return { start: row.start + shift.startDelta, end: row.end + shift.startDelta };
-        }
-        if (drag.kind === 'resize-end' && row.id === drag.itemId) {
-          let end = snapCeil(drag.originEnd + drag.dx / scale.px, scale.grain, scale.origin);
-          if (end <= drag.originStart) end = addGrain(drag.originStart, scale.grain, scale.origin, 1);
-          return {
-            start: drag.rollup ? drag.originOwnStart : drag.originStart,
-            end: drag.rollup ? Math.max(drag.originOwnStart + 1, drag.originOwnEnd + (end - drag.originEnd)) : end,
-          };
-        }
-        if (drag.kind === 'resize-start' && row.id === drag.itemId) {
-          let start = snapFloor(Math.max(0, drag.originStart + drag.dx / scale.px), scale.grain, scale.origin);
-          if (start >= drag.originEnd) start = Math.max(0, addGrain(drag.originEnd, scale.grain, scale.origin, -1));
-          return {
-            start: drag.rollup
-              ? Math.max(0, Math.min(drag.originOwnEnd - 1, drag.originOwnStart + (start - drag.originStart)))
-              : start,
-            end: drag.rollup ? drag.originOwnEnd : drag.originEnd,
-          };
-        }
-        return { start: row.start, end: row.end };
-      };
-      const unionTimes = (rootId: string): { start: number; end: number } => {
-        const root = doc.items.find((row) => row.id === rootId);
-        if (!root) return { start: 0, end: 1 };
-        let { start, end } = ownTimes(root);
-        const stack = [...(hierarchy.childrenOf.get(rootId) ?? [])];
-        const seen = new Set<string>();
-        while (stack.length) {
-          const childId = stack.pop();
-          if (!childId || seen.has(childId)) continue;
-          seen.add(childId);
-          const child = doc.items.find((row) => row.id === childId);
-          if (child) {
-            const own = ownTimes(child);
-            start = Math.min(start, own.start);
-            end = Math.max(end, own.end);
-          }
-          for (const grand of hierarchy.childrenOf.get(childId) ?? []) stack.push(grand);
-        }
-        if (end <= start) end = start + 1;
-        return { start, end };
-      };
-      if (
-        doc.viewMode === 'schedule' &&
-        drag &&
-        (drag.kind === 'move' || drag.kind === 'resize-start' || drag.kind === 'resize-end') &&
-        Math.hypot(drag.dx, drag.dy) >= CLICK_PX &&
-        drag.itemId &&
-        id !== drag.itemId &&
-        !descendantOf(hierarchy.parentOf, drag.itemId, id) &&
-        descendantOf(hierarchy.parentOf, id, drag.itemId)
-      ) {
-        const span = unionTimes(id);
+      let next = box;
+      const span = liveSpanOf?.get(id);
+      if (span && doc.viewMode === 'schedule') {
         const placed = scheduleBox(span.start, span.end, scale.px, scale.grain, scale.origin);
-        return { ...box, x: placed.x, w: placed.w };
+        next = { ...next, x: placed.x, w: placed.w };
       }
       if (drag?.kind === 'move' && Math.hypot(drag.dx, drag.dy) >= CLICK_PX && drag.itemId) {
         const leaderId = drag.itemId;
@@ -1189,39 +1347,12 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
           const minY = HEADER + PAD_Y + (LANE - ITEM_H) / 2;
           const y = Math.max(minY, box.y + shift.laneDelta * LANE);
           if (doc.viewMode !== 'schedule') return { ...box, y };
-          return { ...box, x: box.x + shift.startDelta * scale.px, y };
+          return { ...next, y };
         }
       }
-      if (!drag || drag.kind === 'create' || drag.kind === 'link' || drag.kind === 'marquee' || drag.itemId !== id) return box;
-      if (Math.hypot(drag.dx, drag.dy) < CLICK_PX) return box;
-      if (drag.kind === 'move') return box;
-      if (doc.viewMode !== 'schedule') return box;
-      if (drag.kind === 'resize-end') {
-        let end = snapCeil(drag.originEnd + drag.dx / scale.px, scale.grain, scale.origin);
-        if (end <= drag.originStart) end = addGrain(drag.originStart, scale.grain, scale.origin, 1);
-        if (drag.rollup) {
-          const ownEnd = Math.max(drag.originOwnStart + 1, drag.originOwnEnd + (end - drag.originEnd));
-          const span = hierarchy.spanWith(item.id, drag.originOwnStart, ownEnd);
-          const placed = scheduleBox(span.start, span.end, scale.px, scale.grain, scale.origin);
-          return { ...box, x: placed.x, w: placed.w };
-        }
-        return {
-          ...box,
-          x: PAD_X + drag.originStart * scale.px,
-          w: Math.max(MIN_BAR_W, (end - drag.originStart) * scale.px),
-        };
-      }
-      let nextStart = snapFloor(Math.max(0, drag.originStart + drag.dx / scale.px), scale.grain, scale.origin);
-      if (nextStart >= drag.originEnd) nextStart = Math.max(0, addGrain(drag.originEnd, scale.grain, scale.origin, -1));
-      if (drag.rollup) {
-        const ownStart = Math.max(0, drag.originOwnStart + (nextStart - drag.originStart));
-        const span = hierarchy.spanWith(item.id, ownStart, drag.originOwnEnd);
-        const placed = scheduleBox(span.start, span.end, scale.px, scale.grain, scale.origin);
-        return { ...box, x: placed.x, w: placed.w };
-      }
-      return { ...box, x: PAD_X + nextStart * scale.px, w: Math.max(MIN_BAR_W, (drag.originEnd - nextStart) * scale.px) };
+      return next;
     },
-    [baseBoxes, doc, drag, hierarchy, scale],
+    [baseBoxes, doc, drag, hierarchy.parentOf, liveSpanOf, scale],
   );
 
   const boxes = useMemo(() => {
@@ -1241,7 +1372,7 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
       for (const rank of columns.values()) maxCol = Math.max(maxCol, rank);
       maxX = PAD_X + (maxCol + 3) * ORDER_COL;
     } else if (doc && scale) {
-      const contentEnd = doc.items.reduce((max, item) => Math.max(max, item.end), 0);
+      const contentEnd = doc.items.reduce((max, item) => Math.max(max, hierarchy.spanOf.get(item.id)?.end ?? item.end), 0);
       const spanEnd = Math.max(contentEnd, addGrain(0, scale.grain, scale.origin, 18));
       maxX = PAD_X + addGrain(spanEnd, scale.grain, scale.origin, 2) * scale.px;
     }
@@ -1299,10 +1430,9 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
       let start = 0;
       let end = MINUTES_PER_DAY;
       if (current.viewMode === 'schedule' && moved < 8) {
-        let deadline = snapCeil(minuteAt(session.x0, scaleNow.px), scaleNow.grain, scaleNow.origin);
-        if (deadline <= 0) deadline = addGrain(0, scaleNow.grain, scaleNow.origin, 1);
-        end = deadline;
-        start = Math.max(0, end - MINUTES_PER_HOUR);
+        const span = grainClickSpan(minuteAt(session.x0, scaleNow.px), scaleNow.grain, scaleNow.origin);
+        start = span.start;
+        end = span.end;
       } else if (current.viewMode === 'schedule') {
         const span = snappedSpan(minuteAt(session.x0, scaleNow.px), minuteAt(point.x, scaleNow.px), scaleNow);
         start = span.start;
@@ -1313,6 +1443,27 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
         ? hierarchy.rowForInterval(start, end, cursorLane)
         : hierarchy.rowForInterval(0, 1, cursorLane);
       const item: FlowchartItem = { id: newId(), name: '', lane, start, end };
+      const depthOf = (id: string) => {
+        let depth = 0;
+        let cursor = id;
+        const seen = new Set<string>();
+        while (hierarchy.parentOf.has(cursor) && !seen.has(cursor)) {
+          seen.add(cursor);
+          cursor = hierarchy.parentOf.get(cursor)!;
+          depth += 1;
+        }
+        return depth;
+      };
+      const hostParent = groupFrames
+        .filter((frame) => session.x0 >= frame.x && session.x0 <= frame.x + frame.w && session.y0 >= frame.y && session.y0 <= frame.y + frame.h)
+        .sort((a, b) => depthOf(b.id) - depthOf(a.id))[0]?.id;
+      const mind = mindRef.current;
+      if (hostParent && mind?.tree.some((node) => node.id === hostParent)) {
+        mindRef.current = {
+          ...mind,
+          tree: insertAfterSubtree(mind.tree, hostParent, { id: item.id, label: item.name, parentId: hostParent, collapsed: false }),
+        };
+      }
       setDoc((prev) => {
         if (!prev) return prev;
         const originDate = prev.originDate ?? scaleNow.origin;
@@ -1371,7 +1522,9 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
         return { ...row, lane: row.lane + laneDelta, start, end: start + (row.end - row.start) };
       });
       updateItems(
-        current.viewMode === 'schedule' ? matchMovedParentSpans(shifted, item.id, hierarchy.parentOf) : shifted,
+        current.viewMode === 'schedule'
+          ? matchMovedParentSpans(shifted, item.id, hierarchy.parentOf, (id) => labelHasScheduleDate(mindRef.current?.tree.find((node) => node.id === id)?.label))
+          : shifted,
         current.links,
       );
       return;
@@ -1381,26 +1534,34 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
     if (session.kind === 'resize-end') {
       let end = snapCeil(session.originEnd + session.dx / scaleNow.px, scaleNow.grain, scaleNow.origin);
       if (end <= session.originStart) end = addGrain(session.originStart, scaleNow.grain, scaleNow.origin, 1);
-      const ownEnd = session.rollup
-        ? Math.max(session.originOwnStart + 1, session.originOwnEnd + (end - session.originEnd))
-        : end;
-      const ownStart = session.rollup ? session.originOwnStart : session.originStart;
-      updateItems(
-        current.items.map((row) => (row.id === item.id ? { ...row, start: ownStart, end: ownEnd } : row)),
-        current.links,
-      );
+      const hasKids = (hierarchy.childrenOf.get(item.id) ?? []).length > 0;
+      const next = current.items.map((row) => {
+        if (row.id !== item.id) return row;
+        if (hasKids) return { ...row, start: session.originStart, end };
+        const ownEnd = session.rollup
+          ? Math.max(session.originOwnStart + 1, session.originOwnEnd + (end - session.originEnd))
+          : end;
+        const ownStart = session.rollup ? session.originOwnStart : session.originStart;
+        return { ...row, start: ownStart, end: ownEnd };
+      });
+      const dated = (id: string) => labelHasScheduleDate(mindRef.current?.tree.find((node) => node.id === id)?.label);
+      updateItems(hasKids ? matchMovedParentSpans(next, item.id, hierarchy.parentOf, dated) : next, current.links);
       return;
     }
     let start = snapFloor(Math.max(0, session.originStart + session.dx / scaleNow.px), scaleNow.grain, scaleNow.origin);
     if (start >= session.originEnd) start = Math.max(0, addGrain(session.originEnd, scaleNow.grain, scaleNow.origin, -1));
-    const ownStart = session.rollup
-      ? Math.max(0, Math.min(session.originOwnEnd - 1, session.originOwnStart + (start - session.originStart)))
-      : start;
-    const ownEnd = session.rollup ? session.originOwnEnd : session.originEnd;
-    updateItems(
-      current.items.map((row) => (row.id === item.id ? { ...row, start: ownStart, end: ownEnd } : row)),
-      current.links,
-    );
+    const hasKids = (hierarchy.childrenOf.get(item.id) ?? []).length > 0;
+    const next = current.items.map((row) => {
+      if (row.id !== item.id) return row;
+      if (hasKids) return { ...row, start, end: session.originEnd };
+      const ownStart = session.rollup
+        ? Math.max(0, Math.min(session.originOwnEnd - 1, session.originOwnStart + (start - session.originStart)))
+        : start;
+      const ownEnd = session.rollup ? session.originOwnEnd : session.originEnd;
+      return { ...row, start: ownStart, end: ownEnd };
+    });
+    const dated = (id: string) => labelHasScheduleDate(mindRef.current?.tree.find((node) => node.id === id)?.label);
+    updateItems(hasKids ? matchMovedParentSpans(next, item.id, hierarchy.parentOf, dated) : next, current.links);
   };
 
   const track = (pointerId: number, session: DragSession) => {
@@ -1429,12 +1590,140 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
     window.addEventListener('pointerup', up);
   };
 
+  const downloadFlow = () => {
+    const current = docRef.current;
+    if (!current) return;
+    const blob = new Blob([JSON.stringify(current, null, 2)], { type: 'application/json' });
+    const name = (titleRef.current || 'flow-map').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'flow-map';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${name}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const focusSearchItem = (id: string) => {
+    setShowSearch(false);
+    setSearchTerm('');
+    setSelectedLinkId(null);
+    setLinkEditor(null);
+    selectOnly(id);
+    const mind = mindRef.current;
+    const flow = docRef.current;
+    const parentOf = mind && flow ? flowchartParentOf(flow.items, mind.tree) : new Map<string, string>();
+    const open = new Set<string>();
+    let cursor = parentOf.get(id);
+    while (cursor) {
+      if (mind?.tree.some((node) => node.id === cursor && node.collapsed)) open.add(cursor);
+      cursor = parentOf.get(cursor);
+    }
+    const scroller = scrollerRef.current;
+    const box = baseBoxes.get(id);
+    if (!open.size || !mind || !flow) {
+      if (box && scroller) {
+        scroller.scrollTo({
+          left: Math.max(0, box.x + box.w / 2 - scroller.clientWidth / 2),
+          top: Math.max(0, box.y + box.h / 2 - scroller.clientHeight / 2),
+          behavior: 'smooth',
+        });
+      }
+      return;
+    }
+    pendingFocusId.current = id;
+    const tree = mind.tree.map((node) => (open.has(node.id) ? { ...node, collapsed: false } : node));
+    const aligned = alignMapDocuments({
+      mind: { ...mind, tree },
+      flow,
+      active: 'flowchart',
+      title: titleRef.current,
+    });
+    setDoc(aligned.flow);
+    mindRef.current = aligned.mind;
+    pairedPersistRef.current = { id: mindMapId, mind: aligned.mind, flow: aligned.flow };
+    publishMapSnapshot(mindMapId, aligned);
+    setHierarchyVersion((version) => version + 1);
+    void persistMindMapDocument(mindMapId, { mind: aligned.mind, flow: aligned.flow }).catch((e) => {
+      message.error(toErrorMessage(e, 'Could not save flow map.'));
+    });
+  };
+
   useEffect(() => {
     if (!doc) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Backspace' && event.key !== 'Delete') return;
       const target = event.target;
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+      const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+      const mod = event.metaKey || event.ctrlKey;
+      if (!typing && mod && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        setShowSearch(true);
+        window.setTimeout(() => searchRef.current?.focus(), 50);
+        return;
+      }
+      if (!typing && mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        downloadFlow();
+        return;
+      }
+      if (!typing && mod && event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        if (document.fullscreenElement) void document.exitFullscreen();
+        else void editorRef.current?.requestFullscreen();
+        return;
+      }
+      const isEnter = event.key === 'Enter' || event.key === 'NumpadEnter';
+      const isTab = event.key === 'Tab';
+      if (!typing && !editingId && !mod && !event.altKey && ((isEnter && !event.shiftKey) || isTab) && selectedIds.length === 1) {
+        const sourceId = selectedIds[0];
+        const current = docRef.current;
+        const mind = mindRef.current;
+        if (!sourceId || !current || !mind) return;
+        event.preventDefault();
+        const layoutScale = scale ?? scaleOf(current, viewport.w);
+        const related = relateFlowItem(current.items, current.links, mind.tree, sourceId, isTab ? 'child' : 'sibling', {
+          mode: current.viewMode === 'order' ? 'order' : 'schedule',
+          px: layoutScale.px,
+          grain: layoutScale.grain,
+          origin: layoutScale.origin,
+          columns,
+        });
+        if (!related) return;
+        mindRef.current = { ...mind, tree: related.tree };
+        pendingFocusId.current = related.id;
+        setDoc({
+          ...current,
+          ...scheduleWithoutFamily(related.items, related.links, related.tree),
+        });
+        selectOnly(related.id);
+        setSelectedLinkId(null);
+        setLinkEditor(null);
+        setEditingId(related.id);
+        setHierarchyVersion((version) => version + 1);
+        return;
+      }
+      const arrow =
+        event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'ArrowUp' || event.key === 'ArrowDown';
+      if (arrow && !typing && !editingId && selectedIds.length > 0) {
+        event.preventDefault();
+        const anchor = selectedIds[selectedIds.length - 1];
+        if (!anchor) return;
+        const nodes = [...boxes.values()].map((box) => ({
+          id: box.id,
+          cx: box.x + box.w / 2,
+          cy: box.y + box.h / 2,
+          parentId: hierarchy.parentOf.get(box.id) ?? null,
+        }));
+        const nextId = nearestInDirection(anchor, nodes, event.key);
+        if (!nextId) return;
+        selectOnly(nextId);
+        setSelectedLinkId(null);
+        setLinkEditor(null);
+        const nextBox = boxes.get(nextId);
+        const scroller = scrollerRef.current;
+        if (nextBox && scroller) revealFlowBox(scroller, nextBox);
+        return;
+      }
+      if (event.key !== 'Backspace' && event.key !== 'Delete') return;
+      if (typing) return;
       if (editingId) return;
       if (selectedLinkId) {
         event.preventDefault();
@@ -1468,13 +1757,13 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [doc, editingId, selectedIds, selectedLinkId]);
+  }, [boxes, columns, doc, editingId, hierarchy, scale, selectedIds, selectedLinkId, viewport.w]);
 
   if (loading) {
-    return <div className="flowchart-editor flowchart-editor--status">Loading flowchart…</div>;
+    return <div className="flowchart-editor flowchart-editor--status">Loading flow map…</div>;
   }
   if (error || !doc) {
-    return <div className="flowchart-editor flowchart-editor--status">{error || 'Flowchart unavailable.'}</div>;
+    return <div className="flowchart-editor flowchart-editor--status">{error || 'Flow map unavailable.'}</div>;
   }
 
   const schedule = doc.viewMode === 'schedule';
@@ -1538,7 +1827,7 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
       columns,
     }).hidden.has(itemId)));
     void persistMindMapDocument(mindMapId, { mind: aligned.mind, flow: aligned.flow }).catch((e) => {
-      message.error(toErrorMessage(e, 'Could not save flowchart.'));
+      message.error(toErrorMessage(e, 'Could not save flow map.'));
     });
   };
 
@@ -1553,7 +1842,9 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
       const x = PAD_X + col * ORDER_COL + (side === 'finish' ? ORDER_CARD_W : 0);
       return { x, y: host.y + host.h / 2 };
     }
-    const minute = side === 'start' ? item.start : item.end;
+    const minute = side === 'start'
+      ? (hierarchy.spanOf.get(itemId)?.start ?? item.start)
+      : (hierarchy.spanOf.get(itemId)?.end ?? item.end);
     return { x: PAD_X + minute * timeScale.px, y: host.y + host.h / 2 };
   };
   const flowLinks = doc.links.filter((link) => !isFamilyLink(hierarchy.parentOf, link.from, link.to));
@@ -1571,21 +1862,20 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
         for (const grand of hierarchy.childrenOf.get(child) ?? []) stack.push(grand);
       }
     }
-    const parentBox = boxes.get(item.id);
-    if (!parentBox || members.length < 2) return [];
-    const childBottoms = members
-      .filter((id) => id !== item.id)
+    const rects = members
       .map((id) => boxes.get(id))
-      .filter((box): box is Box => Boolean(box))
-      .map((box) => box.y + box.h);
-    if (!childBottoms.length) return [];
-    const bottom = Math.max(...childBottoms);
+      .filter((box): box is Box => Boolean(box));
+    if (rects.length < 2) return [];
+    const left = Math.min(...rects.map((box) => box.x));
+    const top = Math.min(...rects.map((box) => box.y));
+    const right = Math.max(...rects.map((box) => box.x + box.w));
+    const bottom = Math.max(...rects.map((box) => box.y + box.h));
     return [{
       id: item.id,
-      x: parentBox.x,
-      y: parentBox.y,
-      w: parentBox.w,
-      h: Math.max(0, bottom - parentBox.y),
+      x: left,
+      y: top,
+      w: Math.max(0, right - left),
+      h: Math.max(0, bottom - top),
     }];
   });
   const axisEnd = schedule ? Math.max(0, (boardSize.width - PAD_X) / timeScale.px) : 0;
@@ -1623,6 +1913,30 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
     setDoc((prev) => (prev && prev.viewMode !== viewMode ? { ...prev, viewMode } : prev));
   };
 
+  const tidyCanvas = () => {
+    const current = docRef.current;
+    const mind = mindRef.current;
+    if (!current || !mind) return;
+    const scaleNow = scaleOf(current, viewport.w);
+    const packed = compactLanes(current.items, mind.tree, {
+      mode: current.viewMode === 'order' ? 'order' : 'schedule',
+      px: scaleNow.px,
+      grain: scaleNow.grain,
+      origin: scaleNow.origin,
+      columns: orderColumns(current.items, current.links),
+    });
+    if (packed.every((item, index) => item.lane === current.items[index]?.lane)) return;
+    setDoc({ ...current, items: packed });
+  };
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+      return;
+    }
+    void editorRef.current?.requestFullscreen();
+  };
+
   const patchLink = (id: string, patch: Partial<Pick<FlowchartLink, 'type' | 'lag' | 'lagUnit'>>) => {
     setDoc((prev) => {
       if (!prev) return prev;
@@ -1641,49 +1955,52 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
     setLinkEditor(null);
   };
 
-  const removeSelected = () => {
-    if (selectedLinkId) removeLink(selectedLinkId);
-    else if (selectedIds.length > 0) {
-      const drop = new Set(selectedIds);
-      setDoc((prev) => {
-        if (!prev) return prev;
-        const items = prev.items.filter((item) => !drop.has(item.id));
-        const links = prev.links.filter((link) => !drop.has(link.from) && !drop.has(link.to));
-        return { ...prev, ...scheduleWithoutFamily(items, links, mindRef.current?.tree ?? []) };
-      });
-      selectOnly(null);
-      setEditingId(null);
-    }
-  };
+  const searchQuery = searchTerm.trim().toLowerCase();
+  const searchResults = searchQuery
+    ? doc.items.filter((item) => (item.name.trim() || 'Untitled item').toLowerCase().includes(searchQuery))
+    : [];
 
   return (
-    <div className="flowchart-editor">
-      <div className="flowchart-editor__toolbar">
-        <div className="flowchart-editor__modes" role="group" aria-label="View mode">
-          <button type="button" aria-pressed={schedule} onClick={() => setView('schedule')}>
-            Schedule
-          </button>
-          <button type="button" aria-pressed={!schedule} onClick={() => setView('order')}>
-            Order only
-          </button>
+    <div className="flowchart-editor aimlink-mindmap-port" ref={editorRef}>
+      <div className="mindmap-toolbar">
+        <div className="mindmap-title">
+          <div className="mindmap-title__name" title={mapTitle}>{mapTitle}</div>
         </div>
         {schedule ? (
           <TimeRuler px={timeScale.px} bounds={timeScale.bounds} grain={timeScale.grain} onChange={(nextPx) => commitZoom(nextPx)} />
         ) : null}
-        <p className="flowchart-editor__hint">
-          {schedule
-            ? 'Right-drag to pan. Scroll to pan. Shift pans sideways. Ctrl or a pinch zooms. Click a row to add a deadline, or drag across a row to add an item. Drag near a grid line to select.'
-            : 'Right-drag to pan. Click or drag across a row to place an item, or near a grid line to select. Connections define the sequence.'}
-        </p>
-        <button
-          type="button"
-          className="flowchart-editor__delete"
-          disabled={selectedIds.length === 0 && !selectedLinkId}
-          onClick={removeSelected}
-        >
-          Delete
+        <button type="button" className="mm-mode-btn" onClick={tidyCanvas} title="Arrange tasks so groups stay together and frames do not overlap">
+          <LayoutGrid size={13} /> Tidy canvas
         </button>
+        <div className="mm-dir-group" role="group" aria-label="View mode">
+          <button type="button" className={`mm-dir-btn${schedule ? ' active' : ''}`} aria-pressed={schedule} onClick={() => setView('schedule')}>
+            Schedule
+          </button>
+          <button type="button" className={`mm-dir-btn${!schedule ? ' active' : ''}`} aria-pressed={!schedule} title="What must come first. Dates stay saved, but hidden." onClick={() => setView('order')}>
+            Sequence
+          </button>
+        </div>
+        <div className="mindmap-toolbar-actions">
+          <button
+            type="button"
+            className="btn-tool btn-tool--icon"
+            title="Ctrl/Cmd+F"
+            onClick={() => {
+              setShowSearch(true);
+              window.setTimeout(() => searchRef.current?.focus(), 50);
+            }}
+          >
+            <Search size={14} />
+          </button>
+          <button type="button" className="btn-tool btn-tool--icon" onClick={downloadFlow} title="Shift+Ctrl/Cmd+S">
+            <Download size={14} />
+          </button>
+          <button type="button" className="btn-tool btn-tool--icon" onClick={toggleFullscreen} title="Alt+Ctrl/Cmd+F">
+            {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          </button>
+        </div>
       </div>
+      <div className="flowchart-editor__stage">
       <div
         className={`flowchart-editor__scroller${panning ? ' flowchart-editor__scroller--pan' : ''}`}
         ref={scrollerRef}
@@ -1729,7 +2046,7 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
           className={`flowchart-board${schedule ? '' : ' flowchart-board--order'}${placeCursor && !drag && !panning ? ' flowchart-board--place' : ''}`}
           ref={boardRef}
           role="application"
-          aria-label="Flowchart canvas"
+          aria-label="Flow map canvas"
           style={{
             width: boardSize.width,
             height: boardSize.height,
@@ -1758,15 +2075,16 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
               return;
             }
             const minute = minuteAt(point.x, timeScale.px);
-            let deadline = schedule ? snapCeil(minute, timeScale.grain, timeScale.origin) : MINUTES_PER_DAY;
-            if (schedule && deadline <= 0) deadline = addGrain(0, timeScale.grain, timeScale.origin, 1);
-            const start = schedule ? Math.max(0, deadline - MINUTES_PER_HOUR) : 0;
+            const span = schedule
+              ? grainClickSpan(minute, timeScale.grain, timeScale.origin)
+              : { start: 0, end: 1 };
+            const box = schedule ? scheduleBox(span.start, span.end, timeScale.px, timeScale.grain, timeScale.origin) : null;
             const cursorLane = laneAt(point.y);
-            const row = schedule ? hierarchy.rowForInterval(start, deadline, cursorLane) : hierarchy.rowForInterval(0, 1, cursorLane);
+            const row = schedule ? hierarchy.rowForInterval(span.start, span.end, cursorLane) : hierarchy.rowForInterval(0, 1, cursorLane);
             setPlaceCursor({
-              x: point.x - PLACE_W / 2,
+              x: box ? box.x : point.x - PLACE_W / 2,
               y: HEADER + PAD_Y + row * LANE + (LANE - ITEM_H) / 2,
-              w: PLACE_W,
+              w: box ? box.w : PLACE_W,
             });
           }}
           onPointerLeave={() => setPlaceCursor(null)}
@@ -1886,10 +2204,11 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
             if (!box) return null;
             const selected = selectedIds.includes(item.id);
             const drop = linkHoverId === item.id;
+            const openParent = !hierarchy.collapsed.has(item.id) && (hierarchy.childCount.get(item.id) ?? 0) > 0;
             return (
               <div
                 key={item.id}
-                className={`flowchart-item${selected ? ' flowchart-item--selected' : ''}${drop ? ' flowchart-item--drop' : ''}`}
+                className={`flowchart-item${openParent ? ' flowchart-item--parent' : ''}${selected ? ' flowchart-item--selected' : ''}${drop ? ' flowchart-item--drop' : ''}`}
                 style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
                 onMouseEnter={(event) => {
                   if (editingId === item.id || !item.name.trim()) return;
@@ -2016,36 +2335,59 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
                       : <span className="flowchart-item__placeholder">Untitled item</span>}
                   </div>
                 )}
-                <button
-                  type="button"
-                  className="flowchart-item__handle"
-                  title="Drag to another item to connect"
-                  aria-label="Connect item"
-                  onPointerDown={(event) => {
-                    if (event.button !== 0) return;
-                    event.stopPropagation();
-                    const point = localPoint(event.nativeEvent);
-                    selectOnly(item.id);
-                    track(event.pointerId, { kind: 'link', pointerId: event.pointerId, fromId: item.id, x: point.x, y: point.y });
-                  }}
-                />
-                {(hierarchy.childCount.get(item.id) ?? 0) > 0 ? (
-                  <button
-                    type="button"
-                    className={`flowchart-item__kids${hierarchy.collapsed.has(item.id) ? ' flowchart-item__kids--collapsed' : ''}`}
-                    title={hierarchy.collapsed.has(item.id) ? 'Expand' : 'Collapse'}
-                    aria-label={hierarchy.collapsed.has(item.id) ? 'Expand subtasks' : 'Collapse subtasks'}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onDoubleClick={(event) => event.stopPropagation()}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      toggleCollapsed(item.id);
-                    }}
-                  >
-                    {hierarchy.childCount.get(item.id)}
-                  </button>
-                ) : null}
               </div>
+            );
+          })}
+          {groupFrames.map((frame) => (
+            <div
+              key={`group-edge-${frame.id}`}
+              className="flowchart-group-edge"
+              style={{ left: frame.x, top: frame.y, width: frame.w, height: frame.h }}
+            />
+          ))}
+          {doc.items.map((item) => {
+            const box = boxes.get(item.id);
+            const childCount = hierarchy.childCount.get(item.id) ?? 0;
+            if (!box || childCount === 0) return null;
+            const collapsed = hierarchy.collapsed.has(item.id);
+            return (
+              <button
+                key={`kids-${item.id}`}
+                type="button"
+                className={`flowchart-item__kids${collapsed ? ' flowchart-item__kids--collapsed' : ''}`}
+                style={{ left: box.x - 9, top: box.y + box.h - 9 }}
+                title={collapsed ? 'Expand' : 'Collapse'}
+                aria-label={collapsed ? 'Expand subtasks' : 'Collapse subtasks'}
+                onPointerDown={(event) => event.stopPropagation()}
+                onDoubleClick={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  toggleCollapsed(item.id);
+                }}
+              >
+                {childCount}
+              </button>
+            );
+          })}
+          {doc.items.map((item) => {
+            const box = boxes.get(item.id);
+            if (!box) return null;
+            return (
+              <button
+                key={`handle-${item.id}`}
+                type="button"
+                className="flowchart-item__handle"
+                style={{ left: box.x + box.w - 5, top: box.y + box.h / 2 - 6 }}
+                title="Drag to another item to connect"
+                aria-label="Connect item"
+                onPointerDown={(event) => {
+                  if (event.button !== 0) return;
+                  event.stopPropagation();
+                  const point = localPoint(event.nativeEvent);
+                  selectOnly(item.id);
+                  track(event.pointerId, { kind: 'link', pointerId: event.pointerId, fromId: item.id, x: point.x, y: point.y });
+                }}
+              />
             );
           })}
           {placeCursor && !drag ? (
@@ -2074,27 +2416,6 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
           ) : null}
         </div>
       </div>
-      {linkEditor ? (
-        <LinkEditor
-          link={doc.links.find((link) => link.id === linkEditor.id) ?? null}
-          x={linkEditor.x}
-          y={linkEditor.y}
-          onChange={(patch) => patchLink(linkEditor.id, patch)}
-          onRemove={() => removeLink(linkEditor.id)}
-          onClose={() => setLinkEditor(null)}
-        />
-      ) : null}
-      {labelTip
-        ? createPortal(
-            <div
-              className={`flowchart-tip-anchor${labelTip.above ? ' flowchart-tip-anchor--above' : ''}`}
-              style={{ left: labelTip.left, top: labelTip.top }}
-            >
-              <FlowchartLabelTip name={labelTip.name} members={members} />
-            </div>,
-            document.body,
-          )
-        : null}
       {workMapAiEnabled && doc ? (
         <div className="aimlink-mindmap-port flowchart-ai-host">
           <div className={`mindmap-main${aiPanelOpen ? ' mindmap-main--split' : ''}`}>
@@ -2137,6 +2458,79 @@ export function FlowchartEditor({ mindMapId }: { mindMapId: string }) {
           </div>
         </div>
       ) : null}
+      </div>
+      <div className="mindmap-hint">
+        <div className="mindmap-hint__body">
+          {schedule
+            ? 'Right-drag to pan. Scroll to pan. Shift pans sideways. Ctrl or a pinch zooms. Click a row to add a deadline, or drag across a row to add an item. Enter: sibling. Tab: child. Arrow keys move the selection.'
+            : 'Right-drag to pan. Click or drag across a row to place an item. Enter: sibling. Tab: child. Arrow keys move the selection. Connections define the sequence.'}
+        </div>
+        <a
+          className="mindmap-hint__rf-attribution"
+          href="https://reactflow.dev"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          React Flow
+        </a>
+      </div>
+      {showSearch ? (
+        <div className="mm-overlay" onClick={() => { setShowSearch(false); setSearchTerm(''); }}>
+          <div className="mm-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="mm-modal-header">
+              <Search size={14} />
+              <input
+                ref={searchRef}
+                className="mm-search-input"
+                placeholder="Search items…"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    setShowSearch(false);
+                    setSearchTerm('');
+                  }
+                  if (event.key === 'Enter' && !isKeyboardEventFromImeComposition(event) && searchResults.length) {
+                    focusSearchItem(searchResults[0].id);
+                  }
+                }}
+              />
+              <button type="button" className="mm-modal-close" onClick={() => { setShowSearch(false); setSearchTerm(''); }}>
+                <X size={13} />
+              </button>
+            </div>
+            <div className="mm-modal-body">
+              {searchResults.length === 0 && searchTerm ? <div className="mm-empty">No items found</div> : null}
+              {searchResults.map((item) => (
+                <button key={item.id} type="button" className="mm-list-item" onClick={() => focusSearchItem(item.id)}>
+                  {item.name.trim() || 'Untitled item'}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {linkEditor ? (
+        <LinkEditor
+          link={doc.links.find((link) => link.id === linkEditor.id) ?? null}
+          x={linkEditor.x}
+          y={linkEditor.y}
+          onChange={(patch) => patchLink(linkEditor.id, patch)}
+          onRemove={() => removeLink(linkEditor.id)}
+          onClose={() => setLinkEditor(null)}
+        />
+      ) : null}
+      {labelTip
+        ? createPortal(
+            <div
+              className={`flowchart-tip-anchor${labelTip.above ? ' flowchart-tip-anchor--above' : ''}`}
+              style={{ left: labelTip.left, top: labelTip.top }}
+            >
+              <FlowchartLabelTip name={labelTip.name} members={members} />
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

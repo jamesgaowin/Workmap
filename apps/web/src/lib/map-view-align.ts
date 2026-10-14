@@ -16,7 +16,9 @@ import {
   FLOWCHART_DOCUMENT_SCHEMA_VERSION,
   defaultFlowchartDocument,
   flowchartParentOf,
+  labelHasScheduleDate,
   lagUnitOf,
+  scheduleDisplaySpans,
   parseFlowchartDocument,
   propagateSchedule,
   type FlowchartDocumentV1,
@@ -24,6 +26,7 @@ import {
   type FlowchartLink,
   type FlowchartLinkType,
 } from '@/lib/flowchart-document';
+import { arrangeScheduleLanes, nominalScheduleLayout, reflowChangedScheduleLanes } from '@/lib/flowchart-layout';
 import { MINUTES_PER_DAY, MINUTES_PER_HOUR, addDays, isTimeGrain, minuteIndex, splitMinutes } from '@/lib/schedule-time';
 
 const ROOT_ID = 'root';
@@ -196,40 +199,54 @@ function ensureOrigin(flow: FlowchartDocumentV1, dates: string[]): string {
   return origin;
 }
 
-/** Mind-map dates win. One date is the finish day and the bar is one unit long. */
+function spanFromDates(dates: ScheduleDate[], origin: string): { start: number; end: number } {
+  if (dates.length === 1) {
+    const only = dates[0]!;
+    if (only.minuteOfDay == null) {
+      const start = Math.max(0, minuteIndex(origin, only.ymd));
+      return { start, end: start + MINUTES_PER_DAY };
+    }
+    const end = Math.max(0, minuteIndex(origin, only.ymd, only.minuteOfDay));
+    const start = Math.max(0, end - MINUTES_PER_HOUR);
+    return { start, end: Math.max(start + 1, end) };
+  }
+  const first = dates[0]!;
+  const last = dates[dates.length - 1]!;
+  let start = minuteIndex(origin, first.ymd, first.minuteOfDay ?? 0);
+  let end = last.minuteOfDay == null
+    ? minuteIndex(origin, last.ymd) + MINUTES_PER_DAY
+    : minuteIndex(origin, last.ymd, last.minuteOfDay);
+  if (end < start) [start, end] = [end, start];
+  return { start: Math.max(0, start), end: Math.max(start + MINUTES_PER_HOUR, end) };
+}
+
+/**
+ * Mind-map dates win for that task's stored interval.
+ * A task with no dates is cleared to the unscheduled day. The flow chart paints a parent
+ * from its subtasks when those stick out; that paint is not written back here.
+ */
 function applyMindSchedule(tasks: MindTreeNode[], flow: FlowchartDocumentV1): void {
   const specs = tasks.flatMap((task) => {
     const dates = readScheduleDates(task.label);
     return dates.length ? [{ id: task.id, dates }] : [];
   });
-  if (!specs.length) return;
-  const origin = ensureOrigin(flow, specs.flatMap((spec) => spec.dates.map((date) => date.ymd)));
-  for (const spec of specs) {
-    const item = flow.items.find((row) => row.id === spec.id);
+  const origin = specs.length
+    ? ensureOrigin(flow, specs.flatMap((spec) => spec.dates.map((date) => date.ymd)))
+    : ensureOrigin(flow, []);
+  const byId = new Map(flow.items.map((item) => [item.id, item]));
+  for (const task of tasks) {
+    const item = byId.get(task.id);
     if (!item) continue;
-    if (spec.dates.length === 1) {
-      const only = spec.dates[0]!;
-      if (only.minuteOfDay == null) {
-        const start = Math.max(0, minuteIndex(origin, only.ymd));
-        item.start = start;
-        item.end = start + MINUTES_PER_DAY;
-      } else {
-        const end = Math.max(0, minuteIndex(origin, only.ymd, only.minuteOfDay));
-        item.start = Math.max(0, end - MINUTES_PER_HOUR);
-        item.end = Math.max(item.start + 1, end);
-      }
-    } else {
-      const first = spec.dates[0]!;
-      const last = spec.dates[spec.dates.length - 1]!;
-      let start = minuteIndex(origin, first.ymd, first.minuteOfDay ?? 0);
-      let end = last.minuteOfDay == null
-        ? minuteIndex(origin, last.ymd) + MINUTES_PER_DAY
-        : minuteIndex(origin, last.ymd, last.minuteOfDay);
-      if (end < start) [start, end] = [end, start];
-      item.start = Math.max(0, start);
-      item.end = Math.max(item.start + MINUTES_PER_HOUR, end);
+    const dates = readScheduleDates(task.label);
+    item.name = replaceScheduleDates(dates.length ? item.name : task.label, []);
+    if (!dates.length) {
+      item.start = 0;
+      item.end = MINUTES_PER_DAY;
+      continue;
     }
-    item.name = replaceScheduleDates(item.name, []);
+    const span = spanFromDates(dates, origin);
+    item.start = span.start;
+    item.end = span.end;
   }
 }
 
@@ -290,8 +307,28 @@ function alignActiveMind(mind: MindMapDocumentV1, flow: FlowchartDocumentV1): Ma
     keptIds.add(task.id);
   }
 
+  const hasOwnDates = (id: string) => labelHasScheduleDate(tree.find((node) => node.id === id)?.label);
+  const beforeParent = flowchartParentOf(flow.items, tree);
+  const beforeSpans = scheduleDisplaySpans(flow.items, beforeParent, hasOwnDates);
+  const before = new Map(flow.items.map((item) => [item.id, { start: item.start, end: item.end }]));
   flow.items = kept;
   applyMindSchedule(tasks, flow);
+  const afterParent = flowchartParentOf(flow.items, tree);
+  const afterSpans = scheduleDisplaySpans(flow.items, afterParent, hasOwnDates);
+  const changed = new Set<string>();
+  for (const item of flow.items) {
+    const previous = before.get(item.id);
+    const paintedBefore = beforeSpans.get(item.id);
+    const paintedAfter = afterSpans.get(item.id);
+    const dataChanged = !previous || previous.start !== item.start || previous.end !== item.end;
+    const paintChanged = !paintedBefore || !paintedAfter || paintedBefore.start !== paintedAfter.start || paintedBefore.end !== paintedAfter.end;
+    if (dataChanged || paintChanged) changed.add(item.id);
+  }
+  if (changed.size) {
+    const grain = isTimeGrain(flow.timeGrain) ? flow.timeGrain : 'day';
+    const origin = flow.originDate && /^\d{4}-\d{2}-\d{2}$/.test(flow.originDate) ? flow.originDate : todayYmd();
+    flow.items = reflowChangedScheduleLanes(flow.items, tree, nominalScheduleLayout(grain, origin), changed);
+  }
 
   return {
     mind: { ...mind, tree },
@@ -404,7 +441,7 @@ export function documentsFromGeneratedFlowchart(input: {
   items: GeneratedFlowchartItem[];
   links: GeneratedFlowchartLink[];
 }): { mapName: string; mind: MindMapDocumentV1; flow: FlowchartDocumentV1; outlineText: string } {
-  const mapName = input.mapName.trim().slice(0, 200) || 'Flowchart';
+  const mapName = input.mapName.trim().slice(0, 200) || 'Flow map';
   const items: FlowchartItem[] = input.items.map((item, index) => {
     const start = Math.max(0, asInt(item.start, 0));
     const end = Math.max(start + 1, asInt(item.end, start + 1));
@@ -563,7 +600,10 @@ export function documentsFromGeneratedOutline(input: {
     if (links.some((existing) => existing.from === from.id && existing.to === to.id)) continue;
     links.push({ id: crypto.randomUUID(), from: from.id, to: to.id, type, lag });
   }
-  const items = propagateSchedule(seeded.flow.items, links, flowchartParentOf(seeded.flow.items, seeded.mind.tree));
+  const scheduled = propagateSchedule(seeded.flow.items, links, flowchartParentOf(seeded.flow.items, seeded.mind.tree));
+  const grain = seeded.flow.timeGrain ?? 'day';
+  const origin = seeded.flow.originDate && /^\d{4}-\d{2}-\d{2}$/.test(seeded.flow.originDate) ? seeded.flow.originDate : todayYmd();
+  const items = arrangeScheduleLanes(scheduled, seeded.mind.tree, nominalScheduleLayout(grain, origin));
   return {
     mapName,
     mind: seeded.mind,

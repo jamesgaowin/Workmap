@@ -191,7 +191,7 @@ function buildDocumentFromModelPayload(
     return { mapName, document, modelUsed };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    throw new Error(`Could not build mind map from outline: ${msg}`);
+    throw new Error(`Could not build WBS map from outline: ${msg}`);
   }
 }
 

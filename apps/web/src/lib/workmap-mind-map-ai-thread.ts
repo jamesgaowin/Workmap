@@ -29,7 +29,7 @@ type VersionRow = {
   mind_map_document: unknown | null;
 };
 
-const DOC_FALLBACK_TITLE = 'Mind map';
+const DOC_FALLBACK_TITLE = 'WBS map';
 
 export async function fetchMindMapAiThreadFromDb(mindMapId: string): Promise<MindMapAiThread> {
   const db = workmapDb();

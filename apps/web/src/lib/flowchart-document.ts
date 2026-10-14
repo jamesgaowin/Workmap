@@ -236,7 +236,72 @@ function groupIds(id: string, childrenOf: Map<string, string[]>): string[] {
   return ids;
 }
 
-/** Own stored range plus every descendant. This is the parent's schedule interval. */
+export function labelHasScheduleDate(label: string | undefined): boolean {
+  return Boolean(label && /#\d{4}[/-]\d{2}[/-]\d{2}/.test(label));
+}
+
+export type MinuteSpan = { start: number; end: number };
+
+/**
+ * Painted interval for each item. Stored start/end stay untouched.
+ * A parent bar runs from the earliest start to the latest finish among its own time and
+ * every scheduled subtask, so the bar contains the children. A parent with no time of its
+ * own uses the subtasks only. Nested parents use the span already resolved for each child.
+ * An empty placeholder does not pull a parent back to the origin.
+ */
+export function scheduleDisplaySpans(
+  items: FlowchartItem[],
+  parentOf: Map<string, string>,
+  hasOwnDates: (id: string) => boolean = () => false,
+): Map<string, MinuteSpan> {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const childrenOf = childrenByParent(parentOf);
+  const placeholder = new Map<string, boolean>();
+  const isPlaceholder = (id: string, seen: Set<string>): boolean => {
+    const cached = placeholder.get(id);
+    if (cached != null) return cached;
+    if (seen.has(id)) return true;
+    seen.add(id);
+    const item = byId.get(id);
+    const ownMissing = !item || (item.start === 0 && item.end === MINUTES_PER_DAY && !hasOwnDates(id));
+    const result = ownMissing && (childrenOf.get(id) ?? []).every((childId) => isPlaceholder(childId, seen));
+    placeholder.set(id, result);
+    return result;
+  };
+  const memo = new Map<string, MinuteSpan>();
+  const displayOf = (id: string, seen: Set<string>): MinuteSpan => {
+    const cached = memo.get(id);
+    if (cached) return cached;
+    const item = byId.get(id);
+    const own: MinuteSpan = item
+      ? { start: item.start, end: item.end > item.start ? item.end : item.start + 1 }
+      : { start: 0, end: 1 };
+    if (seen.has(id)) return own;
+    seen.add(id);
+    let start = Number.POSITIVE_INFINITY;
+    let end = Number.NEGATIVE_INFINITY;
+    for (const childId of childrenOf.get(id) ?? []) {
+      if (isPlaceholder(childId, new Set())) continue;
+      const child = displayOf(childId, seen);
+      start = Math.min(start, child.start);
+      end = Math.max(end, child.end);
+    }
+    let span = own;
+    if (Number.isFinite(start)) {
+      const childSpan: MinuteSpan = { start, end: Math.max(start + 1, end) };
+      const missing = !item || (item.start === 0 && item.end === MINUTES_PER_DAY && !hasOwnDates(id));
+      span = missing
+        ? childSpan
+        : { start: Math.min(own.start, childSpan.start), end: Math.max(own.end, childSpan.end) };
+    }
+    memo.set(id, span);
+    return span;
+  };
+  for (const item of items) displayOf(item.id, new Set());
+  return memo;
+}
+
+/** Own stored range plus every descendant. Used when a dependency pushes a whole group. */
 function groupSpan(id: string, byId: Map<string, FlowchartItem>, childrenOf: Map<string, string[]>): { start: number; end: number } {
   let start = Number.POSITIVE_INFINITY;
   let end = Number.NEGATIVE_INFINITY;
@@ -275,17 +340,21 @@ export function earliestSuccessorStart(pred: FlowchartItem, succ: FlowchartItem,
 }
 
 /**
- * After a parent group has moved on the chart, store each parent's displayed span
- * (its own times plus every descendant) so the saved interval matches the bar.
+ * After the user edits a parent group on the chart, store each parent's displayed span.
+ * The stored interval is the bar on the chart: the parent's own time joined with its subtasks.
  */
 function writeDisplayedSpans(
   byId: Map<string, FlowchartItem>,
   rootId: string,
   childrenOf: Map<string, string[]>,
+  hasOwnDates: (id: string) => boolean = () => false,
 ): void {
+  const parentOf = new Map<string, string>();
+  for (const [parentId, kids] of childrenOf) {
+    for (const childId of kids) parentOf.set(childId, parentId);
+  }
+  const spans = scheduleDisplaySpans([...byId.values()], parentOf, hasOwnDates);
   const parents = groupIds(rootId, childrenOf).filter((id) => (childrenOf.get(id) ?? []).length > 0);
-  const spans = new Map<string, { start: number; end: number }>();
-  for (const id of parents) spans.set(id, groupSpan(id, byId, childrenOf));
   for (const id of parents) {
     const item = byId.get(id);
     const span = spans.get(id);
@@ -294,14 +363,15 @@ function writeDisplayedSpans(
   }
 }
 
-/** Parents in a moved group take the span shown on the chart. Leaves keep their own times. */
+/** Parents in an edited group take the span shown on the chart. Leaves keep their own times. */
 export function matchMovedParentSpans(
   items: FlowchartItem[],
   leaderId: string,
   parentOf: Map<string, string>,
+  hasOwnDates: (id: string) => boolean = () => false,
 ): FlowchartItem[] {
   const byId = new Map(items.map((item) => [item.id, { ...item }]));
-  writeDisplayedSpans(byId, leaderId, childrenByParent(parentOf));
+  writeDisplayedSpans(byId, leaderId, childrenByParent(parentOf), hasOwnDates);
   return items.map((item) => byId.get(item.id) ?? item);
 }
 

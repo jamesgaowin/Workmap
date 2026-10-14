@@ -245,6 +245,9 @@
   background: transparent;
   overflow: hidden;
   overscroll-behavior: contain;
+  /* The rail itself does not scroll. A stable gutter here only steals the right edge,
+     so the list scrollbar sits on top of names and action icons. */
+  scrollbar-gutter: auto;
 }
 
 .aimlink-pc .work-map-sidebar__history {
@@ -376,7 +379,8 @@
 
 .aimlink-pc .work-map-tree {
   padding: 8px 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   flex: 1;
   min-height: 0;
   margin: 0;
@@ -390,6 +394,9 @@
 
 .aimlink-pc .work-map-sidebar .work-map-tree .aimlink-sidebar-menu-wrapper,
 .aimlink-pc .work-map-sidebar .work-map-trash-list .aimlink-sidebar-menu-wrapper {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   min-height: 32px;
   height: auto;
   padding-right: 12px;
@@ -702,7 +709,8 @@
   padding: 8px 0;
   list-style: none;
   max-height: 180px;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   border: 0;
   border-radius: 0;
 }

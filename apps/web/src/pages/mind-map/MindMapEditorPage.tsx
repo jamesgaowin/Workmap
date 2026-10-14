@@ -31,7 +31,7 @@ import {
   type WorkspaceMemberMention,
 } from '@/lib/workmap';
 import type { FlowchartDocumentV1 } from '@/lib/flowchart-document';
-import { alignMapDocuments, publishMapSnapshot, storedWorkMapPair } from '@/lib/map-view-align';
+import { alignMapDocuments, publishMapSnapshot, storedWorkMapPair, takeMapSnapshot } from '@/lib/map-view-align';
 import { PROJECT_WBS_SYNTHETIC_MAP_ID } from '@/lib/project-wbs-map';
 import {
   documentFromEditorTree,
@@ -549,9 +549,12 @@ const HANDLE_POS: Record<LayoutDir, { target: Position; source: Position }> = {
   Text: { target: Position.Top,    source: Position.Bottom },
 };
 
-// Node sizes — 与 CSS `.mm-node` 的固定 width/height 完全对应（box-sizing: border-box）
+// Node sizes — 与 CSS 固定宽度对应（box-sizing: border-box）。
+// 任务 `.mm-node` 为 296px；根 `.mm-node--root` 与清单 `.mm-node--list` 为 224px。
+// 连线端点用这个宽度，LR/RL 从左右缘接出，宽了就会停在节点外面。
 const TASK_W = 296, TASK_H = 36;
-const NODE_W: Record<number, number> = { 0: TASK_W, 1: TASK_W };
+const ROOT_W = 224, LIST_W = 224;
+const NODE_W: Record<number, number> = { 0: ROOT_W, 1: LIST_W };
 const NODE_H: Record<number, number> = { 0: TASK_H, 1: TASK_H };
 
 // Spacing constants
@@ -2872,7 +2875,7 @@ export function MindMapEditorPage({
     }
     const aligned = alignMapDocuments({
       mind: doc,
-      flow: storedWorkMapPair(mindMap, mindMap.name).flow,
+      flow: takeMapSnapshot(mindMap.id)?.flow ?? storedWorkMapPair(mindMap, mindMap.name).flow,
       active: 'mind',
       title: mindMap.name,
     });
@@ -3520,7 +3523,7 @@ export function MindMapEditorPage({
     return (
       <div className="aimlink-mindmap-port">
         <div className={`mindmap-editor-page${embedded ? ' mindmap-editor-page--embedded' : ''}`}>
-          <div className="mindmap-loading">Mind map not found.</div>
+          <div className="mindmap-loading">WBS map not found.</div>
           <button
             type="button"
             onClick={() => {

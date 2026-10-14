@@ -401,7 +401,7 @@ export function ActivityPage() {
                               ) : null}
                               {mm ? (
                                 <Link className="aimlink-timeline-chip aimlink-timeline-chip--map" to={`/app/work-map?map=${encodeURIComponent(mm.id)}`}>
-                                  {mindTitle ?? 'Mind map'}
+                                  {mindTitle ?? 'WBS map'}
                                 </Link>
                               ) : null}
                             </div>

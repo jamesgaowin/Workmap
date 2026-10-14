@@ -273,7 +273,7 @@ export function WorkMapPage() {
         );
         const mapChildren: FolderTreeNode[] = maps.map((m) => ({
           id: m.id,
-          name: m.name?.trim() || (m.map_kind === 'flowchart' ? 'Untitled flowchart' : 'Untitled mind map'),
+          name: m.name?.trim() || (m.map_kind === 'flowchart' ? 'Untitled flow map' : 'Untitled WBS map'),
           kind: 'map',
           mapKind: m.map_kind === 'flowchart' ? 'flowchart' : 'mind',
           children: [],
@@ -314,7 +314,7 @@ export function WorkMapPage() {
           'Expose the workmap schema in Supabase: Dashboard → Settings → API → Exposed schemas → add workmap, then reload.',
         );
       } else {
-        setError(toErrorMessage(e, 'Could not load workspace mind maps.'));
+        setError(toErrorMessage(e, 'Could not load workspace maps.'));
       }
     } finally {
       setWorkmapLoading(false);
@@ -342,7 +342,7 @@ export function WorkMapPage() {
     if (raw === null || raw === '') return;
 
     if (!isValidMindMapQueryParam(raw)) {
-      message.warning('Invalid mind map link.');
+      message.warning('Invalid map link.');
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -359,7 +359,7 @@ export function WorkMapPage() {
 
     const placement = findMindMapPlacementInWorkmapTree(treeRoot, recycleBinNode, mapId);
     if (!placement) {
-      message.warning('Mind map not found in this workspace.');
+      message.warning('Map not found in this workspace.');
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -489,7 +489,7 @@ export function WorkMapPage() {
   const submitPendingCreate = async () => {
     if (!pendingCreate || submitting) return;
     const creatingFlowchart = pendingCreate.kind === 'map' && pendingCreate.mapKind === 'flowchart';
-    const name = pendingCreate.value.trim() || (pendingCreate.kind === 'folder' ? 'Untitled folder' : creatingFlowchart ? 'Untitled flowchart' : 'Untitled mind map');
+    const name = pendingCreate.value.trim() || (pendingCreate.kind === 'folder' ? 'Untitled folder' : creatingFlowchart ? 'Untitled flow map' : 'Untitled WBS map');
     setSubmitting(true);
     try {
       if (pendingCreate.kind === 'folder') {
@@ -502,7 +502,7 @@ export function WorkMapPage() {
         setSelectedMapId(row.id);
         setSelectedMapKind('flowchart');
         setSelectedMapName(row.name);
-        message.success('Flowchart created.');
+        message.success('Flow map created.');
       } else {
         const row = await createMindMap(workspaceId, name, pendingCreate.parentId, session.user.id, undefined, {
           kind: 'mind',
@@ -510,7 +510,7 @@ export function WorkMapPage() {
         setSelectedMapId(row.id);
         setSelectedMapKind('mind');
         setSelectedMapName(row.name);
-        message.success('Mind map created.');
+        message.success('WBS map created.');
       }
       setPendingCreate(null);
       await loadWorkmap();
@@ -689,7 +689,7 @@ export function WorkMapPage() {
           )}
           <input
             className="work-map-tree__input"
-            placeholder={pendingCreate.kind === 'folder' ? 'Folder name' : pendingCreate.mapKind === 'flowchart' ? 'Flowchart name' : 'Mind map name'}
+            placeholder={pendingCreate.kind === 'folder' ? 'Folder name' : pendingCreate.mapKind === 'flowchart' ? 'Flow map name' : 'WBS map name'}
             value={pendingCreate.value}
             onChange={(e) => setPendingCreate((prev) => (prev ? { ...prev, value: e.target.value } : prev))}
             onKeyDown={(e) => {
@@ -949,11 +949,11 @@ export function WorkMapPage() {
                         <div className="work-map-create-menu" role="menu" aria-label="New map">
                           <button type="button" role="menuitem" onClick={() => openCreateRow('map', 'mind')}>
                             <img src={mapFileIcon} alt="" className="work-map-icon-img" />
-                            Mind map
+                            WBS map
                           </button>
                           <button type="button" role="menuitem" onClick={() => openCreateRow('map', 'flowchart')}>
                             <img src={flowchartFileIcon} alt="" className="work-map-icon-img" />
-                            Flowchart
+                            Flow map
                           </button>
                         </div>
                       ) : null}
@@ -1042,7 +1042,7 @@ export function WorkMapPage() {
                   disabled={viewSwitching}
                   onClick={() => void switchMapView('mind')}
                 >
-                  Mind map
+                  WBS map
                 </button>
                 <button
                   type="button"
@@ -1050,7 +1050,7 @@ export function WorkMapPage() {
                   disabled={viewSwitching}
                   onClick={() => void switchMapView('flowchart')}
                 >
-                  Flowchart
+                  Flow map
                 </button>
               </div>
             </div>
@@ -1058,7 +1058,7 @@ export function WorkMapPage() {
           {selectedMapId ? (
             <div className="work-map-main__editor">
               {selectedMapKind === 'flowchart' ? (
-                <FlowchartEditor key={`${selectedMapId}:flowchart`} mindMapId={selectedMapId} />
+                <FlowchartEditor key={`${selectedMapId}:flowchart`} mindMapId={selectedMapId} title={selectedMapDisplayName} />
               ) : (
                 <ReactFlowProvider>
                   <MindMapEditorPage

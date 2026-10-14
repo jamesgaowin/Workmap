@@ -42,65 +42,8 @@
   font-size: 14px;
 }
 
-.flowchart-editor__toolbar {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border-bottom: 1px solid #e2e8f0;
-  background: #fff;
-}
-
-.flowchart-editor__modes {
-  display: inline-flex;
-  padding: 2px;
-  border-radius: 8px;
-  background: #f1f5f9;
-  flex-shrink: 0;
-}
-
-.flowchart-editor__modes button {
-  border: 0;
-  background: transparent;
-  color: #475569;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.flowchart-editor__modes button[aria-pressed='true'] {
-  background: #fff;
-  color: #312e81;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-}
-
-.flowchart-editor__hint {
-  margin: 0;
-  flex: 1;
-  min-width: 0;
-  font-size: 12px;
-  color: #64748b;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.flowchart-editor__delete {
-  border: 1px solid #e2e8f0;
-  background: #fff;
-  color: #b91c1c;
-  border-radius: 8px;
-  padding: 4px 10px;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.flowchart-editor__delete:disabled {
-  color: #94a3b8;
+.flowchart-editor .btn-tool:disabled {
+  opacity: 0.45;
   cursor: default;
 }
 
@@ -112,6 +55,15 @@
 .flowchart-editor__scroller--pan .flowchart-link,
 .flowchart-editor__scroller--pan .flowchart-link-label {
   cursor: grabbing;
+}
+
+.flowchart-editor__stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .flowchart-editor__scroller {
@@ -261,7 +213,7 @@
 .flowchart-board__axis {
   position: sticky;
   top: 0;
-  z-index: 4;
+  z-index: 8;
   display: flex;
   flex-direction: column;
   height: var(--flowchart-header, 44px);
@@ -325,16 +277,26 @@
 
 .flowchart-group {
   position: absolute;
-  z-index: 0;
+  z-index: 2;
   box-sizing: border-box;
-  border: 1px solid rgba(95, 110, 234, 0.28);
   border-radius: 8px;
-  background: rgba(95, 110, 234, 0.07);
+  background: rgba(245, 158, 11, 0.2);
+  pointer-events: none;
+}
+
+.flowchart-group-edge {
+  position: absolute;
+  z-index: 4;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(180, 83, 9, 0.55);
+  border-radius: 8px;
+  background: transparent;
   pointer-events: none;
 }
 
 .flowchart-board__links {
   position: absolute;
+  z-index: 2;
   inset: 0;
   overflow: visible;
   pointer-events: none;
@@ -364,7 +326,7 @@
 
 .flowchart-link-label {
   position: absolute;
-  z-index: 3;
+  z-index: 5;
   transform: translate(-50%, -50%);
   border: 1px solid #c7d2fe;
   background: #fff;
@@ -389,7 +351,7 @@
 
 .flowchart-item {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   display: flex;
   align-items: center;
   box-sizing: border-box;
@@ -410,6 +372,10 @@
   background: rgba(238, 242, 255, 0.96);
   box-shadow: none;
   pointer-events: none;
+}
+
+.flowchart-item--parent {
+  background: #fff6ee;
 }
 
 .flowchart-item--selected {
@@ -446,12 +412,9 @@
 
 .flowchart-item__handle {
   position: absolute;
-  z-index: 3;
-  right: -7px;
-  top: 50%;
+  z-index: 7;
   width: 12px;
   height: 12px;
-  margin-top: -6px;
   border: 2px solid #4f46e5;
   border-radius: 50%;
   background: #fff;
@@ -479,8 +442,6 @@
 .flowchart-item__kids {
   position: absolute;
   z-index: 6;
-  left: -9px;
-  bottom: -9px;
   width: 18px;
   height: 18px;
   padding: 0;
