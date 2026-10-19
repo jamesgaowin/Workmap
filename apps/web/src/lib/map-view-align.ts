@@ -491,9 +491,14 @@ export function isUnifiedWorkMapFile(raw: unknown): boolean {
 }
 
 export function packWorkMapFile(mind: MindMapDocumentV1, flow: FlowchartDocumentV1): Record<string, unknown> {
-  const schedule: Record<string, { lane: number; start: number; end: number }> = {};
+  const schedule: Record<string, { lane: number; start: number; end: number; orderCol?: number; orderRow?: number }> = {};
   for (const item of flow.items) {
-    schedule[item.id] = { lane: item.lane, start: item.start, end: item.end };
+    schedule[item.id] = {
+      lane: item.lane,
+      start: item.start,
+      end: item.end,
+      ...(item.orderCol != null && item.orderRow != null ? { orderCol: item.orderCol, orderRow: item.orderRow } : {}),
+    };
   }
   return {
     schemaVersion: MIND_MAP_DOCUMENT_SCHEMA_VERSION,
@@ -518,12 +523,15 @@ function flowFromUnified(raw: Record<string, unknown>, mind: MindMapDocumentV1 |
     if (!isRecord(bar)) continue;
     const startUnits = Math.max(0, asInt(bar.start, 0));
     const endUnits = Math.max(startUnits + 1, asInt(bar.end, startUnits + 1));
+    const orderCol = asInt(bar.orderCol, -1);
+    const orderRow = asInt(bar.orderRow, -1);
     items.push({
       id,
       name: replaceScheduleDates(labels.get(id) ?? '', []),
       lane: Math.max(0, asInt(bar.lane, 0)),
       start: startUnits * scale,
       end: endUnits * scale,
+      ...(orderCol >= 0 && orderRow >= 0 ? { orderCol, orderRow } : {}),
     });
   }
   const itemIds = new Set(items.map((item) => item.id));

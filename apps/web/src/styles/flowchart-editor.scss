@@ -182,6 +182,10 @@
   line-height: 1.4;
 }
 
+.flowchart-board-scale {
+  position: relative;
+}
+
 .flowchart-board {
   position: relative;
   cursor: crosshair;
@@ -203,11 +207,9 @@
 }
 
 .flowchart-board--order {
-  background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.2) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.2) 1px, transparent 1px);
-  background-size: 200px var(--flowchart-lane, 50px);
-  background-position: 24px calc(var(--flowchart-header, 44px) + var(--flowchart-lane, 50px));
+  background-image: linear-gradient(to bottom, rgba(148, 163, 184, 0.2) 1px, transparent 1px);
+  background-size: 100% var(--flowchart-lane, 50px);
+  background-position: 0 calc(var(--flowchart-header, 44px) + var(--flowchart-lane, 50px));
 }
 
 .flowchart-board__axis {
@@ -347,6 +349,14 @@
 .flowchart-link-label--selected {
   background: #eef2ff;
   border-color: #4f46e5;
+}
+
+.flowchart-board--order .flowchart-item {
+  cursor: grab;
+}
+
+.flowchart-board--order .flowchart-item:active {
+  cursor: grabbing;
 }
 
 .flowchart-item {

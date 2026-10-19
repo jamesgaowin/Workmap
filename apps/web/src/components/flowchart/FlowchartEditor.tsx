@@ -19,7 +19,7 @@ import {
   type FlowchartViewMode,
   type LagUnit,
 } from '@/lib/flowchart-document';
-import { arrangeScheduleLanes } from '@/lib/flowchart-layout';
+import { arrangeScheduleLanes, arrangeSequenceLanes, moveSequenceGroup, packSequenceTight } from '@/lib/flowchart-layout';
 import { MindMapAiAssistantPanel } from '@/components/mind-map/MindMapAiAssistantPanel';
 import { MindMapAiFloatingComposer } from '@/components/mind-map/MindMapAiFloatingComposer';
 import { refineMindMapOutlineFromGemini } from '@/lib/gemini-work-map-wbs';
@@ -67,8 +67,12 @@ const LANE = ITEM_H + ITEM_GAP;
 const HEADER = 44;
 const PAD_X = 24;
 const PAD_Y = 0;
-const ORDER_COL = 200;
-const ORDER_CARD_W = 168;
+const ORDER_NODE_W = 200;
+const ORDER_LINK_W = 64;
+const ORDER_PITCH = ORDER_NODE_W + ORDER_LINK_W;
+const SEQ_ZOOM_LEVELS = [1.5, 1.25, 1, 0.8, 0.6] as const;
+const SEQ_ZOOM_MIN = 0.6;
+const SEQ_ZOOM_MAX = 1.5;
 const LINK_TYPES: FlowchartLinkType[] = ['FS', 'FF', 'SS', 'SF'];
 const LAG_UNITS: { id: LagUnit; label: string }[] = [
   { id: 'month', label: 'Month' },
@@ -457,33 +461,8 @@ function buildFlowHierarchy(items: FlowchartItem[], tree: MindTreeNode[], layout
 
 /** First-fit rows for the one-time automatic arrangement. Later drags keep the stored lane. */
 function compactLanes(items: FlowchartItem[], tree: MindTreeNode[], layout: PackLayout): FlowchartItem[] {
-  if (layout.mode === 'schedule') {
-    return arrangeScheduleLanes(items, tree, { px: layout.px, grain: layout.grain, origin: layout.origin });
-  }
-  const info = buildFlowHierarchy(items, tree, layout);
-  const overlaps = (a: { start: number; end: number }, b: { start: number; end: number }) => a.start < b.end && b.start < a.end;
-  const packed: { start: number; end: number }[][] = [];
-  const rowOf = new Map<string, number>();
-  const firstRow = (span: { start: number; end: number }, minRow: number) => {
-    let row = Math.max(0, minRow);
-    while ((packed[row] ?? []).some((item) => overlaps(item, span))) row += 1;
-    return row;
-  };
-  const placeNode = (id: string, minRow: number) => {
-    if (info.hidden.has(id) || rowOf.has(id)) return;
-    const span = paintSpan(id, info.spanOf.get(id) ?? { start: 0, end: 1 }, layout);
-    const row = firstRow(span, minRow);
-    if (!packed[row]) packed[row] = [];
-    packed[row].push(span);
-    rowOf.set(id, row);
-    if (info.collapsed.has(id)) return;
-    for (const child of info.childrenOf.get(id) ?? []) placeNode(child, row + 1);
-  };
-  const roots = items
-    .filter((item) => !info.parentOf.has(item.id) && !info.hidden.has(item.id))
-    .sort((a, b) => (info.spanOf.get(a.id)?.start ?? 0) - (info.spanOf.get(b.id)?.start ?? 0) || a.id.localeCompare(b.id));
-  for (const root of roots) placeNode(root.id, 0);
-  return items.map((item) => (rowOf.has(item.id) ? { ...item, lane: rowOf.get(item.id)! } : item));
+  if (layout.mode !== 'schedule') return items;
+  return arrangeScheduleLanes(items, tree, { px: layout.px, grain: layout.grain, origin: layout.origin });
 }
 
 function applyGroupToggle(
@@ -752,6 +731,38 @@ function groupShift(
   return { laneDelta, startDelta };
 }
 
+function sequenceDragShift(
+  leaderId: string,
+  parentOf: Map<string, string>,
+  columns: Map<string, number>,
+  rows: Map<string, number>,
+  dx: number,
+  dy: number,
+): { dCol: number; dRow: number } {
+  const group = new Set<string>([leaderId]);
+  const stack = [leaderId];
+  while (stack.length) {
+    const id = stack.pop();
+    if (!id) continue;
+    for (const [child, parent] of parentOf) {
+      if (parent !== id || group.has(child)) continue;
+      group.add(child);
+      stack.push(child);
+    }
+  }
+  let dCol = Math.round(dx / ORDER_PITCH);
+  let dRow = Math.round(dy / LANE);
+  let minC = Number.POSITIVE_INFINITY;
+  let minR = Number.POSITIVE_INFINITY;
+  for (const id of group) {
+    minC = Math.min(minC, columns.get(id) ?? 0);
+    minR = Math.min(minR, rows.get(id) ?? 0);
+  }
+  if (Number.isFinite(minC)) dCol = Math.max(dCol, -minC);
+  if (Number.isFinite(minR)) dRow = Math.max(dRow, -minR);
+  return { dCol, dRow };
+}
+
 /** Lowest visible row of an expanded parent, counting its shown subtasks. */
 function groupBottomLane(
   id: string,
@@ -832,6 +843,28 @@ function curve(a: Point, b: Point): string {
   return `M ${a.x} ${a.y} C ${c1x} ${a.y}, ${c2x} ${b.y}, ${b.x} ${b.y}`;
 }
 
+const ORDER_CORNER_R = 28;
+
+/** Bend sequence links in the gap between columns, with a wide corner so the turn stays readable where lines stack. */
+function orderCurve(a: Point, b: Point): string {
+  if (Math.abs(a.y - b.y) < 1) return `M ${a.x} ${a.y} H ${b.x}`;
+  const dir = b.x >= a.x ? 1 : -1;
+  const down = b.y >= a.y ? 1 : -1;
+  const elbow = a.x + dir * (ORDER_LINK_W / 2);
+  const out = b.x >= elbow ? 1 : -1;
+  const legIn = Math.abs(elbow - a.x);
+  const legDown = Math.abs(b.y - a.y);
+  const legOut = Math.abs(b.x - elbow);
+  const r = Math.min(ORDER_CORNER_R, legIn, legDown / 2, legOut || legDown / 2);
+  if (r < 2) return `M ${a.x} ${a.y} H ${elbow} V ${b.y} H ${b.x}`;
+  const rOut = Math.min(r, legOut);
+  const yEnter = a.y + down * r;
+  const yLeave = b.y - down * rOut;
+  const path = `M ${a.x} ${a.y} H ${elbow - dir * r} Q ${elbow} ${a.y} ${elbow} ${yEnter}`;
+  if (rOut < 2) return `${path} V ${b.y} H ${b.x}`;
+  return `${path} V ${yLeave} Q ${elbow} ${b.y} ${elbow + out * rOut} ${b.y} H ${b.x}`;
+}
+
 function newId(): string {
   return crypto.randomUUID();
 }
@@ -909,6 +942,77 @@ function TimeRuler({
   );
 }
 
+function SequenceZoomRuler({
+  zoom,
+  onZoom,
+}: {
+  zoom: number;
+  onZoom: (next: number, animate: boolean) => void;
+}) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const toFrac = (value: number) => (Math.max(SEQ_ZOOM_MIN, Math.min(SEQ_ZOOM_MAX, value)) - SEQ_ZOOM_MIN) / (SEQ_ZOOM_MAX - SEQ_ZOOM_MIN);
+  const toZoom = (frac: number) => SEQ_ZOOM_MIN + Math.max(0, Math.min(1, frac)) * (SEQ_ZOOM_MAX - SEQ_ZOOM_MIN);
+  const stepUp = () => {
+    const next = [...SEQ_ZOOM_LEVELS].sort((a, b) => a - b).find((level) => level > zoom + 0.01);
+    if (next) onZoom(next, true);
+  };
+  const stepDown = () => {
+    const next = [...SEQ_ZOOM_LEVELS].sort((a, b) => b - a).find((level) => level < zoom - 0.01);
+    if (next) onZoom(next, true);
+  };
+  const applyFromEvent = (clientX: number) => {
+    const rect = trackRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    onZoom(toZoom(frac), false);
+  };
+  const onTrackMouseDown = (event: React.MouseEvent) => {
+    event.preventDefault();
+    applyFromEvent(event.clientX);
+    const onMove = (ev: MouseEvent) => applyFromEvent(ev.clientX);
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+  return (
+    <div className="mm-zoom-ruler mm-zoom-ruler--toolbar" aria-label="Canvas zoom">
+      <button type="button" className="mm-zoom-btn" onClick={stepDown} disabled={zoom <= SEQ_ZOOM_MIN + 0.01} title="Zoom out">
+        －
+      </button>
+      <div className="mm-zoom-track" ref={trackRef} onMouseDown={onTrackMouseDown}>
+        <div className="mm-zoom-track-line" />
+        {SEQ_ZOOM_LEVELS.map((level) => {
+          const active = Math.abs(zoom - level) < 0.02;
+          return (
+            <div
+              key={level}
+              className={`mm-zoom-tick${active ? ' active' : ''}`}
+              style={{ left: `${toFrac(level) * 100}%` }}
+              onMouseDown={(event) => {
+                event.stopPropagation();
+                onZoom(level, true);
+              }}
+            >
+              <div className="mm-zoom-tick-dot" />
+            </div>
+          );
+        })}
+        <div className="mm-zoom-handle" style={{ left: `${toFrac(zoom) * 100}%` }} onMouseDown={onTrackMouseDown} />
+      </div>
+      <button type="button" className="mm-zoom-btn" onClick={stepUp} disabled={zoom >= SEQ_ZOOM_MAX - 0.01} title="Zoom in">
+        ＋
+      </button>
+      <div className="mm-zoom-pct" aria-live="polite">
+        <span className="mm-zoom-pct__digits">{Math.min(999, Math.max(0, Math.round(zoom * 100)))}</span>
+        <span className="mm-zoom-pct__suffix">%</span>
+      </div>
+    </div>
+  );
+}
+
 export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title?: string }) {
   const { workspaceId, workMapAiEnabled, session } = useWorkspace();
   const [doc, setDoc] = useState<FlowchartDocumentV1 | null>(null);
@@ -929,6 +1033,11 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
   const [drag, setDrag] = useState<DragSession | null>(null);
   const [viewport, setViewport] = useState({ w: 0, h: 0 });
   const [scrollLeft, setScrollLeft] = useState(0);
+  const [orderZoom, setOrderZoom] = useState(1);
+  const orderZoomRef = useRef(1);
+  const zoomScrollRef = useRef<{ left: number; top: number } | null>(null);
+  const zoomAnimRef = useRef(0);
+  orderZoomRef.current = orderZoom;
   const [labelTip, setLabelTip] = useState<{ left: number; top: number; above: boolean; name: string } | null>(null);
   const [hierarchyVersion, setHierarchyVersion] = useState(0);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
@@ -1237,6 +1346,51 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     setScrollLeft(el.scrollLeft);
   }, [doc?.timePx, scale]);
 
+  const applyOrderZoom = (nextZoom: number, anchor: { clientX: number; clientY: number } | 'center', animate: boolean) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const target = Math.max(SEQ_ZOOM_MIN, Math.min(SEQ_ZOOM_MAX, nextZoom));
+    const place = (zoom: number) => {
+      const prev = orderZoomRef.current;
+      if (Math.abs(zoom - prev) < 1e-4) return;
+      const rect = el.getBoundingClientRect();
+      const ox = anchor === 'center' ? el.clientWidth / 2 : anchor.clientX - rect.left;
+      const oy = anchor === 'center' ? el.clientHeight / 2 : anchor.clientY - rect.top;
+      const contentX = (el.scrollLeft + ox) / Math.max(prev, 0.01);
+      const contentY = (el.scrollTop + oy) / Math.max(prev, 0.01);
+      orderZoomRef.current = zoom;
+      zoomScrollRef.current = {
+        left: Math.max(0, contentX * zoom - ox),
+        top: Math.max(0, contentY * zoom - oy),
+      };
+      setOrderZoom(zoom);
+    };
+    window.cancelAnimationFrame(zoomAnimRef.current);
+    if (!animate || Math.abs(target - orderZoomRef.current) < 0.004) {
+      place(target);
+      return;
+    }
+    const from = orderZoomRef.current;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / 220);
+      const eased = 1 - (1 - t) * (1 - t);
+      place(from + (target - from) * eased);
+      if (t < 1) zoomAnimRef.current = requestAnimationFrame(tick);
+    };
+    zoomAnimRef.current = requestAnimationFrame(tick);
+  };
+
+  useLayoutEffect(() => {
+    const pending = zoomScrollRef.current;
+    const el = scrollerRef.current;
+    if (!pending || !el || doc?.viewMode === 'schedule') return;
+    zoomScrollRef.current = null;
+    el.scrollLeft = pending.left;
+    el.scrollTop = pending.top;
+    setScrollLeft(el.scrollLeft);
+  }, [doc?.viewMode, orderZoom]);
+
   useEffect(() => {
     const el = scrollerRef.current;
     if (!el || !doc) return;
@@ -1247,9 +1401,13 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientHeight : 1;
       if (event.ctrlKey) {
         const current = docRef.current;
-        if (!current || current.viewMode !== 'schedule') return;
+        if (!current) return;
         const dy = event.deltaY * unit;
         if (dy === 0) return;
+        if (current.viewMode !== 'schedule') {
+          applyOrderZoom(orderZoomRef.current * Math.exp(-dy * 0.0012), { clientX: event.clientX, clientY: event.clientY }, false);
+          return;
+        }
         const bounds = timeZoomBounds(Math.max(0, el.clientWidth - PAD_X));
         const stored = current.timePx && current.timePx > 0 ? current.timePx : pxPerMinute(current.timeGrain ?? 'day');
         const px = clampTimePx(stored, bounds);
@@ -1269,7 +1427,83 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     return () => el.removeEventListener('wheel', onWheel);
   }, [Boolean(doc), doc?.viewMode, loading]);
 
-  const columns = useMemo(() => (doc ? orderColumns(doc.items, doc.links) : new Map<string, number>()), [doc]);
+  const flowColumns = useMemo(() => {
+    if (!doc) return new Map<string, number>();
+    const tree = mindRef.current?.tree ?? [];
+    const parentOf = flowchartParentOf(doc.items, tree);
+    const links = doc.links.filter((link) => !isFamilyLink(parentOf, link.from, link.to));
+    const ranked = orderColumns(doc.items, links);
+    const collapsed = new Set(tree.filter((node) => node.collapsed).map((node) => node.id));
+    const hidden = new Set<string>();
+    const ancestorCollapsed = (id: string) => {
+      let parent = parentOf.get(id);
+      const seen = new Set<string>();
+      while (parent && !seen.has(parent)) {
+        if (collapsed.has(parent)) return true;
+        seen.add(parent);
+        parent = parentOf.get(parent);
+      }
+      return false;
+    };
+    for (const item of doc.items) {
+      if (ancestorCollapsed(item.id)) hidden.add(item.id);
+    }
+    const visibleRanks = [...new Set(doc.items.filter((item) => !hidden.has(item.id)).map((item) => ranked.get(item.id) ?? 0))].sort((a, b) => a - b);
+    const remap = new Map(visibleRanks.map((value, index) => [value, index]));
+    const next = new Map<string, number>();
+    for (const item of doc.items) {
+      if (hidden.has(item.id)) continue;
+      next.set(item.id, remap.get(ranked.get(item.id) ?? 0) ?? 0);
+    }
+    return next;
+  }, [doc, hierarchyVersion]);
+
+  const sequence = useMemo(() => {
+    if (!doc || doc.viewMode !== 'order') return null;
+    const tree = mindRef.current?.tree ?? [];
+    const parentOf = flowchartParentOf(doc.items, tree);
+    const links = doc.links.filter((link) => !isFamilyLink(parentOf, link.from, link.to));
+    return arrangeSequenceLanes(doc.items, tree, flowColumns, links);
+  }, [doc, flowColumns, hierarchyVersion]);
+
+  const sequenceManual = doc?.items.some((item) => item.orderCol != null && item.orderRow != null) ?? false;
+  const columns = useMemo(() => {
+    if (!doc || doc.viewMode !== 'order') return flowColumns;
+    const auto = sequence?.columns ?? flowColumns;
+    if (!sequenceManual) return auto;
+    const parentOf = flowchartParentOf(doc.items, mindRef.current?.tree ?? []);
+    const next = new Map(auto);
+    for (const item of doc.items) {
+      if (item.orderCol != null) {
+        next.set(item.id, item.orderCol);
+        continue;
+      }
+      const parent = parentOf.get(item.id);
+      const parentCol = parent ? doc.items.find((row) => row.id === parent)?.orderCol : undefined;
+      const autoParent = parent != null ? auto.get(parent) : undefined;
+      const autoCol = auto.get(item.id);
+      if (parentCol != null && autoParent != null && autoCol != null) next.set(item.id, parentCol + (autoCol - autoParent));
+    }
+    return next;
+  }, [doc, flowColumns, sequence, sequenceManual]);
+  const sequenceRows = useMemo(() => {
+    const auto = sequence?.rows ?? new Map<string, number>();
+    if (!doc || doc.viewMode !== 'order' || !sequenceManual) return auto;
+    const parentOf = flowchartParentOf(doc.items, mindRef.current?.tree ?? []);
+    const next = new Map(auto);
+    for (const item of doc.items) {
+      if (item.orderRow != null) {
+        next.set(item.id, item.orderRow);
+        continue;
+      }
+      const parent = parentOf.get(item.id);
+      const parentRow = parent ? doc.items.find((row) => row.id === parent)?.orderRow : undefined;
+      const autoParent = parent != null ? auto.get(parent) : undefined;
+      const autoRow = auto.get(item.id);
+      if (parentRow != null && autoParent != null && autoRow != null) next.set(item.id, parentRow + (autoRow - autoParent));
+    }
+    return next;
+  }, [doc, sequence, sequenceManual]);
 
   const hierarchy = useMemo(() => {
     const layoutScale = scale ?? (doc ? scaleOf(doc, viewport.w) : null);
@@ -1285,24 +1519,20 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
   const baseBoxes = useMemo(() => {
     if (!doc || !scale) return new Map<string, Box>();
     const boxes = new Map<string, Box>();
-    const stack = new Map<string, number>();
     const schedule = doc.viewMode === 'schedule';
     for (const item of doc.items) {
       if (hierarchy.hidden.has(item.id)) continue;
-      const row = hierarchy.rowOf.get(item.id) ?? item.lane;
+      const row = schedule ? (hierarchy.rowOf.get(item.id) ?? item.lane) : (sequenceRows.get(item.id) ?? 0);
       const col = columns.get(item.id) ?? 0;
       const span = hierarchy.spanOf.get(item.id) ?? { start: item.start, end: item.end };
       const placed = schedule ? scheduleBox(span.start, span.end, scale.px, scale.grain, scale.origin) : null;
-      const x = placed ? placed.x : PAD_X + col * ORDER_COL;
-      const w = placed ? placed.w : ORDER_CARD_W;
-      const stackKey = schedule ? `${row}` : `${col}-${row}`;
-      const stackIndex = stack.get(stackKey) ?? 0;
-      stack.set(stackKey, stackIndex + 1);
-      const y = HEADER + PAD_Y + row * LANE + (LANE - ITEM_H) / 2 + (schedule ? 0 : stackIndex * (ITEM_H + 6));
+      const x = placed ? placed.x : PAD_X + col * ORDER_PITCH;
+      const w = placed ? placed.w : ORDER_NODE_W;
+      const y = HEADER + PAD_Y + row * LANE + (LANE - ITEM_H) / 2;
       boxes.set(item.id, { id: item.id, x, y, w, h: ITEM_H });
     }
     return boxes;
-  }, [columns, doc, hierarchy, scale]);
+  }, [columns, doc, hierarchy, scale, sequenceRows]);
 
   useLayoutEffect(() => {
     const id = pendingFocusId.current;
@@ -1343,16 +1573,23 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       if (drag?.kind === 'move' && Math.hypot(drag.dx, drag.dy) >= CLICK_PX && drag.itemId) {
         const leaderId = drag.itemId;
         if (id === leaderId || descendantOf(hierarchy.parentOf, leaderId, id)) {
+          if (doc.viewMode !== 'schedule') {
+            const shift = sequenceDragShift(leaderId, hierarchy.parentOf, columns, sequenceRows, drag.dx, drag.dy);
+            return {
+              ...next,
+              x: box.x + shift.dCol * ORDER_PITCH,
+              y: box.y + shift.dRow * LANE,
+            };
+          }
           const shift = groupShift(doc.items, leaderId, hierarchy.parentOf, drag.dx, drag.dy, scale, doc.viewMode);
           const minY = HEADER + PAD_Y + (LANE - ITEM_H) / 2;
           const y = Math.max(minY, box.y + shift.laneDelta * LANE);
-          if (doc.viewMode !== 'schedule') return { ...box, y };
           return { ...next, y };
         }
       }
       return next;
     },
-    [baseBoxes, doc, drag, hierarchy.parentOf, liveSpanOf, scale],
+    [baseBoxes, columns, doc, drag, hierarchy.parentOf, liveSpanOf, scale, sequenceRows],
   );
 
   const boxes = useMemo(() => {
@@ -1370,13 +1607,16 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     if (doc?.viewMode === 'order') {
       let maxCol = 0;
       for (const rank of columns.values()) maxCol = Math.max(maxCol, rank);
-      maxX = PAD_X + (maxCol + 3) * ORDER_COL;
+      maxX = PAD_X + (maxCol + 1) * ORDER_PITCH + ORDER_LINK_W;
     } else if (doc && scale) {
       const contentEnd = doc.items.reduce((max, item) => Math.max(max, hierarchy.spanOf.get(item.id)?.end ?? item.end), 0);
       const spanEnd = Math.max(contentEnd, addGrain(0, scale.grain, scale.origin, 18));
       maxX = PAD_X + addGrain(spanEnd, scale.grain, scale.origin, 2) * scale.px;
     }
-    for (const box of boxes.values()) maxY = Math.max(maxY, box.y + box.h + LANE);
+    for (const box of boxes.values()) {
+      maxX = Math.max(maxX, box.x + box.w + ORDER_LINK_W);
+      maxY = Math.max(maxY, box.y + box.h + LANE);
+    }
     maxY += 3 * LANE;
     maxY = Math.max(maxY, HEADER + 2 * LANE);
     return {
@@ -1388,7 +1628,8 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
   const localPoint = (event: PointerEvent | React.PointerEvent): Point => {
     const rect = boardRef.current?.getBoundingClientRect();
     if (!rect) return { x: 0, y: 0 };
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    const zoom = docRef.current?.viewMode === 'order' ? orderZoomRef.current : 1;
+    return { x: (event.clientX - rect.left) / zoom, y: (event.clientY - rect.top) / zoom };
   };
 
   const itemAtPoint = (point: Point, ignoreId?: string): string | null => {
@@ -1442,7 +1683,22 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       const lane = current.viewMode === 'schedule'
         ? hierarchy.rowForInterval(start, end, cursorLane)
         : hierarchy.rowForInterval(0, 1, cursorLane);
-      const item: FlowchartItem = { id: newId(), name: '', lane, start, end };
+      let orderCol: number | undefined;
+      let orderRow: number | undefined;
+      if (current.viewMode !== 'schedule' && current.items.some((row) => row.orderCol != null && row.orderRow != null)) {
+        orderCol = Math.max(0, Math.round((session.x0 - PAD_X) / ORDER_PITCH));
+        orderRow = Math.max(0, laneAt(session.y0));
+        const taken = new Set(current.items.map((row) => (row.orderCol != null && row.orderRow != null ? `${row.orderCol}:${row.orderRow}` : '')));
+        while (taken.has(`${orderCol}:${orderRow}`)) orderRow += 1;
+      }
+      const item: FlowchartItem = {
+        id: newId(),
+        name: '',
+        lane,
+        start,
+        end,
+        ...(orderCol != null && orderRow != null ? { orderCol, orderRow } : {}),
+      };
       const depthOf = (id: string) => {
         let depth = 0;
         let cursor = id;
@@ -1507,6 +1763,17 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       return;
     }
     if (session.kind === 'move') {
+      if (current.viewMode !== 'schedule') {
+        const shift = sequenceDragShift(item.id, hierarchy.parentOf, columns, sequenceRows, session.dx, session.dy);
+        if (shift.dCol === 0 && shift.dRow === 0) {
+          selectOnly(item.id);
+          return;
+        }
+        const moved = moveSequenceGroup(current.items, mindRef.current?.tree ?? [], current.links, columns, sequenceRows, item.id, shift.dCol, shift.dRow);
+        setDoc({ ...current, items: moved });
+        selectOnly(item.id);
+        return;
+      }
       const scaleNow = current.viewMode === 'schedule' ? scaleOf(current, viewport.w) : null;
       const shift = groupShift(current.items, item.id, hierarchy.parentOf, session.dx, session.dy, scaleNow, current.viewMode);
       const laneDelta = current.viewMode === 'schedule' && scaleNow
@@ -1836,12 +2103,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     const host = boxes.get(hostId);
     const item = doc.items.find((row) => row.id === itemId);
     if (!host || !item) return null;
-    if (hostId === itemId) return endpoint(host, side);
-    if (!schedule) {
-      const col = columns.get(itemId) ?? 0;
-      const x = PAD_X + col * ORDER_COL + (side === 'finish' ? ORDER_CARD_W : 0);
-      return { x, y: host.y + host.h / 2 };
-    }
+    if (hostId === itemId || !schedule) return endpoint(host, side);
     const minute = side === 'start'
       ? (hierarchy.spanOf.get(itemId)?.start ?? item.start)
       : (hierarchy.spanOf.get(itemId)?.end ?? item.end);
@@ -1903,7 +2165,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     return {
       x: PAD_X,
       y: HEADER + PAD_Y + row * LANE + (LANE - ITEM_H) / 2,
-      w: ORDER_CARD_W,
+      w: ORDER_NODE_W,
       h: ITEM_H,
     };
   })();
@@ -1918,8 +2180,14 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     const mind = mindRef.current;
     if (!current || !mind) return;
     const scaleNow = scaleOf(current, viewport.w);
+    if (current.viewMode === 'order') {
+      const packed = packSequenceTight(current.items, mind.tree, current.links, columns, sequenceRows);
+      const same = packed.every((item, index) => item.orderCol === current.items[index]?.orderCol && item.orderRow === current.items[index]?.orderRow);
+      if (!same) setDoc({ ...current, items: packed });
+      return;
+    }
     const packed = compactLanes(current.items, mind.tree, {
-      mode: current.viewMode === 'order' ? 'order' : 'schedule',
+      mode: 'schedule',
       px: scaleNow.px,
       grain: scaleNow.grain,
       origin: scaleNow.origin,
@@ -1968,7 +2236,9 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
         </div>
         {schedule ? (
           <TimeRuler px={timeScale.px} bounds={timeScale.bounds} grain={timeScale.grain} onChange={(nextPx) => commitZoom(nextPx)} />
-        ) : null}
+        ) : (
+          <SequenceZoomRuler zoom={orderZoom} onZoom={(next, animate) => applyOrderZoom(next, 'center', animate)} />
+        )}
         <button type="button" className="mm-mode-btn" onClick={tidyCanvas} title="Arrange tasks so groups stay together and frames do not overlap">
           <LayoutGrid size={13} /> Tidy canvas
         </button>
@@ -2043,6 +2313,10 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
         }}
       >
         <div
+          className="flowchart-board-scale"
+          style={schedule ? undefined : { width: boardSize.width * orderZoom, height: boardSize.height * orderZoom }}
+        >
+        <div
           className={`flowchart-board${schedule ? '' : ' flowchart-board--order'}${placeCursor && !drag && !panning ? ' flowchart-board--place' : ''}`}
           ref={boardRef}
           role="application"
@@ -2052,6 +2326,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
             height: boardSize.height,
             ['--flowchart-lane' as string]: `${LANE}px`,
             ['--flowchart-header' as string]: `${HEADER}px`,
+            ...(schedule ? {} : { transform: `scale(${orderZoom})`, transformOrigin: '0 0' }),
           }}
           onPointerDown={(event) => {
             if (event.button !== 0) return;
@@ -2144,7 +2419,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
               const b = linkAnchor(link.to, succSide);
               if (!a || !b) return null;
               const ends = { a, b };
-              const path = curve(ends.a, ends.b);
+              const path = (schedule ? curve : orderCurve)(ends.a, ends.b);
               const selected = selectedLinkId === link.id;
               const hot = hoveredLinkId === link.id;
               const markHover = () => setHoveredLinkId(link.id);
@@ -2174,7 +2449,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
             {drag?.kind === 'link' ? (
               <path
                 className="flowchart-link flowchart-link--draft"
-                d={curve(
+                d={(schedule ? curve : orderCurve)(
                   endpoint(boxes.get(drag.fromId) ?? { id: '', x: drag.x, y: drag.y, w: 0, h: 0 }, 'finish'),
                   { x: drag.x, y: drag.y },
                 )}
@@ -2414,6 +2689,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
           {doc.items.length === 0 && drag?.kind !== 'create' ? (
             <div className="flowchart-board__empty">Drag on the canvas to create an item</div>
           ) : null}
+        </div>
         </div>
       </div>
       {workMapAiEnabled && doc ? (

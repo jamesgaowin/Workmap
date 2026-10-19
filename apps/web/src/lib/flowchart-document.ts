@@ -14,6 +14,9 @@ export type FlowchartItem = {
   start: number;
   /** Exclusive minute index. Duration is `end - start`. */
   end: number;
+  /** Sequence grid. Absent until the user drags or tidies that view. */
+  orderCol?: number;
+  orderRow?: number;
 };
 
 export type FlowchartLink = {
@@ -88,12 +91,15 @@ function normalizeItem(raw: unknown, minuteScale: number): FlowchartItem | null 
   if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
   const startUnits = Math.max(0, asInt(raw.start, 0));
   const endUnits = Math.max(startUnits + 1, asInt(raw.end, startUnits + 1));
+  const orderCol = asInt(raw.orderCol, -1);
+  const orderRow = asInt(raw.orderRow, -1);
   return {
     id: raw.id,
     name: typeof raw.name === 'string' ? raw.name : '',
     lane: Math.max(0, asInt(raw.lane, 0)),
     start: startUnits * minuteScale,
     end: endUnits * minuteScale,
+    ...(orderCol >= 0 && orderRow >= 0 ? { orderCol, orderRow } : {}),
   };
 }
 
@@ -457,7 +463,7 @@ export function propagateSchedule(
   return items.map((item) => byId.get(item.id) ?? item);
 }
 
-/** Column index from dependency depth. Items with no predecessors sit in column 0. */
+/** Sequence columns from flow links only. Tasks with no predecessor stay in column 0. */
 export function orderColumns(items: FlowchartItem[], links: FlowchartLink[]): Map<string, number> {
   const rank = new Map<string, number>();
   for (const item of items) rank.set(item.id, 0);
@@ -474,5 +480,7 @@ export function orderColumns(items: FlowchartItem[], links: FlowchartLink[]): Ma
     }
     if (!changed) break;
   }
-  return rank;
+  const used = [...new Set(rank.values())].sort((a, b) => a - b);
+  const compact = new Map(used.map((value, index) => [value, index]));
+  return new Map([...rank].map(([id, value]) => [id, compact.get(value) ?? 0]));
 }
