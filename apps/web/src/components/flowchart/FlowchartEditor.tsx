@@ -58,9 +58,7 @@ import '@/styles/flowchart-editor.scss';
 
 /** Mind-map task nodes at 100% zoom are 36px tall with a 14px vertical gap. */
 const ITEM_H = 36;
-const PLACE_W = 80;
 /** Short bars stay wide enough to hover and click when the time grain is coarse. */
-const MIN_BAR_W = 36;
 const CLICK_PX = 4;
 const ITEM_GAP = 14;
 const LANE = ITEM_H + ITEM_GAP;
@@ -150,7 +148,7 @@ function scheduleBox(start: number, end: number, px: number, grain: TimeGrain, o
     return { x: PAD_X + end * px - w, w: Math.max(w, 4) };
   }
   const durationPx = Math.max(1, end - start) * px;
-  return { x: PAD_X + start * px, w: Math.max(durationPx, MIN_BAR_W) };
+  return { x: PAD_X + start * px, w: durationPx };
 }
 
 /** Full label, laid out like a mind-map task: title, then @, then #. No schedule range. */
@@ -265,6 +263,14 @@ function movedRange(item: FlowchartItem, dx: number, scale: TimeScale): { start:
 
 function laneAt(localY: number): number {
   return Math.max(0, Math.floor((localY - HEADER - PAD_Y) / LANE));
+}
+
+/** Sequence grid cell under the pointer. Creation uses this cell until Tidy canvas runs. */
+function sequenceCellAt(x: number, y: number): { orderCol: number; orderRow: number } {
+  return {
+    orderCol: Math.max(0, Math.floor((x - PAD_X) / ORDER_PITCH)),
+    orderRow: laneAt(y),
+  };
 }
 
 /** True when y sits in the centered 60% of a row's item height. */
@@ -1682,22 +1688,24 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       const cursorLane = laneAt(session.y0);
       const lane = current.viewMode === 'schedule'
         ? hierarchy.rowForInterval(start, end, cursorLane)
-        : hierarchy.rowForInterval(0, 1, cursorLane);
-      let orderCol: number | undefined;
-      let orderRow: number | undefined;
-      if (current.viewMode !== 'schedule' && current.items.some((row) => row.orderCol != null && row.orderRow != null)) {
-        orderCol = Math.max(0, Math.round((session.x0 - PAD_X) / ORDER_PITCH));
-        orderRow = Math.max(0, laneAt(session.y0));
-        const taken = new Set(current.items.map((row) => (row.orderCol != null && row.orderRow != null ? `${row.orderCol}:${row.orderRow}` : '')));
-        while (taken.has(`${orderCol}:${orderRow}`)) orderRow += 1;
-      }
+        : laneAt(point.y);
+      const sequenceClick = current.viewMode !== 'schedule' ? sequenceCellAt(point.x, point.y) : null;
+      const placedItems = sequenceClick
+        ? current.items.map((row) => {
+            if (row.orderCol != null && row.orderRow != null) return row;
+            const col = columns.get(row.id);
+            const rowIndex = sequenceRows.get(row.id);
+            if (col == null || rowIndex == null) return row;
+            return { ...row, orderCol: col, orderRow: rowIndex };
+          })
+        : current.items;
       const item: FlowchartItem = {
         id: newId(),
         name: '',
         lane,
         start,
         end,
-        ...(orderCol != null && orderRow != null ? { orderCol, orderRow } : {}),
+        ...(sequenceClick ?? {}),
       };
       const depthOf = (id: string) => {
         let depth = 0;
@@ -1726,7 +1734,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
         return {
           ...prev,
           originDate,
-          ...scheduleWithoutFamily([...prev.items, item], prev.links, mindRef.current?.tree ?? []),
+          ...scheduleWithoutFamily([...placedItems, item], prev.links, mindRef.current?.tree ?? []),
         };
       });
       selectOnly(item.id);
@@ -2128,10 +2136,13 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       .map((id) => boxes.get(id))
       .filter((box): box is Box => Boolean(box));
     if (rects.length < 2) return [];
-    const left = Math.min(...rects.map((box) => box.x));
     const top = Math.min(...rects.map((box) => box.y));
-    const right = Math.max(...rects.map((box) => box.x + box.w));
     const bottom = Math.max(...rects.map((box) => box.y + box.h));
+    const span = schedule ? (liveSpanOf?.get(item.id) ?? hierarchy.spanOf.get(item.id)) : undefined;
+    const left = span ? PAD_X + span.start * timeScale.px : Math.min(...rects.map((box) => box.x));
+    const right = span
+      ? PAD_X + Math.max(span.end, span.start + 1) * timeScale.px
+      : Math.max(...rects.map((box) => box.x + box.w));
     return [{
       id: item.id,
       x: left,
@@ -2161,10 +2172,10 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
         h: ITEM_H,
       };
     }
-    const row = hierarchy.rowForInterval(0, 1, laneAt(drag.y0));
+    const cell = sequenceCellAt(drag.x, drag.y);
     return {
-      x: PAD_X,
-      y: HEADER + PAD_Y + row * LANE + (LANE - ITEM_H) / 2,
+      x: PAD_X + cell.orderCol * ORDER_PITCH,
+      y: HEADER + PAD_Y + cell.orderRow * LANE + (LANE - ITEM_H) / 2,
       w: ORDER_NODE_W,
       h: ITEM_H,
     };
@@ -2349,17 +2360,23 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
               setPlaceCursor(null);
               return;
             }
+            if (!schedule) {
+              const cell = sequenceCellAt(point.x, point.y);
+              setPlaceCursor({
+                x: PAD_X + cell.orderCol * ORDER_PITCH,
+                y: HEADER + PAD_Y + cell.orderRow * LANE + (LANE - ITEM_H) / 2,
+                w: ORDER_NODE_W,
+              });
+              return;
+            }
             const minute = minuteAt(point.x, timeScale.px);
-            const span = schedule
-              ? grainClickSpan(minute, timeScale.grain, timeScale.origin)
-              : { start: 0, end: 1 };
-            const box = schedule ? scheduleBox(span.start, span.end, timeScale.px, timeScale.grain, timeScale.origin) : null;
-            const cursorLane = laneAt(point.y);
-            const row = schedule ? hierarchy.rowForInterval(span.start, span.end, cursorLane) : hierarchy.rowForInterval(0, 1, cursorLane);
+            const span = grainClickSpan(minute, timeScale.grain, timeScale.origin);
+            const box = scheduleBox(span.start, span.end, timeScale.px, timeScale.grain, timeScale.origin);
+            const row = hierarchy.rowForInterval(span.start, span.end, laneAt(point.y));
             setPlaceCursor({
-              x: box ? box.x : point.x - PLACE_W / 2,
+              x: box.x,
               y: HEADER + PAD_Y + row * LANE + (LANE - ITEM_H) / 2,
-              w: box ? box.w : PLACE_W,
+              w: box.w,
             });
           }}
           onPointerLeave={() => setPlaceCursor(null)}

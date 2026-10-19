@@ -15,7 +15,6 @@ import {
 } from '@/lib/schedule-time';
 
 const PAD_X = 24;
-const MIN_BAR_W = 36;
 
 export type SchedulePackLayout = {
   px: number;
@@ -52,7 +51,7 @@ function paintedSpan(span: Span, layout: SchedulePackLayout): Span {
     w = Math.max(w, 4);
   } else {
     x = PAD_X + span.start * px;
-    w = Math.max(Math.max(1, span.end - span.start) * px, MIN_BAR_W);
+    w = Math.max(1, span.end - span.start) * px;
   }
   const start = (x - PAD_X) / px;
   return { start, end: start + w / px };

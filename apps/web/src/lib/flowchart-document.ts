@@ -346,21 +346,22 @@ export function earliestSuccessorStart(pred: FlowchartItem, succ: FlowchartItem,
 }
 
 /**
- * After the user edits a parent group on the chart, store each parent's displayed span.
- * The stored interval is the bar on the chart: the parent's own time joined with its subtasks.
+ * Store displayed spans on parents.
+ * `onlyLeader` writes just the dragged parent. A link push still updates the whole moved group.
  */
 function writeDisplayedSpans(
   byId: Map<string, FlowchartItem>,
   rootId: string,
   childrenOf: Map<string, string[]>,
   hasOwnDates: (id: string) => boolean = () => false,
+  onlyLeader = false,
 ): void {
   const parentOf = new Map<string, string>();
   for (const [parentId, kids] of childrenOf) {
     for (const childId of kids) parentOf.set(childId, parentId);
   }
   const spans = scheduleDisplaySpans([...byId.values()], parentOf, hasOwnDates);
-  const parents = groupIds(rootId, childrenOf).filter((id) => (childrenOf.get(id) ?? []).length > 0);
+  const parents = (onlyLeader ? [rootId] : groupIds(rootId, childrenOf)).filter((id) => (childrenOf.get(id) ?? []).length > 0);
   for (const id of parents) {
     const item = byId.get(id);
     const span = spans.get(id);
@@ -369,7 +370,7 @@ function writeDisplayedSpans(
   }
 }
 
-/** Parents in an edited group take the span shown on the chart. Leaves keep their own times. */
+/** The dragged parent takes the span shown on the chart. Other parents keep their stored times. */
 export function matchMovedParentSpans(
   items: FlowchartItem[],
   leaderId: string,
@@ -377,7 +378,7 @@ export function matchMovedParentSpans(
   hasOwnDates: (id: string) => boolean = () => false,
 ): FlowchartItem[] {
   const byId = new Map(items.map((item) => [item.id, { ...item }]));
-  writeDisplayedSpans(byId, leaderId, childrenByParent(parentOf), hasOwnDates);
+  writeDisplayedSpans(byId, leaderId, childrenByParent(parentOf), hasOwnDates, true);
   return items.map((item) => byId.get(item.id) ?? item);
 }
 
