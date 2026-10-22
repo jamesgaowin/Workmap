@@ -64,6 +64,8 @@ type FocusTimerContextValue = {
   dock: () => void;
   collapse: () => void;
   popOut: () => Promise<void>;
+  desktopWindow: () => Window | null;
+  resizeDesktop: (width: number, height: number) => void;
 };
 
 const FocusTimerContext = createContext<FocusTimerContextValue | null>(null);
@@ -484,11 +486,32 @@ export function FocusTimerProvider({
     commit({ ...stateRef.current, placement: 'button' });
   }, [commit]);
 
+  const desktopWindow = useCallback(() => {
+    const pip = pipRef.current;
+    if (pip && !pip.closed) return pip;
+    if (role === 'float') return window;
+    return null;
+  }, [role]);
+
+  const resizeDesktop = useCallback(
+    (width: number, height: number) => {
+      const win = desktopWindow();
+      if (!win) return;
+      if (win === window && !window.opener) return;
+      try {
+        win.resizeTo(Math.round(width), Math.round(height));
+      } catch {
+        /* the browser can refuse to resize a picture-in-picture or popup window */
+      }
+    },
+    [desktopWindow],
+  );
+
   const popOut = useCallback(async () => {
     const pipApi = (window as Window & { documentPictureInPicture?: { requestWindow: (o?: { width?: number; height?: number }) => Promise<Window> } }).documentPictureInPicture;
     if (pipApi?.requestWindow) {
       try {
-        const pip = await pipApi.requestWindow({ width: 420, height: 900 });
+        const pip = await pipApi.requestWindow({ width: 420, height: 720 });
         copyStyles(pip.document);
         pip.document.documentElement.classList.add('aimlink-focus-standalone');
         pip.document.body.className = 'aimlink-focus-pip-body';
@@ -510,7 +533,7 @@ export function FocusTimerProvider({
         /* fall through to a popup window */
       }
     }
-    const popup = window.open('/focus-float', 'workmap-focus', 'popup=yes,width=420,height=900');
+    const popup = window.open('/focus-float', 'workmap-focus', 'popup=yes,width=420,height=720');
     if (!popup) {
       message.warning('The browser blocked the timer window.');
       return;
@@ -662,6 +685,8 @@ export function FocusTimerProvider({
       dock,
       collapse,
       popOut,
+      desktopWindow,
+      resizeDesktop,
     }),
     [
       state,
@@ -680,6 +705,8 @@ export function FocusTimerProvider({
       dock,
       collapse,
       popOut,
+      desktopWindow,
+      resizeDesktop,
     ],
   );
 
