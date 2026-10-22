@@ -16,6 +16,11 @@ export function FocusFloatPage() {
   }, []);
 
   useEffect(() => {
+    document.documentElement.classList.add('aimlink-focus-standalone');
+    return () => document.documentElement.classList.remove('aimlink-focus-standalone');
+  }, []);
+
+  useEffect(() => {
     const onHide = () => postFocusWire({ kind: 'float-closed' });
     window.addEventListener('pagehide', onHide);
     return () => window.removeEventListener('pagehide', onHide);

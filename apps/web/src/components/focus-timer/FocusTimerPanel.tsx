@@ -26,6 +26,12 @@ export function FocusTimerPanel({ variant }: { variant: 'dock' | 'float' | 'pip'
   const elapsed = sessionElapsedMs(state, now);
   const silent = !focusAlarmsEnabled(state);
   const remainMs = silent ? null : Math.max(0, phaseTargetMs(state) - phaseElapsedMs(state, now));
+  const postComment = () => {
+    if (!draft.trim() || state.status === 'idle') return;
+    const text = draft;
+    setDraft('');
+    void timer.saveComment(text);
+  };
 
   useEffect(() => {
     if (!hintOpen) return;
@@ -83,15 +89,15 @@ export function FocusTimerPanel({ variant }: { variant: 'dock' | 'float' | 'pip'
           </button>
         </div>
         <div className="aimlink-focus-panel__bar-actions">
-          {variant !== 'float' ? (
-            <button type="button" className="aimlink-focus-icon-btn" aria-label="Pop out" onClick={() => void timer.popOut()}>
-              <PictureInPicture2 size={16} strokeWidth={1.75} />
-            </button>
-          ) : null}
           {variant === 'dock' ? (
-            <button type="button" className="aimlink-focus-icon-btn" aria-label="Minimize" onClick={timer.collapse}>
-              <Minus size={16} strokeWidth={1.75} />
-            </button>
+            <>
+              <button type="button" className="aimlink-focus-icon-btn" aria-label="Pop out" onClick={() => void timer.popOut()}>
+                <PictureInPicture2 size={16} strokeWidth={1.75} />
+              </button>
+              <button type="button" className="aimlink-focus-icon-btn" aria-label="Minimize" onClick={timer.collapse}>
+                <Minus size={16} strokeWidth={1.75} />
+              </button>
+            </>
           ) : (
             <button type="button" className="aimlink-focus-icon-btn" aria-label="Dock" onClick={timer.dock}>
               <PanelRight size={16} strokeWidth={1.75} />
@@ -124,7 +130,7 @@ export function FocusTimerPanel({ variant }: { variant: 'dock' | 'float' | 'pip'
       ) : null}
 
       {historyOpen ? null : (
-      <>
+      <div className="aimlink-focus-body">
       <div className="aimlink-focus-task">
         <div className="aimlink-focus-task__head">
           <span
@@ -222,9 +228,7 @@ export function FocusTimerPanel({ variant }: { variant: 'dock' | 'float' | 'pip'
         className="aimlink-focus-comment"
         onSubmit={(e) => {
           e.preventDefault();
-          const text = draft;
-          setDraft('');
-          void timer.saveComment(text);
+          postComment();
         }}
       >
         <label htmlFor={`focus-comment-${variant}`}>Comment</label>
@@ -234,7 +238,14 @@ export function FocusTimerPanel({ variant }: { variant: 'dock' | 'float' | 'pip'
             rows={3}
             value={draft}
             placeholder="Note this moment"
+            title="Ctrl+Enter or ⌘+Enter to post"
             onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+              if (!e.metaKey && !e.ctrlKey) return;
+              e.preventDefault();
+              postComment();
+            }}
           />
           <button type="submit" disabled={!draft.trim() || state.status === 'idle'}>
             POST
@@ -252,7 +263,7 @@ export function FocusTimerPanel({ variant }: { variant: 'dock' | 'float' | 'pip'
           ))}
         </ol>
       ) : null}
-      </>
+      </div>
       )}
     </section>
   );

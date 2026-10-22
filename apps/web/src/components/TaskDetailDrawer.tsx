@@ -111,6 +111,14 @@ function displayName(map: Map<string, { full_name: string | null }>, userId: str
   return `${userId.slice(0, 8)}…`;
 }
 
+/** Older focus notes stored a `[Focus]` stamp and an absolute time. The log header already has both. */
+function focusLogDisplay(content: string): string {
+  const match = content.match(/^\[Focus\]\s+(\d{2}:\d{2}:\d{2})\s+·\s+[^\n]*\n([\s\S]*)$/);
+  if (!match) return content;
+  const note = match[2].trim();
+  return note ? `${note} ${match[1]}` : match[1];
+}
+
 function shouldHideTimelineEventFromTaskLog(e: TlRow): boolean {
   const summary = (e.summary ?? '').trim().toLowerCase();
   if (summary === 'new discussion message on task') return true;
@@ -782,7 +790,7 @@ export function TaskDetailDrawer() {
       lines.push({
         key: `f-${m.id}`,
         at: m.posted_at,
-        body: m.content,
+        body: focusLogDisplay(m.content),
         sub: `${displayName(profileMap, m.author_user_id)} · Focus`,
       });
     }

@@ -604,7 +604,7 @@ export function TasksPage() {
           </div>
         </div>
       </div>
-      {focusTimer.state.placement === 'docked' && !focusTimer.pipHost ? (
+      {focusTimer.state.placement !== 'button' && !focusTimer.pipHost ? (
         <aside className="aimlink-focus-dock" aria-label="Focus timer">
           <FocusTimerPanel variant="dock" />
         </aside>

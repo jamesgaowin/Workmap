@@ -54,10 +54,6 @@ export function FocusDurationSlider({
 
   return (
     <div className={`aimlink-focus-range${disabled ? ' is-disabled' : ''}`}>
-      <div className="aimlink-focus-range__labels">
-        <span>Focus {work}m</span>
-        <span>{silent ? 'No alarm' : `Break ${rest}m`}</span>
-      </div>
       <div ref={trackRef} className="aimlink-focus-range__track">
         <span className="aimlink-focus-range__work" style={{ width: `${(work / 60) * 100}%` }} />
         {rest > 0 ? (
@@ -86,6 +82,10 @@ export function FocusDurationSlider({
             onMouseDown={(e) => drag('rest', e)}
           />
         )}
+      </div>
+      <div className="aimlink-focus-range__labels">
+        <span>Focus {work}m</span>
+        <span>{silent ? 'No alarm' : `Break ${rest}m`}</span>
       </div>
     </div>
   );

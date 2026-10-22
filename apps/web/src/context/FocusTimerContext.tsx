@@ -24,7 +24,7 @@ import {
   clampRestPreferred,
   clampWorkMinutes,
   effectiveRestMinutes,
-  formatFocusStamp,
+  formatFocusLogLine,
   sessionElapsedMs,
   type FocusPersisted,
   type FocusPhase,
@@ -114,10 +114,9 @@ async function upsertSession(state: FocusPersisted, patch: Record<string, unknow
   if (error) message.warning(toErrorMessage(error, 'Could not save the focus session.'));
 }
 
-async function insertComment(state: FocusPersisted, text: string, elapsed: number, at: Date): Promise<void> {
+async function insertComment(state: FocusPersisted, text: string, elapsed: number): Promise<void> {
   if (!state.sessionId || !state.workspaceId || !state.userId) return;
-  const stamp = formatFocusStamp(elapsed, at);
-  const body = `${stamp}\n${text.trim()}`;
+  const body = formatFocusLogLine(text, elapsed);
   let threadId: string | null = null;
   if (state.taskId) {
     const ins = await supabase
@@ -149,7 +148,7 @@ async function insertComment(state: FocusPersisted, text: string, elapsed: numbe
 async function recordFocusLog(state: FocusPersisted, text: string): Promise<void> {
   if (!state.sessionId || !state.workspaceId || !state.userId) return;
   try {
-    await insertComment(state, text, sessionElapsedMs(state, Date.now()), new Date());
+    await insertComment(state, text, sessionElapsedMs(state, Date.now()));
   } catch (err) {
     message.warning(toErrorMessage(err, 'Could not save the focus log.'));
   }
@@ -185,10 +184,19 @@ export function FocusTimerProvider({
   const alarmLock = useRef<string | null>(null);
 
   const commit = useCallback((next: FocusPersisted) => {
+    stateRef.current = next;
     writeFocusState(next);
   }, []);
 
   useEffect(() => subscribeFocusState(setState), []);
+
+  useEffect(() => {
+    if (role !== 'main') return;
+    const cur = stateRef.current;
+    if (cur.placement === 'desktop' && !pipRef.current) {
+      commit({ ...cur, placement: 'docked' });
+    }
+  }, [role, commit]);
 
   useEffect(() => {
     if (role === 'main') {
@@ -295,7 +303,7 @@ export function FocusTimerProvider({
     return subscribeFocusWire((msg) => {
       if (role === 'main' && msg.kind === 'float-closed' && !pipRef.current) {
         const cur = stateRef.current;
-        if (cur.placement === 'desktop') commit({ ...cur, placement: 'button' });
+        if (cur.placement === 'desktop') commit({ ...cur, placement: 'docked' });
       }
       if (role === 'float' && msg.kind === 'close-float') window.close();
     });
@@ -343,7 +351,12 @@ export function FocusTimerProvider({
         phaseAnchorMs: t,
       };
       commit(next);
-      await upsertSession(next, { status: 'running', paused_ms: next.sessionPausedMs, phase: next.phase });
+      await upsertSession(next, {
+        status: 'running',
+        paused_ms: next.sessionPausedMs,
+        phase: next.phase,
+        task_id: next.taskId,
+      });
       await recordFocusLog(next, 'Resume focusing.');
       await loadEntries(next.sessionId);
       return;
@@ -445,7 +458,7 @@ export function FocusTimerProvider({
       const at = new Date();
       const elapsed = sessionElapsedMs(cur, at.getTime());
       try {
-        await insertComment(cur, trimmed, elapsed, at);
+        await insertComment(cur, trimmed, elapsed);
         await loadEntries(cur.sessionId);
         if (!opts?.silent) message.success(cur.taskId ? 'Comment added to the task.' : 'Comment saved.');
       } catch (err) {
@@ -475,8 +488,9 @@ export function FocusTimerProvider({
     const pipApi = (window as Window & { documentPictureInPicture?: { requestWindow: (o?: { width?: number; height?: number }) => Promise<Window> } }).documentPictureInPicture;
     if (pipApi?.requestWindow) {
       try {
-        const pip = await pipApi.requestWindow({ width: 420, height: 780 });
+        const pip = await pipApi.requestWindow({ width: 420, height: 900 });
         copyStyles(pip.document);
+        pip.document.documentElement.classList.add('aimlink-focus-standalone');
         pip.document.body.className = 'aimlink-focus-pip-body';
         pip.document.body.style.margin = '0';
         const host = pip.document.createElement('div');
@@ -489,14 +503,14 @@ export function FocusTimerProvider({
           pipRef.current = null;
           setPipHost(null);
           const cur = stateRef.current;
-          if (cur.placement === 'desktop') commit({ ...cur, placement: 'button' });
+          if (cur.placement === 'desktop') commit({ ...cur, placement: 'docked' });
         });
         return;
       } catch {
         /* fall through to a popup window */
       }
     }
-    const popup = window.open('/focus-float', 'workmap-focus', 'popup=yes,width=420,height=780');
+    const popup = window.open('/focus-float', 'workmap-focus', 'popup=yes,width=420,height=900');
     if (!popup) {
       message.warning('The browser blocked the timer window.');
       return;
@@ -556,7 +570,7 @@ export function FocusTimerProvider({
         if (role === 'main') navigate('/app/todo');
         return;
       }
-      const bringDesktopForward = () => {
+      const desktopOpen = (() => {
         if (pipRef.current && !pipRef.current.closed) {
           pipRef.current.focus();
           return true;
@@ -569,19 +583,31 @@ export function FocusTimerProvider({
         }
         if (existing && !existing.closed && existing.location.href === 'about:blank') existing.close();
         return false;
-      };
-      if (bringDesktopForward()) {
-        const next = { ...cur, taskId: task.id, taskHeadline: task.headline };
-        commit(next);
-        if (cur.sessionId && cur.status === 'paused') void upsertSession(next, { task_id: task.id });
-        return;
+      })();
+      const placement = desktopOpen ? cur.placement : ('docked' as FocusPlacement);
+      const bound = { ...cur, taskId: task.id, taskHeadline: task.headline, placement };
+      if (cur.status === 'paused' && cur.sessionId && cur.taskId !== task.id) {
+        await recordFocusLog(cur, 'Stop focusing.');
+        if (cur.userId) await upsertSession(cur, { status: 'stopped', ended_at: new Date().toISOString() });
+        commit({
+          ...bound,
+          sessionId: null,
+          status: 'idle',
+          phase: 'work',
+          phaseAnchorMs: null,
+          phaseElapsedMs: 0,
+          sessionAnchorMs: null,
+          sessionPausedMs: 0,
+          pauseStartedMs: null,
+          roundsCompleted: 0,
+        });
+      } else {
+        commit(bound);
       }
-      const next = { ...cur, taskId: task.id, taskHeadline: task.headline, placement: 'docked' as FocusPlacement };
-      commit(next);
-      if (cur.sessionId && cur.status === 'paused') void upsertSession(next, { task_id: task.id });
-      if (role === 'main') navigate('/app/todo');
+      await start();
+      if (!desktopOpen && role === 'main') navigate('/app/todo');
     },
-    [commit, loadEntries, navigate, role, saveComment],
+    [commit, loadEntries, navigate, role, saveComment, start],
   );
 
   const loadHistory = useCallback(async (): Promise<FocusHistoryItem[]> => {

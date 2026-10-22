@@ -16,7 +16,7 @@ export function FocusTimerChrome() {
   }, [state.status]);
   const onTodo = pathname.startsWith('/app/todo');
   const elapsed = formatClock(sessionElapsedMs(state, now));
-  const showFab = !pipHost && state.placement !== 'desktop' && (state.placement === 'button' || !onTodo);
+  const showFab = !pipHost && (state.placement === 'button' || !onTodo);
 
   return (
     <>

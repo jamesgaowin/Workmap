@@ -1,28 +1,32 @@
 .aimlink-focus-dock {
-  flex: 0 0 380px;
-  width: 380px;
-  min-width: 0;
+  flex: 0 0 clamp(300px, 34vw, 440px);
+  width: clamp(300px, 34vw, 440px);
+  min-width: min(300px, 100%);
   height: 100%;
   overflow: auto;
   border-left: 1px solid #e3dbd0;
   background: #f3eee6;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 960px) {
   .aimlink-focus-dock {
     position: absolute;
     top: 0;
     right: 0;
     bottom: 0;
     z-index: 30;
+    width: min(440px, 100%);
     box-shadow: -12px 0 28px rgba(90, 74, 60, 0.12);
   }
 }
 
 .aimlink-focus-panel {
   box-sizing: border-box;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
   min-height: 100%;
-  padding: 16px 16px 28px;
+  padding: clamp(16px, 3vw, 28px) clamp(16px, 4vw, 28px) clamp(20px, 4vh, 36px);
   color: #3f3a34;
   background:
     radial-gradient(120% 80% at 50% -10%, rgba(255, 252, 247, 0.9), transparent 55%),
@@ -30,9 +34,29 @@
   font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
 }
 
+html.aimlink-focus-standalone,
+html.aimlink-focus-standalone body,
+html.aimlink-focus-standalone #root,
+body.aimlink-focus-pip-body,
+#aimlink-focus-pip-root {
+  height: 100%;
+  min-height: 100%;
+  overflow: auto;
+  background: #f3eee6;
+}
+
 .aimlink-focus-pip-body {
   margin: 0;
-  background: #f3eee6;
+}
+
+.aimlink-focus-panel--pip,
+.aimlink-focus-panel--float {
+  min-height: 100%;
+  height: auto;
+}
+
+.aimlink-focus-float-page {
+  min-height: 100%;
 }
 
 .aimlink-focus-panel__bar {
@@ -163,12 +187,23 @@
   color: #6d655c;
 }
 
+.aimlink-focus-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(16px, 3vh, 32px);
+  min-height: 0;
+}
+
 .aimlink-focus-stage {
   display: block;
+  width: min(100%, clamp(200px, 68cqw, 320px));
+  margin: 0 auto;
 }
 
 .aimlink-focus-range {
-  margin: 4px 0 10px;
+  margin: 0;
 
   &.is-disabled {
     opacity: 0.55;
@@ -178,7 +213,8 @@
 .aimlink-focus-range__labels {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 8px;
+  gap: 12px;
+  margin-top: 4px;
   font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -250,7 +286,7 @@
 .aimlink-focus-dial {
   position: relative;
   width: 100%;
-  max-width: 250px;
+  max-width: none;
   margin: 0 auto;
 
   svg {
@@ -346,7 +382,7 @@
 
 .aimlink-focus-dial__remain {
   display: block;
-  font-size: 20px;
+  font-size: clamp(18px, 5.2cqw, 28px);
   font-variant-numeric: tabular-nums;
   color: #3f3a34;
 }
@@ -361,8 +397,8 @@
 .aimlink-focus-controls {
   display: flex;
   justify-content: center;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: clamp(10px, 4%, 20px);
+  margin: 0;
 
   button {
     min-width: 88px;
@@ -485,9 +521,12 @@
 
 .aimlink-focus-readouts {
   display: flex;
-  justify-content: center;
-  gap: 28px;
-  margin: 2px 0 12px;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: clamp(24px, 12%, 72px);
+  width: 100%;
+  margin: 0;
+  padding: 0 clamp(4px, 2%, 12px);
   text-align: center;
 
   span {
@@ -558,7 +597,7 @@
 }
 
 .aimlink-focus-comment {
-  margin-top: 14px;
+  margin-top: 0;
 
   textarea {
     width: 100%;
