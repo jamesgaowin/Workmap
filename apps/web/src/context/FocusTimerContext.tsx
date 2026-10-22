@@ -24,28 +24,28 @@ import {
   clampRestPreferred,
   clampWorkMinutes,
   effectiveRestMinutes,
-  formatFocusLogLine,
   sessionElapsedMs,
   type FocusPersisted,
   type FocusPhase,
   type FocusPlacement,
 } from '@/lib/focus-timer-model';
-import { supabase } from '@/lib/supabase';
+import { supabaseFocusLogStore, type FocusLogStore, type FocusSessionPatch } from '@/lib/focus-log-store';
+import type { FocusEntry, FocusHistoryItem, FocusTodoOption } from '@/lib/focus-log-store';
 import { toErrorMessage } from '@/lib/supabase-error';
 
-export type FocusTodoOption = { id: string; headline: string };
+export type { FocusEntry, FocusHistoryItem, FocusTodoOption };
 
-export type FocusEntry = {
-  id: string;
-  comment: string;
-  elapsed_ms: number;
-  created_at: string;
-  task_id: string | null;
-};
+const FOCUS_DESKTOP_WIDTH = 420;
+const FOCUS_DESKTOP_HEIGHT = 860;
 
-export type FocusHistoryItem = FocusEntry & {
-  task_headline: string | null;
-};
+function fitDesktopWindow(win: Window) {
+  if (win.closed) return;
+  try {
+    win.resizeTo(FOCUS_DESKTOP_WIDTH, FOCUS_DESKTOP_HEIGHT);
+  } catch {
+    /* resizeTo needs the same user gesture that opened the window */
+  }
+}
 
 type FocusTimerContextValue = {
   state: FocusPersisted;
@@ -106,56 +106,6 @@ function notifyPhase(kind: FocusPhase) {
   }
 }
 
-async function upsertSession(state: FocusPersisted, patch: Record<string, unknown>) {
-  if (!state.sessionId || !state.workspaceId || !state.userId) return;
-  const { error } = await supabase
-    .from('task_focus_sessions')
-    .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq('id', state.sessionId)
-    .eq('user_id', state.userId);
-  if (error) message.warning(toErrorMessage(error, 'Could not save the focus session.'));
-}
-
-async function insertComment(state: FocusPersisted, text: string, elapsed: number): Promise<void> {
-  if (!state.sessionId || !state.workspaceId || !state.userId) return;
-  const body = formatFocusLogLine(text, elapsed);
-  let threadId: string | null = null;
-  if (state.taskId) {
-    const ins = await supabase
-      .from('task_thread_messages')
-      .insert({
-        workspace_id: state.workspaceId,
-        task_id: state.taskId,
-        author_user_id: state.userId,
-        content: body,
-        message_scope: 'focus',
-      })
-      .select('id')
-      .single();
-    if (ins.error) throw ins.error;
-    threadId = (ins.data?.id as string | undefined) ?? null;
-  }
-  const row = await supabase.from('task_focus_entries').insert({
-    session_id: state.sessionId,
-    workspace_id: state.workspaceId,
-    task_id: state.taskId,
-    author_user_id: state.userId,
-    elapsed_ms: Math.max(0, Math.round(elapsed)),
-    comment: text.trim(),
-    thread_message_id: threadId,
-  });
-  if (row.error) throw row.error;
-}
-
-async function recordFocusLog(state: FocusPersisted, text: string): Promise<void> {
-  if (!state.sessionId || !state.workspaceId || !state.userId) return;
-  try {
-    await insertComment(state, text, sessionElapsedMs(state, Date.now()));
-  } catch (err) {
-    message.warning(toErrorMessage(err, 'Could not save the focus log.'));
-  }
-}
-
 function copyStyles(target: Document) {
   document.querySelectorAll('style, link[rel="stylesheet"]').forEach((node) => {
     target.head.appendChild(node.cloneNode(true));
@@ -167,13 +117,21 @@ export function FocusTimerProvider({
   role,
   workspaceId = null,
   userId = null,
+  store,
+  host = 'web',
 }: {
   children: ReactNode;
   role: 'main' | 'float';
   workspaceId?: string | null;
   userId?: string | null;
+  store?: FocusLogStore;
+  /** `app` is the desktop shell: no route changes, offline timing is allowed. */
+  host?: 'web' | 'app';
 }) {
   const navigate = useNavigate();
+  const logStore = store ?? supabaseFocusLogStore;
+  const storeRef = useRef(logStore);
+  storeRef.current = logStore;
   const tabId = useRef(crypto.randomUUID());
   const [state, setState] = useState<FocusPersisted>(() => readFocusState());
   const [ownTodos, setOwnTodos] = useState<FocusTodoOption[]>([]);
@@ -188,9 +146,48 @@ export function FocusTimerProvider({
   const commit = useCallback((next: FocusPersisted) => {
     stateRef.current = next;
     writeFocusState(next);
+    void storeRef.current.saveRuntime?.(next);
   }, []);
 
   useEffect(() => subscribeFocusState(setState), []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void storeRef.current.loadRuntime?.().then((saved) => {
+      if (cancelled || !saved) return;
+      if (saved.updatedAt >= stateRef.current.updatedAt) commit(saved);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [commit]);
+
+  const warnSession = useCallback((err: unknown) => {
+    message.warning(toErrorMessage(err, 'Could not save the focus session.'));
+  }, []);
+
+  const updateSession = useCallback(
+    async (state: FocusPersisted, patch: FocusSessionPatch) => {
+      if (!state.sessionId) return;
+      if (!storeRef.current.allowsOffline && (!state.workspaceId || !state.userId)) return;
+      try {
+        await storeRef.current.updateSession(state.sessionId, state.userId, patch);
+      } catch (err) {
+        warnSession(err);
+      }
+    },
+    [warnSession],
+  );
+
+  const recordFocusLog = useCallback(async (state: FocusPersisted, text: string) => {
+    if (!state.sessionId) return;
+    if (!storeRef.current.allowsOffline && (!state.workspaceId || !state.userId)) return;
+    try {
+      await storeRef.current.insertEntry(state, text, sessionElapsedMs(state, Date.now()));
+    } catch (err) {
+      message.warning(toErrorMessage(err, 'Could not save the focus log.'));
+    }
+  }, []);
 
   useEffect(() => {
     if (role !== 'main') return;
@@ -243,14 +240,14 @@ export function FocusTimerProvider({
       alarmLock.current = token;
       commit(next);
       notifyPhase(alarm);
-      void upsertSession(next, {
+      void updateSession(next, {
         phase: next.phase,
-        rounds_completed: next.roundsCompleted,
+        roundsCompleted: next.roundsCompleted,
         status: 'running',
       });
     }, 250);
     return () => window.clearInterval(id);
-  }, [isLeader, commit]);
+  }, [isLeader, commit, updateSession]);
 
   useEffect(() => {
     const wid = state.workspaceId;
@@ -261,40 +258,39 @@ export function FocusTimerProvider({
     }
     let cancelled = false;
     void (async () => {
-      const { data, error } = await supabase
-        .from('tasks')
-        .select('id, headline')
-        .eq('workspace_id', wid)
-        .is('deleted_at', null)
-        .or(`assignee_user_id.eq.${uid},reviewer_user_id.eq.${uid}`)
-        .order('updated_at', { ascending: false })
-        .limit(200);
-      if (cancelled || error) return;
-      setOwnTodos(
-        (data ?? []).map((row) => ({
-          id: row.id as string,
-          headline: ((row.headline as string | null) ?? '').trim() || 'Untitled',
-        })),
-      );
+    try {
+      const rows = await storeRef.current.listOwnTodos(wid, uid);
+      if (!cancelled) setOwnTodos(rows);
+    } catch {
+      /* keep the previous list */
+    }
     })();
     return () => {
       cancelled = true;
     };
   }, [state.workspaceId, state.userId]);
 
+  useEffect(() => {
+    const refresh = () => {
+      const wid = stateRef.current.workspaceId;
+      const uid = stateRef.current.userId;
+      if (!wid || !uid) return;
+      void storeRef.current.listOwnTodos(wid, uid).then(setOwnTodos).catch(() => undefined);
+    };
+    window.addEventListener('focus-todos-refresh', refresh);
+    return () => window.removeEventListener('focus-todos-refresh', refresh);
+  }, []);
+
   const loadEntries = useCallback(async (sessionId: string | null) => {
     if (!sessionId) {
       setEntries([]);
       return;
     }
-    const { data, error } = await supabase
-      .from('task_focus_entries')
-      .select('id, comment, elapsed_ms, created_at, task_id')
-      .eq('session_id', sessionId)
-      .order('created_at', { ascending: false })
-      .limit(30);
-    if (error) return;
-    setEntries((data ?? []) as FocusEntry[]);
+    try {
+      setEntries(await storeRef.current.listSessionEntries(sessionId));
+    } catch {
+      /* keep the previous list */
+    }
   }, []);
 
   useEffect(() => {
@@ -321,10 +317,10 @@ export function FocusTimerProvider({
       const next = { ...cur, workMinutes, restMinutes, restPreferredMinutes };
       commit(next);
       if (cur.sessionId) {
-        void upsertSession(next, { work_minutes: workMinutes, rest_minutes: restMinutes });
+        void updateSession(next, { workMinutes, restMinutes });
       }
     },
-    [commit],
+    [commit, updateSession],
   );
 
   const setTask = useCallback(
@@ -334,10 +330,10 @@ export function FocusTimerProvider({
       const next = { ...cur, taskId: task?.id ?? null, taskHeadline: task?.headline ?? null };
       commit(next);
       if (cur.sessionId && cur.status === 'paused') {
-        void upsertSession(next, { task_id: next.taskId });
+        void updateSession(next, { taskId: next.taskId });
       }
     },
-    [commit],
+    [commit, updateSession],
   );
 
   const start = useCallback(async () => {
@@ -353,18 +349,18 @@ export function FocusTimerProvider({
         phaseAnchorMs: t,
       };
       commit(next);
-      await upsertSession(next, {
+      await updateSession(next, {
         status: 'running',
-        paused_ms: next.sessionPausedMs,
+        pausedMs: next.sessionPausedMs,
         phase: next.phase,
-        task_id: next.taskId,
+        taskId: next.taskId,
       });
       await recordFocusLog(next, 'Resume focusing.');
       await loadEntries(next.sessionId);
       return;
     }
     if (cur.status !== 'idle') return;
-    if (!cur.workspaceId || !cur.userId) {
+    if (!storeRef.current.allowsOffline && (!cur.workspaceId || !cur.userId)) {
       message.warning('Sign in to a workspace before starting the timer.');
       return;
     }
@@ -385,24 +381,29 @@ export function FocusTimerProvider({
       pauseStartedMs: null,
       roundsCompleted: 0,
     };
-    const { error } = await supabase.from('task_focus_sessions').insert({
-      id: sessionId,
-      workspace_id: cur.workspaceId,
-      user_id: cur.userId,
-      task_id: cur.taskId,
-      status: 'running',
-      phase: 'work',
-      work_minutes: cur.workMinutes,
-      rest_minutes: cur.restMinutes,
-      started_at: new Date(t).toISOString(),
-      paused_ms: 0,
-      rounds_completed: 0,
-    });
-    if (error) message.warning(toErrorMessage(error, 'Timer started locally. The session was not saved.'));
-    else await recordFocusLog(next, 'Start focusing.');
+    let saved = false;
+    try {
+      await storeRef.current.insertSession({
+        id: sessionId,
+        workspaceId: cur.workspaceId,
+        userId: cur.userId,
+        taskId: cur.taskId,
+        status: 'running',
+        phase: 'work',
+        workMinutes: cur.workMinutes,
+        restMinutes: cur.restMinutes,
+        startedAt: new Date(t).toISOString(),
+        pausedMs: 0,
+        roundsCompleted: 0,
+      });
+      saved = true;
+    } catch (err) {
+      message.warning(toErrorMessage(err, 'Timer started locally. The session was not saved.'));
+    }
+    if (saved) await recordFocusLog(next, 'Start focusing.');
     commit(next);
-    if (!error) await loadEntries(sessionId);
-  }, [commit, loadEntries]);
+    if (saved) await loadEntries(sessionId);
+  }, [commit, loadEntries, recordFocusLog]);
 
   const pause = useCallback(async () => {
     const cur = stateRef.current;
@@ -416,10 +417,10 @@ export function FocusTimerProvider({
       pauseStartedMs: t,
     };
     commit(next);
-    await upsertSession(next, { status: 'paused', paused_ms: next.sessionPausedMs, phase: next.phase });
+    await updateSession(next, { status: 'paused', pausedMs: next.sessionPausedMs, phase: next.phase });
     await recordFocusLog(next, 'Pause focusing.');
     if (next.sessionId) await loadEntries(next.sessionId);
-  }, [commit, loadEntries]);
+  }, [commit, loadEntries, recordFocusLog, updateSession]);
 
   const resume = useCallback(async () => {
     await start();
@@ -442,11 +443,11 @@ export function FocusTimerProvider({
     };
     if (ended && cur.status !== 'idle') {
       await recordFocusLog(cur, 'Stop focusing.');
-      if (cur.userId) await upsertSession(cur, { status: 'stopped', ended_at: new Date().toISOString() });
+      await updateSession(cur, { status: 'stopped', endedAt: new Date().toISOString() });
     }
     commit(next);
     setEntries([]);
-  }, [commit]);
+  }, [commit, recordFocusLog, updateSession]);
 
   const saveComment = useCallback(
     async (text: string, opts?: { silent?: boolean }) => {
@@ -460,7 +461,7 @@ export function FocusTimerProvider({
       const at = new Date();
       const elapsed = sessionElapsedMs(cur, at.getTime());
       try {
-        await insertComment(cur, trimmed, elapsed);
+        await storeRef.current.insertEntry(cur, trimmed, elapsed);
         await loadEntries(cur.sessionId);
         if (!opts?.silent) message.success(cur.taskId ? 'Comment added to the task.' : 'Comment saved.');
       } catch (err) {
@@ -473,14 +474,14 @@ export function FocusTimerProvider({
   const goDock = useCallback(() => {
     const cur = stateRef.current;
     commit({ ...cur, placement: 'docked' });
-    if (role === 'main') navigate('/app/todo');
-    else postFocusWire({ kind: 'close-float' });
+    if (host === 'web' && role === 'main') navigate('/app/todo');
+    else if (role !== 'main') postFocusWire({ kind: 'close-float' });
     if (pipRef.current) {
       pipRef.current.close();
       pipRef.current = null;
       setPipHost(null);
     }
-  }, [commit, navigate, role]);
+  }, [commit, host, navigate, role]);
 
   const collapse = useCallback(() => {
     commit({ ...stateRef.current, placement: 'button' });
@@ -508,10 +509,19 @@ export function FocusTimerProvider({
   );
 
   const popOut = useCallback(async () => {
-    const pipApi = (window as Window & { documentPictureInPicture?: { requestWindow: (o?: { width?: number; height?: number }) => Promise<Window> } }).documentPictureInPicture;
+    const pipApi = (window as Window & {
+      documentPictureInPicture?: {
+        requestWindow: (o?: { width?: number; height?: number; preferInitialWindowPlacement?: boolean }) => Promise<Window>;
+      };
+    }).documentPictureInPicture;
     if (pipApi?.requestWindow) {
       try {
-        const pip = await pipApi.requestWindow({ width: 420, height: 720 });
+        const pip = await pipApi.requestWindow({
+          width: FOCUS_DESKTOP_WIDTH,
+          height: FOCUS_DESKTOP_HEIGHT,
+          preferInitialWindowPlacement: true,
+        });
+        fitDesktopWindow(pip);
         copyStyles(pip.document);
         pip.document.documentElement.classList.add('aimlink-focus-standalone');
         pip.document.body.className = 'aimlink-focus-pip-body';
@@ -533,11 +543,18 @@ export function FocusTimerProvider({
         /* fall through to a popup window */
       }
     }
-    const popup = window.open('/focus-float', 'workmap-focus', 'popup=yes,width=420,height=720');
+    const named = window.open('', 'workmap-focus');
+    if (named && !named.closed) named.close();
+    const popup = window.open(
+      '/focus-float',
+      'workmap-focus',
+      `popup=yes,width=${FOCUS_DESKTOP_WIDTH},height=${FOCUS_DESKTOP_HEIGHT}`,
+    );
     if (!popup) {
       message.warning('The browser blocked the timer window.');
       return;
     }
+    fitDesktopWindow(popup);
     commit({ ...stateRef.current, placement: 'desktop' });
   }, [commit]);
 
@@ -546,12 +563,12 @@ export function FocusTimerProvider({
       const cur = stateRef.current;
       if (cur.status === 'running') {
         await saveComment('Switch focus to other tasks.', { silent: true });
-        if (cur.sessionId && cur.userId) {
-          await upsertSession(cur, { status: 'stopped', ended_at: new Date().toISOString() });
+        if (cur.sessionId) {
+          await updateSession(cur, { status: 'stopped', endedAt: new Date().toISOString() });
         }
         const t = Date.now();
         const sessionId = crypto.randomUUID();
-        const keepDesktop = cur.placement === 'desktop';
+        const keepDesktop = cur.placement === 'desktop' || host === 'app';
         const next: FocusPersisted = {
           ...cur,
           sessionId,
@@ -568,29 +585,32 @@ export function FocusTimerProvider({
           placement: keepDesktop ? 'desktop' : 'docked',
         };
         let started = false;
-        if (cur.workspaceId && cur.userId) {
-          const { error } = await supabase.from('task_focus_sessions').insert({
-            id: sessionId,
-            workspace_id: cur.workspaceId,
-            user_id: cur.userId,
-            task_id: task.id,
-            status: 'running',
-            phase: 'work',
-            work_minutes: cur.workMinutes,
-            rest_minutes: cur.restMinutes,
-            started_at: new Date(t).toISOString(),
-            paused_ms: 0,
-            rounds_completed: 0,
-          });
-          if (error) message.warning(toErrorMessage(error, 'New timer started locally.'));
-          else started = true;
+        if (storeRef.current.allowsOffline || (cur.workspaceId && cur.userId)) {
+          try {
+            await storeRef.current.insertSession({
+              id: sessionId,
+              workspaceId: cur.workspaceId,
+              userId: cur.userId,
+              taskId: task.id,
+              status: 'running',
+              phase: 'work',
+              workMinutes: cur.workMinutes,
+              restMinutes: cur.restMinutes,
+              startedAt: new Date(t).toISOString(),
+              pausedMs: 0,
+              roundsCompleted: 0,
+            });
+            started = true;
+          } catch (err) {
+            message.warning(toErrorMessage(err, 'New timer started locally.'));
+          }
         }
         commit(next);
         if (started) {
           await recordFocusLog(next, 'Start focusing.');
           await loadEntries(sessionId);
         }
-        if (role === 'main') navigate('/app/todo');
+        if (host === 'web' && role === 'main') navigate('/app/todo');
         return;
       }
       const desktopOpen = (() => {
@@ -611,7 +631,7 @@ export function FocusTimerProvider({
       const bound = { ...cur, taskId: task.id, taskHeadline: task.headline, placement };
       if (cur.status === 'paused' && cur.sessionId && cur.taskId !== task.id) {
         await recordFocusLog(cur, 'Stop focusing.');
-        if (cur.userId) await upsertSession(cur, { status: 'stopped', ended_at: new Date().toISOString() });
+        await updateSession(cur, { status: 'stopped', endedAt: new Date().toISOString() });
         commit({
           ...bound,
           sessionId: null,
@@ -628,39 +648,20 @@ export function FocusTimerProvider({
         commit(bound);
       }
       await start();
-      if (!desktopOpen && role === 'main') navigate('/app/todo');
+      if (!desktopOpen && host === 'web' && role === 'main') navigate('/app/todo');
     },
-    [commit, loadEntries, navigate, role, saveComment, start],
+    [commit, host, loadEntries, navigate, recordFocusLog, role, saveComment, start, updateSession],
   );
 
   const loadHistory = useCallback(async (): Promise<FocusHistoryItem[]> => {
     const cur = stateRef.current;
     if (!cur.userId || !cur.workspaceId) return [];
-    const { data, error } = await supabase
-      .from('task_focus_entries')
-      .select('id, comment, elapsed_ms, created_at, task_id')
-      .eq('author_user_id', cur.userId)
-      .eq('workspace_id', cur.workspaceId)
-      .order('created_at', { ascending: false })
-      .limit(300);
-    if (error) {
-      message.warning(toErrorMessage(error, 'Could not load focus history.'));
+    try {
+      return await storeRef.current.listHistory(cur.workspaceId, cur.userId);
+    } catch (err) {
+      message.warning(toErrorMessage(err, 'Could not load focus history.'));
       return [];
     }
-    const rows = (data ?? []) as FocusHistoryItem[];
-    const taskIds = [...new Set(rows.map((row) => row.task_id).filter((id): id is string => Boolean(id)))];
-    const titles = new Map<string, string>();
-    if (taskIds.length > 0) {
-      const { data: tasks } = await supabase.from('tasks').select('id, headline').in('id', taskIds);
-      for (const task of tasks ?? []) {
-        const row = task as { id: string; headline: string | null };
-        if (row.headline?.trim()) titles.set(row.id, row.headline.trim());
-      }
-    }
-    return rows.map((row) => ({
-      ...row,
-      task_headline: row.task_id ? titles.get(row.task_id) ?? null : null,
-    }));
   }, []);
 
   const dock = useCallback(() => {

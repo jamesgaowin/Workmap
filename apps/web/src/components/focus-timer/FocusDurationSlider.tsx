@@ -84,8 +84,18 @@ export function FocusDurationSlider({
         )}
       </div>
       <div className="aimlink-focus-range__labels">
-        <span>Focus {work}m</span>
-        <span>{silent ? 'No alarm' : `Break ${rest}m`}</span>
+        <span>
+          Focus <strong className="aimlink-focus-range__mins aimlink-focus-range__mins--work">{work}</strong>m
+        </span>
+        <span>
+          {silent ? (
+            'No alarm'
+          ) : (
+            <>
+              Break <strong className="aimlink-focus-range__mins aimlink-focus-range__mins--rest">{rest}</strong>m
+            </>
+          )}
+        </span>
       </div>
     </div>
   );

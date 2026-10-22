@@ -52,7 +52,8 @@ body.aimlink-focus-pip-body,
 }
 
 .aimlink-focus-panel--pip,
-.aimlink-focus-panel--float {
+.aimlink-focus-panel--float,
+.aimlink-focus-panel--app {
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -60,27 +61,32 @@ body.aimlink-focus-pip-body,
 
 .aimlink-focus-panel--pip .aimlink-focus-body,
 .aimlink-focus-panel--float .aimlink-focus-body,
+.aimlink-focus-panel--app .aimlink-focus-body,
 .aimlink-focus-panel--pip .aimlink-focus-stable,
-.aimlink-focus-panel--float .aimlink-focus-stable {
+.aimlink-focus-panel--float .aimlink-focus-stable,
+.aimlink-focus-panel--app .aimlink-focus-stable {
   min-height: 0;
   overflow: hidden;
 }
 
 .aimlink-focus-panel--pip .aimlink-focus-stage,
-.aimlink-focus-panel--float .aimlink-focus-stage {
+.aimlink-focus-panel--float .aimlink-focus-stage,
+.aimlink-focus-panel--app .aimlink-focus-stage {
   min-height: 0;
   container-type: size;
 }
 
 .aimlink-focus-panel--pip .aimlink-focus-dial,
-.aimlink-focus-panel--float .aimlink-focus-dial {
-  width: min(100cqw, 100cqh, 280px);
+.aimlink-focus-panel--float .aimlink-focus-dial,
+.aimlink-focus-panel--app .aimlink-focus-dial {
+  width: min(100cqw, 100cqh, 320px);
   max-width: 100%;
   max-height: 100%;
 }
 
 .aimlink-focus-panel--pip .aimlink-focus-history,
-.aimlink-focus-panel--float .aimlink-focus-history {
+.aimlink-focus-panel--float .aimlink-focus-history,
+.aimlink-focus-panel--app .aimlink-focus-history {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -162,7 +168,6 @@ body.aimlink-focus-pip-body,
     font-size: 18px;
     font-weight: 600;
     letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: #5c564e;
   }
 }
@@ -315,15 +320,36 @@ body.aimlink-focus-pip-body,
 
 .aimlink-focus-range__labels {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  min-height: 16px;
   margin-top: 4px;
   font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
   color: #8a8176;
+}
+
+.aimlink-focus-range__mins {
+  display: inline-block;
+  min-width: 2ch;
+  margin: 0 2px;
+  font-size: clamp(18px, 5.2cqw, 28px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1;
+  text-align: center;
+  text-transform: none;
+}
+
+.aimlink-focus-range__mins--work {
+  color: #c4786a;
+}
+
+.aimlink-focus-range__mins--rest {
+  color: #7d9a8a;
 }
 
 .aimlink-focus-range__track {
@@ -738,8 +764,13 @@ body.aimlink-focus-pip-body,
     resize: none;
     overflow: auto;
     font: inherit;
+    font-size: 13px;
     background: #fffaf6;
     color: #3f3a34;
+  }
+
+  textarea::placeholder {
+    font-size: 12px;
   }
 }
 

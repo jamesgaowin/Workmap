@@ -2,12 +2,14 @@
   "name": "workmap",
   "private": true,
   "workspaces": [
-    "apps/web"
+    "apps/web",
+    "apps/focus-desktop"
   ],
   "scripts": {
     "build": "node scripts/log-build-env.mjs && npm run build -w @workmap/web",
     "dev": "npm run dev -w @workmap/web",
-    "typecheck": "npm run typecheck -w @workmap/web"
+    "typecheck": "npm run typecheck -w @workmap/web",
+    "focus:dev": "npm run tauri --workspace @workmap/focus-desktop -- dev"
   },
   "engines": {
     "node": ">=18"

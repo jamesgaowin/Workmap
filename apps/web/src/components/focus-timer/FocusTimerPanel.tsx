@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, Expand, Minus, PanelRight, PictureInPicture2, Shrink } from 'lucide-react';
+import { Clock, Expand, PanelRight, PictureInPicture2, Shrink } from 'lucide-react';
 import { focusAlarmsEnabled, formatClock, phaseElapsedMs, phaseTargetMs, sessionElapsedMs } from '@/lib/focus-timer-model';
 import { useFocusTimer, type FocusHistoryItem, type FocusTodoOption } from '@/context/FocusTimerContext';
 import { FocusDial } from '@/components/focus-timer/FocusDial';
@@ -52,7 +52,13 @@ function FocusCommentBox({
   );
 }
 
-export function FocusTimerPanel({ variant }: { variant: 'dock' | 'float' | 'pip' }) {
+export function FocusTimerPanel({
+  variant,
+  onMiniChange,
+}: {
+  variant: 'dock' | 'float' | 'pip' | 'app';
+  onMiniChange?: (mini: boolean) => void;
+}) {
   const timer = useFocusTimer();
   const { state, ownTodos, entries } = timer;
   const [now, setNow] = useState(() => Date.now());
@@ -84,7 +90,7 @@ export function FocusTimerPanel({ variant }: { variant: 'dock' | 'float' | 'pip'
     setDraft('');
     void timer.saveComment(text);
   };
-  const detached = variant !== 'dock';
+  const detached = variant === 'float' || variant === 'pip';
   const phaseLabel = !silent && state.phase === 'rest' ? 'On Break' : 'Focused';
   const remainLabel = remainMs == null ? '—' : formatClock(remainMs);
 
@@ -93,6 +99,7 @@ export function FocusTimerPanel({ variant }: { variant: 'dock' | 'float' | 'pip'
     if (win) fullSizeRef.current = { width: win.outerWidth, height: win.outerHeight };
     setHistoryOpen(false);
     setMini(true);
+    onMiniChange?.(true);
   };
 
   useEffect(() => {
@@ -170,7 +177,7 @@ export function FocusTimerPanel({ variant }: { variant: 'dock' | 'float' | 'pip'
 
   const canPost = Boolean(draft.trim()) && state.status !== 'idle';
 
-  if (mini && detached) {
+  if (mini && (detached || variant === 'app')) {
     return (
       <section className={`aimlink-focus-panel aimlink-focus-panel--${variant} aimlink-focus-panel--mini`} aria-label="Focus timer">
         <div className="aimlink-focus-mini">
@@ -186,11 +193,8 @@ export function FocusTimerPanel({ variant }: { variant: 'dock' | 'float' | 'pip'
               </div>
             </div>
             <div className="aimlink-focus-mini__actions">
-              <button type="button" className="aimlink-focus-icon-btn" aria-label="Full timer" onClick={() => setMini(false)}>
+              <button type="button" className="aimlink-focus-icon-btn" aria-label="Full timer" onClick={() => { setMini(false); onMiniChange?.(false); }}>
                 <Expand size={16} strokeWidth={1.75} />
-              </button>
-              <button type="button" className="aimlink-focus-icon-btn" aria-label="Dock" onClick={timer.dock}>
-                <PanelRight size={16} strokeWidth={1.75} />
               </button>
             </div>
           </div>
@@ -211,7 +215,7 @@ export function FocusTimerPanel({ variant }: { variant: 'dock' | 'float' | 'pip'
     <section className={`aimlink-focus-panel aimlink-focus-panel--${variant}`} aria-label="Focus timer">
       <header className="aimlink-focus-panel__bar">
         <div className="aimlink-focus-panel__title">
-          <h2>Focus on</h2>
+          <h2>Focusing</h2>
           <button
             type="button"
             className={`aimlink-focus-icon-btn${historyOpen ? ' is-on' : ''}`}
@@ -225,13 +229,17 @@ export function FocusTimerPanel({ variant }: { variant: 'dock' | 'float' | 'pip'
         <div className="aimlink-focus-panel__bar-actions">
           {variant === 'dock' ? (
             <>
+              <button type="button" className="aimlink-focus-icon-btn" aria-label="Minimize" onClick={timer.collapse}>
+                <Shrink size={16} strokeWidth={1.75} />
+              </button>
               <button type="button" className="aimlink-focus-icon-btn" aria-label="Pop out" onClick={() => void timer.popOut()}>
                 <PictureInPicture2 size={16} strokeWidth={1.75} />
               </button>
-              <button type="button" className="aimlink-focus-icon-btn" aria-label="Minimize" onClick={timer.collapse}>
-                <Minus size={16} strokeWidth={1.75} />
-              </button>
             </>
+          ) : variant === 'app' ? (
+            <button type="button" className="aimlink-focus-icon-btn" aria-label="Mini" onClick={enterMini}>
+              <Shrink size={16} strokeWidth={1.75} />
+            </button>
           ) : (
             <>
               <button type="button" className="aimlink-focus-icon-btn" aria-label="Mini" onClick={enterMini}>
@@ -287,7 +295,7 @@ export function FocusTimerPanel({ variant }: { variant: 'dock' | 'float' | 'pip'
               setHintOpen((open) => !open);
             }}
           >
-            current work
+            Todo
             {hintOpen && !canPickTask ? (
               <span className="aimlink-focus-hint" role="tooltip">
                 Pause to choose a different task.
