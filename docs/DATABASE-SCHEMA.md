@@ -99,17 +99,19 @@ Web: `apps/web/src/lib/workmap.ts`, list + folders on **`/app/project-map`** tab
 
 | Table | Purpose |
 |-------|---------|
-| `tasks` | Unit of work: `headline`, `body` / `body_document`, **`reference_code`** (optional human-readable id per project; unique when set — migration **`20260429200000_task_reference_code.sql`**), `workflow_state_id`, **`assignee_user_id`**（**Assignee**）, **`creator_user_id`**（**Creator**）, **`assigner_user_id`**（**Assigner**）, **`reviewer_user_id`**（**Reviewer**）, **`observer_user_id`**（**Observer**）, dates, `parent_task_id`. **Auto workflow**（**`workflow_state_control = auto`**，或**未显式写 `manual`** 的**系统默认** **`task_blueprints`** · **`internal_code` ∈ `task` / `general`** 且 **`is_system_blueprint`**）：当任务处于 **planning**、**assignee** 已填且 **`planned_start_on` 为空或 `<= now()`** 时，由 **`20260502203000_tasks_auto_planning_to_doing.sql`** + **`20260503210000_auto_planning_to_doing_system_default_task.sql`**（触发器 + 可选 **`pg_cron`** 调用 **`internal_batch_auto_planning_to_doing`**) 自动将 **`workflow_state_id`** 推进至蓝本 **doing** 首状态，并写 **`task_workflow_history`**（**`actor_user_id` NULL**）。显式 **`preferences.workflow_state_control = manual`** 时**不**自动推进。 |
+| `tasks` | Unit of work: `headline`, `body` / `body_document`, **`reference_code`** (optional human-readable id per project; unique when set — migration **`20260429200000_task_reference_code.sql`**), `workflow_state_id`, **`assignee_user_id`**（**Assignee**）, **`creator_user_id`**（**Creator**）, **`assigner_user_id`**（**Assigner**）, **`reviewer_user_id`**（**Reviewer**）, **`observer_user_id`**（**Observer**）, dates, `parent_task_id`. **Auto workflow**（**`workflow_state_control = auto`**，或**未显式写 `manual`** 的**系统默认** **`task_blueprints`** · **`internal_code` ∈ `task` / `general`** 且 **`is_system_blueprint`**）：当任务处于 **planning**、**assignee** 已填且 **`planned_start_on` 为空或 `<= now()`** 时，由 **`20260502203000_tasks_auto_planning_to_doing.sql`** + **`20260503210000_auto_planning_to_doing_system_default_task.sql`**（触发器 + 可选 **`pg_cron`** 调用 **`internal_batch_auto_planning_to_doing`**) 自动将 **`workflow_state_id`** 推进至蓝本 **doing** 首状态，并写 **`task_workflow_history`**（**`actor_user_id` NULL**）。显式 **`preferences.workflow_state_control = manual`** 时**不**自动推进。阶段匹配以 **`task_workflow_status.internal_code`** 为准（**`canonical_phase_anchor`** 只在 code 不是四基本态时回退）— 迁移 **`20261021150000_fix_pdca_phase_by_internal_code.sql`**，避免旧 Open 起始态锚点 **`doing`** 把任务卡在 Planning。 |
 | `task_checklist_items` | Checklist rows bound to a task (`title`, `is_done`, `list_position`, optional **`assignee_user_id`** check-item owner). When set, trigger syncs parent **`tasks.reviewer_user_id`**. Migration **`20260429140000_task_detail_info_structure.sql`** + checklist trigger replaced in **`20260430180000_role_storage_naming_alignment.sql`**. |
 | `task_precedence_links` | Planning links: `upstream_task_id` → `downstream_task_id`, enum `task_precedence_mode`. |
 | `task_workflow_history` | Status change audit. |
 | `task_change_events` | General event log (`event_kind`, `details`). |
+| `task_focus_sessions` | Personal focus timer. **`task_id` optional**. **`work_minutes` / `rest_minutes`** (1–60) are the dial marks. **`status`**: `running` \| `paused` \| `stopped`. **`phase`**: `work` \| `rest`. Owner-only RLS. Migration **`20261021183000_task_focus_sessions.sql`**. |
+| `task_focus_entries` | Comment captured during a focus session (`elapsed_ms`, `comment`). **`thread_message_id`** is set only when the session was linked to a task (discussion copy, no mentions). |
 
 ## Discussion
 
 | Table | Purpose |
 |-------|---------|
-| `task_thread_messages` | Threaded posts on a task (`reply_to_message_id`). **`message_scope`**: `discussion` (task log / chat) \| `workflow_outcome` (shown under task outcomes). Default `discussion`. Migration **`20260429140000_task_detail_info_structure.sql`**. |
+| `task_thread_messages` | Threaded posts on a task (`reply_to_message_id`). **`message_scope`**: `discussion` (task log / chat) \| `workflow_outcome` (shown under task outcomes) \| `focus` (focus-timer note in the task log). Default `discussion`. Migrations **`20260429140000_task_detail_info_structure.sql`**, **`20261021200000_task_thread_message_scope_focus.sql`**. |
 | `task_thread_mentions` | `(message_id, mentioned_user_id)`. |
 
 ## Timeline (aggregated activity)

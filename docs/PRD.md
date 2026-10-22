@@ -114,6 +114,13 @@
 - **来源**：`PROMPTS-LOG.md` 2026-04-29（PDCA 默认流程按钮与可配置方向）；2026-04-29（拖动连线端点重连锚点）；2026-04-30（简道云式自动流程可视化配置页 + 默认流程种子）。
 - **补充约束（2026-05-02）**：**`ensureDefaultPdcaWorkflow`** 默认 **`checking→doing`** 两条转移须**分别命名**：**`rule_label`** **`Recall`**（**`conditions.action_key` = `recall`**，`visible_roles`：**assignee**）与 **`Reject`**（**`reject`**，**reviewer**）。迁移 **`20260502120000_separate_reject_recall_workflow_rule_labels.sql`** 将存量 **`reject_or_recall`** 规则按角色拆分为上述 **`rule_label` / `action_key`**。
 - **补充约束（2026-05-02）**：**自动流程**下增加**非按钮**状态推进：当任务处于 **planning** 规范相（**`task_workflow_status`** 锚定或 **`internal_code = planning`**）、**`assignee_user_id` 非空**，且（**`planned_start_on` 为空** 或 **`planned_start_on <= now()`**（**`timestamptz`**））时，**自动**将 **`tasks.workflow_state_id`** 切至该蓝本下 **doing** 相的**首行**（**`list_position` 最小**）。**不**经 **Take On** 等 UI 按钮。实现：**`internal_try_auto_planning_to_doing_for_task`** + **`tasks`** 上 **`AFTER INSERT OR UPDATE OF assignee_user_id, planned_start_on, workflow_state_id`** 触发器；**`planned_start_on` 从未来到未来**仅靠写入无法触发时，依赖 **`internal_batch_auto_planning_to_doing`**（迁移内若存在 **`pg_cron`** 则每 **5** 分钟调度一次）。写入 **`task_workflow_history`**（**`actor_user_id` = NULL**，**`note`** 英文说明自动过渡）。**适用蓝本**（**`20260503210000_auto_planning_to_doing_system_default_task.sql`** 收紧表述）：**`preferences.workflow_state_control = auto`**；或 **`is_system_blueprint`** 且 **`internal_code` ∈ `task` / `general`** 且**未**在 **`preferences`** 中显式设为 **`manual`**（缺省键视为允许自动推进，以修复默认 **Task** 类型未写 **`auto`** 时卡在 **planning** 的问题）。
+- **补充约束（2026-10-21）**：自动推进的当前相与目标相以 **`task_workflow_status.internal_code`** 为准；**`canonical_phase_anchor`** 仅在 **`internal_code`** 不是四基本态之一时作回退。早期把 Open 起始态锚成 **`doing`**、之后把 **`internal_code`** 改成 **`planning`** 却留下旧锚点时，任务会停在 Planning，Assignee 只能看到 **Take On**，看不到 **Mark as Done**。迁移 **`20261021150000_fix_pdca_phase_by_internal_code.sql`** 回填锚点并批量把已满足条件的任务推进到 Doing。
+
+### REQ-FOCUS-001 — Todo 专注计时
+
+- **描述**：Todo 右栏提供专注计时。可不关联任务，直接正计时、写 **Comment**、到点提醒。关联任务后，Comment 写入任务日志，类型为 **`message_scope = focus`**（带已计时间与实际时间，日志标记 **Focus**），不进入讨论计数，不 @、不通知其他参与人。正在计时时改绑另一条任务，自动记录 **Switch focus to other tasks.** **Start / Pause / Resume / Reset** 各写一条专注日志：**Start focusing.**、**Pause focusing.**、**Resume focusing.**、**Stop focusing.**；未关联任务时同样写入个人记录，关联任务时再写入该任务的 **focus** 日志。**Focus on** 标题右侧时钟图标打开本人全部专注记录。任务列表行与任务详情 **Focus** 可展开并绑定该任务；正在计时时会先记下当前耗时再开始新任务的计时。仅在空闲或暂停时，可在计时窗口里改选自己的 Todo（Assignee 或 Reviewer 为本人）。表盘为 60 分钟机械盘：左侧滑条设工作时长（默认 25），右侧滑条设休息时长（默认 5）。休息指针落在工作时长之后（工作 25、休息 5 时，工作指针在 25、休息指针在 30）；拖动工作时长时两根设定指针一起转。秒针与分针的转轴在表盘中心。开始后从 12 点按实际时间走动，分针碰到当前阶段的设定指针时提醒（提示音 + 浏览器通知）；工作与休息都提醒过后自动开始下一轮。任务名在表盘上方，过长单行省略，选择列表同样省略。窗口标题为 **Focus on**，其下字段标题为 **current work**。进行中时，鼠标悬停或触屏点按 **current work** 才浮出 **Pause to choose a different task.**，气泡不占布局。工作与休息共用表盘上方一条滑条：拖动工作标记时休息标记一起移动，合计不超过 **60** 分钟，休息不超过 **30**；合计被挤过 60 时缩短休息，把工作拖回后休息恢复原设置。工作拖到 **60** 时只计时、不提醒。表盘下方正计时在专注阶段标 **Focused**、休息阶段标 **On Break**，倒计时仍为 **Remaining**。标尺文案为 **Focus** / **Break**。Comment 的 **POST** 在输入框内右端。，字号用原倒计时。**Start / Pause / Reset** 为立体按钮；弹出与最小化用图标。Comment 提交按钮为 **POST**。面板可停靠在 Todo 右栏、收成右下角悬浮按钮，或在 Chrome / Edge 用 Document Picture-in-Picture 弹出到桌面（不支持时用独立小窗，经 `BroadcastChannel` 同步）。
+- **验收**：`/app/todo` 可见右栏；不选任务可以 Start、拖动工作/休息滑条、Save comment；暂停后能选自己的 Todo；列表与详情 Focus 能绑定任务，且仅此时讨论区出现 `[Focus]` 记录；Minimize 变成悬浮按钮，Pop out 离开主窗口后计时不丢。
+- **来源**：`PROMPTS-LOG.md` 2026-10-21（Todo 专注计时右栏）。
 
 ### REQ-PROJ-001 — Web：创建项目、项目成员与责任人（对齐 legacy 流程）
 
@@ -205,6 +212,14 @@
 
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
+| 2026-10-21 | **REQ-FOCUS-001**：标尺文案 **Focus / Break**；正计时随阶段显示 **Focused** 或 **On Break**；**POST** 放在评论框内右端 | `PROMPTS-LOG.md` 2026-10-21（Focus/Break 文案与 POST 位置） |
+| 2026-10-21 | **REQ-FOCUS-001**：开始/暂停/继续/重置都写专注日志（无任务也记）；**Focus on** 右侧时钟查看本人全部记录。文案 **Start focusing.** / **Pause focusing.** / **Resume focusing.** / **Stop focusing.** | `PROMPTS-LOG.md` 2026-10-21（专注动作日志与个人历史） |
+| 2026-10-21 | **REQ-FOCUS-001**：专注记录写入任务日志为 **`message_scope = focus`**；切换任务自动文案 **Switch focus to other tasks.** 迁移 **`20261021200000_task_thread_message_scope_focus.sql`** | `PROMPTS-LOG.md` 2026-10-21（任务日志 focus 类型） |
+| 2026-10-21 | **REQ-FOCUS-001**：提示气泡改为悬停/点按浮层；工作与休息合成一条滑条（合计 ≤60，休息 ≤30，挤压缩短后可恢复）；工作 60 分钟只计时；Elapsed/Remaining、立体按钮、图标化弹出/最小化、Comment 按钮 **POST** | `PROMPTS-LOG.md` 2026-10-21（专注滑条、气泡与按钮） |
+| 2026-10-21 | **REQ-FOCUS-001**：专注窗标题 **Focus on**，字段标题 **current work**；进行中在标题后以气泡提示 **Pause to choose a different task.** | `PROMPTS-LOG.md` 2026-10-21（Focus on current work 文案） |
+| 2026-10-21 | **REQ-FOCUS-001**：专注表盘秒针/分针改到表盘中心转轴；休息指针叠在工作时长之后（25+5 → 30），拖工作时长时两针同转；任务名在表盘上方，过长单行省略 | `PROMPTS-LOG.md` 2026-10-21（专注表盘转轴、休息指针与任务名省略） |
+| 2026-10-21 | **REQ-FOCUS-001**：Todo 专注计时右栏（可选任务、工作/休息表盘、评论写回、停靠 / 悬浮按钮 / 桌面弹出）。迁移 **`20261021183000_task_focus_sessions.sql`** | `PROMPTS-LOG.md` 2026-10-21（Todo 专注计时右栏） |
+| 2026-10-21 | **REQ-WORKFLOW-PDCA-001**：自动 **planning→doing** 按 **`internal_code`** 判定阶段；回填被标成 **`doing`** 的 Planning 锚点，并把已指派且开始时间已到的任务推进到 Doing，Assignee 才能看到 **Mark as Done**。迁移 **`20261021150000_fix_pdca_phase_by_internal_code.sql`** | `PROMPTS-LOG.md` 2026-10-21（Assignee 看不到 Mark as Done） |
 | 2026-09-07 | 代码仓库 / GitHub / 关联官网项目更名为 **Workmap**（官网仓库 **Workmap-website**）。Hub 产品展示名同步；内部 `product_id=aimlink` 不变。 | `PROMPTS-LOG.md` 2026-09-07（aim.link-v2 更名为 Workmap） |
 | 2026-09-04 | 新增 **REQ-BILLING-001**：`crm` schema、`workspace_orders`、试用订单、成员/项目/Work Map AI 门闩；运营写入走 Adaven-CRM Hub | `PROMPTS-LOG.md` 2026-09-04（Adaven-CRM 跨产品运营） |
 | 2026-07-15 | **REQ-AUTH-001**：注册页协议勾选样式优化；**Terms of Service** / **Privacy Policy** 外链至 **https://aim.link/terms**、**https://aim.link/privacy**（去掉占位 LegalModal） | `PROMPTS-LOG.md` 2026-07-15（注册页用户协议与隐私权协议样式与正确 URL） |

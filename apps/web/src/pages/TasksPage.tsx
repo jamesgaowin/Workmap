@@ -10,6 +10,8 @@ import { TaskCreateCenterModal } from '@/components/app-chrome/TaskCreateCenterM
 import { TaskOperateBlock, type TaskCenterViewMode } from '@/components/app-chrome/TaskOperateBlock';
 import { TasksLeftRail, type TasksMenuKey } from '@/components/app-chrome/TasksLeftRail';
 import { useTaskDrawer } from '@/context/TaskDrawerContext';
+import { useFocusTimer } from '@/context/FocusTimerContext';
+import { FocusTimerPanel } from '@/components/focus-timer/FocusTimerPanel';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { DATE_BUCKET_LABEL, DATE_BUCKET_ORDER, bucketForDueOn } from '@/lib/date-buckets';
 import { fetchProfilesMap } from '@/lib/project-workflow';
@@ -59,6 +61,7 @@ type Row = {
 export function TasksPage() {
   const { session, workspaceId } = useWorkspace();
   const { openTask } = useTaskDrawer();
+  const focusTimer = useFocusTimer();
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [profileMap, setProfileMap] = useState<Map<string, { full_name: string | null }>>(new Map());
@@ -171,7 +174,7 @@ export function TasksPage() {
       }
       for (const m of discRows ?? []) {
         const row = m as { task_id?: string; message_scope?: string };
-        if (row.message_scope === 'workflow_outcome') continue;
+        if (row.message_scope === 'workflow_outcome' || row.message_scope === 'focus') continue;
         const tid = row.task_id;
         if (!tid) continue;
         discCount.set(tid, (discCount.get(tid) ?? 0) + 1);
@@ -308,21 +311,40 @@ export function TasksPage() {
     });
   }, [rows, searchText, menuKey, stateLabels, session.user.id, blueprintLabels]);
 
-  const todoDataTableColumns = useMemo(
-    () =>
-      buildTaskDataTableColumns<Row>({
-        profileMap,
-        stateLabels,
-        blueprintLabels,
-        taskTableMetrics,
-        onTitleOpen: openTaskFromTitleClick,
-        projectColumn: {
-          getProjectId: (r) => r.project_id,
-          getProjectTitle: (r) => r.projects?.title ?? null,
-        },
-      }),
-    [blueprintLabels, openTaskFromTitleClick, profileMap, stateLabels, taskTableMetrics],
-  );
+  const todoDataTableColumns = useMemo(() => {
+    const base = buildTaskDataTableColumns<Row>({
+      profileMap,
+      stateLabels,
+      blueprintLabels,
+      taskTableMetrics,
+      onTitleOpen: openTaskFromTitleClick,
+      projectColumn: {
+        getProjectId: (r) => r.project_id,
+        getProjectTitle: (r) => r.projects?.title ?? null,
+      },
+    });
+    return base.map((col) => {
+      if (col.id !== 'headline') return col;
+      return {
+        ...col,
+        getValue: (row: Row) => (
+          <span className="aimlink-focus-title-cell">
+            {col.getValue(row)}
+            <button
+              type="button"
+              className="aimlink-focus-row-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                void focusTimer.focusTask({ id: row.id, headline: row.headline });
+              }}
+            >
+              Focus
+            </button>
+          </span>
+        ),
+      };
+    });
+  }, [blueprintLabels, focusTimer.focusTask, openTaskFromTitleClick, profileMap, stateLabels, taskTableMetrics]);
 
   const sortedDisplayRows = useMemo(() => {
     const col = todoDataTableColumns.find((c) => c.id === tableSortKey);
@@ -505,15 +527,23 @@ export function TasksPage() {
                               displayRows
                                 .filter((t) => t.workflow_state_id === sid)
                                 .map((t) => (
-                                  <Button
-                                    key={t.id}
-                                    block
-                                    type="default"
-                                    className="aimlink-task-board-card-btn"
-                                    onClick={() => openTask(t.id)}
-                                  >
-                                    {t.headline}
-                                  </Button>
+                                  <div key={t.id} className="aimlink-focus-title-cell">
+                                    <Button
+                                      block
+                                      type="default"
+                                      className="aimlink-task-board-card-btn"
+                                      onClick={() => openTask(t.id)}
+                                    >
+                                      {t.headline}
+                                    </Button>
+                                    <button
+                                      type="button"
+                                      className="aimlink-focus-row-btn"
+                                      onClick={() => void focusTimer.focusTask({ id: t.id, headline: t.headline })}
+                                    >
+                                      Focus
+                                    </button>
+                                  </div>
                                 ))
                             )}
                           </div>
@@ -542,9 +572,18 @@ export function TasksPage() {
                             ) : (
                               items.map((t) => (
                                 <div key={t.id} className="aimlink-task-timeview-row">
-                                  <Button type="link" className="px-0" onClick={() => openTask(t.id)}>
-                                    {t.headline}
-                                  </Button>
+                                  <span className="aimlink-focus-title-cell">
+                                    <Button type="link" className="px-0" onClick={() => openTask(t.id)}>
+                                      {t.headline}
+                                    </Button>
+                                    <button
+                                      type="button"
+                                      className="aimlink-focus-row-btn"
+                                      onClick={() => void focusTimer.focusTask({ id: t.id, headline: t.headline })}
+                                    >
+                                      Focus
+                                    </button>
+                                  </span>
                                   <div className="aimlink-task-timeview-row-meta">
                                     {t.projects?.title ? (
                                       <Link to={`/app/projects/${t.project_id}`}>{t.projects.title}</Link>
@@ -565,6 +604,11 @@ export function TasksPage() {
           </div>
         </div>
       </div>
+      {focusTimer.state.placement === 'docked' && !focusTimer.pipHost ? (
+        <aside className="aimlink-focus-dock" aria-label="Focus timer">
+          <FocusTimerPanel variant="dock" />
+        </aside>
+      ) : null}
       <TaskCreateCenterModal
         open={createOpen}
         onClose={() => setCreateOpen(false)}

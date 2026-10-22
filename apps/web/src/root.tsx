@@ -7,6 +7,7 @@ import '@/styles/aimlink-web-project-port.scss';
 import '@/styles/aimlink-web-project-detail-task-shell.scss';
 import '@/styles/aimlink-web-task-detail-drawer.scss';
 import '@/styles/aimlink-web-task-port.scss';
+import '@/styles/focus-timer.scss';
 import '@/styles/aimlink-web-dynamic-port.scss';
 import '@/styles/aimlink-web-news-port.scss';
 import '@/styles/aimlink-web-settings-port.scss';

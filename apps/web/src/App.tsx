@@ -12,6 +12,7 @@ import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { SearchPage } from '@/pages/SearchPage';
 import { SignInPage } from '@/pages/SignInPage';
 import { TasksPage } from '@/pages/TasksPage';
+import { FocusFloatPage } from '@/pages/FocusFloatPage';
 import { HandleInvitationsPage } from '@/pages/HandleInvitationsPage';
 import { InviteRoutePage } from '@/pages/InviteRoutePage';
 import { MembersSettingsPage } from '@/pages/settings/MembersSettingsPage';
@@ -54,6 +55,7 @@ export function App() {
         <Route path="/invite/:token" element={<InviteRoutePage />} />
         <Route path="/handle-invitations" element={<HandleInvitationsPage />} />
         <Route path="/organization" element={<OrganizationPage />} />
+        <Route path="/focus-float" element={<FocusFloatPage />} />
         <Route path="/app" element={<AppLayout />}>
           <Route index element={<Navigate to="todo" replace />} />
           <Route path="onboarding" element={<OnboardingPage />} />

@@ -22,6 +22,7 @@ import { TaskChecklistPanel } from '@/components/TaskChecklistPanel';
 import { TaskCustomFieldsPanel } from '@/components/TaskCustomFieldsPanel';
 import { TaskDiscussionComposer } from '@/components/TaskDiscussionComposer';
 import { useTaskDrawer } from '@/context/TaskDrawerContext';
+import { useFocusTimer } from '@/context/FocusTimerContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import {
   createWorkTask,
@@ -134,6 +135,7 @@ export function TaskDetailDrawer() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { openTaskId, openTask } = useTaskDrawer();
   const { session, workspaceId } = useWorkspace();
+  const focusTimer = useFocusTimer();
   const [loading, setLoading] = useState(false);
   const [task, setTask] = useState<TaskRow | null>(null);
   const [projectTitle, setProjectTitle] = useState('');
@@ -756,6 +758,11 @@ export function TaskDetailDrawer() {
     [messages],
   );
 
+  const focusMessages = useMemo(
+    () => messages.filter((m) => m.message_scope === 'focus'),
+    [messages],
+  );
+
   const outcomeMessages = useMemo(
     () => messages.filter((m) => m.message_scope === 'workflow_outcome'),
     [messages],
@@ -769,6 +776,14 @@ export function TaskDetailDrawer() {
         at: m.posted_at,
         body: m.content,
         sub: `${displayName(profileMap, m.author_user_id)} · Discussion`,
+      });
+    }
+    for (const m of focusMessages) {
+      lines.push({
+        key: `f-${m.id}`,
+        at: m.posted_at,
+        body: m.content,
+        sub: `${displayName(profileMap, m.author_user_id)} · Focus`,
       });
     }
     for (const e of timeline) {
@@ -794,7 +809,7 @@ export function TaskDetailDrawer() {
     }
     lines.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
     return lines;
-  }, [discussionMessages, timeline, wfHistory, profileMap, stateLabelById]);
+  }, [discussionMessages, focusMessages, timeline, wfHistory, profileMap, stateLabelById]);
 
   const activityOnlyLog = useMemo(() => {
     const lines: { key: string; at: string; body: string; sub?: string }[] = [];
@@ -1139,6 +1154,13 @@ export function TaskDetailDrawer() {
                 <Tag className="aimlink-task-drawer__meta-tag aimlink-ui-data-tag--reference">
                   {resolveTaskReferenceDisplay(task.id, task.reference_code, task.created_at ?? null)}
                 </Tag>
+                <button
+                  type="button"
+                  className="aimlink-task-drawer__focus"
+                  onClick={() => void focusTimer.focusTask({ id: task.id, headline: task.headline })}
+                >
+                  Focus
+                </button>
               </div>
               {canUsePdcaActions && pdcaPhase && pdcaPhase !== 'archived' ? (
                 <div

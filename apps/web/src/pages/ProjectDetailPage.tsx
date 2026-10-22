@@ -444,7 +444,7 @@ export function ProjectDetailPage() {
         }
         for (const m of discRows ?? []) {
           const row = m as { task_id?: string; message_scope?: string };
-          if (row.message_scope === 'workflow_outcome') continue;
+          if (row.message_scope === 'workflow_outcome' || row.message_scope === 'focus') continue;
           const tid = row.task_id;
           if (!tid) continue;
           discCount.set(tid, (discCount.get(tid) ?? 0) + 1);

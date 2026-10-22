@@ -10,6 +10,8 @@ import {
   type WorkspaceSummary,
 } from '@/context/WorkspaceContext';
 import { TaskDrawerProvider } from '@/context/TaskDrawerContext';
+import { FocusTimerProvider } from '@/context/FocusTimerContext';
+import { FocusTimerChrome } from '@/components/focus-timer/FocusTimerChrome';
 import { TaskDetailDrawer } from '@/components/TaskDetailDrawer';
 import {
   repairInvalidDefaultWorkspaceProfile,
@@ -393,6 +395,7 @@ export function AppLayout() {
   return (
     <ConfigProvider locale={enUS}>
       <WorkspaceProvider value={workspaceContextValue!}>
+        <FocusTimerProvider role="main" workspaceId={workspaceId} userId={session?.user.id ?? null}>
         <TaskDrawerProvider>
           <div className="aimlink-pc aimlink-web-app-chrome">
             <a href="#main-content" className="aimlink-web-skip-to-content">
@@ -418,7 +421,9 @@ export function AppLayout() {
             </main>
           </div>
           <TaskDetailDrawer />
+          <FocusTimerChrome />
         </TaskDrawerProvider>
+        </FocusTimerProvider>
       </WorkspaceProvider>
     </ConfigProvider>
   );

@@ -10383,3 +10383,113 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 
 **关联**  
 - `apps/web/src/pages/AuthLoginPanel.tsx`、`login-form-native.scss`、`login-panel.scss`、REQ-AUTH-001
+
+### 2026-10-21（Assignee 看不到 Mark as Done）
+
+**用户原意 / 摘录**  
+- workmap 项目中，task type 已经配置了任务的 workflow，但在 assignee 的视角，没有 Mark as done 的按钮，也无法标记完成。可具体跟踪 Saint 团队的数据，比如任务 202604200003B40A。
+
+**Assistant（实现前）**  
+- 跟踪 Saint 工作区任务（展示编号 `202604200003B40A`，库内 `reference_code` 为空，id 后缀 `03b40a`）。任务类型 Task 为 auto，Assignee 已填，状态行展示 Planning，但 `canonical_phase_anchor = doing`。自动 planning→doing 信锚点、不信 `internal_code`，下一 doing 选中当前行自身，任务停在 Planning，抽屉只出 Take On。
+
+**Assistant（实现后）**  
+- 迁移 **`20261021150000_fix_pdca_phase_by_internal_code.sql`** 已 `db push`：四基本态锚点与 `internal_code` 对齐；自动推进改为以 `internal_code` 判定阶段；批量推进 **6** 条任务到 Doing。  
+- 复查 `8d1eee97-ee88-4dcd-9be5-eb03e703b40a`（展示编号 202604200003B40A）：状态 **Doing**，历史备注为自动过渡。Assignee 即项目成员，抽屉在 doing 上显示 **Mark as Done**。未在浏览器点按该按钮。
+
+**关联**  
+- REQ-WORKFLOW-PDCA-001  
+- `supabase/migrations/20261021150000_fix_pdca_phase_by_internal_code.sql`
+
+### 2026-10-21（打开测试服务器）
+
+**用户原意 / 摘录**  
+- 打开测试服务器。
+
+**Assistant（实现前）**  
+- 无代码变更。5173 未在监听，于 Workmap 根目录执行 `npm run dev`。
+
+**Assistant（实现后）**  
+- Vite 已就绪：**http://localhost:5173/**。浏览器已打开，已登录并停在 **`/app/todo`**。
+
+### 2026-10-21（Todo 专注计时右栏）
+
+**用户原意 / 摘录**  
+- Todo 做右侧栏放番茄钟：可选关联任务；列表和详情可触发展开；暂停时可在窗口里选自己的 Todo；也可不关联任务直接计时、comment 和到点提醒。右栏可收成悬浮按钮、固定在页面右栏，或独立于浏览器悬浮在桌面。表盘用机械表盘，左滑条调工作时长、右滑条调休息时长（默认 25+5），开始后秒针分针走动，碰到设定指针提醒，工作与休息都结束后复原并开始下一轮。莫兰迪色。按该计划实现。
+
+**Assistant（实现前）**  
+- 新表 `task_focus_sessions` / `task_focus_entries`（task 可空）。计时状态放 AppLayout，Todo 右栏停靠；Document Picture-in-Picture，不支持时 `/focus-float` 小窗同步。
+
+**Assistant（实现后）**  
+- 迁移已 `db push`。面板、列表/详情 Focus、暂停改绑、无任务 comment、三种摆放已接入。讨论只在有关联任务时写入，不发 mention。  
+- 测试服已验证：不绑任务可开始并保存 comment（不写讨论）；暂停后可选自己的 Todo；绑定后的 comment 写入任务讨论，正文带 `[Focus]` 与时间。列表 Focus、Minimize 悬浮按钮可用。详情抽屉有 Focus 按钮。本机嵌入浏览器拦截了弹出窗口，桌面悬浮未在该环境点开。
+
+**关联**  
+- REQ-FOCUS-001  
+- `supabase/migrations/20261021183000_task_focus_sessions.sql`
+
+### 2026-10-21（专注表盘转轴、休息指针与任务名省略）
+
+**用户原意 / 摘录**  
+- 表盘上秒针和分针的转轴错位了。休息指针应叠加在工作指针的时长之上，例如工作 25、休息 5 时工作指针在 25、休息指针在 30；拖动工作时长时二者同转。Task 显示在表盘上方，任务名过长应缩略不换行，选择列表也一样。
+
+**Assistant（实现前）**  
+- 分针/秒针原先从中心偏下的点画出。休息指针只按休息分钟数单独定位。任务选择在表盘下方，长标题会换行。
+
+**Assistant（实现后）**  
+- 秒针、分针的针杆穿过表盘中心。休息指针位置为工作分钟 + 休息分钟；拖工作滑条时两根设定指针一起转。任务选择移到表盘上方，按钮和列表单行省略。  
+- 测试服核对：默认 25+5 时休息针在 30（6 点）；工作改到 30 后休息针到 35；长任务名 `white-space: nowrap` 且高度一行。已把工作时长拨回 25。
+
+### 2026-10-21（Focus on current work 文案）
+
+**用户原意 / 摘录**  
+- 「Pause to choose a different task.」用气泡放在 task 标题后面。标题改为 current work。窗口大标题改为 FOCUS ON。上下文是 Focus on current work。
+
+**Assistant（实现前）**  
+- 大标题是 Focus，字段标题是 Task，提示是标题下方的一段文字。
+
+**Assistant（实现后）**  
+- 大标题 **Focus on**（样式仍为大写 **FOCUS ON**）。字段标题 **current work**。计时进行中，该标题后显示气泡 **Pause to choose a different task.**
+
+### 2026-10-21（专注滑条、气泡与按钮）
+
+**用户原意 / 摘录**  
+- 气泡只在鼠标触摸和触屏点击时浮层显示，不能导致页面抖动。Comment 提交按钮改为 POST。计时滑条改为同一条水平放在表盘上方；拖动 work 时右侧 rest 一起移动，总时长不超过 60 分钟，超过则挤压减少 rest，回拖 work 则 rest 恢复原设置，rest 最大不超过 30 分钟。work 拖到 60 则只计时不提醒。正计时/倒计时一起放在现在正计时的地方，字号用现在倒计时的。start/pause/reset 做立体。悬浮和最小化不用文字按钮，用合适的 icon。
+
+**Assistant（实现前）**  
+- 气泡在文档流里，两条竖向滑条，倒计时在表盘中心，正计时在下方小字。
+
+**Assistant（实现后）**  
+- 气泡绝对定位，仅悬停或触屏点按 **current work** 时出现。一条水平双滑块：工作拖动带着休息走，合计不超过 60，休息不超过 30，挤压缩短后回拖恢复原休息设置；工作 60 分钟不提醒。Elapsed 与 Remaining 用原倒计时字号并排。Start/Pause/Reset 立体按钮。弹出、最小化、停靠改为图标。提交按钮文案 **POST**。
+
+### 2026-10-21（任务日志 focus 类型）
+
+**用户原意 / 摘录**  
+- 任务日志中，应记录为专门的类型 focus。Paused to switch tasks. 文案改为 “Switch focus to other tasks.”
+
+**Assistant（实现前）**  
+- 专注评论写入 `task_thread_messages.message_scope = discussion`，日志里标成 Discussion。切换任务的自动说明是 Paused to switch tasks.
+
+**Assistant（实现后）**  
+- 迁移允许并回填 **`message_scope = focus`**。任务日志 All 中标记 **Focus**，不计入 Discuss。切换任务自动说明改为 **Switch focus to other tasks.** 专注插入不再写讨论时间线。
+
+### 2026-10-21（专注动作日志与个人历史）
+
+**用户原意 / 摘录**  
+- 关联 task 的开始/暂停/继续/重置计时都需要记录 log：Start focusing. / Pause focusing. / Resume focusing. / Stop focusing. 不关联 task 的计时这些动作也需记录。这些 log 在 focus on 上可以个人为单位全部历史查询。在 focus on 标题右侧加个时钟 icon 用于进入查询列表。
+
+**Assistant（实现前）**  
+- 只有手写 comment 和切换任务会写 `task_focus_entries`；关联任务时再写 `message_scope = focus`。
+
+**Assistant（实现后）**  
+- Start / Pause / Resume / Reset 无论是否关联任务都写个人专注记录；有任务时同步进任务日志。**Focus on** 右侧时钟打开本人历史列表。
+
+### 2026-10-21（Focus/Break 文案与 POST 位置）
+
+**用户原意 / 摘录**  
+- 时间设置标尺上应改为 Focus/Break。表盘下方的正计时，elapsed 改为 Focused/On Break，Remaining 不变。comment 的 Post 按钮放在输入框内右端，不另起新行。
+
+**Assistant（实现前）**  
+- 标尺文案是 Work/Rest，正计时标题是 Elapsed，POST 在输入框下方单独一行。
+
+**Assistant（实现后）**  
+- 标尺为 **Focus** / **Break**。正计时在专注阶段为 **Focused**，休息阶段为 **On Break**。**POST** 绝对定位在评论框内右侧。
