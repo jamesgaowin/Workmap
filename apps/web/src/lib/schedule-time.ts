@@ -123,7 +123,7 @@ function stepBoundary(minute: number, grain: TimeGrain, origin: string, directio
 }
 
 export function snapFloor(minute: number, grain: TimeGrain, origin: string): number {
-  return Math.max(0, rawFloor(minute, grain, origin));
+  return rawFloor(minute, grain, origin);
 }
 
 export function addGrain(minute: number, grain: TimeGrain, origin: string, count: number): number {
@@ -135,7 +135,7 @@ export function addGrain(minute: number, grain: TimeGrain, origin: string, count
     if (next === cursor) break;
     cursor = next;
   }
-  return Math.max(0, cursor);
+  return cursor;
 }
 
 export function snapCeil(minute: number, grain: TimeGrain, origin: string): number {
@@ -152,10 +152,11 @@ export function axisTicks(
 ): { minute: number; label: string }[] {
   const end = Math.max(fromMinute, toMinute);
   const marks: number[] = [];
-  let cursor = snapFloor(fromMinute, grain, origin);
+  let cursor = rawFloor(fromMinute, grain, origin);
+  if (cursor < fromMinute) cursor = stepBoundary(cursor, grain, origin, 1);
   while (cursor <= end && marks.length < 12000) {
     marks.push(cursor);
-    const next = addGrain(cursor, grain, origin, 1);
+    const next = stepBoundary(cursor, grain, origin, 1);
     if (next <= cursor) break;
     cursor = next;
   }
@@ -170,14 +171,14 @@ export function weekendRanges(
 ): { start: number; end: number }[] {
   const end = Math.max(fromMinute, toMinute);
   const ranges: { start: number; end: number }[] = [];
-  let dayStart = snapFloor(Math.max(0, fromMinute), 'day', origin);
+  let dayStart = rawFloor(fromMinute, 'day', origin);
   while (dayStart < end && ranges.length < 4000) {
     const { ymd } = splitMinutes(dayStart, origin);
     const parts = parseYmd(ymd);
     if (parts) {
       const weekday = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay();
       if (weekday === 0 || weekday === 6) {
-        const start = Math.max(0, dayStart);
+        const start = Math.max(fromMinute, dayStart);
         const finish = Math.min(end, dayStart + MINUTES_PER_DAY);
         if (finish > start) ranges.push({ start, end: finish });
       }
@@ -215,10 +216,10 @@ function nominalMinutes(grain: TimeGrain): number {
   }
 }
 
-/** Quarter anchor at the left, hour anchor at the right (about two days across `visiblePx`). */
+/** Quarter anchor at the left, hour anchor at the right (about one day across `visiblePx`). */
 export function timeZoomBounds(visiblePx: number): TimeZoomBounds {
   const min = pxPerMinute('quarter');
-  const fitted = visiblePx > 0 ? visiblePx / (2 * MINUTES_PER_DAY) : pxPerMinute('hour');
+  const fitted = visiblePx > 0 ? visiblePx / MINUTES_PER_DAY : pxPerMinute('hour');
   return { min, max: Math.max(fitted, min * 1.001) };
 }
 

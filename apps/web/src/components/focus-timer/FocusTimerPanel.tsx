@@ -1,9 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, Expand, PanelRight, PictureInPicture2, Shrink } from 'lucide-react';
-import { focusAlarmsEnabled, formatClock, phaseElapsedMs, phaseTargetMs, sessionElapsedMs } from '@/lib/focus-timer-model';
+import { Clock, Expand, PanelRight, Pause, PictureInPicture2, Play, RotateCcw, Shrink } from 'lucide-react';
+import {
+  FOCUS_FLOAT_FULL,
+  FOCUS_FLOAT_MINI,
+  focusAlarmsEnabled,
+  formatClock,
+  phaseElapsedMs,
+  phaseTargetMs,
+  sessionElapsedMs,
+} from '@/lib/focus-timer-model';
 import { useFocusTimer, type FocusHistoryItem, type FocusTodoOption } from '@/context/FocusTimerContext';
 import { FocusDial } from '@/components/focus-timer/FocusDial';
 import { FocusDurationSlider } from '@/components/focus-timer/FocusDurationSlider';
+
+function postHint(): string {
+  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
+  return /Mac|iPhone|iPad/i.test(ua) ? '(CMD+ENTER)' : '(CTRL+ENTER)';
+}
 
 function FocusCommentBox({
   id,
@@ -35,7 +48,7 @@ function FocusCommentBox({
           rows={compact ? 2 : 3}
           value={draft}
           placeholder="Note this moment"
-          title="Ctrl+Enter or ⌘+Enter to post"
+          title={postHint()}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
@@ -44,6 +57,7 @@ function FocusCommentBox({
             onPost();
           }}
         />
+        {draft ? null : <span className="aimlink-focus-comment__hint">{postHint()}</span>}
         <button type="submit" disabled={!canPost}>
           POST
         </button>
@@ -71,12 +85,13 @@ export function FocusTimerPanel({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [mini, setMini] = useState(false);
+  const [appMini, setAppMini] = useState(false);
+  const mini = variant === 'app' ? appMini : state.compact !== false;
+  const [miniToolsOpen, setMiniToolsOpen] = useState(false);
   const [history, setHistory] = useState<FocusHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const fullSizeRef = useRef<{ width: number; height: number } | null>(null);
-  const miniSizedRef = useRef(false);
   const hintAnchorRef = useRef<HTMLSpanElement>(null);
+  const miniDialRef = useRef<HTMLDivElement>(null);
   const taskRef = useRef<HTMLDivElement>(null);
   const pickerQueryRef = useRef<HTMLInputElement>(null);
   const locked = state.status === 'running';
@@ -92,29 +107,42 @@ export function FocusTimerPanel({
   };
   const detached = variant === 'float' || variant === 'pip';
   const phaseLabel = !silent && state.phase === 'rest' ? 'On Break' : 'Focused';
-  const remainLabel = remainMs == null ? '—' : formatClock(remainMs);
 
   const enterMini = () => {
-    const win = timer.desktopWindow();
-    if (win) fullSizeRef.current = { width: win.outerWidth, height: win.outerHeight };
     setHistoryOpen(false);
-    setMini(true);
-    onMiniChange?.(true);
+    if (variant === 'app') {
+      setAppMini(true);
+      onMiniChange?.(true);
+      return;
+    }
+    timer.setCompact(true);
+  };
+
+  const leaveMini = () => {
+    if (variant === 'app') {
+      setAppMini(false);
+      onMiniChange?.(false);
+      return;
+    }
+    timer.setCompact(false);
   };
 
   useEffect(() => {
     if (!detached) return;
-    if (!miniSizedRef.current) {
-      miniSizedRef.current = true;
-      return;
-    }
-    if (mini) {
-      timer.resizeDesktop(variant === 'pip' ? 420 : 440, variant === 'pip' ? 176 : 248);
-      return;
-    }
-    const prev = fullSizeRef.current;
-    if (prev) timer.resizeDesktop(prev.width, prev.height);
+    const size = mini ? FOCUS_FLOAT_MINI : FOCUS_FLOAT_FULL;
+    timer.resizeDesktop(size.width, size.height);
   }, [detached, mini, timer.resizeDesktop, variant]);
+
+  useEffect(() => {
+    if (!miniToolsOpen) return;
+    const close = (event: PointerEvent) => {
+      const root = miniDialRef.current;
+      if (root && event.target instanceof Node && root.contains(event.target)) return;
+      setMiniToolsOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [miniToolsOpen]);
 
   useEffect(() => {
     if (!hintOpen) return;
@@ -177,24 +205,69 @@ export function FocusTimerPanel({
 
   const canPost = Boolean(draft.trim()) && state.status !== 'idle';
 
-  if (mini && (detached || variant === 'app')) {
+  if (mini && (detached || variant === 'app' || variant === 'dock')) {
     return (
       <section className={`aimlink-focus-panel aimlink-focus-panel--${variant} aimlink-focus-panel--mini`} aria-label="Focus timer">
         <div className="aimlink-focus-mini">
-          <div className="aimlink-focus-mini__row">
-            <div className="aimlink-focus-mini__clocks">
-              <div className="aimlink-focus-mini__clock">
-                <span>{phaseLabel}</span>
-                <strong>{formatClock(elapsed)}</strong>
-              </div>
-              <div className="aimlink-focus-mini__clock">
-                <span>Remaining</span>
-                <strong>{remainLabel}</strong>
-              </div>
+          <div
+            ref={miniDialRef}
+            className={`aimlink-focus-mini__dial${miniToolsOpen ? ' is-open' : ''}`}
+            data-tauri-drag-region="deep"
+            onPointerDown={(event) => {
+              if (event.target instanceof Element && event.target.closest('button')) return;
+              setMiniToolsOpen(true);
+            }}
+          >
+            <FocusDial state={state} now={now} />
+            <button
+              type="button"
+              className="aimlink-focus-icon-btn aimlink-focus-mini__corner aimlink-focus-mini__corner--start"
+              aria-label="Full timer"
+              onClick={leaveMini}
+            >
+              <Expand size={16} strokeWidth={1.75} />
+            </button>
+            {variant === 'dock' ? (
+              <button
+                type="button"
+                className="aimlink-focus-icon-btn aimlink-focus-mini__corner aimlink-focus-mini__corner--end"
+                aria-label="Pop out"
+                onClick={() => void timer.popOut()}
+              >
+                <PictureInPicture2 size={16} strokeWidth={1.75} />
+              </button>
+            ) : null}
+            {variant === 'float' || variant === 'pip' ? (
+              <button
+                type="button"
+                className="aimlink-focus-icon-btn aimlink-focus-mini__corner aimlink-focus-mini__corner--end"
+                aria-label="Dock"
+                onClick={timer.dock}
+              >
+                <PanelRight size={16} strokeWidth={1.75} />
+              </button>
+            ) : null}
+            <div className="aimlink-focus-mini__elapsed">
+              <span>{phaseLabel}</span>
+              <strong>{formatClock(elapsed)}</strong>
             </div>
-            <div className="aimlink-focus-mini__actions">
-              <button type="button" className="aimlink-focus-icon-btn" aria-label="Full timer" onClick={() => { setMini(false); onMiniChange?.(false); }}>
-                <Expand size={16} strokeWidth={1.75} />
+            <div className="aimlink-focus-mini__tools">
+              <button
+                type="button"
+                className="aimlink-focus-icon-btn"
+                aria-label={state.status === 'running' ? 'Pause' : state.status === 'paused' ? 'Resume' : 'Start'}
+                onClick={() => void (state.status === 'running' ? timer.pause() : timer.start())}
+              >
+                {state.status === 'running' ? <Pause size={16} strokeWidth={1.75} /> : <Play size={16} strokeWidth={1.75} />}
+              </button>
+              <button
+                type="button"
+                className="aimlink-focus-icon-btn"
+                aria-label="Reset"
+                disabled={state.status === 'idle'}
+                onClick={() => void timer.reset()}
+              >
+                <RotateCcw size={16} strokeWidth={1.75} />
               </button>
             </div>
           </div>
@@ -229,7 +302,7 @@ export function FocusTimerPanel({
         <div className="aimlink-focus-panel__bar-actions">
           {variant === 'dock' ? (
             <>
-              <button type="button" className="aimlink-focus-icon-btn" aria-label="Minimize" onClick={timer.collapse}>
+              <button type="button" className="aimlink-focus-icon-btn" aria-label="Minimize" onClick={enterMini}>
                 <Shrink size={16} strokeWidth={1.75} />
               </button>
               <button type="button" className="aimlink-focus-icon-btn" aria-label="Pop out" onClick={() => void timer.popOut()}>
@@ -309,7 +382,6 @@ export function FocusTimerPanel({
           disabled={!canPickTask}
           aria-expanded={pickerOpen}
           aria-haspopup="listbox"
-          title={state.taskHeadline?.trim() || 'No task'}
           onClick={() => setPickerOpen((v) => !v)}
         >
           {state.taskHeadline?.trim() || 'No task'}
@@ -330,7 +402,7 @@ export function FocusTimerPanel({
               {options.length === 0 ? <li className="aimlink-focus-picker__empty">No matching to-dos.</li> : null}
               {options.map((task) => (
                 <li key={task.id}>
-                  <button type="button" title={task.headline} onClick={() => choose(task)}>
+                  <button type="button" onClick={() => choose(task)}>
                     {task.headline}
                   </button>
                 </li>

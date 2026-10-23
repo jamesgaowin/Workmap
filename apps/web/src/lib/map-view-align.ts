@@ -129,6 +129,7 @@ function cloneFlow(flow: FlowchartDocumentV1): FlowchartDocumentV1 {
     timeGrain: flow.timeGrain ?? 'day',
     ...(typeof flow.timePx === 'number' && flow.timePx > 0 ? { timePx: flow.timePx } : {}),
     ...(flow.originDate ? { originDate: flow.originDate } : {}),
+    ...(typeof flow.viewCenterMinute === 'number' && Number.isFinite(flow.viewCenterMinute) ? { viewCenterMinute: flow.viewCenterMinute } : {}),
     items: flow.items.map((item) => ({ ...item })),
     links: flow.links.map((link) => ({ ...link })),
   };
@@ -509,6 +510,7 @@ export function packWorkMapFile(mind: MindMapDocumentV1, flow: FlowchartDocument
     ...(typeof flow.timePx === 'number' && flow.timePx > 0 ? { timePx: flow.timePx } : {}),
     flowchartView: flow.viewMode,
     ...(flow.originDate ? { originDate: flow.originDate } : {}),
+    ...(typeof flow.viewCenterMinute === 'number' && Number.isFinite(flow.viewCenterMinute) ? { viewCenterMinute: flow.viewCenterMinute } : {}),
     schedule,
     links: flow.links,
   };
@@ -521,7 +523,7 @@ function flowFromUnified(raw: Record<string, unknown>, mind: MindMapDocumentV1 |
   const items: FlowchartItem[] = [];
   for (const [id, bar] of Object.entries(schedule)) {
     if (!isRecord(bar)) continue;
-    const startUnits = Math.max(0, asInt(bar.start, 0));
+    const startUnits = asInt(bar.start, 0);
     const endUnits = Math.max(startUnits + 1, asInt(bar.end, startUnits + 1));
     const orderCol = asInt(bar.orderCol, -1);
     const orderRow = asInt(bar.orderRow, -1);
@@ -546,6 +548,7 @@ function flowFromUnified(raw: Record<string, unknown>, mind: MindMapDocumentV1 |
     }
   }
   const originDate = typeof raw.originDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.originDate) ? raw.originDate : undefined;
+  const viewCenterMinute = typeof raw.viewCenterMinute === 'number' && Number.isFinite(raw.viewCenterMinute) ? raw.viewCenterMinute : undefined;
   return {
     schemaVersion: FLOWCHART_DOCUMENT_SCHEMA_VERSION,
     viewMode: raw.flowchartView === 'order' ? 'order' : 'schedule',
@@ -553,6 +556,7 @@ function flowFromUnified(raw: Record<string, unknown>, mind: MindMapDocumentV1 |
     timeGrain: isTimeGrain(raw.timeGrain) ? raw.timeGrain : 'day',
     ...(typeof raw.timePx === 'number' && Number.isFinite(raw.timePx) && raw.timePx > 0 ? { timePx: raw.timePx } : {}),
     ...(originDate ? { originDate } : {}),
+    ...(viewCenterMinute != null ? { viewCenterMinute } : {}),
     items,
     links,
   };

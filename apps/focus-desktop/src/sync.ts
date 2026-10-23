@@ -30,14 +30,20 @@ type PendingEntry = {
   createdAt: string;
 };
 
-const WORKSPACE_KEY = 'focusing.workspaceId';
-
-export function rememberedWorkspaceId(): string | null {
-  return localStorage.getItem(WORKSPACE_KEY);
+export function rememberedWorkspaceId(userId: string): string | null {
+  return localStorage.getItem(`focusing.workspaceId.${userId}`);
 }
 
-export function rememberWorkspaceId(workspaceId: string) {
-  localStorage.setItem(WORKSPACE_KEY, workspaceId);
+export function rememberWorkspaceId(userId: string, workspaceId: string) {
+  localStorage.setItem(`focusing.workspaceId.${userId}`, workspaceId);
+}
+
+export async function countLocalFocus(): Promise<number> {
+  return invoke<number>('count_local_focus');
+}
+
+export async function claimLocalFocus(userId: string, workspaceId: string): Promise<void> {
+  await invoke('claim_local_focus', { userId, workspaceId });
 }
 
 export async function syncFocus(workspaceId: string): Promise<void> {
@@ -46,8 +52,9 @@ export async function syncFocus(workspaceId: string): Promise<void> {
   if (!userId || !workspaceId) return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
-  await invoke('attach_focus_account', { userId, workspaceId });
-  const pending = await invoke<{ sessions: PendingSession[]; entries: PendingEntry[] }>('pending_focus');
+  const pending = await invoke<{ sessions: PendingSession[]; entries: PendingEntry[] }>('pending_focus', {
+    ownerKey: userId,
+  });
 
   for (const session of pending.sessions) {
     if (!session.workspaceId || !session.userId) continue;
@@ -145,6 +152,7 @@ export async function syncFocus(workspaceId: string): Promise<void> {
     .limit(200);
   if (!todos.error) {
     await invoke('replace_todo_cache', {
+      ownerKey: userId,
       workspaceId,
       todos: (todos.data ?? []).map((row) => ({
         id: row.id as string,

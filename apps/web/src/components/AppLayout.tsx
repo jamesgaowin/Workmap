@@ -228,6 +228,7 @@ export function AppLayout() {
     const attachAuthListener = () => {
       const { data } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, s) => {
         if (!s) {
+          if (event !== 'SIGNED_OUT') return;
           setSession(null);
           setWorkspaceId(null);
           setWorkspaces([]);

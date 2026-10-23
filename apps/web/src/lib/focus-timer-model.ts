@@ -23,8 +23,13 @@ export type FocusPersisted = {
   pauseStartedMs: number | null;
   roundsCompleted: number;
   placement: FocusPlacement;
+  /** Web dock/float share this. True is the small dial. */
+  compact: boolean;
   updatedAt: number;
 };
+
+export const FOCUS_FLOAT_FULL = { width: 420, height: 720 };
+export const FOCUS_FLOAT_MINI = { width: 240, height: 344 };
 
 export const FOCUS_STORAGE_KEY = 'workmap.focusTimer.v1';
 export const FOCUS_LEADER_KEY = 'workmap.focusTimer.leader';
@@ -50,6 +55,7 @@ export function defaultFocusState(): FocusPersisted {
     pauseStartedMs: null,
     roundsCompleted: 0,
     placement: 'docked',
+    compact: true,
     updatedAt: 0,
   };
 }
@@ -200,6 +206,7 @@ export function parseFocusState(raw: string | null): FocusPersisted {
       pauseStartedMs: typeof p.pauseStartedMs === 'number' ? p.pauseStartedMs : null,
       roundsCompleted: typeof p.roundsCompleted === 'number' ? Math.max(0, Math.floor(p.roundsCompleted)) : 0,
       placement,
+      compact: typeof p.compact === 'boolean' ? p.compact : true,
       updatedAt: typeof p.updatedAt === 'number' ? p.updatedAt : 0,
     };
   } catch {

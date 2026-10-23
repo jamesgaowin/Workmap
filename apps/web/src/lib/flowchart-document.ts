@@ -38,6 +38,8 @@ export type FlowchartDocumentV1 = {
    * Mind-map `#` dates and these minutes are the same schedule.
    */
   originDate?: string;
+  /** Schedule viewport center, in minutes after `originDate` 00:00. Empty maps ignore it. */
+  viewCenterMinute?: number;
   /** Present once start/end are minutes. Absent legacy rows store start/end as whole days. */
   timeScale?: 'calendar';
   /** Schedule-view snap grain. Order-only view ignores it. */
@@ -89,7 +91,7 @@ function asInt(v: unknown, fallback: number): number {
 
 function normalizeItem(raw: unknown, minuteScale: number): FlowchartItem | null {
   if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
-  const startUnits = Math.max(0, asInt(raw.start, 0));
+  const startUnits = asInt(raw.start, 0);
   const endUnits = Math.max(startUnits + 1, asInt(raw.end, startUnits + 1));
   const orderCol = asInt(raw.orderCol, -1);
   const orderRow = asInt(raw.orderRow, -1);
@@ -146,6 +148,9 @@ export function parseFlowchartDocument(raw: unknown): FlowchartDocumentV1 {
     : [];
   const originDate =
     typeof raw.originDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.originDate) ? raw.originDate : undefined;
+  const viewCenterMinute = typeof raw.viewCenterMinute === 'number' && Number.isFinite(raw.viewCenterMinute)
+    ? raw.viewCenterMinute
+    : undefined;
   return {
     schemaVersion: FLOWCHART_DOCUMENT_SCHEMA_VERSION,
     viewMode: raw.viewMode === 'order' ? 'order' : 'schedule',
@@ -153,6 +158,7 @@ export function parseFlowchartDocument(raw: unknown): FlowchartDocumentV1 {
     timeGrain: isTimeGrain(raw.timeGrain) ? raw.timeGrain : 'day',
     ...(typeof raw.timePx === 'number' && Number.isFinite(raw.timePx) && raw.timePx > 0 ? { timePx: raw.timePx } : {}),
     ...(originDate ? { originDate } : {}),
+    ...(viewCenterMinute != null ? { viewCenterMinute } : {}),
     items: uniqueItems,
     links,
   };
@@ -396,7 +402,7 @@ export function propagateSchedule(
   const byId = new Map<string, FlowchartItem>();
   for (const item of items) {
     const duration = itemDuration(item);
-    const start = Math.max(0, item.start);
+    const start = item.start;
     byId.set(item.id, { ...item, start, end: start + duration, lane: Math.max(0, item.lane) });
   }
   const childrenOf = childrenByParent(parentOf);

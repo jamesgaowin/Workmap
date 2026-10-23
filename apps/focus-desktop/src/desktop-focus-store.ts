@@ -4,12 +4,13 @@ import type { FocusPersisted } from '@/lib/focus-timer-model';
 
 type TodoRow = { id: string; headline: string };
 
-export function createDesktopFocusStore(): FocusLogStore {
+export function createDesktopFocusStore(ownerKey: string): FocusLogStore {
+  const accountUserId = ownerKey === 'local' ? null : ownerKey;
   return {
     allowsOffline: true,
 
     async listOwnTodos(workspaceId, _userId) {
-      const rows = await invoke<TodoRow[]>('list_own_todos', { workspaceId });
+      const rows = await invoke<TodoRow[]>('list_own_todos', { ownerKey, workspaceId });
       return rows;
     },
 
@@ -28,7 +29,9 @@ export function createDesktopFocusStore(): FocusLogStore {
     },
 
     async insertSession(row: FocusSessionDraft) {
-      await invoke('insert_focus_session', { row });
+      await invoke('insert_focus_session', {
+        row: { ...row, ownerKey, userId: row.userId ?? accountUserId },
+      });
     },
 
     async updateSession(sessionId, _userId, patch: FocusSessionPatch) {
@@ -53,9 +56,10 @@ export function createDesktopFocusStore(): FocusLogStore {
       await invoke('insert_focus_entry', {
         row: {
           id: crypto.randomUUID(),
+          ownerKey,
           sessionId: state.sessionId,
           workspaceId: state.workspaceId,
-          userId: state.userId,
+          userId: state.userId ?? accountUserId,
           taskId: state.taskId,
           elapsedMs: Math.max(0, Math.round(elapsedMs)),
           comment: text.trim(),
@@ -67,7 +71,7 @@ export function createDesktopFocusStore(): FocusLogStore {
     async listHistory(workspaceId, _userId) {
       const rows = await invoke<
         Array<{ id: string; comment: string; elapsedMs: number; createdAt: string; taskId: string | null; taskHeadline: string | null }>
-      >('list_focus_history', { workspaceId });
+      >('list_focus_history', { ownerKey, workspaceId });
       return rows.map(
         (row): FocusHistoryItem => ({
           id: row.id,
@@ -81,7 +85,7 @@ export function createDesktopFocusStore(): FocusLogStore {
     },
 
     async loadRuntime() {
-      const raw = await invoke<string | null>('load_timer');
+      const raw = await invoke<string | null>('load_timer', { ownerKey });
       if (!raw) return null;
       try {
         return JSON.parse(raw) as FocusPersisted;
@@ -91,7 +95,7 @@ export function createDesktopFocusStore(): FocusLogStore {
     },
 
     async saveRuntime(state) {
-      await invoke('save_timer', { value: JSON.stringify(state) });
+      await invoke('save_timer', { ownerKey, value: JSON.stringify(state) });
     },
   };
 }

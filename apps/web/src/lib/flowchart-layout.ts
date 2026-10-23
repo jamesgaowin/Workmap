@@ -34,7 +34,6 @@ function isDeadlineOnly(start: number, end: number): boolean {
 }
 
 function deadlineDisplayMinutes(end: number, grain: TimeGrain, origin: string): number {
-  if (grain === 'hour') return 2 * MINUTES_PER_HOUR;
   const probe = Math.max(0, end - 1);
   const floor = snapFloor(probe, grain, origin);
   return Math.max(1, addGrain(floor, grain, origin, 1) - floor);

@@ -21,6 +21,8 @@ import {
 } from '@/lib/focus-timer-bus';
 import {
   catchUpFocus,
+  FOCUS_FLOAT_FULL,
+  FOCUS_FLOAT_MINI,
   clampRestPreferred,
   clampWorkMinutes,
   effectiveRestMinutes,
@@ -35,13 +37,10 @@ import { toErrorMessage } from '@/lib/supabase-error';
 
 export type { FocusEntry, FocusHistoryItem, FocusTodoOption };
 
-const FOCUS_DESKTOP_WIDTH = 420;
-const FOCUS_DESKTOP_HEIGHT = 860;
-
-function fitDesktopWindow(win: Window) {
+function fitDesktopWindow(win: Window, width: number, height: number) {
   if (win.closed) return;
   try {
-    win.resizeTo(FOCUS_DESKTOP_WIDTH, FOCUS_DESKTOP_HEIGHT);
+    win.resizeTo(width, height);
   } catch {
     /* resizeTo needs the same user gesture that opened the window */
   }
@@ -64,6 +63,7 @@ type FocusTimerContextValue = {
   dock: () => void;
   collapse: () => void;
   popOut: () => Promise<void>;
+  setCompact: (compact: boolean) => void;
   desktopWindow: () => Window | null;
   resizeDesktop: (width: number, height: number) => void;
 };
@@ -487,6 +487,10 @@ export function FocusTimerProvider({
     commit({ ...stateRef.current, placement: 'button' });
   }, [commit]);
 
+  const setCompact = useCallback((compact: boolean) => {
+    commit({ ...stateRef.current, compact, updatedAt: Date.now() });
+  }, [commit]);
+
   const desktopWindow = useCallback(() => {
     const pip = pipRef.current;
     if (pip && !pip.closed) return pip;
@@ -514,14 +518,16 @@ export function FocusTimerProvider({
         requestWindow: (o?: { width?: number; height?: number; preferInitialWindowPlacement?: boolean }) => Promise<Window>;
       };
     }).documentPictureInPicture;
+    const mini = stateRef.current.compact !== false;
+    const size = mini ? FOCUS_FLOAT_MINI : FOCUS_FLOAT_FULL;
     if (pipApi?.requestWindow) {
       try {
         const pip = await pipApi.requestWindow({
-          width: FOCUS_DESKTOP_WIDTH,
-          height: FOCUS_DESKTOP_HEIGHT,
+          width: size.width,
+          height: size.height,
           preferInitialWindowPlacement: true,
         });
-        fitDesktopWindow(pip);
+        fitDesktopWindow(pip, size.width, size.height);
         copyStyles(pip.document);
         pip.document.documentElement.classList.add('aimlink-focus-standalone');
         pip.document.body.className = 'aimlink-focus-pip-body';
@@ -548,13 +554,13 @@ export function FocusTimerProvider({
     const popup = window.open(
       '/focus-float',
       'workmap-focus',
-      `popup=yes,width=${FOCUS_DESKTOP_WIDTH},height=${FOCUS_DESKTOP_HEIGHT}`,
+      `popup=yes,width=${size.width},height=${size.height}`,
     );
     if (!popup) {
       message.warning('The browser blocked the timer window.');
       return;
     }
-    fitDesktopWindow(popup);
+    fitDesktopWindow(popup, size.width, size.height);
     commit({ ...stateRef.current, placement: 'desktop' });
   }, [commit]);
 
@@ -655,9 +661,9 @@ export function FocusTimerProvider({
 
   const loadHistory = useCallback(async (): Promise<FocusHistoryItem[]> => {
     const cur = stateRef.current;
-    if (!cur.userId || !cur.workspaceId) return [];
+    if (!storeRef.current.allowsOffline && (!cur.userId || !cur.workspaceId)) return [];
     try {
-      return await storeRef.current.listHistory(cur.workspaceId, cur.userId);
+      return await storeRef.current.listHistory(cur.workspaceId ?? '', cur.userId ?? '');
     } catch (err) {
       message.warning(toErrorMessage(err, 'Could not load focus history.'));
       return [];
@@ -686,6 +692,7 @@ export function FocusTimerProvider({
       dock,
       collapse,
       popOut,
+      setCompact,
       desktopWindow,
       resizeDesktop,
     }),
@@ -706,6 +713,7 @@ export function FocusTimerProvider({
       dock,
       collapse,
       popOut,
+      setCompact,
       desktopWindow,
       resizeDesktop,
     ],

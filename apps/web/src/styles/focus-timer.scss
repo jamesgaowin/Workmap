@@ -8,6 +8,22 @@
   background: #f3eee6;
 }
 
+.aimlink-focus-dock:has(.aimlink-focus-panel--mini) {
+  position: fixed;
+  right: 40px;
+  bottom: 48px;
+  top: auto;
+  z-index: 900;
+  flex: none;
+  width: 200px;
+  min-width: 200px;
+  height: auto;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 @media (max-width: 960px) {
   .aimlink-focus-dock {
     position: absolute;
@@ -17,6 +33,17 @@
     z-index: 30;
     width: min(440px, 100%);
     box-shadow: -12px 0 28px rgba(90, 74, 60, 0.12);
+  }
+
+  .aimlink-focus-dock:has(.aimlink-focus-panel--mini) {
+    top: auto;
+    right: 40px;
+    bottom: 48px;
+    width: 200px;
+    min-width: 200px;
+    height: auto;
+    overflow: visible;
+    box-shadow: none;
   }
 }
 
@@ -79,9 +106,41 @@ body.aimlink-focus-pip-body,
 .aimlink-focus-panel--pip .aimlink-focus-dial,
 .aimlink-focus-panel--float .aimlink-focus-dial,
 .aimlink-focus-panel--app .aimlink-focus-dial {
-  width: min(100cqw, 100cqh, 320px);
+  width: min(100cqw, 100cqh);
   max-width: 100%;
   max-height: 100%;
+}
+
+.aimlink-focus-panel--float:not(.aimlink-focus-panel--mini),
+.aimlink-focus-panel--pip:not(.aimlink-focus-panel--mini) {
+  padding: 12px 18px 12px;
+
+  .aimlink-focus-body,
+  .aimlink-focus-stable {
+    gap: 8px;
+  }
+
+  .aimlink-focus-panel__bar {
+    margin-bottom: 4px;
+  }
+
+  .aimlink-focus-stage {
+    min-height: 240px;
+  }
+
+  .aimlink-focus-comment textarea {
+    height: 56px;
+  }
+
+  .aimlink-focus-log {
+    flex-basis: 52px;
+    height: 52px;
+  }
+
+  .aimlink-focus-controls button {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
 }
 
 .aimlink-focus-panel--pip .aimlink-focus-history,
@@ -101,59 +160,125 @@ body.aimlink-focus-pip-body,
 .aimlink-focus-panel.aimlink-focus-panel--mini {
   height: 100%;
   min-height: 0;
-  padding: 12px 14px 14px;
+  padding: 0;
   overflow: hidden;
+  background: transparent;
 }
 
 .aimlink-focus-mini {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  height: 100%;
   min-height: 0;
 }
 
-.aimlink-focus-mini__row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
+.aimlink-focus-mini__dial {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
 }
 
-.aimlink-focus-mini__clocks {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
+.aimlink-focus-panel--float.aimlink-focus-panel--mini,
+.aimlink-focus-panel--pip.aimlink-focus-panel--mini {
+  height: auto;
+  padding: 8px 8px 20px;
+  overflow: visible;
+  background: #f3eee6;
 }
 
-.aimlink-focus-mini__clock {
-  display: flex;
-  align-items: baseline;
+.aimlink-focus-panel--dock.aimlink-focus-panel--mini {
+  height: auto;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.aimlink-focus-panel--dock.aimlink-focus-panel--mini .aimlink-focus-mini,
+.aimlink-focus-panel--float.aimlink-focus-panel--mini .aimlink-focus-mini,
+.aimlink-focus-panel--pip.aimlink-focus-panel--mini .aimlink-focus-mini {
+  height: auto;
   gap: 8px;
-  min-width: 0;
-  white-space: nowrap;
+}
+
+.aimlink-focus-panel--mini .aimlink-focus-dial {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+}
+
+.aimlink-focus-mini__corner,
+.aimlink-focus-mini__tools {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.aimlink-focus-mini__dial:hover .aimlink-focus-mini__corner,
+.aimlink-focus-mini__dial:hover .aimlink-focus-mini__tools,
+.aimlink-focus-mini__dial:focus-within .aimlink-focus-mini__corner,
+.aimlink-focus-mini__dial:focus-within .aimlink-focus-mini__tools,
+.aimlink-focus-mini__dial.is-open .aimlink-focus-mini__corner,
+.aimlink-focus-mini__dial.is-open .aimlink-focus-mini__tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.aimlink-focus-mini__corner {
+  position: absolute;
+  top: 0;
+  z-index: 3;
+}
+
+.aimlink-focus-mini__corner--start {
+  left: 0;
+}
+
+.aimlink-focus-mini__corner--end {
+  right: 0;
+}
+
+.aimlink-focus-mini__tools {
+  position: absolute;
+  bottom: 9%;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  gap: 2px;
+  transform: translateX(-50%);
+}
+
+.aimlink-focus-panel--app.aimlink-focus-panel--mini .aimlink-focus-dial svg {
+  filter: none;
+}
+
+.aimlink-focus-mini__elapsed {
+  position: absolute;
+  left: 50%;
+  bottom: 24%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
 
   span {
+    display: block;
+    margin: 0;
     font-size: 10px;
-    letter-spacing: 0.12em;
+    line-height: 1;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: #8a8176;
   }
 
   strong {
-    font-size: 18px;
+    display: block;
+    margin-top: 1px;
+    font-size: clamp(18px, 8cqw, 26px);
+    line-height: 1;
     font-variant-numeric: tabular-nums;
     font-weight: 600;
     color: #3f3a34;
   }
-}
-
-.aimlink-focus-mini__actions {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 2px;
 }
 
 .aimlink-focus-panel__bar {
@@ -217,7 +342,8 @@ body.aimlink-focus-pip-body,
 
 .aimlink-focus-panel__title .aimlink-focus-icon-btn,
 .aimlink-focus-panel__bar-actions .aimlink-focus-icon-btn,
-.aimlink-focus-mini__actions .aimlink-focus-icon-btn {
+.aimlink-focus-mini__corner.aimlink-focus-icon-btn,
+.aimlink-focus-mini__tools .aimlink-focus-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -235,6 +361,12 @@ body.aimlink-focus-pip-body,
   &.is-on {
     background: rgba(255, 250, 246, 0.85);
     color: #3f3a34;
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+    background: transparent;
   }
 }
 
@@ -355,6 +487,7 @@ body.aimlink-focus-pip-body,
 .aimlink-focus-range__track {
   position: relative;
   height: 28px;
+  margin: 0 18px;
 }
 
 .aimlink-focus-range__track::before {
@@ -424,18 +557,58 @@ body.aimlink-focus-pip-body,
     display: block;
     width: 100%;
     height: auto;
+    overflow: visible;
     filter: drop-shadow(0 10px 18px rgba(90, 74, 60, 0.16));
   }
 }
 
 .aimlink-focus-dial__case {
-  fill: #8d8478;
+  fill: url(#aimlink-focus-bezel);
+  stroke: #6f655c;
+  stroke-width: 0.55;
+}
+
+.aimlink-focus-dial__groove {
+  fill: #4f4842;
+}
+
+.aimlink-focus-dial__lip {
+  fill: none;
+  stroke: #fffaf4;
+  stroke-width: 0.85;
+  opacity: 0.9;
 }
 
 .aimlink-focus-dial__face {
-  fill: #f7f1e8;
-  stroke: #e4d9cc;
-  stroke-width: 1;
+  fill: url(#aimlink-focus-face);
+}
+
+.aimlink-focus-dial__wash.is-focus {
+  fill: url(#aimlink-focus-wash-work);
+}
+
+.aimlink-focus-dial__wash.is-break {
+  fill: url(#aimlink-focus-wash-rest);
+}
+
+.aimlink-focus-dial__wash.is-live {
+  animation: aimlink-focus-breathe 4.2s ease-in-out infinite;
+}
+
+@keyframes aimlink-focus-breathe {
+  0%,
+  100% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aimlink-focus-dial__wash.is-live {
+    animation: none;
+  }
 }
 
 .aimlink-focus-dial__ticks line {
@@ -489,9 +662,9 @@ body.aimlink-focus-pip-body,
 }
 
 .aimlink-focus-dial__cap {
-  fill: #f7f1e8;
+  fill: #fffdfb;
   stroke: #8d8478;
-  stroke-width: 1.2;
+  stroke-width: 1.1;
 }
 
 .aimlink-focus-dial__readout {
@@ -771,15 +944,56 @@ body.aimlink-focus-pip-body,
 
   textarea::placeholder {
     font-size: 12px;
+    line-height: 1.35;
+  }
+
+  textarea:focus,
+  textarea:focus-visible {
+    outline: none;
+    border-color: #c9bfb2;
   }
 }
 
 .aimlink-focus-comment--mini textarea {
-  height: 64px;
+  height: 76px;
+  border-radius: 16px;
+  box-shadow: 0 10px 18px rgba(90, 74, 60, 0.16);
+}
+
+.aimlink-focus-panel--app.aimlink-focus-panel--mini .aimlink-focus-mini {
+  gap: 8px;
+}
+
+.aimlink-focus-panel--mini .aimlink-focus-comment--mini textarea,
+.aimlink-focus-panel--mini .aimlink-focus-comment--mini textarea:focus,
+.aimlink-focus-panel--mini .aimlink-focus-comment--mini textarea:focus-visible {
+  height: 60px;
+  padding-right: 10px;
+}
+
+.aimlink-focus-panel--app.aimlink-focus-panel--mini .aimlink-focus-comment--mini textarea,
+.aimlink-focus-panel--app.aimlink-focus-panel--mini .aimlink-focus-comment--mini textarea:focus,
+.aimlink-focus-panel--app.aimlink-focus-panel--mini .aimlink-focus-comment--mini textarea:focus-visible {
+  box-shadow: none;
+}
+
+.aimlink-focus-panel--mini .aimlink-focus-comment__box button {
+  display: none;
 }
 
 .aimlink-focus-comment__box {
   position: relative;
+}
+
+.aimlink-focus-comment__hint {
+  position: absolute;
+  left: 10px;
+  top: calc(8px + 16.2px);
+  color: #d3ccc4;
+  font-size: 12px;
+  line-height: 1.35;
+  pointer-events: none;
+  white-space: nowrap;
 }
 
 .aimlink-focus-comment__box button {

@@ -33,6 +33,10 @@ export function FocusDial({ state, now }: { state: FocusPersisted; now: number }
     return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} className={major ? 'is-major' : ''} />;
   });
 
+  const wash =
+    state.status === 'idle' ? '' : state.phase === 'rest' ? ' is-break' : ' is-focus';
+  const live = state.status === 'running' ? ' is-live' : '';
+
   const numerals = [0, 10, 20, 30, 40, 50].map((n) => {
     const [x, y] = point(n === 0 ? 0 : n, 66);
     return (
@@ -45,8 +49,35 @@ export function FocusDial({ state, now }: { state: FocusPersisted; now: number }
   return (
     <div className="aimlink-focus-dial" aria-hidden={false}>
       <svg viewBox="0 0 200 200" role="img" aria-label={silent ? 'Timer' : state.phase === 'work' ? 'Work' : 'Rest'}>
+        <defs>
+          <linearGradient id="aimlink-focus-bezel" x1="16%" y1="6%" x2="86%" y2="96%">
+            <stop offset="0%" stopColor="#f8f3ec" />
+            <stop offset="22%" stopColor="#e4d9cc" />
+            <stop offset="48%" stopColor="#c9baa8" />
+            <stop offset="74%" stopColor="#a89484" />
+            <stop offset="100%" stopColor="#7d6f62" />
+          </linearGradient>
+          <radialGradient id="aimlink-focus-face" cx="50%" cy="42%" r="72%">
+            <stop offset="0%" stopColor="#fffdfb" />
+            <stop offset="72%" stopColor="#f7f1e8" />
+            <stop offset="100%" stopColor="#efe4d6" />
+          </radialGradient>
+          <radialGradient id="aimlink-focus-wash-work" cx="50%" cy="48%" r="62%">
+            <stop offset="0%" stopColor="#f8ddd4" stopOpacity="0.9" />
+            <stop offset="42%" stopColor="#f6d3c8" stopOpacity="0.42" />
+            <stop offset="100%" stopColor="#f8ddd4" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="aimlink-focus-wash-rest" cx="50%" cy="48%" r="62%">
+            <stop offset="0%" stopColor="#d9f0e6" stopOpacity="0.92" />
+            <stop offset="42%" stopColor="#cfe8dc" stopOpacity="0.4" />
+            <stop offset="100%" stopColor="#d9f0e6" stopOpacity="0" />
+          </radialGradient>
+        </defs>
         <circle className="aimlink-focus-dial__case" cx="100" cy="100" r="98" />
+        <circle className="aimlink-focus-dial__groove" cx="100" cy="100" r="93" />
+        <circle className="aimlink-focus-dial__lip" cx="100" cy="100" r="91.15" />
         <circle className="aimlink-focus-dial__face" cx="100" cy="100" r="90" />
+        {wash ? <circle className={`aimlink-focus-dial__wash${wash}${live}`} cx="100" cy="100" r="88" /> : null}
         <g className="aimlink-focus-dial__ticks">{ticks}</g>
         <g className="aimlink-focus-dial__numerals">{numerals}</g>
         {silent ? null : (

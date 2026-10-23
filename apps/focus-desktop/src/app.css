@@ -7,6 +7,13 @@ body,
   background: #f3eee6;
 }
 
+html.focus-desktop-mini,
+html.focus-desktop-mini body,
+html.focus-desktop-mini #root,
+html.focus-desktop-mini .focus-desktop {
+  background: transparent;
+}
+
 .focus-desktop {
   height: 100%;
   display: flex;

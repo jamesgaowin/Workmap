@@ -65,6 +65,7 @@ import {
   getCaretPortalStyle,
   withLeadingSpaceForTokenPrefix,
 } from '@/lib/label-mentions';
+import { bindHistorySwipeBlock } from '@/lib/block-history-swipe';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { message } from 'antd';
 import '@/styles/aimlink-web-mindmap-editor.scss';
@@ -1828,6 +1829,12 @@ export function MindMapEditorPage({
 
   const reactFlowInstance = useReactFlow();
   const containerRef  = useRef<HTMLDivElement>(null);
+  const unbindHistorySwipe = useRef<(() => void) | null>(null);
+  const setFlowCanvas = useCallback((node: HTMLDivElement | null) => {
+    unbindHistorySwipe.current?.();
+    unbindHistorySwipe.current = node ? bindHistorySwipeBlock(node) : null;
+  }, []);
+  useEffect(() => () => unbindHistorySwipe.current?.(), []);
   const searchRef     = useRef<HTMLInputElement>(null);
   const treeRef       = useRef(tree);
   const rfNodesRef    = useRef<Node[]>(initNodes);
@@ -4027,6 +4034,7 @@ export function MindMapEditorPage({
 
         {/* React Flow 画布始终挂载，仅通过样式隐藏，避免卸载时 removeChild 异常 */}
         <div
+          ref={setFlowCanvas}
           className={`mindmap-flow-container${isExpanding ? ' mm-expanding' : ''}${dir === 'Text' ? ' mindmap-flow-container--hidden' : ''}${rightPanning ? ' mm-panning' : ''}`}
           onContextMenu={(event) => event.preventDefault()}
           onPointerDownCapture={onCanvasPointerDown}

@@ -1655,3 +1655,8 @@
   padding: 0;
 }
 .mm-date-trigger:hover { background: rgba(95, 110, 234, 0.08); }
+
+html.aimlink-no-history-swipe,
+html.aimlink-no-history-swipe body {
+  overscroll-behavior-x: none;
+}

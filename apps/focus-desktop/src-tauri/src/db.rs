@@ -9,6 +9,7 @@ pub struct Db(pub Mutex<Connection>);
 const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY,
+  owner_key TEXT NOT NULL DEFAULT 'local',
   workspace_id TEXT,
   user_id TEXT,
   task_id TEXT,
@@ -25,6 +26,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE TABLE IF NOT EXISTS entries (
   id TEXT PRIMARY KEY,
+  owner_key TEXT NOT NULL DEFAULT 'local',
   session_id TEXT NOT NULL,
   workspace_id TEXT,
   user_id TEXT,
@@ -36,9 +38,11 @@ CREATE TABLE IF NOT EXISTS entries (
   sync_status TEXT NOT NULL DEFAULT 'pending'
 );
 CREATE TABLE IF NOT EXISTS todo_cache (
-  id TEXT PRIMARY KEY,
+  owner_key TEXT NOT NULL DEFAULT 'local',
+  id TEXT NOT NULL,
   workspace_id TEXT NOT NULL,
-  headline TEXT NOT NULL
+  headline TEXT NOT NULL,
+  PRIMARY KEY (owner_key, workspace_id, id)
 );
 CREATE TABLE IF NOT EXISTS app_state (
   key TEXT PRIMARY KEY,
@@ -46,11 +50,78 @@ CREATE TABLE IF NOT EXISTS app_state (
 );
 "#;
 
+fn column_exists(conn: &Connection, table: &str, column: &str) -> Result<bool, String> {
+    let mut stmt = conn
+        .prepare(&format!("PRAGMA table_info({table})"))
+        .map_err(|err| err.to_string())?;
+    let names = stmt
+        .query_map([], |row| row.get::<_, String>(1))
+        .map_err(|err| err.to_string())?;
+    for name in names {
+        if name.map_err(|err| err.to_string())? == column {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn migrate(conn: &Connection) -> Result<(), String> {
+    if !column_exists(conn, "sessions", "owner_key")? {
+        conn.execute(
+            "ALTER TABLE sessions ADD COLUMN owner_key TEXT NOT NULL DEFAULT 'local'",
+            [],
+        )
+        .map_err(|err| err.to_string())?;
+        conn.execute(
+            "UPDATE sessions SET owner_key = user_id WHERE user_id IS NOT NULL AND user_id != ''",
+            [],
+        )
+        .map_err(|err| err.to_string())?;
+    }
+    if !column_exists(conn, "entries", "owner_key")? {
+        conn.execute(
+            "ALTER TABLE entries ADD COLUMN owner_key TEXT NOT NULL DEFAULT 'local'",
+            [],
+        )
+        .map_err(|err| err.to_string())?;
+        conn.execute(
+            "UPDATE entries SET owner_key = user_id WHERE user_id IS NOT NULL AND user_id != ''",
+            [],
+        )
+        .map_err(|err| err.to_string())?;
+    }
+    if !column_exists(conn, "todo_cache", "owner_key")? {
+        conn.execute_batch(
+            "CREATE TABLE todo_cache_new (
+                owner_key TEXT NOT NULL,
+                id TEXT NOT NULL,
+                workspace_id TEXT NOT NULL,
+                headline TEXT NOT NULL,
+                PRIMARY KEY (owner_key, workspace_id, id)
+            );
+            INSERT INTO todo_cache_new (owner_key, id, workspace_id, headline)
+                SELECT 'local', id, workspace_id, headline FROM todo_cache;
+            DROP TABLE todo_cache;
+            ALTER TABLE todo_cache_new RENAME TO todo_cache;",
+        )
+        .map_err(|err| err.to_string())?;
+    }
+    conn.execute(
+        "INSERT INTO app_state (key, value)
+         SELECT 'runtime:local', value FROM app_state WHERE key = 'runtime'
+         AND NOT EXISTS (SELECT 1 FROM app_state WHERE key = 'runtime:local')",
+        [],
+    )
+    .map_err(|err| err.to_string())?;
+    Ok(())
+}
+
 pub fn open(app: &AppHandle) -> Result<Connection, String> {
     let dir = app.path().app_data_dir().map_err(|err| err.to_string())?;
     std::fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
     let conn = Connection::open(dir.join("focusing.sqlite")).map_err(|err| err.to_string())?;
     conn.execute_batch(SCHEMA).map_err(|err| err.to_string())?;
+    migrate(&conn)?;
     Ok(conn)
 }
 
@@ -58,6 +129,7 @@ pub fn open(app: &AppHandle) -> Result<Connection, String> {
 #[serde(rename_all = "camelCase")]
 pub struct SessionDraft {
     pub id: String,
+    pub owner_key: String,
     pub workspace_id: Option<String>,
     pub user_id: Option<String>,
     pub task_id: Option<String>,
@@ -106,6 +178,7 @@ pub struct SessionOut {
 #[serde(rename_all = "camelCase")]
 pub struct EntryDraft {
     pub id: String,
+    pub owner_key: String,
     pub session_id: String,
     pub workspace_id: Option<String>,
     pub user_id: Option<String>,
@@ -188,11 +261,12 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 pub fn insert_session(conn: &Connection, row: &SessionDraft) -> Result<(), String> {
     conn.execute(
         "INSERT INTO sessions (
-            id, workspace_id, user_id, task_id, status, phase, work_minutes, rest_minutes,
+            id, owner_key, workspace_id, user_id, task_id, status, phase, work_minutes, rest_minutes,
             started_at, paused_ms, rounds_completed, updated_at, sync_status
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'pending')",
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 'pending')",
         params![
             row.id,
+            row.owner_key,
             row.workspace_id,
             row.user_id,
             row.task_id,
@@ -259,10 +333,11 @@ pub fn update_session(conn: &Connection, id: &str, patch: &SessionPatch) -> Resu
 pub fn insert_entry(conn: &Connection, row: &EntryDraft) -> Result<(), String> {
     conn.execute(
         "INSERT INTO entries (
-            id, session_id, workspace_id, user_id, task_id, elapsed_ms, comment, created_at, sync_status
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'pending')",
+            id, owner_key, session_id, workspace_id, user_id, task_id, elapsed_ms, comment, created_at, sync_status
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'pending')",
         params![
             row.id,
+            row.owner_key,
             row.session_id,
             row.workspace_id,
             row.user_id,
@@ -303,18 +378,19 @@ fn entry_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<EntryOut> {
     })
 }
 
-pub fn list_history(conn: &Connection, workspace_id: &str) -> Result<Vec<HistoryOut>, String> {
+pub fn list_history(conn: &Connection, owner_key: &str, workspace_id: &str) -> Result<Vec<HistoryOut>, String> {
     let mut stmt = conn
         .prepare(
             "SELECT e.id, e.comment, e.elapsed_ms, e.created_at, e.task_id, t.headline
              FROM entries e
-             LEFT JOIN todo_cache t ON t.id = e.task_id
-             WHERE e.workspace_id IS NULL OR e.workspace_id = ?1
+             LEFT JOIN todo_cache t ON t.id = e.task_id AND t.owner_key = e.owner_key
+             WHERE e.owner_key = ?1
+               AND (?1 = 'local' OR e.workspace_id IS NULL OR e.workspace_id = ?2)
              ORDER BY e.created_at DESC LIMIT 300",
         )
         .map_err(|err| err.to_string())?;
     let rows = stmt
-        .query_map(params![workspace_id], |row| {
+        .query_map(params![owner_key, workspace_id], |row| {
             Ok(HistoryOut {
                 id: row.get(0)?,
                 comment: row.get(1)?,
@@ -328,12 +404,12 @@ pub fn list_history(conn: &Connection, workspace_id: &str) -> Result<Vec<History
     rows.collect::<Result<Vec<_>, _>>().map_err(|err| err.to_string())
 }
 
-pub fn list_todos(conn: &Connection, workspace_id: &str) -> Result<Vec<TodoOut>, String> {
+pub fn list_todos(conn: &Connection, owner_key: &str, workspace_id: &str) -> Result<Vec<TodoOut>, String> {
     let mut stmt = conn
-        .prepare("SELECT id, headline FROM todo_cache WHERE workspace_id = ?1 ORDER BY headline")
+        .prepare("SELECT id, headline FROM todo_cache WHERE owner_key = ?1 AND workspace_id = ?2 ORDER BY headline")
         .map_err(|err| err.to_string())?;
     let rows = stmt
-        .query_map(params![workspace_id], |row| {
+        .query_map(params![owner_key, workspace_id], |row| {
             Ok(TodoOut {
                 id: row.get(0)?,
                 headline: row.get(1)?,
@@ -343,13 +419,16 @@ pub fn list_todos(conn: &Connection, workspace_id: &str) -> Result<Vec<TodoOut>,
     rows.collect::<Result<Vec<_>, _>>().map_err(|err| err.to_string())
 }
 
-pub fn replace_todos(conn: &Connection, workspace_id: &str, todos: &[TodoOut]) -> Result<(), String> {
-    conn.execute("DELETE FROM todo_cache WHERE workspace_id = ?1", params![workspace_id])
-        .map_err(|err| err.to_string())?;
+pub fn replace_todos(conn: &Connection, owner_key: &str, workspace_id: &str, todos: &[TodoOut]) -> Result<(), String> {
+    conn.execute(
+        "DELETE FROM todo_cache WHERE owner_key = ?1 AND workspace_id = ?2",
+        params![owner_key, workspace_id],
+    )
+    .map_err(|err| err.to_string())?;
     for todo in todos {
         conn.execute(
-            "INSERT INTO todo_cache (id, workspace_id, headline) VALUES (?1, ?2, ?3)",
-            params![todo.id, workspace_id, todo.headline],
+            "INSERT INTO todo_cache (owner_key, id, workspace_id, headline) VALUES (?1, ?2, ?3, ?4)",
+            params![owner_key, todo.id, workspace_id, todo.headline],
         )
         .map_err(|err| err.to_string())?;
     }
@@ -374,42 +453,69 @@ fn session_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionOut> {
     })
 }
 
-pub fn pending_sessions(conn: &Connection) -> Result<Vec<SessionOut>, String> {
+pub fn pending_sessions(conn: &Connection, owner_key: &str) -> Result<Vec<SessionOut>, String> {
     let mut stmt = conn
         .prepare(
             "SELECT id, workspace_id, user_id, task_id, status, phase, work_minutes, rest_minutes,
                     started_at, ended_at, paused_ms, rounds_completed, updated_at
-             FROM sessions WHERE sync_status = 'pending' ORDER BY started_at",
+             FROM sessions WHERE sync_status = 'pending' AND owner_key = ?1 ORDER BY started_at",
         )
         .map_err(|err| err.to_string())?;
-    let rows = stmt.query_map([], session_from_row).map_err(|err| err.to_string())?;
+    let rows = stmt
+        .query_map(params![owner_key], session_from_row)
+        .map_err(|err| err.to_string())?;
     rows.collect::<Result<Vec<_>, _>>().map_err(|err| err.to_string())
 }
 
-pub fn pending_entries(conn: &Connection) -> Result<Vec<EntryOut>, String> {
+pub fn pending_entries(conn: &Connection, owner_key: &str) -> Result<Vec<EntryOut>, String> {
     let mut stmt = conn
         .prepare(
             "SELECT id, session_id, workspace_id, user_id, task_id, elapsed_ms, comment, thread_message_id, created_at
-             FROM entries WHERE sync_status = 'pending' ORDER BY created_at",
+             FROM entries WHERE sync_status = 'pending' AND owner_key = ?1 ORDER BY created_at",
         )
         .map_err(|err| err.to_string())?;
-    let rows = stmt.query_map([], entry_from_row).map_err(|err| err.to_string())?;
+    let rows = stmt
+        .query_map(params![owner_key], entry_from_row)
+        .map_err(|err| err.to_string())?;
     rows.collect::<Result<Vec<_>, _>>().map_err(|err| err.to_string())
 }
 
-pub fn attach_account(conn: &Connection, user_id: &str, workspace_id: &str) -> Result<(), String> {
+pub fn count_local(conn: &Connection) -> Result<i64, String> {
+    let sessions: i64 = conn
+        .query_row("SELECT COUNT(*) FROM sessions WHERE owner_key = 'local'", [], |row| row.get(0))
+        .map_err(|err| err.to_string())?;
+    let entries: i64 = conn
+        .query_row("SELECT COUNT(*) FROM entries WHERE owner_key = 'local'", [], |row| row.get(0))
+        .map_err(|err| err.to_string())?;
+    Ok(sessions + entries)
+}
+
+/// Moves the signed-out cabinet into one account. Other accounts are left untouched.
+pub fn claim_local(conn: &Connection, user_id: &str, workspace_id: &str) -> Result<(), String> {
     conn.execute(
-        "UPDATE sessions SET user_id = COALESCE(user_id, ?1), workspace_id = COALESCE(workspace_id, ?2),
-         sync_status = 'pending' WHERE user_id IS NULL OR workspace_id IS NULL",
+        "UPDATE sessions SET owner_key = ?1, user_id = ?1,
+         workspace_id = CASE WHEN workspace_id IS NULL OR workspace_id = '' THEN ?2 ELSE workspace_id END,
+         sync_status = 'pending' WHERE owner_key = 'local'",
         params![user_id, workspace_id],
     )
     .map_err(|err| err.to_string())?;
     conn.execute(
-        "UPDATE entries SET user_id = COALESCE(user_id, ?1), workspace_id = COALESCE(workspace_id, ?2),
-         sync_status = 'pending' WHERE user_id IS NULL OR workspace_id IS NULL",
+        "UPDATE entries SET owner_key = ?1, user_id = ?1,
+         workspace_id = CASE WHEN workspace_id IS NULL OR workspace_id = '' THEN ?2 ELSE workspace_id END,
+         sync_status = 'pending' WHERE owner_key = 'local'",
         params![user_id, workspace_id],
     )
     .map_err(|err| err.to_string())?;
+    let user_runtime = format!("runtime:{user_id}");
+    conn.execute(
+        "INSERT INTO app_state (key, value)
+         SELECT ?1, value FROM app_state WHERE key = 'runtime:local'
+         AND NOT EXISTS (SELECT 1 FROM app_state WHERE key = ?1)",
+        params![user_runtime],
+    )
+    .map_err(|err| err.to_string())?;
+    conn.execute("DELETE FROM app_state WHERE key = 'runtime:local'", [])
+        .map_err(|err| err.to_string())?;
     Ok(())
 }
 
@@ -431,10 +537,11 @@ pub fn mark_entry_synced(conn: &Connection, id: &str, thread_message_id: Option<
 pub fn upsert_remote_entry(conn: &Connection, row: &EntryOut) -> Result<(), String> {
     conn.execute(
         "INSERT OR IGNORE INTO entries (
-            id, session_id, workspace_id, user_id, task_id, elapsed_ms, comment, thread_message_id, created_at, sync_status
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'synced')",
+            id, owner_key, session_id, workspace_id, user_id, task_id, elapsed_ms, comment, thread_message_id, created_at, sync_status
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'synced')",
         params![
             row.id,
+            row.user_id.clone().unwrap_or_else(|| "local".to_string()),
             row.session_id,
             row.workspace_id,
             row.user_id,
@@ -449,22 +556,24 @@ pub fn upsert_remote_entry(conn: &Connection, row: &EntryOut) -> Result<(), Stri
     Ok(())
 }
 
-pub fn load_runtime(conn: &Connection) -> Result<Option<String>, String> {
+pub fn load_runtime(conn: &Connection, owner_key: &str) -> Result<Option<String>, String> {
+    let key = format!("runtime:{owner_key}");
     let mut stmt = conn
-        .prepare("SELECT value FROM app_state WHERE key = 'runtime'")
+        .prepare("SELECT value FROM app_state WHERE key = ?1")
         .map_err(|err| err.to_string())?;
-    let mut rows = stmt.query([]).map_err(|err| err.to_string())?;
+    let mut rows = stmt.query(params![key]).map_err(|err| err.to_string())?;
     if let Some(row) = rows.next().map_err(|err| err.to_string())? {
         return Ok(Some(row.get(0).map_err(|err| err.to_string())?));
     }
     Ok(None)
 }
 
-pub fn save_runtime(conn: &Connection, value: &str) -> Result<(), String> {
+pub fn save_runtime(conn: &Connection, owner_key: &str, value: &str) -> Result<(), String> {
+    let key = format!("runtime:{owner_key}");
     conn.execute(
-        "INSERT INTO app_state (key, value) VALUES ('runtime', ?1)
+        "INSERT INTO app_state (key, value) VALUES (?1, ?2)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        params![value],
+        params![key, value],
     )
     .map_err(|err| err.to_string())?;
     Ok(())

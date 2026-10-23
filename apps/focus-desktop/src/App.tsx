@@ -8,24 +8,31 @@ import { FocusTimerProvider } from '@/context/FocusTimerContext';
 import { fetchUserWorkspaces } from '@/lib/workspace-registry';
 import { createDesktopFocusStore } from './desktop-focus-store';
 import { supabase, webOrigin } from './supabase';
-import { rememberWorkspaceId, rememberedWorkspaceId, syncFocus } from './sync';
+import { claimLocalFocus, countLocalFocus, rememberWorkspaceId, rememberedWorkspaceId, syncFocus } from './sync';
 
 const FULL_SIZE = { width: 420, height: 860 };
-const MINI_SIZE = { width: 420, height: 220 };
+const MINI_SIZE = { width: 200, height: 272 };
 
 async function resizeWindow(mini: boolean) {
+  const win = getCurrentWindow();
+  document.documentElement.classList.toggle('focus-desktop-mini', mini);
+  await win.setDecorations(!mini);
+  await win.setAlwaysOnTop(mini);
+  await win.setShadow(!mini);
   const size = mini ? MINI_SIZE : FULL_SIZE;
-  await getCurrentWindow().setSize(new LogicalSize(size.width, size.height));
+  await win.setSize(new LogicalSize(size.width, size.height));
 }
 
 export function App() {
-  const store = useMemo(() => createDesktopFocusStore(), []);
   const [userId, setUserId] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
-  const [workspaceId, setWorkspaceId] = useState<string | null>(() => rememberedWorkspaceId());
+  const [cabinet, setCabinet] = useState('local');
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [workspaces, setWorkspaces] = useState<{ id: string; name: string }[]>([]);
   const [authOpen, setAuthOpen] = useState(false);
+  const [claimOpen, setClaimOpen] = useState(false);
   const [mini, setMini] = useState(false);
+  const store = useMemo(() => createDesktopFocusStore(cabinet), [cabinet]);
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => {
@@ -42,27 +49,36 @@ export function App() {
 
   useEffect(() => {
     if (!userId) {
+      setClaimOpen(false);
+      setCabinet('local');
       setWorkspaces([]);
+      setWorkspaceId(null);
       return;
     }
     let cancelled = false;
-    void fetchUserWorkspaces(userId, supabase).then((rows) => {
+    void (async () => {
+      const localCount = await countLocalFocus();
+      if (cancelled) return;
+      const dismissed = Number(localStorage.getItem(`focusing.claimDismissed.${userId}`) ?? '0');
+      if (localCount > dismissed) setClaimOpen(true);
+      else setCabinet(userId);
+      const rows = await fetchUserWorkspaces(userId, supabase);
       if (cancelled) return;
       setWorkspaces(rows);
-      const remembered = rememberedWorkspaceId();
+      const remembered = rememberedWorkspaceId(userId);
       const next = rows.find((row) => row.id === remembered)?.id ?? rows[0]?.id ?? null;
       if (next) {
-        rememberWorkspaceId(next);
+        rememberWorkspaceId(userId, next);
         setWorkspaceId(next);
       }
-    });
+    })();
     return () => {
       cancelled = true;
     };
   }, [userId]);
 
   useEffect(() => {
-    if (!userId || !workspaceId) return;
+    if (!userId || !workspaceId || cabinet !== userId) return;
     void syncFocus(workspaceId);
     const id = window.setInterval(() => void syncFocus(workspaceId), 20000);
     const onOnline = () => void syncFocus(workspaceId);
@@ -84,7 +100,7 @@ export function App() {
                 <select
                   value={workspaceId ?? ''}
                   onChange={(event) => {
-                    rememberWorkspaceId(event.target.value);
+                    if (userId) rememberWorkspaceId(userId, event.target.value);
                     setWorkspaceId(event.target.value);
                   }}
                 >
@@ -108,7 +124,14 @@ export function App() {
           </div>
         )}
         <div className="focus-desktop__panel">
-          <FocusTimerProvider host="app" role="main" store={store} userId={userId} workspaceId={workspaceId}>
+          <FocusTimerProvider
+            key={cabinet}
+            host="app"
+            role="main"
+            store={store}
+            userId={cabinet === 'local' ? null : userId}
+            workspaceId={cabinet === 'local' ? null : workspaceId}
+          >
             <FocusTimerPanel
               variant="app"
               onMiniChange={(next) => {
@@ -119,8 +142,59 @@ export function App() {
           </FocusTimerProvider>
         </div>
         {authOpen ? <AuthDialog onClose={() => setAuthOpen(false)} /> : null}
+        {claimOpen && userId ? (
+          <ClaimDialog
+            canAssign={Boolean(workspaceId)}
+            onAssign={() => {
+              if (!workspaceId) return;
+              void claimLocalFocus(userId, workspaceId).then(() => {
+                setClaimOpen(false);
+                setCabinet(userId);
+              });
+            }}
+            onKeep={() => {
+              void countLocalFocus().then((count) => {
+                localStorage.setItem(`focusing.claimDismissed.${userId}`, String(count));
+                setClaimOpen(false);
+                setCabinet(userId);
+              });
+            }}
+          />
+        ) : null}
       </div>
     </MemoryRouter>
+  );
+}
+
+function ClaimDialog({
+  canAssign,
+  onAssign,
+  onKeep,
+}: {
+  canAssign: boolean;
+  onAssign: () => void;
+  onKeep: () => void;
+}) {
+  return (
+    <div className="focus-desktop-auth">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onAssign();
+        }}
+      >
+        <h2>Assign local logs?</h2>
+        <p>Focus logs saved on this computer before sign-in are separate from this account.</p>
+        <div className="actions">
+          <button type="submit" disabled={!canAssign}>
+            Assign to this account
+          </button>
+          <button type="button" className="secondary" onClick={onKeep}>
+            Keep separate
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
 
