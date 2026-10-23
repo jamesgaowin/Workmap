@@ -30,6 +30,8 @@ export type FocusPersisted = {
 
 export const FOCUS_FLOAT_FULL = { width: 420, height: 720 };
 export const FOCUS_FLOAT_MINI = { width: 240, height: 344 };
+/** Picture-in-Picture adds this title bar above the requested height. resizeTo does not. */
+export const FOCUS_FLOAT_PIP_CHROME = 34;
 
 export const FOCUS_STORAGE_KEY = 'workmap.focusTimer.v1';
 export const FOCUS_LEADER_KEY = 'workmap.focusTimer.leader';

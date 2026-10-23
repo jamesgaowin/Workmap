@@ -23,6 +23,7 @@ import {
   catchUpFocus,
   FOCUS_FLOAT_FULL,
   FOCUS_FLOAT_MINI,
+  FOCUS_FLOAT_PIP_CHROME,
   clampRestPreferred,
   clampWorkMinutes,
   effectiveRestMinutes,
@@ -524,7 +525,7 @@ export function FocusTimerProvider({
       try {
         const pip = await pipApi.requestWindow({
           width: size.width,
-          height: size.height,
+          height: mini ? size.height - FOCUS_FLOAT_PIP_CHROME : size.height,
           preferInitialWindowPlacement: true,
         });
         fitDesktopWindow(pip, size.width, size.height);
