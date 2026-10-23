@@ -10999,3 +10999,26 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 
 **Assistant（实现后）**
 - 迷你/完整记在共享状态里。附着迷你右上角可浮出，浮窗迷你右上角可停靠，左上角展开。起停和重置在正计时下方。大窗切换仍是大窗，迷你切换仍是迷你。
+
+### 2026-10-23（main 推送被 GitHub 拒绝）
+
+**用户原意 / 摘录**
+- `git push origin main:main` 失败，问原因。报错是 `apps/focus-desktop/src-tauri/target/` 下两个 `libwindows-*.rlib` 超过 100 MB。
+
+**Assistant（实现前）**
+- 无代码变更。对照报错与根目录 `.gitignore`。
+
+**Assistant（实现后）**
+- GitHub 拒绝单文件超过 100 MB。这两个 `.rlib` 是 Windows 交叉编译的 Rust 构建产物，不该入库。根 `.gitignore` 未忽略 `target/`。另有两个约 96 MB 的 `.rmeta` 只触发警告。未改历史、未重推。
+
+### 2026-10-23（忽略构建产物并推送）
+
+**用户原意 / 摘录**
+- 设计忽略构建过程和成果文件的 git 规则，然后 push。
+
+**Assistant（实现前）**
+- 根 `.gitignore` 未忽略 Cargo `target/`。未推送的 `5f1089d` 把 `apps/focus-desktop/src-tauri/target/` 整目录加了进去，其中两个 `libwindows-*.rlib` 超过 100 MB。远程 `main` 上已经跟踪了较小的 `target` 缓存。图标和 `windows/x64/WebView2Loader.dll` 是构建输入，保留。
+
+**Assistant（实现后）**
+- 根 `.gitignore` 忽略 `target/`、`dist/`、`build/`、`.vite/`、`src-tauri/gen/schemas/` 等构建缓存和产物。重写尚未推送的两次提交，不再包含新的 `target` 文件，并新增一次提交，从最新树中移除已跟踪的 `target` 与 Tauri 生成 schema。本地编译目录仍留在磁盘。不改写已在远程的历史。
+
