@@ -11020,5 +11020,5 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - 根 `.gitignore` 未忽略 Cargo `target/`。未推送的 `5f1089d` 把 `apps/focus-desktop/src-tauri/target/` 整目录加了进去，其中两个 `libwindows-*.rlib` 超过 100 MB。远程 `main` 上已经跟踪了较小的 `target` 缓存。图标和 `windows/x64/WebView2Loader.dll` 是构建输入，保留。
 
 **Assistant（实现后）**
-- 根 `.gitignore` 忽略 `target/`、`dist/`、`build/`、`.vite/`、`src-tauri/gen/schemas/` 等构建缓存和产物。重写尚未推送的两次提交，不再包含新的 `target` 文件，并新增一次提交，从最新树中移除已跟踪的 `target` 与 Tauri 生成 schema。本地编译目录仍留在磁盘。不改写已在远程的历史。
+- 根 `.gitignore` 忽略 `target/`、`dist/`、`build/`、`.vite/`、`**/src-tauri/gen/schemas/` 等构建缓存和产物。重写尚未推送的两次提交，不再包含新的 `target` 文件，并新增一次提交，从最新树中移除已跟踪的 `target` 与 Tauri 生成 schema。本地编译目录仍留在磁盘。不改写已在远程的历史。
 
