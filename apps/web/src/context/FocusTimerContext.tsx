@@ -489,8 +489,13 @@ export function FocusTimerProvider({
   }, [commit]);
 
   const setCompact = useCallback((compact: boolean) => {
-    commit({ ...stateRef.current, compact, updatedAt: Date.now() });
-  }, [commit]);
+    const cur = stateRef.current;
+    const placement = !compact && cur.placement === 'button' ? 'docked' : cur.placement;
+    commit({ ...cur, compact, placement, updatedAt: Date.now() });
+    if (!compact && host === 'web' && role === 'main' && !window.location.pathname.startsWith('/app/todo')) {
+      navigate('/app/todo');
+    }
+  }, [commit, host, navigate, role]);
 
   const desktopWindow = useCallback(() => {
     const pip = pipRef.current;

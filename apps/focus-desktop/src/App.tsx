@@ -1,26 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
-import { openUrl } from '@tauri-apps/plugin-opener';
-import { invoke } from '@tauri-apps/api/core';
 import { FocusTimerPanel } from '@/components/focus-timer/FocusTimerPanel';
 import { FocusTimerProvider } from '@/context/FocusTimerContext';
 import { fetchUserWorkspaces } from '@/lib/workspace-registry';
 import { createDesktopFocusStore } from './desktop-focus-store';
+import { focusInvoke, isAndroidHost, openExternal, resizeDesktopWindow } from './host';
 import { supabase, webOrigin } from './supabase';
 import { claimLocalFocus, countLocalFocus, rememberWorkspaceId, rememberedWorkspaceId, syncFocus } from './sync';
 
-const FULL_SIZE = { width: 420, height: 860 };
-const MINI_SIZE = { width: 200, height: 272 };
-
 async function resizeWindow(mini: boolean) {
-  const win = getCurrentWindow();
-  document.documentElement.classList.toggle('focus-desktop-mini', mini);
-  await win.setDecorations(!mini);
-  await win.setAlwaysOnTop(mini);
-  await win.setShadow(!mini);
-  const size = mini ? MINI_SIZE : FULL_SIZE;
-  await win.setSize(new LogicalSize(size.width, size.height));
+  await resizeDesktopWindow(mini);
 }
 
 export function App() {
@@ -33,6 +22,11 @@ export function App() {
   const [claimOpen, setClaimOpen] = useState(false);
   const [mini, setMini] = useState(false);
   const store = useMemo(() => createDesktopFocusStore(cabinet), [cabinet]);
+
+  useEffect(() => {
+    const host = window as Window & { ReactNativeWebView?: { postMessage: (message: string) => void } };
+    host.ReactNativeWebView?.postMessage(JSON.stringify({ id: 'ready', cmd: 'ready' }));
+  }, []);
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => {
@@ -222,7 +216,7 @@ function AuthDialog({ onClose }: { onClose: () => void }) {
   const signInGoogle = async () => {
     setBusy(true);
     setError(null);
-    const redirectTo = 'http://127.0.0.1:47321/auth/callback';
+    const redirectTo = isAndroidHost() ? 'focusing://auth/callback' : 'http://127.0.0.1:47321/auth/callback';
     const { data, error: authError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { skipBrowserRedirect: true, redirectTo },
@@ -232,8 +226,8 @@ function AuthDialog({ onClose }: { onClose: () => void }) {
       setError(authError?.message ?? 'Google sign-in did not start.');
       return;
     }
-    const captured = invoke<string>('capture_oauth');
-    await openUrl(data.url);
+    const captured = focusInvoke<string>('capture_oauth');
+    await openExternal(data.url);
     try {
       const callback = await captured;
       const code = new URL(callback).searchParams.get('code');
@@ -280,10 +274,10 @@ function AuthDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <div className="links">
-          <button type="button" onClick={() => void openUrl(`${webOrigin}/signin`)}>
+          <button type="button" onClick={() => void openExternal(`${webOrigin}/signin`)}>
             Create an account
           </button>
-          <button type="button" onClick={() => void openUrl(`${webOrigin}/signin`)}>
+          <button type="button" onClick={() => void openExternal(`${webOrigin}/signin`)}>
             Forgot password
           </button>
         </div>

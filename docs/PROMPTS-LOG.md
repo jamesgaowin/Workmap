@@ -11022,3 +11022,91 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 **Assistant（实现后）**
 - 根 `.gitignore` 忽略 `target/`、`dist/`、`build/`、`.vite/`、`**/src-tauri/gen/schemas/` 等构建缓存和产物。重写尚未推送的两次提交，不再包含新的 `target` 文件，并新增一次提交，从最新树中移除已跟踪的 `target` 与 Tauri 生成 schema。本地编译目录仍留在磁盘。不改写已在远程的历史。
 
+### 2026-10-23（桌面迷你按钮对齐网页）
+
+**用户原意 / 摘录**
+- 已经调整好的网页迷你版的四个操作按钮的方案，在独立端迷你版中也同样调整，只是独立端不需停靠按钮，所以放大按钮放在右上角。
+
+**Assistant（实现前）**
+- 网页迷你：起停和重置在正计时下方；附着右上角浮出，浮窗右上角停靠，左上角展开。桌面迷你共用这块面板，展开按钮在左上角，右上角空着。
+
+**Assistant（实现后）**
+- 桌面迷你的展开按钮改到表盘外右上角。起停和重置仍在正计时下方。网页附着和浮窗的左右上角按钮不变。在 200×272 的桌面页面里看过：右上角是展开，正计时下方是开始和重置，没有停靠。
+
+### 2026-10-23（构建独立版）
+
+**用户原意 / 摘录**
+- 构建独立版。
+
+**Assistant（实现前）**
+- 本机是 Apple Silicon。独立版用 Tauri 打 Mac 应用。无代码变更。
+
+**Assistant（实现后）**
+- `tauri build` 成功。应用在 `apps/focus-desktop/src-tauri/target/release/bundle/macos/Focusing.app`（12.50 MiB），磁盘映像在 `apps/focus-desktop/src-tauri/target/release/bundle/dmg/Focusing_0.1.0_aarch64.dmg`（4.15 MiB）。
+
+### 2026-10-23（桌面迷你恢复一行三按钮）
+
+**用户原意 / 摘录**
+- 看起来效果不佳，计时数字附近太拥挤，表盘上半部又太空，恢复之前的三个按钮一行。
+
+**Assistant（实现前）**
+- 桌面迷你把开始和重置放在正计时下方，放大在表盘外右上角。网页迷你维持四按钮。
+
+**Assistant（实现后）**
+- 桌面迷你改回表盘中上部一行：开始/暂停、重置、放大。正计时仍在表盘下部。网页附着和浮窗的按钮位置不变。在 200×272 页面里看过，三个图标同一行，且在计时数字上方。已重新打 Mac app 和 dmg。
+
+### 2026-10-23（测试服与线上未更新）
+
+**用户原意 / 摘录**
+- 测试服务器启动。刚推送成功了，但没见线上版更新，问原因。
+
+**Assistant（实现前）**
+- 无代码变更。对照 `origin/main`、未提交改动，以及 Cloudflare Pages 对 `7df4e44` 的检查结果。
+
+**Assistant（实现后）**
+- 本地测试服已在 **http://localhost:5173/**。线上 `workmap.aim.link` 已是这次推送的包（脚本从 `index-B9U-Zksy.js` 换成 `index-BAdYC9lG.js`）。推送之后的桌面迷你按钮改动还在工作区，没有提交，所以线上和测试服看到的不是同一版。
+
+### 2026-10-23（网页迷你按钮收入表盘）
+
+**用户原意 / 摘录**
+- 网页迷你版的放大和停靠按钮放在表盘内上半部，左放大，右停靠，不要与表盘数字重叠。浮窗迷你的两个按钮仍放在表盘外左上角右上角。
+
+**Assistant（实现前）**
+- 网页附着迷你的放大和浮出在表盘外上角。浮窗迷你是左上角放大、右上角停靠，也在表盘外。
+
+**Assistant（实现后）**
+- 附着迷你的放大和浮出改到表盘内上半部，分别避开 50、60、10。浮窗迷你的放大和停靠仍在表盘外左上角和右上角。桌面迷你的一行三按钮不变。在 Todo 页看过附着迷你，按钮与刻度数字没有重叠。
+
+### 2026-10-23（Expo 构建 Android 独立端）
+
+**用户原意 / 摘录**
+- 把独立端构建一个 Android 版，用 Expo 构建。
+
+**Assistant（实现前）**
+- 独立端只有 Tauri 的 Mac / Windows 包。计时界面是网页，本机数据在 Rust SQLite。这台机器有 Android SDK 和 JDK 25。
+
+**Assistant（实现后）**
+- 新增 `apps/focus-android`（Expo 58）。WebView 装入同一套 Focusing 界面，SQLite 命令在应用内实现。Release APK：`apps/focus-android/android/app/build/outputs/apk/release/app-release.apk`。包名 `com.workmap.focusing`。Google 登录回调改为 `focusing://auth/callback`，需在 Supabase 里放行。
+
+### 2026-10-23（Android 白屏先测壳）
+
+**用户原意 / 摘录**
+- 手机上安装了，打开时白屏。先跑个 Expo 测试。随后说按这个思路继续。
+
+**Assistant（实现前）**
+- 安装包用 `file://` 打开网页，脚本是外链 `type="module"`。Android WebView 经常不执行这种脚本，页面停在空的 `#root`。
+
+**Assistant（实现后）**
+- Android 构建把网页收成单个 HTML。壳在页面报 ready 之前显示 **Focusing**；8 秒没起来或加载失败则显示错误。重新打 release APK。
+
+### 2026-10-24（各页统一表盘迷你）
+
+**用户原意 / 摘录**
+- 网页停靠的 Focusing 迷你版只在 Todo 改成了表盘，其他页面仍是最初的简单版，应全部统一成表盘。
+
+**Assistant（实现前）**
+- Todo 以外由 `FocusTimerChrome` 画右下角圆形 Focus 按钮。Todo 的附着迷你才是表盘。
+
+**Assistant（实现后）**
+- 非 Todo 页面改为挂同一套附着表盘迷你。点 Full timer 回到 Todo 并展开侧栏。圆形按钮不再出现。
+

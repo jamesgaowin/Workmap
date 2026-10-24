@@ -238,6 +238,18 @@ body.aimlink-focus-pip-body,
   right: 0;
 }
 
+.aimlink-focus-panel--dock.aimlink-focus-panel--mini .aimlink-focus-mini__corner {
+  top: 24%;
+}
+
+.aimlink-focus-panel--dock.aimlink-focus-panel--mini .aimlink-focus-mini__corner--start {
+  left: 31.5%;
+}
+
+.aimlink-focus-panel--dock.aimlink-focus-panel--mini .aimlink-focus-mini__corner--end {
+  right: 31.5%;
+}
+
 .aimlink-focus-mini__tools {
   position: absolute;
   bottom: 9%;
@@ -250,6 +262,11 @@ body.aimlink-focus-pip-body,
 
 .aimlink-focus-panel--app.aimlink-focus-panel--mini .aimlink-focus-dial svg {
   filter: none;
+}
+
+.aimlink-focus-panel--app.aimlink-focus-panel--mini .aimlink-focus-mini__tools {
+  top: 28%;
+  bottom: auto;
 }
 
 .aimlink-focus-mini__elapsed {

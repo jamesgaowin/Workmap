@@ -69,9 +69,12 @@ function FocusCommentBox({
 export function FocusTimerPanel({
   variant,
   onMiniChange,
+  pinnedMini = false,
 }: {
   variant: 'dock' | 'float' | 'pip' | 'app';
   onMiniChange?: (mini: boolean) => void;
+  /** Keep the dial mini on pages that do not host the full sidebar. */
+  pinnedMini?: boolean;
 }) {
   const timer = useFocusTimer();
   const { state, ownTodos, entries } = timer;
@@ -86,7 +89,7 @@ export function FocusTimerPanel({
   const [hintOpen, setHintOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [appMini, setAppMini] = useState(false);
-  const mini = variant === 'app' ? appMini : state.compact !== false;
+  const mini = variant === 'app' ? appMini : pinnedMini || state.compact !== false;
   const [miniToolsOpen, setMiniToolsOpen] = useState(false);
   const [history, setHistory] = useState<FocusHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -219,14 +222,16 @@ export function FocusTimerPanel({
             }}
           >
             <FocusDial state={state} now={now} />
-            <button
-              type="button"
-              className="aimlink-focus-icon-btn aimlink-focus-mini__corner aimlink-focus-mini__corner--start"
-              aria-label="Full timer"
-              onClick={leaveMini}
-            >
-              <Expand size={16} strokeWidth={1.75} />
-            </button>
+            {variant === 'app' ? null : (
+              <button
+                type="button"
+                className="aimlink-focus-icon-btn aimlink-focus-mini__corner aimlink-focus-mini__corner--start"
+                aria-label="Full timer"
+                onClick={leaveMini}
+              >
+                <Expand size={16} strokeWidth={1.75} />
+              </button>
+            )}
             {variant === 'dock' ? (
               <button
                 type="button"
@@ -269,6 +274,11 @@ export function FocusTimerPanel({
               >
                 <RotateCcw size={16} strokeWidth={1.75} />
               </button>
+              {variant === 'app' ? (
+                <button type="button" className="aimlink-focus-icon-btn" aria-label="Full timer" onClick={leaveMini}>
+                  <Expand size={16} strokeWidth={1.75} />
+                </button>
+              ) : null}
             </div>
           </div>
           <FocusCommentBox

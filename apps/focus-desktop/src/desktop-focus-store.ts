@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { focusInvoke as invoke } from './host';
 import type { FocusHistoryItem, FocusLogStore, FocusSessionDraft, FocusSessionPatch } from '@/lib/focus-log-store';
 import type { FocusPersisted } from '@/lib/focus-timer-model';
 

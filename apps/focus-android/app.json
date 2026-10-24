@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Focusing",
+    "slug": "focusing",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "../focus-desktop/src-tauri/icons/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "focusing",
+    "android": {
+      "package": "com.workmap.focusing",
+      "adaptiveIcon": {
+        "foregroundImage": "../focus-desktop/src-tauri/icons/icon.png",
+        "backgroundColor": "#f3eee6"
+      }
+    },
+    "plugins": ["expo-sqlite", "expo-web-browser"]
+  }
+}

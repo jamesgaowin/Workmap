@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { focusInvoke as invoke } from './host';
 import { formatFocusLogLine } from '@/lib/focus-timer-model';
 import { supabase } from './supabase';
 
