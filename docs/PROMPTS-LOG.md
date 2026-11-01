@@ -11110,6 +11110,141 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 **Assistant（实现后）**
 - 非 Todo 页面改为挂同一套附着表盘迷你。点 Full timer 回到 Todo 并展开侧栏。圆形按钮不再出现。
 
+### 2026-11-01（Flow map 支持 Cmd/Ctrl 多选）
+
+**用户原意 / 摘录**
+- WBS map 上支持按住 CMD/CTR 多选节点，flow map 上也需要支持。
+
+**Assistant（实现前）**
+- Flow 已有 `selectedIds` 与框选，但节点 `pointerDown` 一律 `selectOnly`。对齐 WBS：Cmd/Ctrl/Shift+click 切换加入/移出选区，且不启动拖移。
+
+**Assistant（实现后）**
+- Flow map：`Ctrl/Cmd+click` 与 `Shift+click` 多选切换；底栏说明与 Shortcuts 表已补充。
+
+**关联**
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+
+### 2026-11-01（切视图仍把 15min 改成 1h）
+
+**用户原意 / 摘录**
+- 切换视图仍会修改数据。15m 颗粒点击创建的节点，切 WBS 显示正常；切回 Flow 变成 1h，再切回 WBS 时间也被改成 1h。务必确认：切换视图不应修改任何数据。
+
+**Assistant（实现前）**
+- `spanFromDates` 双 `#` 分支用 `Math.max(start + MINUTES_PER_HOUR, end)`，把短于 1 小时的区间强制拉长。打开 WBS（mind active）时 `applyMindSchedule` 据此改写 flow。
+
+**Assistant（实现后）**
+- 区间最短改为 1 分钟；日程回写仅在起止/`deadlineOnly`/文案真正变化时落盘，保证 15min 等短区间在 WBS ↔ Flow 往返不变。
+
+**关联**
+- `apps/web/src/lib/map-view-align.ts`
+
+### 2026-11-01（测试服务器）
+
+**用户原意 / 摘录**
+- 测试服务器
+
+**Assistant（实现前）**
+- 无代码变更；启动 `npm run dev`。
+
+**Assistant（实现后）**
+- Vite 开发服已在后台运行，本地 `http://localhost:5173/`。
+
+### 2026-11-01（Flow map 仅截止样式收敛 + 视图切换改数据 bug）
+
+**用户原意 / 摘录**
+- 仅截止左端锯齿过写实，右端加粗不必，与正常节点右端一致。
+- Bug：点击创建为起止节点，WBS 可见双时间；回 Flow 变仅截止样式，再回 WBS 数据变成仅截止。切换视图不应改节点数据；点击创建按该颗粒起止落点。
+
+**Assistant（实现前）**
+- `applyFlowSchedule` 把任意 `duration===1h` 写成单 `#` 截止，再被 `applyMindSchedule` 读回成仅截止。改为显式 `deadlineOnly` 标志；仅单时刻 `#` 才设该标志。样式改为虚线左缘 + 淡入，去掉锯齿与右侧加粗。
+
+**Assistant（实现后）**
+- 点击/拖出的一格是起止区间（可双 `#`），不会因切视图变成仅截止。仅截止样式更克制。
+
+**关联**
+- `apps/web/src/lib/flowchart-document.ts`
+- `apps/web/src/lib/map-view-align.ts`
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+- `apps/web/src/styles/flowchart-editor.scss`
+
+### 2026-11-01（Flow map 仅截止节点样式与一格长度）
+
+**用户原意 / 摘录**
+- 不仅是定位问题，缩放时节点长度突变也难理解。增加仅截止节点样式：左端打断；任何颗粒度显示为 1 颗粒长度；右端对齐截止时间。
+
+**Assistant（实现前）**
+- 用 `deadlinePaintSpan`：宽度恒为当前颗粒一格，右缘贴 `end`。样式 `flowchart-item--deadline`：锯齿左缘 + 斜纹打断 + 右侧强调条。
+
+**Assistant（实现后）**
+- 仅截止条在 Hour/Day/… 下均为一格宽、右对齐截止时刻；左端锯齿打断样式区分于区间条。
+
+**关联**
+- `apps/web/src/lib/schedule-time.ts`
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+- `apps/web/src/lib/flowchart-layout.ts`
+- `apps/web/src/styles/flowchart-editor.scss`
+
+### 2026-11-01（Flow map Hour→Day 节点错位）
+
+**用户原意 / 摘录**
+- 从 hour 颗粒放大到 day 颗粒时，有的节点显示错乱。例如「收拾玩具」开始时间是 11 月 1 日 14:00，却显示到 10 月 31 日范围内。
+
+**Assistant（实现前）**
+- 一小时「仅截止」条在粗颗粒下用 `end - 全格宽度` 定位；日颗粒下下午截止会被画进前一天。改为画在截止时刻所在的那一格（`deadlineGrainCell`）。
+
+**Assistant（实现后）**
+- 随后被「仅截止节点样式与一格长度」覆盖：右对齐截止 + 固定一格宽 + 打断样式。
+
+**关联**
+- `apps/web/src/lib/schedule-time.ts`
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+- `apps/web/src/lib/flowchart-layout.ts`
+
+### 2026-11-01（Flow map Now 按钮改箭头样式）
+
+**用户原意 / 摘录**
+- 回到当前的按钮交互逻辑很好，需要改一下样式，动态一点的箭头样式较好。
+
+**Assistant（实现前）**
+- 保留左右边缘出现与回跳到左侧 1/3 的逻辑；把文案按钮改成带双 chevron 的方向箭头，并加轻微 nudge / pulse。
+
+**Assistant（实现后）**
+- **Now** 按钮改为朝向当前时间的双箭头胶囊：左缘 `«`、右缘 `»`，箭头与光晕有循环动效；`prefers-reduced-motion` 时关闭动画。
+
+**关联**
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+- `apps/web/src/styles/flowchart-editor.scss`
+
+### 2026-11-01（Flow map 次级分割线 / 当前时间 / 标尺）
+
+**用户原意 / 摘录**
+- 次一级颗粒需要在图上有分割线（小时颗粒→日分隔；15 分钟颗粒→小时分隔）。
+- 标尺上多余了一个 15min 颗粒点（附图）。
+- 需要清晰的当前时间标记线。
+- 当前时间移出画布时，在左/右边缘显示浮动按钮，点一下把当前时间滚到画布左端约 1/3 处。
+
+**Assistant（实现前）**
+- 在 `schedule-time` / `FlowchartEditor` 上：父级 `axisTicks` 画加粗竖线；15min 次轴不再重复整点标签；标尺锚点去重并收紧 15min 切入；画红色 now 线；`flowchart-now-jump` 左右浮动回跳。
+
+**Assistant（实现后）**
+- 小时档有日界线，15 分钟档有小时界线；15min 次标签只保留 `:15/:30/:45`；缩放标尺锚点去重；红色当前时间线 + 移出视口时左右 **Now** 按钮（滚到左侧 1/3）。
+
+**关联**
+- `apps/web/src/lib/schedule-time.ts`
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+- `apps/web/src/styles/flowchart-editor.scss`
+
+### 2026-11-01（跑测试服务器）
+
+**用户原意 / 摘录**
+- 跑测试服务器。
+
+**Assistant（实现前）**
+- 无代码变更；在 Workmap 根目录启动 `npm run dev`（Vite / `@workmap/web`）。
+
+**Assistant（实现后）**
+- 开发服已在后台运行，本地地址见当轮回复（默认 `http://localhost:5173/`）。
+
 ### 2026-11-01（Flow map 15 分钟颗粒）
 
 **用户原意 / 摘录**

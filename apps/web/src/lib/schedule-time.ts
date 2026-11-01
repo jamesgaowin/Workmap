@@ -45,6 +45,24 @@ export function timeGrainLabel(grain: TimeGrain): string {
   }
 }
 
+/** Next coarser grain for major grid lines (hour→day, 15min→hour, …). */
+export function parentTimeGrain(grain: TimeGrain): TimeGrain | null {
+  switch (grain) {
+    case '15min':
+      return 'hour';
+    case 'hour':
+      return 'day';
+    case 'day':
+      return 'week';
+    case 'week':
+      return 'month';
+    case 'month':
+      return 'quarter';
+    case 'quarter':
+      return null;
+  }
+}
+
 export function pxPerMinute(grain: TimeGrain): number {
   switch (grain) {
     case '15min':
@@ -160,6 +178,25 @@ export function snapCeil(minute: number, grain: TimeGrain, origin: string): numb
   return addGrain(floor, grain, origin, 1);
 }
 
+/**
+ * Grain cell that holds a finish instant (exclusive end).
+ * Used for the one-grain width of deadline-only bars.
+ */
+export function deadlineGrainCell(end: number, grain: TimeGrain, origin: string): { start: number; end: number } {
+  const probe = Math.max(0, Math.floor(end) - 1);
+  const start = snapFloor(probe, grain, origin);
+  return { start, end: addGrain(start, grain, origin, 1) };
+}
+
+/**
+ * Deadline-only paint span: always one grain long, right edge on the finish instant.
+ */
+export function deadlinePaintSpan(end: number, grain: TimeGrain, origin: string): { start: number; end: number } {
+  const cell = deadlineGrainCell(end, grain, origin);
+  const length = Math.max(1, cell.end - cell.start);
+  return { start: end - length, end };
+}
+
 export function axisTicks(
   origin: string,
   fromMinute: number,
@@ -252,8 +289,9 @@ export function clampTimePx(px: number, bounds: TimeZoomBounds): number {
  * Each threshold sits inside the log interval between that grain and the next coarser one.
  */
 export function grainForPx(px: number, bounds: TimeZoomBounds): TimeGrain {
+  // Enter 15 min only near the finest anchor so the Hour tick stays Hour.
   const fineAtMax = bounds.max * MINUTES_PER_QUARTER_HOUR;
-  const fineMin = Math.min(GRAIN_CELL_MIN['15min'], Math.max(1, fineAtMax * 0.85));
+  const fineMin = Math.max(GRAIN_CELL_MIN['15min'], fineAtMax * 0.72);
   const order: TimeGrain[] = ['15min', 'hour', 'day', 'week', 'month', 'quarter'];
   for (const grain of order) {
     const minCell = grain === '15min' ? fineMin : GRAIN_CELL_MIN[grain];
@@ -304,9 +342,9 @@ function tickLabel(minute: number, grain: TimeGrain, origin: string): string {
   const parts = parseYmd(ymd);
   if (!parts) return '';
   if (grain === '15min') {
-    const hour = Math.floor(minuteOfDay / 60);
     const mins = minuteOfDay % 60;
-    if (mins === 0) return pad2(hour);
+    // On-the-hour is already the major row (`HH:00` / date); minor shows quarters only.
+    if (mins === 0) return '';
     return `:${pad2(mins)}`;
   }
   if (grain === 'hour') return pad2(Math.floor(minuteOfDay / 60));

@@ -14,6 +14,11 @@ export type FlowchartItem = {
   start: number;
   /** Exclusive minute index. Duration is `end - start`. */
   end: number;
+  /**
+   * Finish-only marker (single timed `#` on the mind map).
+   * A one-hour click/drag range is not a deadline — only this flag is.
+   */
+  deadlineOnly?: boolean;
   /** Sequence grid. Absent until the user drags or tidies that view. */
   orderCol?: number;
   orderRow?: number;
@@ -101,6 +106,7 @@ function normalizeItem(raw: unknown, minuteScale: number): FlowchartItem | null 
     lane: Math.max(0, asInt(raw.lane, 0)),
     start: startUnits * minuteScale,
     end: endUnits * minuteScale,
+    ...(raw.deadlineOnly === true ? { deadlineOnly: true } : {}),
     ...(orderCol >= 0 && orderRow >= 0 ? { orderCol, orderRow } : {}),
   };
 }

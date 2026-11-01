@@ -7,10 +7,8 @@
 import { flowchartParentOf, labelHasScheduleDate, scheduleDisplaySpans, type FlowchartItem, type FlowchartLink } from '@/lib/flowchart-document';
 import type { MindTreeNode } from '@/lib/mind-map-document';
 import {
-  MINUTES_PER_HOUR,
-  addGrain,
+  deadlinePaintSpan,
   pxPerMinute,
-  snapFloor,
   type TimeGrain,
 } from '@/lib/schedule-time';
 
@@ -29,24 +27,15 @@ function overlaps(a: Span, b: Span): boolean {
   return a.start < b.end && b.start < a.end;
 }
 
-function isDeadlineOnly(start: number, end: number): boolean {
-  return end - start === MINUTES_PER_HOUR;
-}
-
-function deadlineDisplayMinutes(end: number, grain: TimeGrain, origin: string): number {
-  const probe = Math.max(0, end - 1);
-  const floor = snapFloor(probe, grain, origin);
-  return Math.max(1, addGrain(floor, grain, origin, 1) - floor);
-}
-
-function paintedSpan(span: Span, layout: SchedulePackLayout): Span {
+function paintedSpan(span: Span, layout: SchedulePackLayout, deadlineOnly = false): Span {
   if (!(layout.px > 0)) return span;
   const px = layout.px;
   let x: number;
   let w: number;
-  if (isDeadlineOnly(span.start, span.end)) {
-    w = deadlineDisplayMinutes(span.end, layout.grain, layout.origin) * px;
-    x = PAD_X + span.end * px - w;
+  if (deadlineOnly) {
+    const painted = deadlinePaintSpan(span.end, layout.grain, layout.origin);
+    w = Math.max(1, painted.end - painted.start) * px;
+    x = PAD_X + painted.start * px;
     w = Math.max(w, 4);
   } else {
     x = PAD_X + span.start * px;
@@ -124,7 +113,12 @@ export function arrangeScheduleLanes(
   for (const item of items) unionOf(item.id);
   const hasOwnDates = (id: string) => labelHasScheduleDate(nodeById.get(id)?.label);
   const displayOf = scheduleDisplaySpans(items, parentOf, hasOwnDates);
-  const paint = (id: string) => paintedSpan(displayOf.get(id) ?? { start: byId.get(id)?.start ?? 0, end: byId.get(id)?.end ?? 1 }, layout);
+  const paint = (id: string) =>
+    paintedSpan(
+      displayOf.get(id) ?? { start: byId.get(id)?.start ?? 0, end: byId.get(id)?.end ?? 1 },
+      layout,
+      byId.get(id)?.deadlineOnly === true,
+    );
 
   const bars = new Map<number, Span[]>();
   const frames: Frame[] = [];
@@ -791,7 +785,7 @@ export function reflowChangedScheduleLanes(
   const paintOf = (id: string): Span => {
     const item = byId.get(id);
     const span = displayOf.get(id) ?? { start: item?.start ?? 0, end: item?.end ?? 1 };
-    return paintedSpan(span, layout);
+    return paintedSpan(span, layout, item?.deadlineOnly === true);
   };
   const occupied = new Map<number, Span[]>();
   for (const item of items) {

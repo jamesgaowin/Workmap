@@ -3,6 +3,7 @@
  * Mind map: parent / child (`parentId`). Flowchart: predecessor / successor (links and times).
  * Switching views fills in missing tasks. It does not turn one relationship into the other.
  * Sections stay in the mind map. Only task nodes (under a section) match flowchart items.
+ * Schedule round-trip must be lossless: a 15-minute bar stays 15 minutes after WBS ↔ Flow switches.
  */
 
 import {
@@ -200,16 +201,20 @@ function ensureOrigin(flow: FlowchartDocumentV1, dates: string[]): string {
   return origin;
 }
 
-function spanFromDates(dates: ScheduleDate[], origin: string): { start: number; end: number } {
+function spanFromDates(
+  dates: ScheduleDate[],
+  origin: string,
+): { start: number; end: number; deadlineOnly?: boolean } {
   if (dates.length === 1) {
     const only = dates[0]!;
     if (only.minuteOfDay == null) {
       const start = Math.max(0, minuteIndex(origin, only.ymd));
       return { start, end: start + MINUTES_PER_DAY };
     }
+    // Single timed `#` is a finish instant; store a one-hour handle for deadline paint only.
     const end = Math.max(0, minuteIndex(origin, only.ymd, only.minuteOfDay));
     const start = Math.max(0, end - MINUTES_PER_HOUR);
-    return { start, end: Math.max(start + 1, end) };
+    return { start, end: Math.max(start + 1, end), deadlineOnly: true };
   }
   const first = dates[0]!;
   const last = dates[dates.length - 1]!;
@@ -218,7 +223,8 @@ function spanFromDates(dates: ScheduleDate[], origin: string): { start: number; 
     ? minuteIndex(origin, last.ymd) + MINUTES_PER_DAY
     : minuteIndex(origin, last.ymd, last.minuteOfDay);
   if (end < start) [start, end] = [end, start];
-  return { start: Math.max(0, start), end: Math.max(start + MINUTES_PER_HOUR, end) };
+  // Keep short ranges (15 min, etc.). Never inflate to one hour.
+  return { start: Math.max(0, start), end: Math.max(start + 1, end) };
 }
 
 /**
@@ -239,19 +245,28 @@ function applyMindSchedule(tasks: MindTreeNode[], flow: FlowchartDocumentV1): vo
     const item = byId.get(task.id);
     if (!item) continue;
     const dates = readScheduleDates(task.label);
-    item.name = replaceScheduleDates(dates.length ? item.name : task.label, []);
+    const strippedName = replaceScheduleDates(dates.length ? item.name : task.label, []);
+    if (item.name !== strippedName) item.name = strippedName;
     if (!dates.length) {
-      item.start = 0;
-      item.end = MINUTES_PER_DAY;
+      if (item.start !== 0 || item.end !== MINUTES_PER_DAY || item.deadlineOnly) {
+        item.start = 0;
+        item.end = MINUTES_PER_DAY;
+        delete item.deadlineOnly;
+      }
       continue;
     }
     const span = spanFromDates(dates, origin);
+    const sameSpan = item.start === span.start && item.end === span.end;
+    const sameDeadline = Boolean(item.deadlineOnly) === Boolean(span.deadlineOnly);
+    if (sameSpan && sameDeadline) continue;
     item.start = span.start;
     item.end = span.end;
+    if (span.deadlineOnly) item.deadlineOnly = true;
+    else delete item.deadlineOnly;
   }
 }
 
-/** Flowchart bars win. A one-unit bar keeps a single finish time; a dragged span writes start and finish. */
+/** Flowchart bars win. Deadline-only keeps a single finish time; ranges write start and finish. */
 function applyFlowSchedule(tasks: MindTreeNode[], flow: FlowchartDocumentV1): void {
   if (!flow.items.length) return;
   const origin = ensureOrigin(flow, []);
@@ -262,14 +277,15 @@ function applyFlowSchedule(tasks: MindTreeNode[], flow: FlowchartDocumentV1): vo
     const previous = readScheduleDates(task.label);
     const duration = item.end - item.start;
     if (item.start === 0 && item.end === MINUTES_PER_DAY && previous.length === 0) {
-      item.name = replaceScheduleDates(task.label, []);
+      const stripped = replaceScheduleDates(task.label, []);
+      if (item.name !== stripped) item.name = stripped;
       continue;
     }
     const startPart = splitMinutes(item.start, origin);
     const endPart = splitMinutes(item.end, origin);
     const alignedDays = startPart.minuteOfDay === 0 && endPart.minuteOfDay === 0;
     let tokens: string[];
-    if (duration === MINUTES_PER_HOUR) {
+    if (item.deadlineOnly) {
       tokens = [formatDayToken(endPart.ymd, endPart.minuteOfDay, previous)];
     } else if (alignedDays && duration === MINUTES_PER_DAY) {
       tokens = [formatDayToken(startPart.ymd, null, previous)];
@@ -281,8 +297,10 @@ function applyFlowSchedule(tasks: MindTreeNode[], flow: FlowchartDocumentV1): vo
         formatDayToken(endPart.ymd, endPart.minuteOfDay === 0 ? 0 : endPart.minuteOfDay, previous),
       ];
     }
-    task.label = replaceScheduleDates(task.label, tokens);
-    item.name = replaceScheduleDates(task.label, []);
+    const nextLabel = replaceScheduleDates(task.label, tokens);
+    if (nextLabel !== task.label) task.label = nextLabel;
+    const nextName = replaceScheduleDates(task.label, []);
+    if (item.name !== nextName) item.name = nextName;
   }
 }
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Trash2, LayoutGrid, Maximize2, Minimize2, Search, Download, X, Keyboard } from 'lucide-react';
+import { Trash2, LayoutGrid, Maximize2, Minimize2, Search, Download, X, Keyboard, ChevronLeft, ChevronRight } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { message } from 'antd';
 import { useWorkspace } from '@/context/WorkspaceContext';
@@ -40,6 +40,7 @@ import {
   grainAnchorPx,
   grainForPx,
   minuteIndex,
+  parentTimeGrain,
   pxPerMinute,
   splitMinutes,
   timePxToFrac,
@@ -47,6 +48,7 @@ import {
   weekendRanges,
   snapCeil,
   snapFloor,
+  deadlinePaintSpan,
   timeGrainLabel,
   type TimeGrain,
 } from '@/lib/schedule-time';
@@ -137,16 +139,9 @@ function grainClickSpan(minute: number, grain: TimeGrain, origin: string): { sta
   return { start, end };
 }
 
-/** A one-hour bar is a finish instant: only a deadline, no dragged span. */
-function isDeadlineOnly(start: number, end: number): boolean {
-  return end - start === MINUTES_PER_HOUR;
-}
-
-/** Painted length of a deadline-only bar: the one grain that ends at that instant. An hour grain is one hour. */
-function deadlineDisplayMinutes(end: number, grain: TimeGrain, origin: string): number {
-  const probe = Math.max(0, end - 1);
-  const floor = snapFloor(probe, grain, origin);
-  return Math.max(1, addGrain(floor, grain, origin, 1) - floor);
+/** Finish-only marker from a single timed `#` — not a one-hour click/drag range. */
+function isDeadlineOnly(item: { deadlineOnly?: boolean } | null | undefined): boolean {
+  return item?.deadlineOnly === true;
 }
 
 function scheduleBox(
@@ -156,10 +151,12 @@ function scheduleBox(
   grain: TimeGrain,
   origin: string,
   originMinute = 0,
+  deadlineOnly = false,
 ): { x: number; w: number } {
-  if (isDeadlineOnly(start, end)) {
-    const w = deadlineDisplayMinutes(end, grain, origin) * px;
-    return { x: PAD_X + (end - originMinute) * px - w, w: Math.max(w, 4) };
+  if (deadlineOnly) {
+    const painted = deadlinePaintSpan(end, grain, origin);
+    const w = Math.max(1, painted.end - painted.start) * px;
+    return { x: PAD_X + (painted.start - originMinute) * px, w: Math.max(w, 4) };
   }
   const durationPx = Math.max(1, end - start) * px;
   return { x: PAD_X + (start - originMinute) * px, w: durationPx };
@@ -219,11 +216,13 @@ function bandLabelLeft(start: number, end: number, px: number, scroll: number, v
 
 function showAxisLabel(minute: number, scale: TimeScale): boolean {
   if (scale.grain === '15min') {
-    const cell = MINUTES_PER_QUARTER_HOUR * scale.px;
-    if (cell >= 36) return true;
     const { minuteOfDay } = splitMinutes(minute, scale.origin);
-    if (cell >= 22) return minuteOfDay % 30 === 0;
-    return minuteOfDay % 60 === 0;
+    const mins = minuteOfDay % 60;
+    if (mins === 0) return false;
+    const cell = MINUTES_PER_QUARTER_HOUR * scale.px;
+    if (cell >= 28) return true;
+    if (cell >= 18) return mins === 30;
+    return false;
   }
   if (scale.grain !== 'hour') return true;
   const cell = MINUTES_PER_HOUR * scale.px;
@@ -379,13 +378,18 @@ function subtreeIds(root: string, childrenOf: Map<string, string[]>): Set<string
   return ids;
 }
 
-function paintSpan(id: string, span: { start: number; end: number }, layout: PackLayout): { start: number; end: number } {
+function paintSpan(
+  id: string,
+  span: { start: number; end: number },
+  layout: PackLayout,
+  deadlineOnly = false,
+): { start: number; end: number } {
   if (layout.mode === 'order') {
     const col = layout.columns.get(id) ?? 0;
     return { start: col, end: col + 1 };
   }
   if (!(layout.px > 0)) return span;
-  const box = scheduleBox(span.start, span.end, layout.px, layout.grain, layout.origin);
+  const box = scheduleBox(span.start, span.end, layout.px, layout.grain, layout.origin, 0, deadlineOnly);
   const start = (box.x - PAD_X) / layout.px;
   return { start, end: start + box.w / layout.px };
 }
@@ -472,7 +476,12 @@ function buildFlowHierarchy(items: FlowchartItem[], tree: MindTreeNode[], layout
   for (const item of items) {
     rowOf.set(item.id, item.lane);
     if (hidden.has(item.id)) continue;
-    const span = paintSpan(item.id, spanOf.get(item.id) ?? { start: item.start, end: item.end }, layout);
+    const span = paintSpan(
+      item.id,
+      spanOf.get(item.id) ?? { start: item.start, end: item.end },
+      layout,
+      isDeadlineOnly(item),
+    );
     const list = occupied.get(item.lane) ?? [];
     list.push(span);
     occupied.set(item.lane, list);
@@ -515,6 +524,7 @@ function applyGroupToggle(
   const assigned = new Map<string, number>();
   const packed: { start: number; end: number }[][] = [];
   const overlaps = (a: { start: number; end: number }, b: { start: number; end: number }) => a.start < b.end && b.start < a.end;
+  const byId = new Map(items.map((item) => [item.id, item]));
   const placeKids = (id: string, minRow: number) => {
     if (info.collapsed.has(id)) return;
     const kids = [...(info.childrenOf.get(id) ?? [])].sort(
@@ -522,7 +532,12 @@ function applyGroupToggle(
     );
     for (const kid of kids) {
       if (info.hidden.has(kid)) continue;
-      const span = paintSpan(kid, info.spanOf.get(kid) ?? { start: 0, end: 1 }, layout);
+      const span = paintSpan(
+        kid,
+        info.spanOf.get(kid) ?? { start: 0, end: 1 },
+        layout,
+        isDeadlineOnly(byId.get(kid)),
+      );
       let row = minRow;
       while ((packed[row] ?? []).some((item) => overlaps(item, span))) row += 1;
       if (!packed[row]) packed[row] = [];
@@ -535,16 +550,27 @@ function applyGroupToggle(
   const used = [...assigned.values()];
   if (!used.length) return items;
   const last = Math.max(...used);
-  const frame = paintSpan(parentId, info.spanOf.get(parentId) ?? { start: parent.start, end: parent.end }, layout);
+  const frame = paintSpan(
+    parentId,
+    info.spanOf.get(parentId) ?? { start: parent.start, end: parent.end },
+    layout,
+    isDeadlineOnly(parent),
+  );
   const displaced = new Set<string>();
   for (const item of items) {
     if (item.id === parentId || ancestors.has(item.id) || desc.has(item.id) || info.hidden.has(item.id)) continue;
     if (item.lane <= parent.lane || item.lane > last) continue;
-    const span = paintSpan(item.id, info.spanOf.get(item.id) ?? { start: item.start, end: item.end }, layout);
+    const span = paintSpan(
+      item.id,
+      info.spanOf.get(item.id) ?? { start: item.start, end: item.end },
+      layout,
+      isDeadlineOnly(item),
+    );
     if (overlaps(span, frame)) displaced.add(item.id);
   }
   const laneOf = new Map(items.map((item) => [item.id, item.lane]));
-  const paintedOf = (id: string) => paintSpan(id, info.spanOf.get(id) ?? { start: 0, end: 1 }, layout);
+  const paintedOf = (id: string) =>
+    paintSpan(id, info.spanOf.get(id) ?? { start: 0, end: 1 }, layout, isDeadlineOnly(byId.get(id)));
   const expandedParent = (id: string) => !info.collapsed.has(id) && (info.childrenOf.get(id) ?? []).length > 0;
   const groupRoots = new Set<string>();
   for (const id of displaced) {
@@ -836,9 +862,10 @@ function placedLaneDelta(
   const laneOf = new Map(items.map((item) => [item.id, item.lane]));
   const overlaps = (a: { start: number; end: number }, b: { start: number; end: number }) => a.start < b.end && b.start < a.end;
   const layout: PackLayout = { mode: 'schedule', px: scale.px, grain: scale.grain, origin: scale.origin, columns: new Map() };
+  const byId = new Map(items.map((item) => [item.id, item]));
   const painted = (id: string, delta: number) => {
     const span = hierarchy.spanOf.get(id) ?? { start: 0, end: 1 };
-    return paintSpan(id, { start: span.start + delta, end: span.end + delta }, layout);
+    return paintSpan(id, { start: span.start + delta, end: span.end + delta }, layout, isDeadlineOnly(byId.get(id)));
   };
   let extra = 0;
   let lowest = 0;
@@ -909,7 +936,18 @@ function TimeRuler({
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const frac = timePxToFrac(px, bounds);
-  const anchors = TIME_GRAINS.map((level) => grainAnchorPx(level, bounds));
+  // Drop collapsed anchors so Hour and 15 min never share one screen point.
+  const ticks: { level: TimeGrain; anchor: number; frac: number }[] = [];
+  for (const level of TIME_GRAINS) {
+    const anchor = grainAnchorPx(level, bounds);
+    const at = timePxToFrac(anchor, bounds);
+    const prev = ticks[ticks.length - 1];
+    if (prev && Math.abs(at - prev.frac) < 0.03) {
+      ticks[ticks.length - 1] = { level, anchor, frac: at };
+      continue;
+    }
+    ticks.push({ level, anchor, frac: at });
+  }
 
   const pick = (clientX: number) => {
     const rect = trackRef.current?.getBoundingClientRect();
@@ -931,11 +969,10 @@ function TimeRuler({
   };
 
   const step = (direction: -1 | 1) => {
-    const ordered = anchors.map((anchor, index) => ({ anchor, level: TIME_GRAINS[index] }));
     const next =
       direction > 0
-        ? ordered.find((row) => row.anchor > px * 1.02)
-        : [...ordered].reverse().find((row) => row.anchor < px * 0.98);
+        ? ticks.find((row) => row.anchor > px * 1.02)
+        : [...ticks].reverse().find((row) => row.anchor < px * 0.98);
     if (next) onChange(next.anchor);
   };
 
@@ -946,19 +983,22 @@ function TimeRuler({
       </button>
       <div className="flowchart-zoom__track" ref={trackRef} onMouseDown={onTrackMouseDown}>
         <div className="flowchart-zoom__line" />
-        {TIME_GRAINS.map((level) => (
-          <div
-            key={level}
-            className={`flowchart-zoom__tick${level === grain ? ' flowchart-zoom__tick--active' : ''}`}
-            style={{ left: `${timePxToFrac(grainAnchorPx(level, bounds), bounds) * 100}%` }}
-            onMouseDown={(event) => {
-              event.stopPropagation();
-              onChange(grainAnchorPx(level, bounds));
-            }}
-          >
-            <div className="flowchart-zoom__dot" />
-          </div>
-        ))}
+        {ticks.map((row) => {
+          const underHandle = Math.abs(row.frac - frac) < 0.025;
+          return (
+            <div
+              key={row.level}
+              className={`flowchart-zoom__tick${row.level === grain && !underHandle ? ' flowchart-zoom__tick--active' : ''}`}
+              style={{ left: `${row.frac * 100}%` }}
+              onMouseDown={(event) => {
+                event.stopPropagation();
+                onChange(row.anchor);
+              }}
+            >
+              {!underHandle ? <div className="flowchart-zoom__dot" /> : null}
+            </div>
+          );
+        })}
         <div className="flowchart-zoom__handle" style={{ left: `${frac * 100}%` }} onMouseDown={onTrackMouseDown} />
       </div>
       <button type="button" className="flowchart-zoom__btn" title="Zoom in" disabled={frac >= 0.99} onClick={() => step(1)}>
@@ -1053,6 +1093,10 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
   const selectOnly = (id: string | null) => {
     setSelectedIds(id ? [id] : []);
   };
+  /** Cmd/Ctrl (and Shift, same as WBS map) toggles membership without clearing the rest. */
+  const toggleSelect = (id: string) => {
+    setSelectedIds((ids) => (ids.includes(id) ? ids.filter((row) => row !== id) : [...ids, id]));
+  };
   const [selectedLinkId, setSelectedLinkId] = useState<string | null>(null);
   const [hoveredLinkId, setHoveredLinkId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -1060,6 +1104,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
   const [drag, setDrag] = useState<DragSession | null>(null);
   const [viewport, setViewport] = useState({ w: 0, h: 0 });
   const [scrollLeft, setScrollLeft] = useState(0);
+  const [nowMinuteMark, setNowMinuteMark] = useState(() => Date.now());
   const [orderZoom, setOrderZoom] = useState(1);
   const orderZoomRef = useRef(1);
   const zoomScrollRef = useRef<{ left: number; top: number } | null>(null);
@@ -1292,6 +1337,20 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       }).catch((e) => {
         message.error(toErrorMessage(e, 'Could not save flow map.'));
       });
+    };
+  }, []);
+
+  useEffect(() => {
+    const tick = () => setNowMinuteMark(Date.now());
+    tick();
+    const id = window.setInterval(tick, 30_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
 
@@ -1615,7 +1674,9 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       const row = schedule ? (hierarchy.rowOf.get(item.id) ?? item.lane) : (sequenceRows.get(item.id) ?? 0);
       const col = columns.get(item.id) ?? 0;
       const span = hierarchy.spanOf.get(item.id) ?? { start: item.start, end: item.end };
-      const placed = schedule ? scheduleBox(span.start, span.end, scale.px, scale.grain, scale.origin, scheduleOriginMinute) : null;
+      const placed = schedule
+        ? scheduleBox(span.start, span.end, scale.px, scale.grain, scale.origin, scheduleOriginMinute, isDeadlineOnly(item))
+        : null;
       const x = placed ? placed.x : PAD_X + col * ORDER_PITCH;
       const w = placed ? placed.w : ORDER_NODE_W;
       const y = HEADER + PAD_Y + row * LANE + (LANE - ITEM_H) / 2;
@@ -1657,7 +1718,9 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       let next = box;
       const span = liveSpanOf?.get(id);
       if (span && doc.viewMode === 'schedule') {
-        const placed = scheduleBox(span.start, span.end, scale.px, scale.grain, scale.origin, scheduleOriginMinute);
+        const item = doc.items.find((row) => row.id === id);
+        const deadline = isDeadlineOnly(item) && !(drag?.kind === 'resize-start' || drag?.kind === 'resize-end');
+        const placed = scheduleBox(span.start, span.end, scale.px, scale.grain, scale.origin, scheduleOriginMinute, deadline);
         next = { ...next, x: placed.x, w: placed.w };
       }
       if (drag?.kind === 'move' && Math.hypot(drag.dx, drag.dy) >= CLICK_PX && drag.itemId) {
@@ -1896,12 +1959,16 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       const hasKids = (hierarchy.childrenOf.get(item.id) ?? []).length > 0;
       const next = current.items.map((row) => {
         if (row.id !== item.id) return row;
-        if (hasKids) return { ...row, start: session.originStart, end };
+        if (hasKids) {
+          const { deadlineOnly: _drop, ...rest } = row;
+          return { ...rest, start: session.originStart, end };
+        }
         const ownEnd = session.rollup
           ? Math.max(session.originOwnStart + 1, session.originOwnEnd + (end - session.originEnd))
           : end;
         const ownStart = session.rollup ? session.originOwnStart : session.originStart;
-        return { ...row, start: ownStart, end: ownEnd };
+        const { deadlineOnly: _drop, ...rest } = row;
+        return { ...rest, start: ownStart, end: ownEnd };
       });
       const dated = (id: string) => labelHasScheduleDate(mindRef.current?.tree.find((node) => node.id === id)?.label);
       updateItems(hasKids ? matchMovedParentSpans(next, item.id, hierarchy.parentOf, dated) : next, current.links);
@@ -1912,12 +1979,16 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     const hasKids = (hierarchy.childrenOf.get(item.id) ?? []).length > 0;
     const next = current.items.map((row) => {
       if (row.id !== item.id) return row;
-      if (hasKids) return { ...row, start, end: session.originEnd };
+      if (hasKids) {
+        const { deadlineOnly: _drop, ...rest } = row;
+        return { ...rest, start, end: session.originEnd };
+      }
       const ownStart = session.rollup
         ? Math.max(0, Math.min(session.originOwnEnd - 1, session.originOwnStart + (start - session.originStart)))
         : start;
       const ownEnd = session.rollup ? session.originOwnEnd : session.originEnd;
-      return { ...row, start: ownStart, end: ownEnd };
+      const { deadlineOnly: _drop, ...rest } = row;
+      return { ...rest, start: ownStart, end: ownEnd };
     });
     const dated = (id: string) => labelHasScheduleDate(mindRef.current?.tree.find((node) => node.id === id)?.label);
     updateItems(hasKids ? matchMovedParentSpans(next, item.id, hierarchy.parentOf, dated) : next, current.links);
@@ -2140,8 +2211,8 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
         rollup: true,
       };
     }
-    const originStart = isDeadlineOnly(item.start, item.end)
-      ? Math.max(0, item.end - deadlineDisplayMinutes(item.end, timeScale.grain, timeScale.origin))
+    const originStart = isDeadlineOnly(item)
+      ? deadlinePaintSpan(item.end, timeScale.grain, timeScale.origin).start
       : item.start;
     return {
       originStart,
@@ -2222,11 +2293,22 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     if (rects.length < 2) return [];
     const top = Math.min(...rects.map((box) => box.y));
     const bottom = Math.max(...rects.map((box) => box.y + box.h));
+    let left = Math.min(...rects.map((box) => box.x));
+    let right = Math.max(...rects.map((box) => box.x + box.w));
     const span = schedule ? (liveSpanOf?.get(item.id) ?? hierarchy.spanOf.get(item.id)) : undefined;
-    const left = span ? PAD_X + (span.start - scheduleOriginMinute) * timeScale.px : Math.min(...rects.map((box) => box.x));
-    const right = span
-      ? PAD_X + (Math.max(span.end, span.start + 1) - scheduleOriginMinute) * timeScale.px
-      : Math.max(...rects.map((box) => box.x + box.w));
+    if (schedule && span) {
+      const painted = scheduleBox(
+        span.start,
+        span.end,
+        timeScale.px,
+        timeScale.grain,
+        timeScale.origin,
+        scheduleOriginMinute,
+        isDeadlineOnly(item),
+      );
+      left = Math.min(left, painted.x);
+      right = Math.max(right, painted.x + painted.w);
+    }
     return [{
       id: item.id,
       x: left,
@@ -2243,10 +2325,47 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     : 0;
   const ticks = schedule ? axisTicks(timeScale.origin, axisFrom, axisTo, timeScale.grain) : [];
   const majorBands = schedule ? axisMajorBands(timeScale.origin, axisFrom, axisTo, timeScale.grain) : [];
+  const majorGrain = schedule ? parentTimeGrain(timeScale.grain) : null;
+  const majorTicks = schedule && majorGrain ? axisTicks(timeScale.origin, axisFrom, axisTo, majorGrain) : [];
+  const majorTickSet = new Set(majorTicks.map((tick) => tick.minute));
   const weekends =
     schedule && timeScale.grain !== 'month' && timeScale.grain !== 'quarter'
       ? weekendRanges(timeScale.origin, axisFrom, axisTo)
       : [];
+  // nowMinuteMark refreshes every 30s so the now line tracks wall clock.
+  const nowAt = schedule ? nowMinute(timeScale.origin) + nowMinuteMark * 0 : 0;
+  const nowX = schedule && timeScale.px > 0 ? PAD_X + (nowAt - scheduleOriginMinute) * timeScale.px : 0;
+  const nowEdge: 'left' | 'right' | null = (() => {
+    if (!schedule || timeScale.px <= 0 || viewport.w <= 0) return null;
+    if (nowX < scrollLeft + 8) return 'left';
+    if (nowX > scrollLeft + viewport.w - 8) return 'right';
+    return null;
+  })();
+  const jumpToNow = () => {
+    const el = scrollerRef.current;
+    if (!el || !schedule || timeScale.px <= 0) return;
+    const px = timeScale.px;
+    const third = viewport.w / 3;
+    let origin = scheduleOriginRef.current;
+    let x = PAD_X + (nowAt - origin) * px;
+    if (x < third) {
+      origin -= (third - x + 48) / px;
+      scheduleOriginRef.current = origin;
+      setScheduleOriginMinute(origin);
+      x = PAD_X + (nowAt - origin) * px;
+      scrollLockRef.current = Math.max(0, x - third);
+      return;
+    }
+    const target = Math.max(0, x - third);
+    if (target + viewport.w > el.scrollWidth - 24) {
+      scheduleFutureRef.current += Math.max(viewport.w * 2, target + viewport.w - el.scrollWidth + viewport.w);
+      setScheduleFuturePx(scheduleFutureRef.current);
+      scrollLockRef.current = target;
+      return;
+    }
+    el.scrollLeft = target;
+    setScrollLeft(target);
+  };
   const linkHoverId = drag?.kind === 'link' ? itemAtPoint({ x: drag.x, y: drag.y }, drag.fromId) : null;
 
   const draftRect = (() => {
@@ -2374,6 +2493,31 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
         </div>
       </div>
       <div className="flowchart-editor__stage">
+      {schedule && nowEdge ? (
+        <button
+          type="button"
+          className={`flowchart-now-jump flowchart-now-jump--${nowEdge}`}
+          onClick={jumpToNow}
+          title="Jump to current time"
+          aria-label="Jump to current time"
+        >
+          <span className="flowchart-now-jump__glow" aria-hidden />
+          <span className="flowchart-now-jump__chevrons" aria-hidden>
+            {nowEdge === 'left' ? (
+              <>
+                <ChevronLeft size={16} strokeWidth={2.5} className="flowchart-now-jump__chev flowchart-now-jump__chev--a" />
+                <ChevronLeft size={16} strokeWidth={2.5} className="flowchart-now-jump__chev flowchart-now-jump__chev--b" />
+              </>
+            ) : (
+              <>
+                <ChevronRight size={16} strokeWidth={2.5} className="flowchart-now-jump__chev flowchart-now-jump__chev--a" />
+                <ChevronRight size={16} strokeWidth={2.5} className="flowchart-now-jump__chev flowchart-now-jump__chev--b" />
+              </>
+            )}
+          </span>
+          <span className="flowchart-now-jump__label">Now</span>
+        </button>
+      ) : null}
       <div
         className={`flowchart-editor__scroller${panning ? ' flowchart-editor__scroller--pan' : ''}`}
         ref={scrollerRef}
@@ -2485,7 +2629,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
             }
             const minute = minuteAt(point.x, timeScale.px, scheduleOriginMinute);
             const span = grainClickSpan(minute, timeScale.grain, timeScale.origin);
-            const box = scheduleBox(span.start, span.end, timeScale.px, timeScale.grain, timeScale.origin, scheduleOriginMinute);
+            const box = scheduleBox(span.start, span.end, timeScale.px, timeScale.grain, timeScale.origin, scheduleOriginMinute, false);
             const row = hierarchy.rowForInterval(span.start, span.end, laneAt(point.y));
             setPlaceCursor({
               x: box.x,
@@ -2505,10 +2649,26 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
               ))
             : null}
           {schedule
-            ? ticks.map((tick) => (
-                <span key={`grid-${tick.minute}`} className="flowchart-board__vline" style={{ left: PAD_X + (tick.minute - scheduleOriginMinute) * timeScale.px }} />
+            ? ticks
+                .filter((tick) => !majorTickSet.has(tick.minute))
+                .map((tick) => (
+                  <span key={`grid-${tick.minute}`} className="flowchart-board__vline" style={{ left: PAD_X + (tick.minute - scheduleOriginMinute) * timeScale.px }} />
+                ))
+            : null}
+          {schedule
+            ? majorTicks.map((tick) => (
+                <span
+                  key={`grid-major-${tick.minute}`}
+                  className="flowchart-board__vline flowchart-board__vline--major"
+                  style={{ left: PAD_X + (tick.minute - scheduleOriginMinute) * timeScale.px }}
+                />
               ))
             : null}
+          {schedule ? (
+            <span className="flowchart-board__now" style={{ left: nowX }} title="Current time" aria-hidden>
+              <span className="flowchart-board__now-cap" />
+            </span>
+          ) : null}
           {schedule
             ? Array.from({ length: Math.max(1, Math.round((boardSize.height - HEADER) / LANE)) }, (_, lane) => (
                 <span key={`hline-${lane}`} className="flowchart-board__hline" style={{ top: HEADER + (lane + 1) * LANE }} />
@@ -2525,7 +2685,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
               </div>
               <div className="flowchart-board__axis-row">
                 {ticks.map((tick) => {
-                  if (!showAxisLabel(tick.minute, timeScale)) return null;
+                  if (!tick.label || !showAxisLabel(tick.minute, timeScale)) return null;
                   const next = addGrain(tick.minute, timeScale.grain, timeScale.origin, 1);
                   const center = (tick.minute + next) / 2;
                   return (
@@ -2611,11 +2771,13 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
             const selected = selectedIds.includes(item.id);
             const drop = linkHoverId === item.id;
             const openParent = !hierarchy.collapsed.has(item.id) && (hierarchy.childCount.get(item.id) ?? 0) > 0;
+            const deadlineOnly = schedule && isDeadlineOnly(item);
             return (
               <div
                 key={item.id}
-                className={`flowchart-item${openParent ? ' flowchart-item--parent' : ''}${selected ? ' flowchart-item--selected' : ''}${drop ? ' flowchart-item--drop' : ''}`}
+                className={`flowchart-item${openParent ? ' flowchart-item--parent' : ''}${selected ? ' flowchart-item--selected' : ''}${drop ? ' flowchart-item--drop' : ''}${deadlineOnly ? ' flowchart-item--deadline' : ''}`}
                 style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
+                title={deadlineOnly ? 'Deadline only' : undefined}
                 onMouseEnter={(event) => {
                   if (editingId === item.id || !item.name.trim()) return;
                   const label = event.currentTarget.querySelector<HTMLElement>('.flowchart-item__label');
@@ -2636,9 +2798,14 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
                   if (event.button !== 0) return;
                   event.stopPropagation();
                   setLabelTip(null);
-                  selectOnly(item.id);
                   setSelectedLinkId(null);
                   setLinkEditor(null);
+                  const additive = event.metaKey || event.ctrlKey || event.shiftKey;
+                  if (additive) {
+                    toggleSelect(item.id);
+                    return;
+                  }
+                  selectOnly(item.id);
                   const point = localPoint(event.nativeEvent);
                   track(event.pointerId, {
                     kind: 'move',
@@ -2655,6 +2822,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
                   setEditingId(item.id);
                 }}
               >
+                {deadlineOnly ? <span className="flowchart-item__deadline-break" aria-hidden /> : null}
                 {schedule ? (
                   <>
                     <span
@@ -2868,7 +3036,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       </div>
       <div className="mindmap-hint">
         <div className="mindmap-hint__body">
-          Double-click: edit · Enter: sibling · Tab: child · Delete · Arrows
+          Double-click: edit · Enter: sibling · Tab: child · Delete · Arrows · Ctrl/Cmd+click: multi-select
           <span className="mm-hint-sep">·</span>
           <kbd>@</kbd> person
         </div>
@@ -2929,6 +3097,8 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
                 ['Item', 'Double-click', 'Edit name'],
                 ['Item', 'Enter', 'Insert sibling'],
                 ['Item', 'Tab', 'Insert child'],
+                ['Item', 'Ctrl/Cmd+click', 'Add or remove from the selection'],
+                ['Item', 'Shift+click', 'Add or remove from the selection'],
                 ['Item', 'Delete', 'Delete the selection'],
                 ['Item', '↑↓←→', 'Move the selection'],
                 ['Item', '@', 'Assign a person'],
