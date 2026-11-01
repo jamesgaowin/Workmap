@@ -3,23 +3,35 @@
  * Instants are whole minutes after `originDate` at 00:00, so a day is always 1440 minutes.
  */
 
+export const MINUTES_PER_QUARTER_HOUR = 15;
 export const MINUTES_PER_HOUR = 60;
 export const MINUTES_PER_DAY = 1440;
+/** Visible span at the finest zoom (about six hours fill the viewport). */
+const FINEST_VIEW_MINUTES = 6 * MINUTES_PER_HOUR;
 
-export type TimeGrain = 'hour' | 'day' | 'week' | 'month' | 'quarter';
+export type TimeGrain = '15min' | 'hour' | 'day' | 'week' | 'month' | 'quarter';
 
 /** Left is zoomed out, right is zoomed in. */
-export const TIME_GRAINS: readonly TimeGrain[] = ['quarter', 'month', 'week', 'day', 'hour'];
+export const TIME_GRAINS: readonly TimeGrain[] = ['quarter', 'month', 'week', 'day', 'hour', '15min'];
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 const COL_PX = 72;
 
 export function isTimeGrain(value: unknown): value is TimeGrain {
-  return value === 'hour' || value === 'day' || value === 'week' || value === 'month' || value === 'quarter';
+  return (
+    value === '15min' ||
+    value === 'hour' ||
+    value === 'day' ||
+    value === 'week' ||
+    value === 'month' ||
+    value === 'quarter'
+  );
 }
 
 export function timeGrainLabel(grain: TimeGrain): string {
   switch (grain) {
+    case '15min':
+      return '15 min';
     case 'hour':
       return 'Hour';
     case 'day':
@@ -35,6 +47,8 @@ export function timeGrainLabel(grain: TimeGrain): string {
 
 export function pxPerMinute(grain: TimeGrain): number {
   switch (grain) {
+    case '15min':
+      return COL_PX / MINUTES_PER_QUARTER_HOUR;
     case 'hour':
       return COL_PX / MINUTES_PER_HOUR;
     case 'day':
@@ -102,6 +116,7 @@ function weekdayMondayOffset(ymd: string): number {
 function rawFloor(minute: number, grain: TimeGrain, origin: string): number {
   const safe = Math.floor(minute);
   const { ymd, minuteOfDay } = splitMinutes(safe, origin);
+  if (grain === '15min') return safe - (minuteOfDay % MINUTES_PER_QUARTER_HOUR);
   if (grain === 'hour') return safe - (minuteOfDay % MINUTES_PER_HOUR);
   if (grain === 'day') return safe - minuteOfDay;
   if (grain === 'week') return safe - minuteOfDay - weekdayMondayOffset(ymd) * MINUTES_PER_DAY;
@@ -114,6 +129,7 @@ function rawFloor(minute: number, grain: TimeGrain, origin: string): number {
 
 function stepBoundary(minute: number, grain: TimeGrain, origin: string, direction: 1 | -1): number {
   const floor = rawFloor(minute, grain, origin);
+  if (grain === '15min') return floor + direction * MINUTES_PER_QUARTER_HOUR;
   if (grain === 'hour') return floor + direction * MINUTES_PER_HOUR;
   if (grain === 'day') return floor + direction * MINUTES_PER_DAY;
   if (grain === 'week') return floor + direction * 7 * MINUTES_PER_DAY;
@@ -192,6 +208,7 @@ export function weekendRanges(
 
 /** Minor-cell width at which that grain takes over the axis, inside the interval before its anchor. */
 const GRAIN_CELL_MIN: Record<TimeGrain, number> = {
+  '15min': 16,
   hour: 16,
   day: 32,
   week: 36,
@@ -203,6 +220,8 @@ export type TimeZoomBounds = { min: number; max: number };
 
 function nominalMinutes(grain: TimeGrain): number {
   switch (grain) {
+    case '15min':
+      return MINUTES_PER_QUARTER_HOUR;
     case 'hour':
       return MINUTES_PER_HOUR;
     case 'day':
@@ -216,10 +235,10 @@ function nominalMinutes(grain: TimeGrain): number {
   }
 }
 
-/** Quarter anchor at the left, hour anchor at the right (about one day across `visiblePx`). */
+/** Quarter at the left; 15 min at the right (about six hours across `visiblePx`). */
 export function timeZoomBounds(visiblePx: number): TimeZoomBounds {
   const min = pxPerMinute('quarter');
-  const fitted = visiblePx > 0 ? visiblePx / MINUTES_PER_DAY : pxPerMinute('hour');
+  const fitted = visiblePx > 0 ? visiblePx / FINEST_VIEW_MINUTES : pxPerMinute('15min');
   return { min, max: Math.max(fitted, min * 1.001) };
 }
 
@@ -233,19 +252,24 @@ export function clampTimePx(px: number, bounds: TimeZoomBounds): number {
  * Each threshold sits inside the log interval between that grain and the next coarser one.
  */
 export function grainForPx(px: number, bounds: TimeZoomBounds): TimeGrain {
-  const hourAtMax = bounds.max * MINUTES_PER_HOUR;
-  const hourMin = Math.min(GRAIN_CELL_MIN.hour, Math.max(1, hourAtMax * 0.85));
-  const order: TimeGrain[] = ['hour', 'day', 'week', 'month', 'quarter'];
+  const fineAtMax = bounds.max * MINUTES_PER_QUARTER_HOUR;
+  const fineMin = Math.min(GRAIN_CELL_MIN['15min'], Math.max(1, fineAtMax * 0.85));
+  const order: TimeGrain[] = ['15min', 'hour', 'day', 'week', 'month', 'quarter'];
   for (const grain of order) {
-    const minCell = grain === 'hour' ? hourMin : GRAIN_CELL_MIN[grain];
+    const minCell = grain === '15min' ? fineMin : GRAIN_CELL_MIN[grain];
     if (px * nominalMinutes(grain) >= minCell) return grain;
   }
   return 'quarter';
 }
 
 export function grainAnchorPx(grain: TimeGrain, bounds: TimeZoomBounds): number {
-  if (grain === 'hour') return bounds.max;
+  if (grain === '15min') return bounds.max;
   if (grain === 'quarter') return bounds.min;
+  // Hour stays at ~one day across the viewport (previous finest max).
+  if (grain === 'hour') {
+    const dayFill = (bounds.max * FINEST_VIEW_MINUTES) / MINUTES_PER_DAY;
+    return clampTimePx(dayFill, bounds);
+  }
   return clampTimePx(pxPerMinute(grain), bounds);
 }
 
@@ -279,6 +303,12 @@ function tickLabel(minute: number, grain: TimeGrain, origin: string): string {
   const { ymd, minuteOfDay } = splitMinutes(minute, origin);
   const parts = parseYmd(ymd);
   if (!parts) return '';
+  if (grain === '15min') {
+    const hour = Math.floor(minuteOfDay / 60);
+    const mins = minuteOfDay % 60;
+    if (mins === 0) return pad2(hour);
+    return `:${pad2(mins)}`;
+  }
   if (grain === 'hour') return pad2(Math.floor(minuteOfDay / 60));
   if (grain === 'day') return String(parts.day);
   if (grain === 'week') {
@@ -292,9 +322,10 @@ function tickLabel(minute: number, grain: TimeGrain, origin: string): string {
 export type AxisBand = { start: number; end: number; label: string };
 
 function majorKey(minute: number, grain: TimeGrain, origin: string): string {
-  const { ymd } = splitMinutes(minute, origin);
+  const { ymd, minuteOfDay } = splitMinutes(minute, origin);
   const parts = parseYmd(ymd);
   if (!parts) return '';
+  if (grain === '15min') return `${ymd}T${pad2(Math.floor(minuteOfDay / 60))}`;
   if (grain === 'hour') return ymd;
   if (grain === 'day') return `${parts.year}-${parts.month}`;
   if (grain === 'week') return String(isoWeekYear(ymd)?.year ?? parts.year);
@@ -302,10 +333,15 @@ function majorKey(minute: number, grain: TimeGrain, origin: string): string {
 }
 
 function majorLabel(minute: number, grain: TimeGrain, origin: string): string {
-  const { ymd } = splitMinutes(minute, origin);
+  const { ymd, minuteOfDay } = splitMinutes(minute, origin);
   const parts = parseYmd(ymd);
   if (!parts) return '';
   const month = MONTHS[parts.month - 1] ?? '';
+  if (grain === '15min') {
+    const hour = Math.floor(minuteOfDay / 60);
+    if (hour === 0) return `${month} ${parts.day}, ${parts.year}`;
+    return `${pad2(hour)}:00`;
+  }
   if (grain === 'hour') return `${month} ${parts.day}, ${parts.year}`;
   if (grain === 'day') return `${month} ${parts.year}`;
   if (grain === 'week') return String(isoWeekYear(ymd)?.year ?? parts.year);

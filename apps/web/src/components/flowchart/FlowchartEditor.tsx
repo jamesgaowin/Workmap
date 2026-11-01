@@ -31,6 +31,7 @@ import {
   TIME_GRAINS,
   MINUTES_PER_DAY,
   MINUTES_PER_HOUR,
+  MINUTES_PER_QUARTER_HOUR,
   addGrain,
   axisMajorBands,
   axisTicks,
@@ -217,6 +218,13 @@ function bandLabelLeft(start: number, end: number, px: number, scroll: number, v
 }
 
 function showAxisLabel(minute: number, scale: TimeScale): boolean {
+  if (scale.grain === '15min') {
+    const cell = MINUTES_PER_QUARTER_HOUR * scale.px;
+    if (cell >= 36) return true;
+    const { minuteOfDay } = splitMinutes(minute, scale.origin);
+    if (cell >= 22) return minuteOfDay % 30 === 0;
+    return minuteOfDay % 60 === 0;
+  }
   if (scale.grain !== 'hour') return true;
   const cell = MINUTES_PER_HOUR * scale.px;
   if (cell >= 44) return true;
@@ -1360,9 +1368,10 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     hourBoostRef.current = mindMapId;
     if (doc.timeGrain !== 'hour' || !(doc.timePx && doc.timePx > 0)) return;
     const bounds = timeZoomBounds(Math.max(0, viewport.w - PAD_X));
+    const hourAnchor = grainAnchorPx('hour', bounds);
     const previousMax = (viewport.w - PAD_X) / (2 * MINUTES_PER_DAY);
-    if (doc.timePx <= previousMax * 1.05 && bounds.max > doc.timePx * 1.5) {
-      setDoc((prev) => (prev && prev.timeGrain === 'hour' ? { ...prev, timePx: bounds.max } : prev));
+    if (doc.timePx <= previousMax * 1.05 && hourAnchor > doc.timePx * 1.5) {
+      setDoc((prev) => (prev && prev.timeGrain === 'hour' ? { ...prev, timePx: hourAnchor } : prev));
     }
   }, [doc, loading, mindMapId, viewport.w]);
 

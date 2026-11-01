@@ -11110,3 +11110,33 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 **Assistant（实现后）**
 - 非 Todo 页面改为挂同一套附着表盘迷你。点 Full timer 回到 Todo 并展开侧栏。圆形按钮不再出现。
 
+### 2026-11-01（Flow map 15 分钟颗粒）
+
+**用户原意 / 摘录**
+- Flow map 视图上还需要增加 15 分钟为颗粒的时间比例，缩放标尺上也增加这样一级。
+
+**Assistant（实现前）**
+- 时间轴颗粒在 `schedule-time.ts`：`quarter → month → week → day → hour`；标尺 `TIME_GRAINS` 与 `TimeRuler` 共用。拟新增最细一级 `15min`，并把最大缩放从「约一天铺满」再放大到「约六小时铺满」，Hour 锚点仍对齐一天铺满。
+
+**Assistant（实现后）**
+- `TimeGrain` / 标尺增加 **15 min**；轴刻度、吸附、点击成格、缩放步进均支持。最大比例约六小时铺满视口；Hour 档位仍约一天铺满。标尺轨道略加宽以容纳六档刻度。
+
+**关联**
+- `apps/web/src/lib/schedule-time.ts`
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+- `apps/web/src/styles/flowchart-editor.scss`
+
+### 2026-10-27（同时推送到公司 GitLab）
+
+**用户原意 / 摘录**
+- Workmap 的代码需要同时 push 到 git.antbim.net，那是公司私有部署的 GitLab。
+
+**Assistant（实现前）**
+- 本机原先只有 GitHub `origin`。在账号 `james` 下新建私有空库，再把 `main` 推上去，并把本仓库 `origin` 配成一次 push 同时写两个地址。不改产品代码、不改 PRD。
+
+**Assistant（实现后）**
+- 已建私有库 `james/workmap`，`main` 为 `4df6cdb`，与 GitHub 一致。本机 `git push` 会同时推到 `https://github.com/jamesgao27/Workmap.git` 和 `http://git.antbim.net/james/workmap.git`。拉取仍来自 GitHub。SSH 22 端口不通，走 HTTP，用钥匙串里已有的 GitLab 登录。这套 push 地址写在本机 `.git/config`，别的电脑需要同样配置。
+
+**关联**
+- `http://git.antbim.net/james/workmap`
+
