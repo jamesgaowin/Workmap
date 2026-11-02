@@ -11370,3 +11370,85 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/lib/flowchart-layout.ts`
 - `docs/PRD.md`
 
+### 2026-11-02（Flow map Section 套框色与斜角换区）
+
+**用户原意 / 摘录**
+- 不同 section 下的任务套框底色不同；现有琥珀色深合适，其它色调保持接近色深。
+- 一级任务不展开也显示底色；左上角小斜角显示 section 本色；点击可更换 section；菜单上可极轻量新建 section。
+
+**Assistant（实现前）**
+- 新增 `flowchart-section-tones` 色板；按 mind 树 section 顺序着色；L1/父任务用 CSS 变量铺底；斜角打开轻量 Section picker（列表 + New section 输入）。
+
+**Assistant（实现后）**
+- 展开套框/描边与一级任务底色随 section 变化；折叠一级仍有底色；斜角换区并支持新建 Section N。
+
+**关联**
+- `apps/web/src/lib/flowchart-section-tones.ts`
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+- `apps/web/src/styles/flowchart-editor.scss`
+- `docs/PRD.md`
+
+### 2026-11-02（Flow map hooks 报错）
+
+**用户原意 / 摘录**
+- Rendered more hooks than during the previous render；打开 flow map 报错。
+
+**Assistant（实现前）**
+- `sectionTones` / `sections` 的 `useMemo` 写在 `if (loading) return` 之后，loading 前后 hooks 数量不一致。
+
+**Assistant（实现后）**
+- 两处 `useMemo` 挪到 early return 之前。
+
+**关联**
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+
+### 2026-11-02（Section 色降饱和 + 角标仅一级）
+
+**用户原意 / 摘录**
+- 色深过深，各色调需降低饱和度，不然页面太花。
+- 角标圆角与节点圆角不一致导致不贴合。
+- 只有一级任务需要角标；子任务不需也不支持更换 section。
+
+**Assistant（实现前）**
+- 色板改为低饱和灰彩；角标用与节点同为 8px 的左上圆角 + clip 三角；角标仅 `isSectionTopTask`。
+
+**Assistant（实现后）**
+- Section 色更淡；角标贴合节点圆角；仅一级任务可换 Section。
+
+**关联**
+- `apps/web/src/lib/flowchart-section-tones.ts`
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+- `apps/web/src/styles/flowchart-editor.scss`
+
+### 2026-11-02（恢复色深 + 子框不叠色 + 角标热区）
+
+**用户原意 / 摘录**
+- 饱和度降低过多，保持之前的；子任务套框颜色不叠加更好。
+- 现在没有热区可触发切换 section 菜单；需减小一级任务左端拖动时间热区。
+
+**Assistant（实现前）**
+- 色板恢复先前饱和度；仅 L1 套框/任务条上色，嵌套框透明描边；角标 z-index 提高，L1 左端 resize 热区下移并收窄。
+
+**Assistant（实现后）**
+- 色深恢复；子级套框不再叠色；角标可点开换 Section。
+
+**关联**
+- `apps/web/src/lib/flowchart-section-tones.ts`
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+- `apps/web/src/styles/flowchart-editor.scss`
+
+### 2026-11-02（子级套框描边对齐一级）
+
+**用户原意 / 摘录**
+- 子任务展开套框底色取消后整体合适，但子任务套框不明显；需突出一点，可用与一级相同的边框颜色和线宽。
+
+**Assistant（实现前）**
+- 嵌套框继续无底色；描边改用所属 Section 的 border 色，线宽与一级同为 1.5px。
+
+**Assistant（实现后）**
+- 子级套框仅描边、与一级同色同粗，无填充叠色。
+
+**关联**
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+- `apps/web/src/styles/flowchart-editor.scss`
+

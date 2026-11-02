@@ -28,6 +28,15 @@ import { alignMapDocuments, packWorkMapFile, publishMapSnapshot, storedWorkMapPa
 import type { MindMapAiThread, MindMapAiVersion } from '@/lib/mind-map-ai-thread-storage';
 import { defaultMindMapDocument, documentFromOutlinePreservingRoot, treeToText, type MindMapDocumentV1, type MindTreeNode } from '@/lib/mind-map-document';
 import {
+  isSectionTopTask,
+  mindRootId,
+  mindSections,
+  nextSectionLabel,
+  sectionIdForNode,
+  sectionToneById,
+  type SectionTone,
+} from '@/lib/flowchart-section-tones';
+import {
   TIME_GRAINS,
   MINUTES_PER_DAY,
   MINUTES_PER_HOUR,
@@ -1106,6 +1115,8 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
   const [hoveredLinkId, setHoveredLinkId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [linkEditor, setLinkEditor] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [sectionMenu, setSectionMenu] = useState<{ taskId: string; x: number; y: number } | null>(null);
+  const [sectionDraft, setSectionDraft] = useState('');
   const [drag, setDrag] = useState<DragSession | null>(null);
   const [viewport, setViewport] = useState({ w: 0, h: 0 });
   const [scrollLeft, setScrollLeft] = useState(0);
@@ -2199,6 +2210,18 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     return () => window.removeEventListener('keydown', onKey);
   }, [boxes, columns, doc, editingId, hierarchy, scale, selectedIds, selectedLinkId, viewport.w]);
 
+  const sectionTones = useMemo(
+    () => sectionToneById(mindRef.current?.tree ?? []),
+    // hierarchyVersion bumps whenever the mind tree is rewritten from this editor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hierarchyVersion, doc?.items.length, mindMapId],
+  );
+  const sections = useMemo(
+    () => mindSections(mindRef.current?.tree ?? []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hierarchyVersion, doc?.items.length, mindMapId],
+  );
+
   if (loading) {
     return <div className="flowchart-editor flowchart-editor--status">Loading flow map…</div>;
   }
@@ -2233,6 +2256,26 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     };
   };
 
+  const commitMindTree = (tree: MindTreeNode[], nextFlow?: FlowchartDocumentV1) => {
+    const mind = mindRef.current;
+    const flow = nextFlow ?? docRef.current;
+    if (!mind || !flow) return;
+    const aligned = alignMapDocuments({
+      mind: { ...mind, tree },
+      flow,
+      active: 'flowchart',
+      title: titleRef.current,
+    });
+    setDoc(aligned.flow);
+    mindRef.current = aligned.mind;
+    pairedPersistRef.current = { id: mindMapId, mind: aligned.mind, flow: aligned.flow };
+    publishMapSnapshot(mindMapId, aligned);
+    setHierarchyVersion((version) => version + 1);
+    void persistMindMapDocument(mindMapId, { mind: aligned.mind, flow: aligned.flow }).catch((e) => {
+      message.error(toErrorMessage(e, 'Could not save flow map.'));
+    });
+  };
+
   const toggleCollapsed = (id: string) => {
     const mind = mindRef.current;
     const flow = docRef.current;
@@ -2248,27 +2291,51 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       columns,
     });
     const nextFlow = { ...flow, items };
-    const aligned = alignMapDocuments({
-      mind: { ...mind, tree },
-      flow: nextFlow,
-      active: 'flowchart',
-      title: titleRef.current,
-    });
-    setDoc(aligned.flow);
-    mindRef.current = aligned.mind;
-    pairedPersistRef.current = { id: mindMapId, mind: aligned.mind, flow: aligned.flow };
-    publishMapSnapshot(mindMapId, aligned);
-    setHierarchyVersion((version) => version + 1);
-    setSelectedIds((ids) => ids.filter((itemId) => !buildFlowHierarchy(flow.items, aligned.mind.tree, {
+    commitMindTree(tree, nextFlow);
+    setSelectedIds((ids) => ids.filter((itemId) => !buildFlowHierarchy(flow.items, tree, {
       mode: flow.viewMode === 'order' ? 'order' : 'schedule',
       px: scale?.px ?? 1,
       grain: scale?.grain ?? 'day',
       origin: scale?.origin ?? todayYmd(),
       columns,
     }).hidden.has(itemId)));
-    void persistMindMapDocument(mindMapId, { mind: aligned.mind, flow: aligned.flow }).catch((e) => {
-      message.error(toErrorMessage(e, 'Could not save flow map.'));
-    });
+  };
+
+  const toneOfTask = (taskId: string): SectionTone | null => {
+    const sectionId = sectionIdForNode(taskId, mindRef.current?.tree ?? []);
+    return sectionId ? sectionTones.get(sectionId) ?? null : null;
+  };
+
+  const moveTaskToSection = (taskId: string, sectionId: string) => {
+    const mind = mindRef.current;
+    if (!mind) return;
+    const current = sectionIdForNode(taskId, mind.tree);
+    if (current === sectionId) {
+      setSectionMenu(null);
+      setSectionDraft('');
+      return;
+    }
+    const tree = mind.tree.map((node) => (node.id === taskId ? { ...node, parentId: sectionId } : node));
+    commitMindTree(tree);
+    setSectionMenu(null);
+    setSectionDraft('');
+  };
+
+  const createSectionAndMove = (taskId: string, rawLabel: string) => {
+    const mind = mindRef.current;
+    if (!mind) return;
+    const rootId = mindRootId(mind.tree);
+    if (!rootId) return;
+    const label = rawLabel.trim() || nextSectionLabel(mind.tree);
+    const sectionId = `section-${crypto.randomUUID()}`;
+    const section: MindTreeNode = { id: sectionId, label, parentId: rootId, collapsed: false };
+    const tree = [
+      ...mind.tree.map((node) => (node.id === taskId ? { ...node, parentId: sectionId } : node)),
+      section,
+    ];
+    commitMindTree(tree);
+    setSectionMenu(null);
+    setSectionDraft('');
   };
 
   const linkAnchor = (itemId: string, side: 'start' | 'finish'): Point | null => {
@@ -2319,12 +2386,18 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       left = Math.min(left, painted.x);
       right = Math.max(right, painted.x + painted.w);
     }
+    // L1 frames get fill + border; nested frames share the section border only (no fill stack).
+    const topLevel = isSectionTopTask(item.id, mindRef.current?.tree ?? []);
+    const tone = toneOfTask(item.id);
     return [{
       id: item.id,
       x: left,
       y: top,
       w: Math.max(0, right - left),
       h: Math.max(0, bottom - top),
+      fill: topLevel ? tone?.fill ?? null : null,
+      border: tone?.border ?? null,
+      topLevel,
     }];
   });
   const axisFrom = schedule && timeScale.px > 0
@@ -2713,8 +2786,14 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
           {groupFrames.map((frame) => (
             <div
               key={`group-${frame.id}`}
-              className="flowchart-group"
-              style={{ left: frame.x, top: frame.y, width: frame.w, height: frame.h }}
+              className={`flowchart-group${frame.topLevel ? '' : ' flowchart-group--nested'}`}
+              style={{
+                left: frame.x,
+                top: frame.y,
+                width: frame.w,
+                height: frame.h,
+                ...(frame.fill ? { background: frame.fill } : {}),
+              }}
             />
           ))}
           <svg className="flowchart-board__links" width={boardSize.width} height={boardSize.height}>
@@ -2815,13 +2894,23 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
             if (!box) return null;
             const selected = selectedIds.includes(item.id);
             const drop = linkHoverId === item.id;
-            const openParent = !hierarchy.collapsed.has(item.id) && (hierarchy.childCount.get(item.id) ?? 0) > 0;
+            const isParent = (hierarchy.childCount.get(item.id) ?? 0) > 0;
+            const isL1 = isSectionTopTask(item.id, mindRef.current?.tree ?? []);
+            // Section wash only on L1 bars so nested parents do not restack the same tint.
+            const sectionWash = isL1;
+            const tone = toneOfTask(item.id);
             const deadlineOnly = schedule && isDeadlineOnly(item);
             return (
               <div
                 key={item.id}
-                className={`flowchart-item${openParent ? ' flowchart-item--parent' : ''}${selected ? ' flowchart-item--selected' : ''}${drop ? ' flowchart-item--drop' : ''}${deadlineOnly ? ' flowchart-item--deadline' : ''}`}
-                style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
+                className={`flowchart-item${isParent ? ' flowchart-item--parent' : ''}${sectionWash ? ' flowchart-item--section-top' : ''}${selected ? ' flowchart-item--selected' : ''}${drop ? ' flowchart-item--drop' : ''}${deadlineOnly ? ' flowchart-item--deadline' : ''}`}
+                style={{
+                  left: box.x,
+                  top: box.y,
+                  width: box.w,
+                  height: box.h,
+                  ...(sectionWash && tone ? { ['--flow-section-item' as string]: tone.item } : {}),
+                }}
                 title={deadlineOnly ? 'Deadline only' : undefined}
                 onMouseEnter={(event) => {
                   if (editingId === item.id || !item.name.trim()) return;
@@ -2845,6 +2934,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
                   setLabelTip(null);
                   setSelectedLinkId(null);
                   setLinkEditor(null);
+                  setSectionMenu(null);
                   const additive = event.metaKey || event.ctrlKey || event.shiftKey;
                   if (additive) {
                     toggleSelect(item.id);
@@ -2867,6 +2957,24 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
                   setEditingId(item.id);
                 }}
               >
+                {isL1 && tone ? (
+                  <button
+                    type="button"
+                    className="flowchart-item__section-mark"
+                    style={{ ['--section-accent' as string]: tone.accent }}
+                    title="Change section"
+                    aria-label="Change section"
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onDoubleClick={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setLinkEditor(null);
+                      setSectionDraft('');
+                      setSectionMenu({ taskId: item.id, x: rect.left, y: rect.bottom + 4 });
+                    }}
+                  />
+                ) : null}
                 {deadlineOnly ? <span className="flowchart-item__deadline-break" aria-hidden /> : null}
                 {schedule ? (
                   <>
@@ -2960,8 +3068,14 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
           {groupFrames.map((frame) => (
             <div
               key={`group-edge-${frame.id}`}
-              className="flowchart-group-edge"
-              style={{ left: frame.x, top: frame.y, width: frame.w, height: frame.h }}
+              className={`flowchart-group-edge${frame.topLevel ? '' : ' flowchart-group-edge--nested'}`}
+              style={{
+                left: frame.x,
+                top: frame.y,
+                width: frame.w,
+                height: frame.h,
+                ...(frame.border ? { borderColor: frame.border } : {}),
+              }}
             />
           ))}
           {doc.items.map((item) => {
@@ -3178,6 +3292,26 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
           onClose={() => setLinkEditor(null)}
         />
       ) : null}
+      {sectionMenu
+        ? createPortal(
+            <SectionPicker
+              x={sectionMenu.x}
+              y={sectionMenu.y}
+              sections={sections}
+              tones={sectionTones}
+              currentId={sectionIdForNode(sectionMenu.taskId, mindRef.current?.tree ?? [])}
+              draft={sectionDraft}
+              onDraftChange={setSectionDraft}
+              onPick={(sectionId) => moveTaskToSection(sectionMenu.taskId, sectionId)}
+              onCreate={() => createSectionAndMove(sectionMenu.taskId, sectionDraft)}
+              onClose={() => {
+                setSectionMenu(null);
+                setSectionDraft('');
+              }}
+            />,
+            document.body,
+          )
+        : null}
       {labelTip
         ? createPortal(
             <div
@@ -3189,6 +3323,94 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
             document.body,
           )
         : null}
+    </div>
+  );
+}
+
+function SectionPicker({
+  x,
+  y,
+  sections,
+  tones,
+  currentId,
+  draft,
+  onDraftChange,
+  onPick,
+  onCreate,
+  onClose,
+}: {
+  x: number;
+  y: number;
+  sections: MindTreeNode[];
+  tones: Map<string, SectionTone>;
+  currentId: string | null;
+  draft: string;
+  onDraftChange: (value: string) => void;
+  onPick: (sectionId: string) => void;
+  onCreate: () => void;
+  onClose: () => void;
+}) {
+  const left = Math.max(8, Math.min(x, window.innerWidth - 220));
+  const top = Math.max(8, Math.min(y, window.innerHeight - 220));
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('.flowchart-section-picker')) return;
+      onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointer, true);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onPointer, true);
+    };
+  }, [onClose]);
+  return (
+    <div className="flowchart-section-picker" style={{ left, top }} role="dialog" aria-label="Change section">
+      <div className="flowchart-section-picker__list" role="listbox" aria-label="Sections">
+        {sections.map((section) => {
+          const tone = tones.get(section.id);
+          const selected = section.id === currentId;
+          return (
+            <button
+              key={section.id}
+              type="button"
+              role="option"
+              aria-selected={selected}
+              className={`flowchart-section-picker__row${selected ? ' flowchart-section-picker__row--current' : ''}`}
+              onClick={() => onPick(section.id)}
+            >
+              <span
+                className="flowchart-section-picker__swatch"
+                style={{ background: tone?.accent ?? '#94a3b8' }}
+                aria-hidden
+              />
+              <span className="flowchart-section-picker__name">{section.label.trim() || 'Untitled section'}</span>
+            </button>
+          );
+        })}
+      </div>
+      <form
+        className="flowchart-section-picker__new"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onCreate();
+        }}
+      >
+        <input
+          value={draft}
+          onChange={(event) => onDraftChange(event.target.value)}
+          placeholder="New section"
+          aria-label="New section name"
+          autoFocus
+        />
+        <button type="submit" title="Add section" aria-label="Add section">
+          +
+        </button>
+      </form>
     </div>
   );
 }

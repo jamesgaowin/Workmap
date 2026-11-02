@@ -486,6 +486,10 @@
   pointer-events: none;
 }
 
+.flowchart-group--nested {
+  background: transparent;
+}
+
 .flowchart-group-edge {
   position: absolute;
   z-index: 4;
@@ -494,6 +498,11 @@
   border-radius: 8px;
   background: transparent;
   pointer-events: none;
+}
+
+.flowchart-group-edge--nested {
+  /* Same weight as L1; color comes from the section tone inline. */
+  border-width: 1.5px;
 }
 
 .flowchart-board__links {
@@ -594,7 +603,11 @@
 }
 
 .flowchart-item--parent {
-  background: #fff6ee;
+  background: #fff;
+}
+
+.flowchart-item--section-top {
+  background: var(--flow-section-item, #fff6ee);
 }
 
 .flowchart-item--selected {
@@ -615,8 +628,133 @@
 }
 
 .flowchart-item--deadline.flowchart-item--parent {
-  background-image: linear-gradient(to right, rgba(255, 246, 238, 0.95), #fff6ee 18px);
-  background-color: #fff6ee;
+  background-color: #fff;
+  background-image: linear-gradient(to right, rgba(238, 242, 255, 0.9), #fff 18px);
+}
+
+.flowchart-item--deadline.flowchart-item--section-top {
+  background-color: var(--flow-section-item, #fff6ee);
+  background-image: linear-gradient(to right, rgba(79, 70, 229, 0.08), transparent 18px);
+}
+
+.flowchart-item__section-mark {
+  position: absolute;
+  z-index: 7;
+  left: -1.5px;
+  top: -1.5px;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  /* Match `.flowchart-item` top-left radius so the mark sits flush with the chip. */
+  border-radius: 8px 0 0 0;
+  background: var(--section-accent, #f59e0b);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.flowchart-item__section-mark:hover {
+  filter: brightness(0.94);
+}
+
+.flowchart-item__section-mark:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 1px;
+}
+
+.flowchart-section-picker {
+  position: fixed;
+  z-index: 1400;
+  width: 200px;
+  padding: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+}
+
+.flowchart-section-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 180px;
+  overflow: auto;
+}
+
+.flowchart-section-picker__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #0f172a;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.flowchart-section-picker__row:hover {
+  background: #f8fafc;
+}
+
+.flowchart-section-picker__row--current {
+  background: #f1f5f9;
+  font-weight: 600;
+}
+
+.flowchart-section-picker__swatch {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.flowchart-section-picker__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flowchart-section-picker__new {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.flowchart-section-picker__new input {
+  min-width: 0;
+  flex: 1;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.flowchart-section-picker__new button {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.flowchart-section-picker__new button:hover {
+  background: #eef2ff;
+  border-color: #c7d2fe;
+  color: #3730a3;
 }
 
 .flowchart-item__deadline-break {
@@ -675,6 +813,12 @@
 
 .flowchart-item__resize--start {
   left: 0;
+}
+
+/* Keep the section corner mark clickable: shrink the start resize hit area on L1 bars. */
+.flowchart-item--section-top .flowchart-item__resize--start {
+  top: 14px;
+  width: 7px;
 }
 
 .flowchart-item__resize--end {
