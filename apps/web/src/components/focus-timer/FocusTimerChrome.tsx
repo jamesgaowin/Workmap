@@ -8,7 +8,8 @@ export function FocusTimerChrome() {
   const { pathname } = useLocation();
   const onTodo = pathname.startsWith('/app/todo');
   const floating = Boolean(pipHost) || state.placement === 'desktop';
-  const showDockedMini = !floating && (state.placement === 'button' || !onTodo);
+  const hidden = state.placement === 'hidden';
+  const showDockedMini = !hidden && !floating && (state.placement === 'button' || !onTodo);
 
   return (
     <>

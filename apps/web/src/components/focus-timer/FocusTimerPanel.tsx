@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, Expand, PanelRight, Pause, PictureInPicture2, Play, RotateCcw, Shrink } from 'lucide-react';
+import { Clock, Expand, PanelRight, Pause, PictureInPicture2, Play, RotateCcw, Shrink, X } from 'lucide-react';
 import {
   FOCUS_FLOAT_FULL,
   FOCUS_FLOAT_MINI,
@@ -211,6 +211,17 @@ export function FocusTimerPanel({
   if (mini && (detached || variant === 'app' || variant === 'dock')) {
     return (
       <section className={`aimlink-focus-panel aimlink-focus-panel--${variant} aimlink-focus-panel--mini`} aria-label="Focus timer">
+        {variant === 'dock' ? (
+          <button
+            type="button"
+            className="aimlink-focus-icon-btn aimlink-focus-dock-close"
+            aria-label="Close Focusing"
+            title="Close Focusing"
+            onClick={timer.closeUi}
+          >
+            <X size={14} strokeWidth={2} />
+          </button>
+        ) : null}
         <div className="aimlink-focus-mini">
           <div
             ref={miniDialRef}
@@ -317,6 +328,9 @@ export function FocusTimerPanel({
               </button>
               <button type="button" className="aimlink-focus-icon-btn" aria-label="Pop out" onClick={() => void timer.popOut()}>
                 <PictureInPicture2 size={16} strokeWidth={1.75} />
+              </button>
+              <button type="button" className="aimlink-focus-icon-btn" aria-label="Close Focusing" title="Close Focusing" onClick={timer.closeUi}>
+                <X size={16} strokeWidth={1.75} />
               </button>
             </>
           ) : variant === 'app' ? (

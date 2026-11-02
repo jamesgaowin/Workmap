@@ -527,15 +527,6 @@
   stroke-width: 2;
 }
 
-.flowchart-link-arrow path {
-  fill: #64748b;
-  stroke: none;
-}
-
-.flowchart-link-arrow--hot path {
-  fill: #4f46e5;
-}
-
 .flowchart-link__hit {
   fill: none;
   stroke: transparent;
@@ -788,6 +779,21 @@
 .flowchart-mention {
   color: #4338ca;
   font-weight: 600;
+}
+
+/* Left badge: task has a predecessor. Mirror of the right connect circle — not part of the stroke. */
+.flowchart-item__pred-arrow {
+  position: absolute;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+
+  path {
+    fill: #64748b;
+    stroke: none;
+  }
 }
 
 .flowchart-item__handle {

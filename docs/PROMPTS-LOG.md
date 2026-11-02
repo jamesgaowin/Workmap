@@ -11452,3 +11452,152 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/components/flowchart/FlowchartEditor.tsx`
 - `apps/web/src/styles/flowchart-editor.scss`
 
+### 2026-11-02（Focusing 关闭与顶栏重开）
+
+**用户原意 / 摘录**
+- Focusing 增加关闭 icon，停靠模式在右上角；独立浮窗用窗口关闭即关闭。
+- 关闭后顶栏主菜单增加打开 Focusing 的 icon。
+- 关闭时若正在运行则继续；通知时顶栏图标加红标。
+
+**Assistant（实现前）**
+- 新增 placement `hidden` + `phaseAlertPending`；`closeUi`/`openUi`；浮窗/PiP 关闭改 hidden；停靠面板/迷你右上角 X；顶栏 `FieldTimeOutlined` + 红点。
+
+**Assistant（实现后）**
+- 关闭只藏 UI、计时不停；阶段提醒在隐藏态写红标；点顶栏图标重新停靠并清红标。
+
+**关联**
+- `apps/web/src/lib/focus-timer-model.ts`
+- `apps/web/src/context/FocusTimerContext.tsx`
+- `apps/web/src/components/focus-timer/FocusTimerPanel.tsx`
+- `apps/web/src/components/focus-timer/FocusTimerChrome.tsx`
+- `apps/web/src/components/app-chrome/AppNavHeader.tsx`
+- `docs/PRD.md`
+
+### 2026-11-02（迷你关闭 icon 悬停显示）
+
+**用户原意 / 摘录**
+- 迷你停靠模式下，关闭 icon 也需鼠标摸上去才显示，不需套框底色。
+
+**Assistant（实现前 / 后）**
+- 迷你关闭钮默认隐藏，悬停/聚焦时显示；去掉白底与阴影。
+
+**关联**
+- `apps/web/src/styles/focus-timer.scss`
+
+### 2026-11-02（顶栏搜索左移与防抖）
+
+**用户原意 / 摘录**
+- 顶栏搜索框往左移，加大圆角以凸显，不随 Focusing 及其他 icon 显隐而位置抖动。
+
+**Assistant（实现前 / 后）**
+- 搜索独立到 nav 与右侧图标之间；圆角改为胶囊；Focusing 槽位固定 24px 占位。
+
+**关联**
+- `apps/web/src/components/app-chrome/AppNavHeader.tsx`
+- `apps/web/src/styles/aimlink-web-app-shell.scss`
+
+### 2026-11-02（Sequence 连线改自由曲线）
+
+**用户原意 / 摘录**
+- sequence 模式的连线，也采用 schedule 模式的自由连线，而非固定圆角。
+
+**Assistant（实现前 / 后）**
+- Sequence / Order 视图与 Schedule 共用 cubic `curve`；删除固定肘弯 `orderCurve`。
+
+**关联**
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+
+### 2026-11-02（Sequence 保持左前右后、禁连线后退）
+
+**用户原意 / 摘录**
+- sequence 模式没有时间轴，但仍需保持时序，前序在左后序在右，不应出现连线后退。
+
+**Assistant（实现前 / 后）**
+- 自动排布 / Tidy / 拖拽 / 新建连线均强制前序列 < 后序列；违规时把后序子树右推；拖拽预览也钳制，避免自由曲线向左画。
+
+**关联**
+- `apps/web/src/lib/flowchart-layout.ts`
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+
+### 2026-11-02（连线箭头伸入后序节点）
+
+**用户原意 / 摘录**
+- 两种模式的连线箭头都需要往右延伸，跟起点圆圈类似，一般伸入后序任务节点内。
+
+**Assistant（实现前 / 后）**
+- 终点锚点相对后序边缘内缩 `LINK_PORT_INSET`（6px，对齐连接圆与条带的重叠感）；Schedule / Sequence 共用。
+
+**关联**
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+
+### 2026-11-02（前序箭头改为节点标志）
+
+**用户原意 / 摘录**
+- 箭头应前置；箭头如右端圆圈一样只是标志，不一定是连线的一部分。有前序的任务即显示箭头，连线接入箭头；无前序则不显示。
+
+**Assistant（实现前 / 后）**
+- 去掉 path 的 SVG `markerEnd`；有入边的任务左端显示独立箭头徽章；连线接到徽章根部（`PRED_ARROW_LEFT`）。
+
+**关联**
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+- `apps/web/src/styles/flowchart-editor.scss`
+
+### 2026-11-02（箭头右移 + 连线右出左进）
+
+**用户原意 / 摘录**
+- 箭头需右移，大部放在节点内。自由连线需保持起终点方向：向右方出、从左方进。
+
+**Assistant（实现前 / 后）**
+- `PRED_ARROW_LEFT` 改为 `-2`（约 8/10 在节点内）；`curve` 控制点固定为起点右侧 / 终点左侧水平切线。
+
+**关联**
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+
+### 2026-11-02（右出左进切线加强）
+
+**用户原意 / 摘录**
+- 右出左进的切线强度还需加强一点。
+
+**Assistant（实现前 / 后）**
+- `curve` 水平控制距改为 `max(48, |Δx|×0.65)`（原 `max(28, |Δx|/2)`）。
+
+**关联**
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+
+### 2026-11-02（Tidy 排除展开套框重叠）
+
+**用户原意 / 摘录**
+- 展开任务的套框仍有相互重叠。因不同视图编辑导致切换后重叠可以接受；但 Tidy 时需要排除。
+
+**Assistant（实现前 / 后）**
+- Schedule：`arrangeScheduleLanes` 在 repair 后增加无关套框分离；Sequence：排布收尾与 `packSequenceTight` 分离重叠框；Tidy 先 `arrangeSequenceLanes` 再收紧。
+
+**关联**
+- `apps/web/src/lib/flowchart-layout.ts`
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+
+### 2026-11-02（拖长短保留双时间 / 移动保留单截止）
+
+**用户原意 / 摘录**
+- 拖节点长度成当前颗粒长度，并非去掉开始只留截止。Schedule 下拖起终点都应保存起止双时间；仅单时间节点被移动（非拖长短）时保持单时间并修订值。
+
+**Assistant（实现前 / 后）**
+- resize 一律 `asScheduleRange`（清 `deadlineOnly`）；move 对仅截止走 `moveDeadlineOnlyItem`；`applyFlowSchedule` 非仅截止始终写起止两个 `#`，不按时长推断仅截止。
+
+**关联**
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+- `apps/web/src/lib/map-view-align.ts`
+
+### 2026-11-02（视图切换不改数据 + 仅截止缩放/Tidy + 无时刻 00–24）
+
+**用户原意 / 摘录**
+- 仅拖动仅截止节点仍写双时间；未拖动节点 WBS↔Flow 往返也变成双时间。只切换视图未编辑不应改数据；Tidy 也不应改节点内容（另：仅截止缩放保持绘图起终，Tidy 按当前颗粒重绘长度；无时刻日期开始 00:00、终止 24:00）。
+
+**Assistant（实现前 / 后）**
+- `applyFlowSchedule` 恢复按语义幂等（span/截止相同则不改 label）；仅截止只比对 finish；绘画用存储起终（缩放不变宽）；Tidy 才 `deadlinePaintSpan` 重绘宽度；无时刻仍 00:00–24:00。
+
+**关联**
+- `apps/web/src/lib/map-view-align.ts`
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+- `apps/web/src/lib/flowchart-layout.ts`
+

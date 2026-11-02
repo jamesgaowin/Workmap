@@ -19,7 +19,13 @@ import {
   type FlowchartViewMode,
   type LagUnit,
 } from '@/lib/flowchart-document';
-import { arrangeScheduleLanes, arrangeSequenceLanes, moveSequenceGroup, packSequenceTight } from '@/lib/flowchart-layout';
+import {
+  arrangeScheduleLanes,
+  arrangeSequenceLanes,
+  ensureSequenceLinkOrder,
+  moveSequenceGroup,
+  packSequenceTight,
+} from '@/lib/flowchart-layout';
 import { MindMapAiAssistantPanel } from '@/components/mind-map/MindMapAiAssistantPanel';
 import { MindMapAiFloatingComposer } from '@/components/mind-map/MindMapAiFloatingComposer';
 import { refineMindMapOutlineFromGemini } from '@/lib/gemini-work-map-wbs';
@@ -157,18 +163,15 @@ function scheduleBox(
   start: number,
   end: number,
   px: number,
-  grain: TimeGrain,
-  origin: string,
+  _grain: TimeGrain,
+  _origin: string,
   originMinute = 0,
-  deadlineOnly = false,
+  _deadlineOnly = false,
 ): { x: number; w: number } {
-  if (deadlineOnly) {
-    const painted = deadlinePaintSpan(end, grain, origin);
-    const w = Math.max(1, painted.end - painted.start) * px;
-    return { x: PAD_X + (painted.start - originMinute) * px, w: Math.max(w, 4) };
-  }
+  // Paint from stored start/end for every bar. Deadline-only zoom must not change width;
+  // Tidy rematerializes deadline width to the current grain.
   const durationPx = Math.max(1, end - start) * px;
-  return { x: PAD_X + (start - originMinute) * px, w: durationPx };
+  return { x: PAD_X + (start - originMinute) * px, w: Math.max(durationPx, 4) };
 }
 
 /** Full label, laid out like a mind-map task: title, then @, then #. No schedule range. */
@@ -315,9 +318,18 @@ function boxesIntersect(a: { x: number; y: number; w: number; h: number }, b: { 
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-function endpoint(box: Box, side: 'start' | 'finish'): Point {
+/**
+ * Predecessor arrow badge on the left edge: tip points into the bar.
+ * Mostly inside the node (only a small sliver peeks out). Lines meet the badge base.
+ */
+const PRED_ARROW_LEFT = -2;
+const PRED_ARROW_W = 10;
+const PRED_ARROW_H = 12;
+
+function endpoint(box: Box, side: 'start' | 'finish', inset = 0): Point {
   const y = box.y + box.h / 2;
-  return side === 'start' ? { x: box.x, y } : { x: box.x + box.w, y };
+  if (side === 'start') return { x: box.x + inset, y };
+  return { x: box.x + box.w - inset, y };
 }
 
 type FlowHierarchy = {
@@ -798,6 +810,19 @@ function groupShift(
   return { laneDelta, startDelta };
 }
 
+/** Range bar: always both start and end, never deadline-only. */
+function asScheduleRange(row: FlowchartItem, start: number, end: number): FlowchartItem {
+  const { deadlineOnly: _drop, ...rest } = row;
+  return { ...rest, start, end: Math.max(start + 1, end) };
+}
+
+/** Move a deadline-only bar: keep single finish `#` and paint width; shift the whole stored span. */
+function moveDeadlineOnlyItem(row: FlowchartItem, startDelta: number, laneDelta: number): FlowchartItem {
+  const start = Math.max(0, row.start + startDelta);
+  const end = Math.max(start + 1, row.end + startDelta);
+  return { ...row, deadlineOnly: true, lane: row.lane + laneDelta, start, end };
+}
+
 function sequenceDragShift(
   leaderId: string,
   parentOf: Map<string, string>,
@@ -805,6 +830,7 @@ function sequenceDragShift(
   rows: Map<string, number>,
   dx: number,
   dy: number,
+  links: FlowchartLink[],
 ): { dCol: number; dRow: number } {
   const group = new Set<string>([leaderId]);
   const stack = [leaderId];
@@ -827,6 +853,22 @@ function sequenceDragShift(
   }
   if (Number.isFinite(minC)) dCol = Math.max(dCol, -minC);
   if (Number.isFinite(minR)) dRow = Math.max(dRow, -minR);
+  const forward = (dc: number) => {
+    for (const link of links) {
+      const fromMem = group.has(link.from);
+      const toMem = group.has(link.to);
+      if (!fromMem && !toMem) continue;
+      if (fromMem && toMem) continue;
+      const fc = (columns.get(link.from) ?? 0) + (fromMem ? dc : 0);
+      const tc = (columns.get(link.to) ?? 0) + (toMem ? dc : 0);
+      if (fc >= tc) return false;
+    }
+    return true;
+  };
+  if (!forward(dCol)) {
+    while (dCol !== 0 && !forward(dCol)) dCol += dCol > 0 ? -1 : 1;
+    if (!forward(dCol)) dCol = 0;
+  }
   return { dCol, dRow };
 }
 
@@ -904,33 +946,15 @@ function placedLaneDelta(
   return laneDelta + extra;
 }
 
+/**
+ * Cubic free curve: always leaves to the right and arrives from the left
+ * (horizontal tangents), even when the target sits left of the source.
+ */
 function curve(a: Point, b: Point): string {
-  const dx = Math.max(28, Math.abs(b.x - a.x) / 2);
-  const c1x = a.x + (b.x >= a.x ? dx : -dx);
-  const c2x = b.x + (b.x >= a.x ? -dx : dx);
+  const dx = Math.max(48, Math.abs(b.x - a.x) * 0.65);
+  const c1x = a.x + dx;
+  const c2x = b.x - dx;
   return `M ${a.x} ${a.y} C ${c1x} ${a.y}, ${c2x} ${b.y}, ${b.x} ${b.y}`;
-}
-
-const ORDER_CORNER_R = 28;
-
-/** Bend sequence links in the gap between columns, with a wide corner so the turn stays readable where lines stack. */
-function orderCurve(a: Point, b: Point): string {
-  if (Math.abs(a.y - b.y) < 1) return `M ${a.x} ${a.y} H ${b.x}`;
-  const dir = b.x >= a.x ? 1 : -1;
-  const down = b.y >= a.y ? 1 : -1;
-  const elbow = a.x + dir * (ORDER_LINK_W / 2);
-  const out = b.x >= elbow ? 1 : -1;
-  const legIn = Math.abs(elbow - a.x);
-  const legDown = Math.abs(b.y - a.y);
-  const legOut = Math.abs(b.x - elbow);
-  const r = Math.min(ORDER_CORNER_R, legIn, legDown / 2, legOut || legDown / 2);
-  if (r < 2) return `M ${a.x} ${a.y} H ${elbow} V ${b.y} H ${b.x}`;
-  const rOut = Math.min(r, legOut);
-  const yEnter = a.y + down * r;
-  const yLeave = b.y - down * rOut;
-  const path = `M ${a.x} ${a.y} H ${elbow - dir * r} Q ${elbow} ${a.y} ${elbow} ${yEnter}`;
-  if (rOut < 2) return `${path} V ${b.y} H ${b.x}`;
-  return `${path} V ${yLeave} Q ${elbow} ${b.y} ${elbow + out * rOut} ${b.y} H ${b.x}`;
 }
 
 function newId(): string {
@@ -1675,6 +1699,29 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     return next;
   }, [doc, sequence, sequenceManual]);
 
+  // Sequence has no time axis, but precedence must still read left → right (no backward links).
+  useEffect(() => {
+    if (!doc || doc.viewMode !== 'order') return;
+    const parentOf = flowchartParentOf(doc.items, mindRef.current?.tree ?? []);
+    const orderLinks = doc.links.filter((link) => !isFamilyLink(parentOf, link.from, link.to));
+    let needsRepair = false;
+    for (const link of orderLinks) {
+      const fc = columns.get(link.from);
+      const tc = columns.get(link.to);
+      if (fc == null || tc == null || link.from === link.to) continue;
+      if (fc >= tc) {
+        needsRepair = true;
+        break;
+      }
+    }
+    if (!needsRepair) return;
+    const ordered = ensureSequenceLinkOrder(doc.items, mindRef.current?.tree ?? [], orderLinks, columns, sequenceRows);
+    const same = ordered.every(
+      (item, index) => item.orderCol === doc.items[index]?.orderCol && item.orderRow === doc.items[index]?.orderRow,
+    );
+    if (!same) setDoc({ ...doc, items: ordered });
+  }, [columns, doc, sequenceRows]);
+
   const hierarchy = useMemo(() => {
     const layoutScale = scale ?? (doc ? scaleOf(doc, viewport.w) : null);
     return buildFlowHierarchy(doc?.items ?? [], mindRef.current?.tree ?? [], {
@@ -1748,7 +1795,15 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
         const leaderId = drag.itemId;
         if (id === leaderId || descendantOf(hierarchy.parentOf, leaderId, id)) {
           if (doc.viewMode !== 'schedule') {
-            const shift = sequenceDragShift(leaderId, hierarchy.parentOf, columns, sequenceRows, drag.dx, drag.dy);
+            const shift = sequenceDragShift(
+              leaderId,
+              hierarchy.parentOf,
+              columns,
+              sequenceRows,
+              drag.dx,
+              drag.dy,
+              doc.links.filter((link) => !isFamilyLink(hierarchy.parentOf, link.from, link.to)),
+            );
             return {
               ...next,
               x: box.x + shift.dCol * ORDER_PITCH,
@@ -1927,7 +1982,21 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
         return;
       }
       const link: FlowchartLink = { id: newId(), from: session.fromId, to: target, type: 'FS', lag: 0 };
-      updateItems(current.items, [...current.links, link]);
+      const nextLinks = [...current.links, link];
+      if (current.viewMode === 'order') {
+        const parentOf = hierarchy.parentOf;
+        const orderLinks = nextLinks.filter((link) => !isFamilyLink(parentOf, link.from, link.to));
+        const ordered = ensureSequenceLinkOrder(
+          current.items,
+          mindRef.current?.tree ?? [],
+          orderLinks,
+          columns,
+          sequenceRows,
+        );
+        updateItems(ordered, nextLinks);
+      } else {
+        updateItems(current.items, nextLinks);
+      }
       setSelectedLinkId(link.id);
       selectOnly(null);
       return;
@@ -1940,12 +2009,13 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     }
     if (session.kind === 'move') {
       if (current.viewMode !== 'schedule') {
-        const shift = sequenceDragShift(item.id, hierarchy.parentOf, columns, sequenceRows, session.dx, session.dy);
+        const orderLinks = current.links.filter((link) => !isFamilyLink(hierarchy.parentOf, link.from, link.to));
+        const shift = sequenceDragShift(item.id, hierarchy.parentOf, columns, sequenceRows, session.dx, session.dy, orderLinks);
         if (shift.dCol === 0 && shift.dRow === 0) {
           selectOnly(item.id);
           return;
         }
-        const moved = moveSequenceGroup(current.items, mindRef.current?.tree ?? [], current.links, columns, sequenceRows, item.id, shift.dCol, shift.dRow);
+        const moved = moveSequenceGroup(current.items, mindRef.current?.tree ?? [], orderLinks, columns, sequenceRows, item.id, shift.dCol, shift.dRow);
         setDoc({ ...current, items: moved });
         selectOnly(item.id);
         return;
@@ -1961,6 +2031,8 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       }
       const shifted = current.items.map((row) => {
         if (row.id !== item.id && !descendantOf(hierarchy.parentOf, item.id, row.id)) return row;
+        // Single-time (deadline) bars stay single-time on move; only finish is revised.
+        if (isDeadlineOnly(row)) return moveDeadlineOnlyItem(row, shift.startDelta, laneDelta);
         const start = row.start + shift.startDelta;
         return { ...row, lane: row.lane + laneDelta, start, end: start + (row.end - row.start) };
       });
@@ -1974,22 +2046,19 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     }
     if (current.viewMode !== 'schedule') return;
     const scaleNow = scaleOf(current, viewport.w);
+    // Any start/end drag always stores a start+end range (never collapses to deadline-only).
     if (session.kind === 'resize-end') {
       let end = snapCeil(session.originEnd + session.dx / scaleNow.px, scaleNow.grain, scaleNow.origin);
       if (end <= session.originStart) end = addGrain(session.originStart, scaleNow.grain, scaleNow.origin, 1);
       const hasKids = (hierarchy.childrenOf.get(item.id) ?? []).length > 0;
       const next = current.items.map((row) => {
         if (row.id !== item.id) return row;
-        if (hasKids) {
-          const { deadlineOnly: _drop, ...rest } = row;
-          return { ...rest, start: session.originStart, end };
-        }
+        if (hasKids) return asScheduleRange(row, session.originStart, end);
         const ownEnd = session.rollup
           ? Math.max(session.originOwnStart + 1, session.originOwnEnd + (end - session.originEnd))
           : end;
         const ownStart = session.rollup ? session.originOwnStart : session.originStart;
-        const { deadlineOnly: _drop, ...rest } = row;
-        return { ...rest, start: ownStart, end: ownEnd };
+        return asScheduleRange(row, ownStart, ownEnd);
       });
       const dated = (id: string) => labelHasScheduleDate(mindRef.current?.tree.find((node) => node.id === id)?.label);
       updateItems(hasKids ? matchMovedParentSpans(next, item.id, hierarchy.parentOf, dated) : next, current.links);
@@ -2000,16 +2069,12 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     const hasKids = (hierarchy.childrenOf.get(item.id) ?? []).length > 0;
     const next = current.items.map((row) => {
       if (row.id !== item.id) return row;
-      if (hasKids) {
-        const { deadlineOnly: _drop, ...rest } = row;
-        return { ...rest, start, end: session.originEnd };
-      }
+      if (hasKids) return asScheduleRange(row, start, session.originEnd);
       const ownStart = session.rollup
         ? Math.max(0, Math.min(session.originOwnEnd - 1, session.originOwnStart + (start - session.originStart)))
         : start;
       const ownEnd = session.rollup ? session.originOwnEnd : session.originEnd;
-      const { deadlineOnly: _drop, ...rest } = row;
-      return { ...rest, start: ownStart, end: ownEnd };
+      return asScheduleRange(row, ownStart, ownEnd);
     });
     const dated = (id: string) => labelHasScheduleDate(mindRef.current?.tree.find((node) => node.id === id)?.label);
     updateItems(hasKids ? matchMovedParentSpans(next, item.id, hierarchy.parentOf, dated) : next, current.links);
@@ -2244,11 +2309,8 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
         rollup: true,
       };
     }
-    const originStart = isDeadlineOnly(item)
-      ? deadlinePaintSpan(item.end, timeScale.grain, timeScale.origin).start
-      : item.start;
     return {
-      originStart,
+      originStart: item.start,
       originEnd: item.end,
       originOwnStart: item.start,
       originOwnEnd: item.end,
@@ -2338,18 +2400,25 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     setSectionDraft('');
   };
 
-  const linkAnchor = (itemId: string, side: 'start' | 'finish'): Point | null => {
+  /**
+   * @param inset Offset from the painted edge. Start-side successors use PRED_ARROW_LEFT so the
+   *   line meets the left predecessor-arrow badge (badge itself is not part of the stroke).
+   */
+  const linkAnchor = (itemId: string, side: 'start' | 'finish', inset = 0): Point | null => {
     const hostId = hierarchy.hostOf(itemId);
     const host = boxes.get(hostId);
     const item = doc.items.find((row) => row.id === itemId);
     if (!host || !item) return null;
-    if (hostId === itemId || !schedule) return endpoint(host, side);
+    if (hostId === itemId || !schedule) return endpoint(host, side, inset);
     const minute = side === 'start'
       ? (hierarchy.spanOf.get(itemId)?.start ?? item.start)
       : (hierarchy.spanOf.get(itemId)?.end ?? item.end);
-    return { x: PAD_X + (minute - scheduleOriginMinute) * timeScale.px, y: host.y + host.h / 2 };
+    const edgeX = PAD_X + (minute - scheduleOriginMinute) * timeScale.px;
+    const x = side === 'start' ? edgeX + inset : edgeX - inset;
+    return { x, y: host.y + host.h / 2 };
   };
   const flowLinks = doc.links.filter((link) => !isFamilyLink(hierarchy.parentOf, link.from, link.to));
+  const itemsWithPred = new Set(flowLinks.map((link) => link.to));
   const groupFrames = doc.items.flatMap((item) => {
     if (hierarchy.collapsed.has(item.id) || !(hierarchy.childCount.get(item.id) ?? 0)) return [];
     const members = [item.id];
@@ -2483,8 +2552,19 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
     if (!current || !mind) return;
     const scaleNow = scaleOf(current, viewport.w);
     if (current.viewMode === 'order') {
-      const packed = packSequenceTight(current.items, mind.tree, current.links, columns, sequenceRows);
-      const same = packed.every((item, index) => item.orderCol === current.items[index]?.orderCol && item.orderRow === current.items[index]?.orderRow);
+      const parentOf = flowchartParentOf(current.items, mind.tree);
+      const orderLinks = current.links.filter((link) => !isFamilyLink(parentOf, link.from, link.to));
+      // Fresh sequence pack (clears view-switch frame overlaps), then tighten without re-overlapping.
+      const arranged = arrangeSequenceLanes(current.items, mind.tree, orderColumns(current.items, orderLinks), orderLinks);
+      const seeded = current.items.map((item) => ({
+        ...item,
+        orderCol: arranged.columns.get(item.id) ?? item.orderCol ?? 0,
+        orderRow: arranged.rows.get(item.id) ?? item.orderRow ?? 0,
+      }));
+      const packed = packSequenceTight(seeded, mind.tree, orderLinks, arranged.columns, arranged.rows);
+      const same = packed.every(
+        (item, index) => item.orderCol === current.items[index]?.orderCol && item.orderRow === current.items[index]?.orderRow,
+      );
       if (!same) setDoc({ ...current, items: packed });
       return;
     }
@@ -2500,8 +2580,22 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       },
       current.links,
     );
-    if (packed.every((item, index) => item.lane === current.items[index]?.lane)) return;
-    setDoc({ ...current, items: packed });
+    // Deadline-only: rematerialize paint width to the current grain (zoom alone must not).
+    const tidied = packed.map((item) => {
+      if (!isDeadlineOnly(item)) return item;
+      const next = deadlinePaintSpan(item.end, scaleNow.grain, scaleNow.origin);
+      if (item.start === next.start && item.end === next.end) return item;
+      return { ...item, deadlineOnly: true as const, start: next.start, end: next.end };
+    });
+    const same = tidied.every(
+      (item, index) =>
+        item.lane === current.items[index]?.lane &&
+        item.start === current.items[index]?.start &&
+        item.end === current.items[index]?.end &&
+        Boolean(item.deadlineOnly) === Boolean(current.items[index]?.deadlineOnly),
+    );
+    if (same) return;
+    setDoc({ ...current, items: tidied });
   };
 
   const toggleFullscreen = () => {
@@ -2797,42 +2891,15 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
             />
           ))}
           <svg className="flowchart-board__links" width={boardSize.width} height={boardSize.height}>
-            <defs>
-              <marker
-                id="flowchart-link-arrow"
-                className="flowchart-link-arrow"
-                viewBox="0 0 10 10"
-                refX="9"
-                refY="5"
-                markerWidth="8"
-                markerHeight="8"
-                markerUnits="userSpaceOnUse"
-                orient="auto-start-reverse"
-              >
-                <path d="M 0 1.2 L 9 5 L 0 8.8 Z" />
-              </marker>
-              <marker
-                id="flowchart-link-arrow-hot"
-                className="flowchart-link-arrow flowchart-link-arrow--hot"
-                viewBox="0 0 10 10"
-                refX="9"
-                refY="5"
-                markerWidth="8"
-                markerHeight="8"
-                markerUnits="userSpaceOnUse"
-                orient="auto-start-reverse"
-              >
-                <path d="M 0 1.2 L 9 5 L 0 8.8 Z" />
-              </marker>
-            </defs>
             {flowLinks.map((link) => {
               const predSide = link.type === 'SS' || link.type === 'SF' ? 'start' : 'finish';
               const succSide = link.type === 'FS' || link.type === 'SS' ? 'start' : 'finish';
-              const a = linkAnchor(link.from, predSide);
-              const b = linkAnchor(link.to, succSide);
+              // Line meets the left pred-arrow badge (start) or finish edge — arrow is a node mark, not stroke end.
+              const a = linkAnchor(link.from, predSide, 0);
+              const b = linkAnchor(link.to, succSide, succSide === 'start' ? PRED_ARROW_LEFT : 0);
               if (!a || !b) return null;
               const ends = { a, b };
-              const path = (schedule ? curve : orderCurve)(ends.a, ends.b);
+              const path = curve(ends.a, ends.b);
               const selected = selectedLinkId === link.id;
               const hot = hoveredLinkId === link.id;
               const markHover = () => setHoveredLinkId(link.id);
@@ -2842,7 +2909,6 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
                   <path
                     d={path}
                     className={`flowchart-link${selected ? ' flowchart-link--selected' : ''}${hot ? ' flowchart-link--hot' : ''}`}
-                    markerEnd={selected || hot ? 'url(#flowchart-link-arrow-hot)' : 'url(#flowchart-link-arrow)'}
                   />
                   <path
                     d={path}
@@ -2863,8 +2929,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
             {drag?.kind === 'link' ? (
               <path
                 className="flowchart-link flowchart-link--draft"
-                markerEnd="url(#flowchart-link-arrow-hot)"
-                d={(schedule ? curve : orderCurve)(
+                d={curve(
                   endpoint(boxes.get(drag.fromId) ?? { id: '', x: drag.x, y: drag.y, w: 0, h: 0 }, 'finish'),
                   { x: drag.x, y: drag.y },
                 )}
@@ -2874,8 +2939,8 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
           {flowLinks.map((link) => {
             const predSide = link.type === 'SS' || link.type === 'SF' ? 'start' : 'finish';
             const succSide = link.type === 'FS' || link.type === 'SS' ? 'start' : 'finish';
-            const a = linkAnchor(link.from, predSide);
-            const b = linkAnchor(link.to, succSide);
+            const a = linkAnchor(link.from, predSide, 0);
+            const b = linkAnchor(link.to, succSide, succSide === 'start' ? PRED_ARROW_LEFT : 0);
             if (!a || !b) return null;
             const ends = { a, b };
             const shown = hoveredLinkId === link.id;
@@ -3100,6 +3165,22 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
               >
                 {childCount}
               </button>
+            );
+          })}
+          {doc.items.map((item) => {
+            const box = boxes.get(item.id);
+            if (!box || !itemsWithPred.has(item.id)) return null;
+            return (
+              <span
+                key={`pred-arrow-${item.id}`}
+                className="flowchart-item__pred-arrow"
+                style={{ left: box.x + PRED_ARROW_LEFT, top: box.y + box.h / 2 - PRED_ARROW_H / 2 }}
+                aria-hidden
+              >
+                <svg viewBox="0 0 10 10" width={PRED_ARROW_W} height={PRED_ARROW_H}>
+                  <path d="M 0 1.2 L 9 5 L 0 8.8 Z" />
+                </svg>
+              </span>
             );
           })}
           {doc.items.map((item) => {

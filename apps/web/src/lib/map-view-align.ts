@@ -28,7 +28,16 @@ import {
   type FlowchartLinkType,
 } from '@/lib/flowchart-document';
 import { arrangeScheduleLanes, nominalScheduleLayout, reflowChangedScheduleLanes } from '@/lib/flowchart-layout';
-import { MINUTES_PER_DAY, MINUTES_PER_HOUR, addDays, isTimeGrain, minuteIndex, splitMinutes } from '@/lib/schedule-time';
+import {
+  MINUTES_PER_DAY,
+  MINUTES_PER_HOUR,
+  addDays,
+  deadlinePaintSpan,
+  isTimeGrain,
+  minuteIndex,
+  splitMinutes,
+  type TimeGrain,
+} from '@/lib/schedule-time';
 
 const ROOT_ID = 'root';
 const SECTION_TITLE = 'Section 1';
@@ -201,23 +210,34 @@ function ensureOrigin(flow: FlowchartDocumentV1, dates: string[]): string {
   return origin;
 }
 
+/**
+ * Date-only `#` (no clock): start → 00:00, end → 24:00 that day (exclusive next midnight).
+ * One timed `#` → deadline-only finish; paint width follows `grain` when provided (else 1h).
+ */
 function spanFromDates(
   dates: ScheduleDate[],
   origin: string,
+  grain?: TimeGrain,
 ): { start: number; end: number; deadlineOnly?: boolean } {
   if (dates.length === 1) {
     const only = dates[0]!;
     if (only.minuteOfDay == null) {
+      // Whole day: 00:00 → 24:00
       const start = Math.max(0, minuteIndex(origin, only.ymd));
       return { start, end: start + MINUTES_PER_DAY };
     }
-    // Single timed `#` is a finish instant; store a one-hour handle for deadline paint only.
+    // Single timed `#` is a finish instant (deadline-only).
     const end = Math.max(0, minuteIndex(origin, only.ymd, only.minuteOfDay));
+    if (grain) {
+      const painted = deadlinePaintSpan(end, grain, origin);
+      return { start: painted.start, end: painted.end, deadlineOnly: true };
+    }
     const start = Math.max(0, end - MINUTES_PER_HOUR);
     return { start, end: Math.max(start + 1, end), deadlineOnly: true };
   }
   const first = dates[0]!;
   const last = dates[dates.length - 1]!;
+  // Missing clock on start → 00:00; missing clock on end → 24:00 that day.
   let start = minuteIndex(origin, first.ymd, first.minuteOfDay ?? 0);
   let end = last.minuteOfDay == null
     ? minuteIndex(origin, last.ymd) + MINUTES_PER_DAY
@@ -255,10 +275,20 @@ function applyMindSchedule(tasks: MindTreeNode[], flow: FlowchartDocumentV1): vo
       }
       continue;
     }
-    const span = spanFromDates(dates, origin);
+    const grain = isTimeGrain(flow.timeGrain) ? flow.timeGrain : undefined;
+    const span = spanFromDates(dates, origin, grain);
+    // Deadline-only: mind owns the finish instant only. Keep stored paint start/end on view switch
+    // unless the finish `#` itself changed (zoom must not rewrite width; Tidy rematerializes).
+    if (span.deadlineOnly && item.deadlineOnly && item.end === span.end) continue;
     const sameSpan = item.start === span.start && item.end === span.end;
     const sameDeadline = Boolean(item.deadlineOnly) === Boolean(span.deadlineOnly);
     if (sameSpan && sameDeadline) continue;
+    if (span.deadlineOnly && item.deadlineOnly) {
+      const width = Math.max(1, item.end - item.start);
+      item.end = span.end;
+      item.start = Math.max(0, item.end - width);
+      continue;
+    }
     item.start = span.start;
     item.end = span.end;
     if (span.deadlineOnly) item.deadlineOnly = true;
@@ -266,28 +296,50 @@ function applyMindSchedule(tasks: MindTreeNode[], flow: FlowchartDocumentV1): vo
   }
 }
 
-/** Flowchart bars win. Deadline-only keeps a single finish time; ranges write start and finish. */
+/**
+ * Flowchart bars win.
+ * Deadline-only → one finish `#`. Ranges → start/end tokens (whole-day may stay one date `#`).
+ * Never infer deadline from duration — only `item.deadlineOnly`.
+ * If the label already encodes the same span, leave the label text untouched (view switch must not rewrite).
+ */
 function applyFlowSchedule(tasks: MindTreeNode[], flow: FlowchartDocumentV1): void {
   if (!flow.items.length) return;
   const origin = ensureOrigin(flow, []);
+  const grain = isTimeGrain(flow.timeGrain) ? flow.timeGrain : undefined;
   const byId = new Map(flow.items.map((item) => [item.id, item]));
   for (const task of tasks) {
     const item = byId.get(task.id);
     if (!item) continue;
     const previous = readScheduleDates(task.label);
-    const duration = item.end - item.start;
     if (item.start === 0 && item.end === MINUTES_PER_DAY && previous.length === 0) {
       const stripped = replaceScheduleDates(task.label, []);
       if (item.name !== stripped) item.name = stripped;
       continue;
     }
+    if (previous.length) {
+      const prevSpan = spanFromDates(previous, origin, grain);
+      // Deadline: only the finish `#` must match — paint width is not label data.
+      const sameDeadlineFinish =
+        Boolean(item.deadlineOnly) &&
+        Boolean(prevSpan.deadlineOnly) &&
+        prevSpan.end === item.end;
+      const sameSpan = prevSpan.start === item.start && prevSpan.end === item.end;
+      const sameDeadline = Boolean(prevSpan.deadlineOnly) === Boolean(item.deadlineOnly);
+      if (sameDeadlineFinish || (sameSpan && sameDeadline)) {
+        const nextName = replaceScheduleDates(task.label, []);
+        if (item.name !== nextName) item.name = nextName;
+        continue;
+      }
+    }
     const startPart = splitMinutes(item.start, origin);
     const endPart = splitMinutes(item.end, origin);
+    const duration = item.end - item.start;
     const alignedDays = startPart.minuteOfDay === 0 && endPart.minuteOfDay === 0;
     let tokens: string[];
     if (item.deadlineOnly) {
       tokens = [formatDayToken(endPart.ymd, endPart.minuteOfDay, previous)];
     } else if (alignedDays && duration === MINUTES_PER_DAY) {
+      // One calendar day as a single date `#` (00:00–24:00), not a deadline.
       tokens = [formatDayToken(startPart.ymd, null, previous)];
     } else if (alignedDays && duration > MINUTES_PER_DAY) {
       tokens = [formatDayToken(startPart.ymd, null, previous), formatDayToken(addDays(endPart.ymd, -1), null, previous)];

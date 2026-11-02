@@ -157,20 +157,19 @@
   font-size: var(--font-size-xs);
 }
 
-.aimlink-pc .aimlink-header-right {
-  display: flex;
-  align-items: center;
-  user-select: none;
-  column-gap: 6px;
-  padding-right: var(--padding-xl);
+/* Search sits left of the icon cluster so icon show/hide cannot nudge it. */
+.aimlink-pc .aimlink-header-search-host {
   flex-shrink: 0;
+  margin-right: var(--padding-md);
+  padding-right: 2px;
 
   .aimlink-header-search.ant-input-affix-wrapper {
-    height: 26px;
-    min-height: 26px;
-    padding: 0 8px;
+    width: 168px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 12px;
     font-size: var(--font-size-xs);
-    border-radius: 2px;
+    border-radius: 999px;
     transition: box-shadow 0.15s ease, border-color 0.15s ease;
   }
 
@@ -186,6 +185,25 @@
     border-color: var(--primary-color);
     box-shadow: 0 0 0 2px rgba(73, 131, 255, 0.18);
   }
+}
+
+.aimlink-pc .aimlink-header-right {
+  display: flex;
+  align-items: center;
+  user-select: none;
+  column-gap: 6px;
+  padding-right: var(--padding-xl);
+  flex-shrink: 0;
+}
+
+/* Always reserve Focusing icon width so Help/Settings do not jump. */
+.aimlink-pc .aimlink-header-focus-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
 }
 
 .aimlink-pc .aimlink-header-icon-btn {

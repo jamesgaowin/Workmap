@@ -63,6 +63,10 @@ type FocusTimerContextValue = {
   focusTask: (task: FocusTodoOption) => Promise<void>;
   dock: () => void;
   collapse: () => void;
+  /** Hide Focusing UI; timer keeps running. */
+  closeUi: () => void;
+  /** Show Focusing again (docked) and clear the phase alert badge. */
+  openUi: () => void;
   popOut: () => Promise<void>;
   setCompact: (compact: boolean) => void;
   desktopWindow: () => Window | null;
@@ -239,11 +243,13 @@ export function FocusTimerProvider({
       const token = `${next.sessionId}:${next.roundsCompleted}:${next.phase}:${alarm}`;
       if (alarmLock.current === token) return;
       alarmLock.current = token;
-      commit(next);
+      const withBadge =
+        next.placement === 'hidden' ? { ...next, phaseAlertPending: true } : next;
+      commit(withBadge);
       notifyPhase(alarm);
-      void updateSession(next, {
-        phase: next.phase,
-        roundsCompleted: next.roundsCompleted,
+      void updateSession(withBadge, {
+        phase: withBadge.phase,
+        roundsCompleted: withBadge.roundsCompleted,
         status: 'running',
       });
     }, 250);
@@ -302,7 +308,8 @@ export function FocusTimerProvider({
     return subscribeFocusWire((msg) => {
       if (role === 'main' && msg.kind === 'float-closed' && !pipRef.current) {
         const cur = stateRef.current;
-        if (cur.placement === 'desktop') commit({ ...cur, placement: 'docked' });
+        // Closing the independent window dismisses the UI; the timer keeps running.
+        if (cur.placement === 'desktop') commit({ ...cur, placement: 'hidden' });
       }
       if (role === 'float' && msg.kind === 'close-float') window.close();
     });
@@ -474,7 +481,7 @@ export function FocusTimerProvider({
 
   const goDock = useCallback(() => {
     const cur = stateRef.current;
-    commit({ ...cur, placement: 'docked' });
+    commit({ ...cur, placement: 'docked', phaseAlertPending: false });
     if (host === 'web' && role === 'main') navigate('/app/todo');
     else if (role !== 'main') postFocusWire({ kind: 'close-float' });
     if (pipRef.current) {
@@ -485,7 +492,26 @@ export function FocusTimerProvider({
   }, [commit, host, navigate, role]);
 
   const collapse = useCallback(() => {
-    commit({ ...stateRef.current, placement: 'button' });
+    commit({ ...stateRef.current, placement: 'button', phaseAlertPending: false });
+  }, [commit]);
+
+  const closeUi = useCallback(() => {
+    const cur = stateRef.current;
+    if (pipRef.current) {
+      pipRef.current.close();
+      pipRef.current = null;
+      setPipHost(null);
+    }
+    if (role === 'main' && cur.placement === 'desktop') {
+      postFocusWire({ kind: 'close-float' });
+    }
+    commit({ ...cur, placement: 'hidden' });
+    if (role === 'float') window.close();
+  }, [commit, role]);
+
+  const openUi = useCallback(() => {
+    const cur = stateRef.current;
+    commit({ ...cur, placement: 'docked', phaseAlertPending: false });
   }, [commit]);
 
   const setCompact = useCallback((compact: boolean) => {
@@ -548,7 +574,7 @@ export function FocusTimerProvider({
           pipRef.current = null;
           setPipHost(null);
           const cur = stateRef.current;
-          if (cur.placement === 'desktop') commit({ ...cur, placement: 'docked' });
+          if (cur.placement === 'desktop') commit({ ...cur, placement: 'hidden' });
         });
         return;
       } catch {
@@ -595,6 +621,7 @@ export function FocusTimerProvider({
           pauseStartedMs: null,
           roundsCompleted: 0,
           placement: keepDesktop ? 'desktop' : 'docked',
+          phaseAlertPending: false,
         };
         let started = false;
         if (storeRef.current.allowsOffline || (cur.workspaceId && cur.userId)) {
@@ -697,6 +724,8 @@ export function FocusTimerProvider({
       focusTask,
       dock,
       collapse,
+      closeUi,
+      openUi,
       popOut,
       setCompact,
       desktopWindow,
@@ -718,6 +747,8 @@ export function FocusTimerProvider({
       focusTask,
       dock,
       collapse,
+      closeUi,
+      openUi,
       popOut,
       setCompact,
       desktopWindow,

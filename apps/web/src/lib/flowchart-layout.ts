@@ -20,7 +20,6 @@ import {
 } from '@/lib/flowchart-document';
 import type { MindTreeNode } from '@/lib/mind-map-document';
 import {
-  deadlinePaintSpan,
   grainMinutes,
   pxPerMinute,
   type TimeGrain,
@@ -128,22 +127,14 @@ function buildPrecedence(links: FlowchartLink[]): {
   };
 }
 
-function paintedSpan(span: Span, layout: SchedulePackLayout, deadlineOnly = false): Span {
+function paintedSpan(span: Span, layout: SchedulePackLayout, _deadlineOnly = false): Span {
+  // Always pack from stored start/end. Deadline-only width is rematerialized on Tidy, not on zoom.
   if (!(layout.px > 0)) return span;
   const px = layout.px;
-  let x: number;
-  let w: number;
-  if (deadlineOnly) {
-    const painted = deadlinePaintSpan(span.end, layout.grain, layout.origin);
-    w = Math.max(1, painted.end - painted.start) * px;
-    x = PAD_X + painted.start * px;
-    w = Math.max(w, 4);
-  } else {
-    x = PAD_X + span.start * px;
-    w = Math.max(1, span.end - span.start) * px;
-  }
+  const x = PAD_X + span.start * px;
+  const w = Math.max(1, span.end - span.start) * px;
   const start = (x - PAD_X) / px;
-  return { start, end: start + w / px };
+  return { start, end: start + Math.max(w, 4) / px };
 }
 
 function descendantIds(root: string, childrenOf: Map<string, string[]>): string[] {
@@ -427,6 +418,55 @@ export function arrangeScheduleLanes(
     if (!moved) break;
   }
 
+  // Tidy / repair may reintroduce frame collisions — push unrelated overlapping frames apart.
+  const isAnc = (ancestor: string, id: string) => {
+    let parent = parentOf.get(id);
+    const seen = new Set<string>();
+    while (parent && !seen.has(parent)) {
+      if (parent === ancestor) return true;
+      seen.add(parent);
+      parent = parentOf.get(parent);
+    }
+    return false;
+  };
+  const frameOf = (id: string): Frame | null => {
+    if (collapsed.has(id) || hidden.has(id) || !laneOf.has(id)) return null;
+    const kids = descendantIds(id, childrenOf).filter((child) => laneOf.has(child) && !hidden.has(child));
+    if (!kids.length) return null;
+    const members = [id, ...kids];
+    const rows = members.map((member) => laneOf.get(member)!);
+    const span = members.reduce(
+      (bound, member) => {
+        const painted = paint(member);
+        return { start: Math.min(bound.start, painted.start), end: Math.max(bound.end, painted.end) };
+      },
+      { start: Number.POSITIVE_INFINITY, end: 0 },
+    );
+    return { top: Math.min(...rows), bottom: Math.max(...rows), start: span.start, end: span.end };
+  };
+  let sepGuard = items.length * items.length + 2;
+  while (sepGuard-- > 0) {
+    const owners = items.map((item) => item.id).filter((id) => frameOf(id));
+    let moved = false;
+    for (let i = 0; i < owners.length && !moved; i += 1) {
+      for (let j = i + 1; j < owners.length; j += 1) {
+        const a = owners[i]!;
+        const b = owners[j]!;
+        if (isAnc(a, b) || isAnc(b, a)) continue;
+        const fa = frameOf(a)!;
+        const fb = frameOf(b)!;
+        if (!(fa.top <= fb.bottom && fb.top <= fa.bottom && overlaps(fa, fb))) continue;
+        const bumpId = fa.top > fb.top || (fa.top === fb.top && fa.start >= fb.start) ? a : b;
+        const bumpRoot = rootOf(bumpId);
+        const members = [bumpRoot, ...descendantIds(bumpRoot, childrenOf)].filter((id) => laneOf.has(id));
+        for (const id of members) laneOf.set(id, (laneOf.get(id) ?? 0) + 1);
+        moved = true;
+        break;
+      }
+    }
+    if (!moved) break;
+  }
+
   return items.map((item) => (laneOf.has(item.id) ? { ...item, lane: laneOf.get(item.id)! } : item));
 }
 
@@ -617,6 +657,127 @@ export function arrangeSequenceLanes(
       displayColumn.set(node, col + pos.c);
       rowOf.set(node, row + pos.r);
     }
+  }
+
+  // Global left→right: every precedence edge must increase column (no backward links).
+  const bumpDescendants = (root: string, dc: number) => {
+    displayColumn.set(root, (displayColumn.get(root) ?? 0) + dc);
+    const stack = [...(childrenOf.get(root) ?? [])];
+    const seen = new Set<string>([root]);
+    while (stack.length) {
+      const id = stack.pop();
+      if (!id || seen.has(id) || !displayColumn.has(id)) continue;
+      seen.add(id);
+      displayColumn.set(id, (displayColumn.get(id) ?? 0) + dc);
+      for (const child of childrenOf.get(id) ?? []) stack.push(child);
+    }
+  };
+  for (let pass = 0; pass < visible.length * Math.max(links.length, 1) + 2; pass += 1) {
+    let changed = false;
+    for (const link of links) {
+      if (!displayColumn.has(link.from) || !displayColumn.has(link.to) || link.from === link.to) continue;
+      const fc = displayColumn.get(link.from)!;
+      const tc = displayColumn.get(link.to)!;
+      if (fc < tc) continue;
+      bumpDescendants(link.to, fc + 1 - tc);
+      changed = true;
+    }
+    if (!changed) break;
+  }
+  for (let pass = 0; pass < visible.length * visible.length + 2; pass += 1) {
+    const at = new Map<string, string>();
+    let clash: [string, string] | null = null;
+    for (const [id, col] of displayColumn) {
+      const row = rowOf.get(id);
+      if (row == null) continue;
+      const key = `${col}:${row}`;
+      const other = at.get(key);
+      if (other) {
+        clash = [other, id];
+        break;
+      }
+      at.set(key, id);
+    }
+    if (!clash) break;
+    const [a, b] = clash;
+    const aToB = links.some((link) => link.from === a && link.to === b);
+    const bToA = links.some((link) => link.from === b && link.to === a);
+    const moveId = aToB ? b : bToA ? a : b;
+    rowOf.set(moveId, (rowOf.get(moveId) ?? 0) + 1);
+  }
+
+  // Unrelated expanded frames must not overlap after column/row repairs (Tidy contract).
+  const isAnc = (ancestor: string, id: string) => {
+    let parent = parentOf.get(id);
+    const seen = new Set<string>();
+    while (parent && !seen.has(parent)) {
+      if (parent === ancestor) return true;
+      seen.add(parent);
+      parent = parentOf.get(parent);
+    }
+    return false;
+  };
+  const bumpTreeRow = (root: string, dr: number) => {
+    rowOf.set(root, (rowOf.get(root) ?? 0) + dr);
+    const stack = [...(childrenOf.get(root) ?? [])];
+    const seen = new Set<string>([root]);
+    while (stack.length) {
+      const id = stack.pop();
+      if (!id || seen.has(id) || !rowOf.has(id)) continue;
+      seen.add(id);
+      rowOf.set(id, (rowOf.get(id) ?? 0) + dr);
+      for (const child of childrenOf.get(id) ?? []) stack.push(child);
+    }
+  };
+  const seqFrame = (id: string): SeqRect | null => {
+    if (collapsed.has(id) || !displayColumn.has(id) || !rowOf.has(id)) return null;
+    const members = [id];
+    const stack = [...(childrenOf.get(id) ?? [])];
+    const seen = new Set<string>([id]);
+    while (stack.length) {
+      const child = stack.pop();
+      if (!child || seen.has(child) || !displayColumn.has(child)) continue;
+      seen.add(child);
+      members.push(child);
+      if (!collapsed.has(child)) {
+        for (const grand of childrenOf.get(child) ?? []) stack.push(grand);
+      }
+    }
+    if (members.length < 2) return null;
+    let minC = Number.POSITIVE_INFINITY;
+    let minR = Number.POSITIVE_INFINITY;
+    let maxC = 0;
+    let maxR = 0;
+    for (const member of members) {
+      const c = displayColumn.get(member);
+      const r = rowOf.get(member);
+      if (c == null || r == null) continue;
+      minC = Math.min(minC, c);
+      minR = Math.min(minR, r);
+      maxC = Math.max(maxC, c);
+      maxR = Math.max(maxR, r);
+    }
+    if (!Number.isFinite(minC)) return null;
+    return { c: minC, r: minR, w: maxC - minC + 1, h: maxR - minR + 1 };
+  };
+  for (let pass = 0; pass < visible.length * visible.length + 2; pass += 1) {
+    const owners = visible.map((item) => item.id).filter((id) => seqFrame(id));
+    let moved = false;
+    for (let i = 0; i < owners.length && !moved; i += 1) {
+      for (let j = i + 1; j < owners.length; j += 1) {
+        const a = owners[i]!;
+        const b = owners[j]!;
+        if (isAnc(a, b) || isAnc(b, a)) continue;
+        const fa = seqFrame(a)!;
+        const fb = seqFrame(b)!;
+        if (!seqRectsOverlap(fa, fb)) continue;
+        const bumpId = fa.r > fb.r || (fa.r === fb.r && fa.c >= fb.c) ? a : b;
+        bumpTreeRow(bumpId, 1);
+        moved = true;
+        break;
+      }
+    }
+    if (!moved) break;
   }
 
   const usedRows = [...new Set(rowOf.values())].sort((a, b) => a - b);
@@ -814,7 +975,99 @@ function sequenceBoard(
     }
     return true;
   };
-  return { parentOf, childrenOf, collapsed, hidden, pos, bbox, shiftTree, flowsInto, blocked, layoutOk, expanded };
+  /** Precedence edges must run left → right (strictly increasing column). */
+  const linksForward = () => {
+    for (const link of links) {
+      const from = pos.get(link.from);
+      const to = pos.get(link.to);
+      if (!from || !to || link.from === link.to) continue;
+      if (from.c >= to.c) return false;
+    }
+    return true;
+  };
+  /** Push unrelated overlapping expanded frames apart (parent may still wrap a child). */
+  const separateFrames = () => {
+    const n = Math.max(expanded.length, 1);
+    for (let pass = 0; pass < n * n + 4; pass += 1) {
+      let moved = false;
+      for (let i = 0; i < expanded.length; i += 1) {
+        for (let j = i + 1; j < expanded.length; j += 1) {
+          const a = expanded[i]!;
+          const b = expanded[j]!;
+          if (isAncestor(a, b) || isAncestor(b, a)) continue;
+          const ra = bbox(a);
+          const rb = bbox(b);
+          if (!seqRectsOverlap(ra, rb)) continue;
+          const bump = ra.r > rb.r || (ra.r === rb.r && ra.c >= rb.c) ? a : b;
+          shiftTree(bump, 0, 1);
+          moved = true;
+          break;
+        }
+        if (moved) break;
+      }
+      if (!moved) break;
+    }
+  };
+  /**
+   * Push each successor (and its WBS subtree) right until every link goes forward,
+   * then break cell clashes by shifting the later tree down.
+   */
+  const enforceForward = () => {
+    const visibleCount = items.reduce((n, item) => n + (hidden.has(item.id) ? 0 : 1), 0);
+    const guard = visibleCount * Math.max(links.length, 1) + 2;
+    for (let pass = 0; pass < guard; pass += 1) {
+      let changed = false;
+      for (const link of links) {
+        const from = pos.get(link.from);
+        const to = pos.get(link.to);
+        if (!from || !to || link.from === link.to) continue;
+        if (from.c < to.c) continue;
+        shiftTree(link.to, from.c + 1 - to.c, 0);
+        changed = true;
+      }
+      if (!changed) break;
+    }
+    for (let pass = 0; pass < visibleCount * visibleCount + 2; pass += 1) {
+      const at = new Map<string, string>();
+      let clash: [string, string] | null = null;
+      for (const item of items) {
+        if (hidden.has(item.id)) continue;
+        const cell = pos.get(item.id);
+        if (!cell) continue;
+        const key = `${cell.c}:${cell.r}`;
+        const other = at.get(key);
+        if (other) {
+          clash = [other, item.id];
+          break;
+        }
+        at.set(key, item.id);
+      }
+      if (!clash) break;
+      const [a, b] = clash;
+      // Prefer moving the successor of the pair when a link ties them; else the second occupant.
+      const aToB = links.some((link) => link.from === a && link.to === b);
+      const bToA = links.some((link) => link.from === b && link.to === a);
+      const moveId = aToB ? b : bToA ? a : b;
+      shiftTree(moveId, 0, 1);
+    }
+  };
+  return {
+    parentOf,
+    childrenOf,
+    collapsed,
+    hidden,
+    pos,
+    bbox,
+    shiftTree,
+    flowsInto,
+    blocked,
+    layoutOk,
+    linksForward,
+    enforceForward,
+    separateFrames,
+    membersOf,
+    expanded,
+  };
 }
 
 /** Pull each block up, then left, without covering another task or frame. Successors stay to the right of their predecessors. */
@@ -843,6 +1096,20 @@ export function packSequenceTight(
       const parent = board.pos.get(parentId);
       if (parent && next.c <= parent.c && parent.c < next.c + next.w && next.r <= parent.r && parent.r < next.r + next.h) return false;
       if (parent && (next.c < parent.c || next.r < parent.r)) return false;
+    }
+    const members = new Set(board.membersOf(id));
+    const dc = col - box.c;
+    for (const link of links) {
+      const fromMem = members.has(link.from);
+      const toMem = members.has(link.to);
+      if (!fromMem && !toMem) continue;
+      if (fromMem && toMem) continue;
+      const from = board.pos.get(link.from);
+      const to = board.pos.get(link.to);
+      if (!from || !to) continue;
+      const fc = from.c + (fromMem ? dc : 0);
+      const tc = to.c + (toMem ? dc : 0);
+      if (fc >= tc) return false;
     }
     for (const other of siblings) {
       if (other === id) continue;
@@ -887,7 +1154,14 @@ export function packSequenceTight(
       /* keep sliding blocks up and left */
     }
   };
+  // Clear frame overlaps first (e.g. after switching views), then tighten.
+  board.separateFrames();
   tighten(null);
+  board.enforceForward();
+  // Compact toward top-left again after order repairs, without reintroducing backward edges.
+  tighten(null);
+  board.enforceForward();
+  board.separateFrames();
 
   return items.map((item) => {
     const cell = board.pos.get(item.id);
@@ -944,6 +1218,7 @@ export function moveSequenceGroup(
       cell.r += row;
     }
   };
+  const acceptable = () => board.layoutOk() && board.linksForward();
   const base = snapshot();
   const preferred = clamp(dCol, dRow);
   const candidates: Array<{ c: number; r: number }> = [preferred];
@@ -958,9 +1233,29 @@ export function moveSequenceGroup(
   for (const delta of candidates) {
     restore(base);
     apply(delta.c, delta.r);
-    if (board.layoutOk()) break;
+    if (acceptable()) break;
   }
-  if (!board.layoutOk()) restore(base);
+  if (!acceptable()) restore(base);
+  return items.map((item) => {
+    const cell = board.pos.get(item.id);
+    if (!cell) return item;
+    return { ...item, orderCol: cell.c, orderRow: cell.r };
+  });
+}
+
+/**
+ * Persist sequence cells and push successors right so every precedence link goes left → right.
+ * Used after drawing a new link in order mode.
+ */
+export function ensureSequenceLinkOrder(
+  items: FlowchartItem[],
+  tree: MindTreeNode[],
+  links: FlowchartLink[],
+  columns: Map<string, number>,
+  rows: Map<string, number>,
+): FlowchartItem[] {
+  const board = sequenceBoard(items, tree, links, columns, rows);
+  board.enforceForward();
   return items.map((item) => {
     const cell = board.pos.get(item.id);
     if (!cell) return item;

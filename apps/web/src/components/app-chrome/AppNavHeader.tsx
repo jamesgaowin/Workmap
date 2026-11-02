@@ -7,6 +7,7 @@ import {
   BellOutlined,
   BookOutlined,
   CheckSquareOutlined,
+  FieldTimeOutlined,
   QuestionCircleOutlined,
   LineChartOutlined,
   LogoutOutlined,
@@ -17,6 +18,7 @@ import {
 } from '@ant-design/icons';
 import { Badge, Dropdown, Input, Menu } from 'antd';
 import type { WorkspaceSummary } from '@/context/WorkspaceContext';
+import { useFocusTimer } from '@/context/FocusTimerContext';
 import { effectiveTodoNavEnabled, type V2FeatureNav } from '@/lib/workspace-preferences';
 import { AIMLINK_LOGO_LIGHT_ON_DARK } from '@/lib/brand-logos';
 
@@ -63,6 +65,9 @@ export const AppNavHeader = memo(function AppNavHeader({
   onRefreshRecentAlerts,
 }: AppNavHeaderProps) {
   const [searchQ, setSearchQ] = useState('');
+  const focusTimer = useFocusTimer();
+  const focusingHidden = focusTimer.state.placement === 'hidden';
+  const focusingAlert = focusingHidden && focusTimer.state.phaseAlertPending;
 
   return (
     <header className="aimlink-app-chrome-header">
@@ -127,14 +132,13 @@ export const AppNavHeader = memo(function AppNavHeader({
             </NavLink>
           ) : null}
         </nav>
-        <div className="aimlink-header-right">
+        <div className="aimlink-header-search-host">
           <Input
             allowClear
             size="small"
             placeholder="Search…"
             prefix={<SearchOutlined />}
             className="aimlink-header-search"
-            style={{ width: 160 }}
             value={searchQ}
             onChange={(e) => setSearchQ(e.target.value)}
             onPressEnter={() => {
@@ -142,6 +146,23 @@ export const AppNavHeader = memo(function AppNavHeader({
               if (q) navigate(`/app/search?q=${encodeURIComponent(q)}`);
             }}
           />
+        </div>
+        <div className="aimlink-header-right">
+          <span className="aimlink-header-focus-slot">
+            {focusingHidden ? (
+              <button
+                type="button"
+                className="aimlink-header-icon-btn"
+                aria-label="Open Focusing"
+                title="Open Focusing"
+                onClick={() => focusTimer.openUi()}
+              >
+                <Badge dot={focusingAlert} offset={[-2, 2]} color="#ef4444">
+                  <FieldTimeOutlined style={{ fontSize: 16 }} />
+                </Badge>
+              </button>
+            ) : null}
+          </span>
           <button
             type="button"
             className="aimlink-header-icon-btn"

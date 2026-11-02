@@ -1,6 +1,6 @@
 export type FocusStatus = 'idle' | 'running' | 'paused';
 export type FocusPhase = 'work' | 'rest';
-export type FocusPlacement = 'docked' | 'button' | 'desktop';
+export type FocusPlacement = 'docked' | 'button' | 'desktop' | 'hidden';
 
 export type FocusPersisted = {
   version: 1;
@@ -25,6 +25,8 @@ export type FocusPersisted = {
   placement: FocusPlacement;
   /** Web dock/float share this. True is the small dial. */
   compact: boolean;
+  /** Set when a phase alarm fires while the UI is hidden; cleared when Focusing is opened again. */
+  phaseAlertPending: boolean;
   updatedAt: number;
 };
 
@@ -58,6 +60,7 @@ export function defaultFocusState(): FocusPersisted {
     roundsCompleted: 0,
     placement: 'docked',
     compact: true,
+    phaseAlertPending: false,
     updatedAt: 0,
   };
 }
@@ -179,7 +182,12 @@ export function parseFocusState(raw: string | null): FocusPersisted {
     const p = JSON.parse(raw) as Partial<FocusPersisted>;
     if (!p || p.version !== 1) return base;
     const placement: FocusPlacement =
-      p.placement === 'button' || p.placement === 'desktop' || p.placement === 'docked' ? p.placement : 'docked';
+      p.placement === 'button' ||
+      p.placement === 'desktop' ||
+      p.placement === 'docked' ||
+      p.placement === 'hidden'
+        ? p.placement
+        : 'docked';
     const status: FocusStatus = p.status === 'running' || p.status === 'paused' ? p.status : 'idle';
     const phase: FocusPhase = p.phase === 'rest' ? 'rest' : 'work';
     return {
@@ -209,6 +217,7 @@ export function parseFocusState(raw: string | null): FocusPersisted {
       roundsCompleted: typeof p.roundsCompleted === 'number' ? Math.max(0, Math.floor(p.roundsCompleted)) : 0,
       placement,
       compact: typeof p.compact === 'boolean' ? p.compact : true,
+      phaseAlertPending: p.phaseAlertPending === true,
       updatedAt: typeof p.updatedAt === 'number' ? p.updatedAt : 0,
     };
   } catch {
