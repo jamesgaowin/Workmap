@@ -11275,3 +11275,98 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 **关联**
 - `http://git.antbim.net/james/workmap`
 
+### 2026-11-01（Flow map 自动排布去拥挤）
+
+**用户原意 / 摘录**
+- Flow map 自动排布太拥挤，需优化：
+  1. 无前后序连接，但完成时间与开始时间接近的任务不应放在同一行，避免分辨不了是否有关联。
+  2. 如非有其他前序任务，否则后序任务不应该在其前序任务的上侧行。
+
+**Assistant（实现前）**
+- 在 `arrangeScheduleLanes` 增加：无连线近邻贴合（slack = 当前颗粒分钟）禁止同行；仅有一个前序时后序行 ≥ 前序行；按单前序组依赖拓扑排组；收尾修复 bump。调用方（Tidy / 首次 compact / 生成图 / 日程 reflow）传入 `links`。
+
+**Assistant（实现后）**
+- `arrangeScheduleLanes` / `reflowChangedScheduleLanes` 已落实上述两条；`FlowchartEditor.compactLanes` 与 `map-view-align` 传入 links。已有图需点 Tidy 才会按新规则重排（首次 compact 有 localStorage 一次性标记）。
+
+**关联**
+- `apps/web/src/lib/flowchart-layout.ts`
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+- `apps/web/src/lib/map-view-align.ts`
+- `docs/PRD.md`（REQ-WEB-UI-002 补充约束 2026-11-01）
+
+### 2026-11-01（Flow map 连线不重叠）
+
+**用户原意 / 摘录**
+- 如图三个任务（座椅→后备→灯光，且座椅→灯光），自动排布放在同一行时三条连线完全重叠，难以分辨；应增加规则让连线不重叠。
+
+**Assistant（实现前）**
+- 先前允许有连线的任务同行（仅要求单前序「不低于」）。同行水平边会叠在一起。改为：任意直接连线的两端不得同行；单前序时后序严格在下方行。
+
+**Assistant（实现后）**
+- 初版过硬（凡有连线/单前序都强制错行）。后改为：仅当边的出端出度>1 或入端入度>1（分叉/汇合）时禁止同行；简单单链可同行。
+
+**关联**
+- `apps/web/src/lib/flowchart-layout.ts`
+- `docs/PRD.md`
+
+### 2026-11-01（放宽单前序必须下方）
+
+**用户原意 / 摘录**
+- 「单前序时后序必须在下方行」太硬；没有导致连线重叠时，前后序同一行没问题。
+
+**Assistant（实现前）**
+- 撤回「凡有连线不得同行 / 单前序必须 pred+1」；保留「不得高于前序」；用出度/入度判断分叉汇合冲突时才禁止同行。
+
+**Assistant（实现后）**
+- 简单 A→B 可同行；座椅→后备→灯光且座椅→灯光 这类多边仍会错开，避免叠线。
+
+**关联**
+- `apps/web/src/lib/flowchart-layout.ts`
+- `docs/PRD.md`
+
+### 2026-11-02（放宽同行与分叉汇合）
+
+**用户原意 / 摘录**
+- 同行要求仍太高：无连接关系的，除非仅靠（终点起点间隔达到半个颗粒），可以同行。
+- 分叉或汇合不是全部各自独立行，而是不能全在同一行。
+
+**Assistant（实现前）**
+- 贴邻 slack 改为半颗粒；去掉「多出/多入边两端禁止同行」；改为分叉/汇合簇收尾检查：若全员同行则只下移其中一个。
+
+**Assistant（实现后）**
+- 无连线且间隔 > 半颗粒可同行；分叉/汇合簇至少错开一行即可，不再强制每条冲突边各占一行。
+
+**关联**
+- `apps/web/src/lib/flowchart-layout.ts`
+- `docs/PRD.md`
+
+### 2026-11-02（Flow map 连线终点箭头）
+
+**用户原意 / 摘录**
+- 连线的终点加上箭头。
+
+**Assistant（实现前）**
+- 在 `flowchart-board__links` SVG 增加 `marker`，路径 `markerEnd` 指向后继锚点；选中/悬停/草稿用高亮色箭头。
+
+**Assistant（实现后）**
+- 日程与顺序视图依赖线终点均显示实心三角箭头；悬停/选中与线同色 indigo。
+
+**关联**
+- `apps/web/src/components/flowchart/FlowchartEditor.tsx`
+- `apps/web/src/styles/flowchart-editor.scss`
+
+### 2026-11-02（连线穿过中间任务）
+
+**用户原意 / 摘录**
+- 红框内前后序是「人员」→「空间」，连线穿过同排「视频」，无法辨别「视频」与「空间」是否有前后序。
+
+**Assistant（实现前）**
+- 打包时增加同行依赖走廊检测：两端已在（或将在）同一行时，第三人 span 与走廊相交则禁止该行；收尾再清一次走廊入侵者。
+
+**Assistant（实现后）**
+- 「视频」类中间条会被挤到其它行，「人员」→「空间」连线不再穿条。点 **Tidy** 重排。
+
+**关联**
+- `apps/web/src/lib/flowchart-layout.ts`
+- `docs/PRD.md`
+

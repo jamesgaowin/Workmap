@@ -272,6 +272,11 @@ function nominalMinutes(grain: TimeGrain): number {
   }
 }
 
+/** One grain of `grain`, in minutes — used for “near in time” packing slack. */
+export function grainMinutes(grain: TimeGrain): number {
+  return nominalMinutes(grain);
+}
+
 /** Quarter at the left; 15 min at the right (about six hours across `visiblePx`). */
 export function timeZoomBounds(visiblePx: number): TimeZoomBounds {
   const min = pxPerMinute('quarter');

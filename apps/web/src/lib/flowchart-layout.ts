@@ -2,12 +2,26 @@
  * First layout for a generated schedule.
  * Each expanded parent stays with its subtasks. Another group cannot sit inside that frame
  * when their times overlap; the whole group moves down together.
+ * Unlinked bars whose finish/start gap is within half a time grain do not share a row.
+ * Linked bars may share a row; fork/merge clusters only need to avoid putting every member
+ * on the same row (not each on its own row).
+ * A third bar must not sit on the same row inside a same-row dependency corridor
+ * (the link would read as if it entered that bar).
+ * A successor with a single predecessor is never packed above that predecessor (same row OK).
  */
 
-import { flowchartParentOf, labelHasScheduleDate, scheduleDisplaySpans, type FlowchartItem, type FlowchartLink } from '@/lib/flowchart-document';
+import {
+  flowchartParentOf,
+  labelHasScheduleDate,
+  scheduleDisplaySpans,
+  type FlowchartItem,
+  type FlowchartLink,
+  type FlowchartLinkType,
+} from '@/lib/flowchart-document';
 import type { MindTreeNode } from '@/lib/mind-map-document';
 import {
   deadlinePaintSpan,
+  grainMinutes,
   pxPerMinute,
   type TimeGrain,
 } from '@/lib/schedule-time';
@@ -22,9 +36,96 @@ export type SchedulePackLayout = {
 
 type Span = { start: number; end: number };
 type Frame = Span & { top: number; bottom: number };
+type RowBar = { id: string; span: Span };
 
 function overlaps(a: Span, b: Span): boolean {
   return a.start < b.end && b.start < a.end;
+}
+
+/** Finish of one meets (or nearly meets) start of the other — reads as a false FS link on one row. */
+function nearAbut(a: Span, b: Span, slack: number): boolean {
+  if (overlaps(a, b)) return false;
+  const forward = b.start - a.end;
+  const backward = a.start - b.end;
+  return (forward >= 0 && forward <= slack) || (backward >= 0 && backward <= slack);
+}
+
+/** Open time corridor a same-row dependency line travels between its anchors. */
+function linkCorridor(fromSpan: Span, toSpan: Span, type: FlowchartLinkType): Span | null {
+  const fromX = type === 'SS' || type === 'SF' ? fromSpan.start : fromSpan.end;
+  const toX = type === 'FS' || type === 'SS' ? toSpan.start : toSpan.end;
+  const start = Math.min(fromX, toX);
+  const end = Math.max(fromX, toX);
+  if (!(end > start)) return null;
+  return { start, end };
+}
+
+/** True when `span` sits under a dependency that already (or will) run on this row. */
+function blocksUnderLinkCorridor(
+  id: string,
+  span: Span,
+  row: number,
+  laneOf: Map<string, number>,
+  links: FlowchartLink[],
+  paintOf: (id: string) => Span,
+  spanOverride?: Map<string, Span>,
+): boolean {
+  const painted = (itemId: string) =>
+    itemId === id ? span : (spanOverride?.get(itemId) ?? paintOf(itemId));
+  for (const link of links) {
+    const fromLane = link.from === id ? row : laneOf.get(link.from);
+    const toLane = link.to === id ? row : laneOf.get(link.to);
+    if (fromLane !== row || toLane !== row) continue;
+    if (id === link.from || id === link.to) {
+      // Placing an endpoint: any stranger already on the row under the corridor blocks.
+      const corridor = linkCorridor(painted(link.from), painted(link.to), link.type);
+      if (!corridor) continue;
+      for (const [otherId, otherLane] of laneOf) {
+        if (otherLane !== row || otherId === link.from || otherId === link.to || otherId === id) continue;
+        if (overlaps(painted(otherId), corridor)) return true;
+      }
+      continue;
+    }
+    const corridor = linkCorridor(painted(link.from), painted(link.to), link.type);
+    if (corridor && overlaps(span, corridor)) return true;
+  }
+  return false;
+}
+
+function buildPrecedence(links: FlowchartLink[]): {
+  predsOf: Map<string, string[]>;
+  succsOf: Map<string, string[]>;
+  linked: (a: string, b: string) => boolean;
+  /** Fork hubs ∪ successors, and merge hubs ∪ predecessors — each set must not sit all on one row. */
+  forkMergeClusters: string[][];
+} {
+  const predsOf = new Map<string, string[]>();
+  const succsOf = new Map<string, string[]>();
+  const pair = new Set<string>();
+  for (const link of links) {
+    if (link.from === link.to) continue;
+    const preds = predsOf.get(link.to) ?? [];
+    if (!preds.includes(link.from)) preds.push(link.from);
+    predsOf.set(link.to, preds);
+    const succs = succsOf.get(link.from) ?? [];
+    if (!succs.includes(link.to)) succs.push(link.to);
+    succsOf.set(link.from, succs);
+    pair.add(`${link.from}|${link.to}`);
+    pair.add(`${link.to}|${link.from}`);
+  }
+  const forkMergeClusters: string[][] = [];
+  for (const [id, succs] of succsOf) {
+    if (succs.length > 1) forkMergeClusters.push([id, ...succs]);
+  }
+  for (const [id, preds] of predsOf) {
+    if (preds.length > 1) forkMergeClusters.push([...preds, id]);
+  }
+  return {
+    predsOf,
+    succsOf,
+    linked: (a, b) => a !== b && pair.has(`${a}|${b}`),
+    forkMergeClusters,
+  };
 }
 
 function paintedSpan(span: Span, layout: SchedulePackLayout, deadlineOnly = false): Span {
@@ -64,6 +165,7 @@ export function arrangeScheduleLanes(
   items: FlowchartItem[],
   tree: MindTreeNode[],
   layout: SchedulePackLayout,
+  links: FlowchartLink[] = [],
 ): FlowchartItem[] {
   const byId = new Map(items.map((item) => [item.id, item]));
   const parentOf = flowchartParentOf(items, tree);
@@ -91,6 +193,9 @@ export function arrangeScheduleLanes(
   for (const item of items) {
     if (ancestorCollapsed(item.id)) hidden.add(item.id);
   }
+
+  const { predsOf, succsOf, linked, forkMergeClusters } = buildPrecedence(links);
+  const slack = grainMinutes(layout.grain) / 2;
 
   const spanOf = new Map<string, Span>();
   const unionOf = (id: string): Span => {
@@ -120,30 +225,51 @@ export function arrangeScheduleLanes(
       byId.get(id)?.deadlineOnly === true,
     );
 
-  const bars = new Map<number, Span[]>();
+  const bars = new Map<number, RowBar[]>();
   const frames: Frame[] = [];
   const laneOf = new Map<string, number>();
 
-  const occupy = (row: number, span: Span) => {
+  const occupy = (row: number, id: string, span: Span) => {
     const list = bars.get(row) ?? [];
-    list.push(span);
+    list.push({ id, span });
     bars.set(row, list);
   };
   const inFrame = (row: number, span: Span) =>
     frames.some((frame) => row > frame.top && row <= frame.bottom && overlaps(span, frame));
-  const rowBlocked = (row: number, span: Span) =>
-    (bars.get(row) ?? []).some((bar) => overlaps(bar, span)) || inFrame(row, span);
+  const rowBlocked = (row: number, id: string, span: Span) => {
+    if (inFrame(row, span)) return true;
+    for (const bar of bars.get(row) ?? []) {
+      if (overlaps(bar.span, span)) return true;
+      if (!linked(id, bar.id) && nearAbut(bar.span, span, slack)) return true;
+    }
+    if (blocksUnderLinkCorridor(id, span, row, laneOf, links, paint)) return true;
+    return false;
+  };
 
   const packRelative = (rootId: string) => {
     const rel = new Map<string, number>();
-    const local: Span[][] = [];
+    const local = new Map<number, RowBar[]>();
+    const localBlocked = (row: number, id: string, span: Span) => {
+      for (const bar of local.get(row) ?? []) {
+        if (overlaps(bar.span, span)) return true;
+        if (!linked(id, bar.id) && nearAbut(bar.span, span, slack)) return true;
+      }
+      if (blocksUnderLinkCorridor(id, span, row, rel, links, paint)) return true;
+      return false;
+    };
     const place = (id: string, minRow: number) => {
       if (hidden.has(id) || rel.has(id)) return;
       const span = paint(id);
       let row = minRow;
-      while ((local[row] ?? []).some((bar) => overlaps(bar, span))) row += 1;
-      if (!local[row]) local[row] = [];
-      local[row].push(span);
+      const preds = predsOf.get(id) ?? [];
+      if (preds.length === 1) {
+        const predRel = rel.get(preds[0]!);
+        if (predRel != null) row = Math.max(row, predRel);
+      }
+      while (localBlocked(row, id, span)) row += 1;
+      const list = local.get(row) ?? [];
+      list.push({ id, span });
+      local.set(row, list);
       rel.set(id, row);
       if (collapsed.has(id)) return;
       const kids = [...(childrenOf.get(id) ?? [])].sort(
@@ -176,11 +302,11 @@ export function arrangeScheduleLanes(
 
   const groupFits = (rel: Map<string, number>, startRow: number) => {
     for (const [id, relRow] of rel) {
-      if (rowBlocked(startRow + relRow, paint(id))) return false;
+      if (rowBlocked(startRow + relRow, id, paint(id))) return false;
     }
     for (const frame of framesFor(rel, startRow)) {
       for (let row = frame.top + 1; row <= frame.bottom; row += 1) {
-        if ((bars.get(row) ?? []).some((bar) => overlaps(bar, frame))) return false;
+        if ((bars.get(row) ?? []).some((bar) => overlaps(bar.span, frame))) return false;
       }
       if (frames.some((existing) => frame.top <= existing.bottom && existing.top <= frame.bottom && overlaps(frame, existing))) {
         return false;
@@ -189,10 +315,27 @@ export function arrangeScheduleLanes(
     return true;
   };
 
+  const rootOf = (id: string): string => {
+    let cursor = id;
+    const seen = new Set<string>();
+    while (parentOf.has(cursor) && !seen.has(cursor)) {
+      seen.add(cursor);
+      cursor = parentOf.get(cursor)!;
+    }
+    return cursor;
+  };
+
   const placeGroup = (rootId: string, minRow: number) => {
     const rel = packRelative(rootId);
     if (!rel.size) return;
     let startRow = Math.max(0, minRow);
+    for (const [id, relRow] of rel) {
+      const preds = predsOf.get(id) ?? [];
+      if (preds.length !== 1) continue;
+      const predLane = laneOf.get(preds[0]!);
+      if (predLane == null) continue;
+      startRow = Math.max(startRow, predLane - relRow);
+    }
     const limit = items.length + startRow + 2;
     for (let pass = 0; pass < limit; pass += 1) {
       if (groupFits(rel, startRow)) break;
@@ -201,15 +344,88 @@ export function arrangeScheduleLanes(
     for (const [id, relRow] of rel) {
       const row = startRow + relRow;
       laneOf.set(id, row);
-      occupy(row, paint(id));
+      occupy(row, id, paint(id));
     }
     for (const frame of framesFor(rel, startRow)) frames.push(frame);
   };
 
-  const roots = items
-    .filter((item) => !parentOf.has(item.id) && !hidden.has(item.id))
-    .sort((a, b) => unionOf(a.id).start - unionOf(b.id).start || a.id.localeCompare(b.id));
-  for (const root of roots) placeGroup(root.id, 0);
+  const roots = items.filter((item) => !parentOf.has(item.id) && !hidden.has(item.id));
+  const rootIds = new Set(roots.map((item) => item.id));
+  const groupDeps = new Map<string, Set<string>>();
+  for (const link of links) {
+    if (!byId.has(link.from) || !byId.has(link.to)) continue;
+    const fromRoot = rootOf(link.from);
+    const toRoot = rootOf(link.to);
+    if (!rootIds.has(fromRoot) || !rootIds.has(toRoot) || fromRoot === toRoot) continue;
+    const preds = predsOf.get(link.to) ?? [];
+    if (preds.length !== 1 || preds[0] !== link.from) continue;
+    const set = groupDeps.get(toRoot) ?? new Set<string>();
+    set.add(fromRoot);
+    groupDeps.set(toRoot, set);
+  }
+  const orderedRoots: FlowchartItem[] = [];
+  const pending = [...roots].sort((a, b) => unionOf(a.id).start - unionOf(b.id).start || a.id.localeCompare(b.id));
+  const placedRoot = new Set<string>();
+  while (pending.length) {
+    let index = pending.findIndex((root) => {
+      const deps = groupDeps.get(root.id);
+      if (!deps || !deps.size) return true;
+      for (const dep of deps) if (!placedRoot.has(dep)) return false;
+      return true;
+    });
+    if (index < 0) index = 0;
+    const [root] = pending.splice(index, 1);
+    if (!root) break;
+    orderedRoots.push(root);
+    placedRoot.add(root.id);
+  }
+  for (const root of orderedRoots) placeGroup(root.id, 0);
+
+  // Repair: sole-pred not above predecessor; fork/merge not all one row; clear link corridors.
+  let guard = items.length + 2;
+  while (guard-- > 0) {
+    let moved = false;
+    for (const link of links) {
+      const preds = predsOf.get(link.to) ?? [];
+      if (preds.length !== 1 || preds[0] !== link.from) continue;
+      const predLane = laneOf.get(link.from);
+      const succLane = laneOf.get(link.to);
+      if (predLane == null || succLane == null || succLane >= predLane) continue;
+      const delta = predLane - succLane;
+      const bumpRoot = rootOf(link.to);
+      const members = [bumpRoot, ...descendantIds(bumpRoot, childrenOf)].filter((id) => laneOf.has(id));
+      for (const id of members) laneOf.set(id, (laneOf.get(id) ?? 0) + delta);
+      moved = true;
+    }
+    for (const cluster of forkMergeClusters) {
+      const placed = cluster.filter((id) => laneOf.has(id) && !hidden.has(id));
+      if (placed.length < 2) continue;
+      const lanes = new Set(placed.map((id) => laneOf.get(id)!));
+      if (lanes.size > 1) continue;
+      const hub = placed.find((id) => (succsOf.get(id)?.length ?? 0) > 1 || (predsOf.get(id)?.length ?? 0) > 1);
+      const candidates = hub ? placed.filter((id) => id !== hub) : placed.slice(1);
+      const bumpId =
+        [...candidates].sort(
+          (a, b) => unionOf(b).start - unionOf(a).start || b.localeCompare(a),
+        )[0] ?? placed[placed.length - 1]!;
+      laneOf.set(bumpId, (laneOf.get(bumpId) ?? 0) + 1);
+      moved = true;
+    }
+    for (const link of links) {
+      const fromLane = laneOf.get(link.from);
+      const toLane = laneOf.get(link.to);
+      if (fromLane == null || toLane == null || fromLane !== toLane) continue;
+      const corridor = linkCorridor(paint(link.from), paint(link.to), link.type);
+      if (!corridor) continue;
+      for (const [id, lane] of laneOf) {
+        if (lane !== fromLane || id === link.from || id === link.to || hidden.has(id)) continue;
+        if (!overlaps(paint(id), corridor)) continue;
+        laneOf.set(id, lane + 1);
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
 
   return items.map((item) => (laneOf.has(item.id) ? { ...item, lane: laneOf.get(item.id)! } : item));
 }
@@ -755,12 +971,14 @@ export function moveSequenceGroup(
 /**
  * Move only items whose schedule changed onto a free row.
  * Every other item keeps the lane it already has.
+ * Honors the same near-abut and sole-predecessor rules as arrangeScheduleLanes.
  */
 export function reflowChangedScheduleLanes(
   items: FlowchartItem[],
   tree: MindTreeNode[],
   layout: SchedulePackLayout,
   changed: Set<string>,
+  links: FlowchartLink[] = [],
 ): FlowchartItem[] {
   if (!changed.size) return items;
   const byId = new Map(items.map((item) => [item.id, item]));
@@ -781,36 +999,73 @@ export function reflowChangedScheduleLanes(
   for (const item of items) {
     if (ancestorCollapsed(item.id)) hidden.add(item.id);
   }
+  const { predsOf, linked, forkMergeClusters, succsOf } = buildPrecedence(links);
+  const slack = grainMinutes(layout.grain) / 2;
   const displayOf = scheduleDisplaySpans(items, parentOf, (id) => labelHasScheduleDate(nodeById.get(id)?.label));
   const paintOf = (id: string): Span => {
     const item = byId.get(id);
     const span = displayOf.get(id) ?? { start: item?.start ?? 0, end: item?.end ?? 1 };
     return paintedSpan(span, layout, item?.deadlineOnly === true);
   };
-  const occupied = new Map<number, Span[]>();
+  const occupied = new Map<number, RowBar[]>();
+  const laneOf = new Map(items.map((item) => [item.id, item.lane]));
   for (const item of items) {
     if (hidden.has(item.id) || changed.has(item.id)) continue;
     const list = occupied.get(item.lane) ?? [];
-    list.push(paintOf(item.id));
+    list.push({ id: item.id, span: paintOf(item.id) });
     occupied.set(item.lane, list);
   }
-  const laneOf = new Map(items.map((item) => [item.id, item.lane]));
+  const rowBlocked = (row: number, id: string, span: Span) => {
+    if (
+      (occupied.get(row) ?? []).some(
+        (bar) => overlaps(bar.span, span) || (!linked(id, bar.id) && nearAbut(bar.span, span, slack)),
+      )
+    ) {
+      return true;
+    }
+    return blocksUnderLinkCorridor(id, span, row, laneOf, links, paintOf);
+  };
   const ordered = items
     .filter((item) => changed.has(item.id) && !hidden.has(item.id))
     .sort((a, b) => a.lane - b.lane || a.id.localeCompare(b.id));
   for (const item of ordered) {
     const span = paintOf(item.id);
     let row = Math.max(0, item.lane);
+    const preds = predsOf.get(item.id) ?? [];
+    if (preds.length === 1) {
+      const predLane = laneOf.get(preds[0]!);
+      if (predLane != null) row = Math.max(row, predLane);
+    }
     const limit = items.length + row + 2;
     for (let pass = 0; pass < limit; pass += 1) {
-      if (!(occupied.get(row) ?? []).some((bar) => overlaps(bar, span))) break;
+      if (!rowBlocked(row, item.id, span)) break;
       row += 1;
       if (pass + 1 >= limit) break;
     }
     laneOf.set(item.id, row);
     const list = occupied.get(row) ?? [];
-    list.push(span);
+    list.push({ id: item.id, span });
     occupied.set(row, list);
+  }
+  // Soft fork/merge: if a cluster that touches a changed item is still all on one row, bump one.
+  let guard = changed.size + 2;
+  while (guard-- > 0) {
+    let moved = false;
+    for (const cluster of forkMergeClusters) {
+      if (!cluster.some((id) => changed.has(id))) continue;
+      const placed = cluster.filter((id) => laneOf.has(id) && !hidden.has(id));
+      if (placed.length < 2) continue;
+      const lanes = new Set(placed.map((id) => laneOf.get(id)!));
+      if (lanes.size > 1) continue;
+      const hub = placed.find((id) => (succsOf.get(id)?.length ?? 0) > 1 || (predsOf.get(id)?.length ?? 0) > 1);
+      const candidates = hub ? placed.filter((id) => id !== hub) : placed.slice(1);
+      const bumpId =
+        [...candidates].sort((a, b) => b.localeCompare(a))[0] ?? placed[placed.length - 1]!;
+      const next = (laneOf.get(bumpId) ?? 0) + 1;
+      laneOf.set(bumpId, next);
+      moved = true;
+    }
+    if (!moved) break;
   }
   return items.map((item) => {
     const lane = laneOf.get(item.id);

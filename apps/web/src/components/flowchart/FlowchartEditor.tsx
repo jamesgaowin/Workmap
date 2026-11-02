@@ -496,9 +496,14 @@ function buildFlowHierarchy(items: FlowchartItem[], tree: MindTreeNode[], layout
 }
 
 /** First-fit rows for the one-time automatic arrangement. Later drags keep the stored lane. */
-function compactLanes(items: FlowchartItem[], tree: MindTreeNode[], layout: PackLayout): FlowchartItem[] {
+function compactLanes(
+  items: FlowchartItem[],
+  tree: MindTreeNode[],
+  layout: PackLayout,
+  links: FlowchartLink[] = [],
+): FlowchartItem[] {
   if (layout.mode !== 'schedule') return items;
-  return arrangeScheduleLanes(items, tree, { px: layout.px, grain: layout.grain, origin: layout.origin });
+  return arrangeScheduleLanes(items, tree, { px: layout.px, grain: layout.grain, origin: layout.origin }, links);
 }
 
 function applyGroupToggle(
@@ -1406,13 +1411,18 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       return;
     }
     const layoutScale = scaleOf(doc, viewport.w);
-    const packed = compactLanes(doc.items, mindRef.current?.tree ?? [], {
-      mode: doc.viewMode === 'order' ? 'order' : 'schedule',
-      px: layoutScale.px,
-      grain: layoutScale.grain,
-      origin: layoutScale.origin,
-      columns: orderColumns(doc.items, doc.links),
-    });
+    const packed = compactLanes(
+      doc.items,
+      mindRef.current?.tree ?? [],
+      {
+        mode: doc.viewMode === 'order' ? 'order' : 'schedule',
+        px: layoutScale.px,
+        grain: layoutScale.grain,
+        origin: layoutScale.origin,
+        columns: orderColumns(doc.items, doc.links),
+      },
+      doc.links,
+    );
     if (packed.some((item, index) => item.lane !== doc.items[index]?.lane)) {
       skipSave.current = false;
       setDoc({ ...doc, items: packed });
@@ -2405,13 +2415,18 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
       if (!same) setDoc({ ...current, items: packed });
       return;
     }
-    const packed = compactLanes(current.items, mind.tree, {
-      mode: 'schedule',
-      px: scaleNow.px,
-      grain: scaleNow.grain,
-      origin: scaleNow.origin,
-      columns: orderColumns(current.items, current.links),
-    });
+    const packed = compactLanes(
+      current.items,
+      mind.tree,
+      {
+        mode: 'schedule',
+        px: scaleNow.px,
+        grain: scaleNow.grain,
+        origin: scaleNow.origin,
+        columns: orderColumns(current.items, current.links),
+      },
+      current.links,
+    );
     if (packed.every((item, index) => item.lane === current.items[index]?.lane)) return;
     setDoc({ ...current, items: packed });
   };
@@ -2703,6 +2718,34 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
             />
           ))}
           <svg className="flowchart-board__links" width={boardSize.width} height={boardSize.height}>
+            <defs>
+              <marker
+                id="flowchart-link-arrow"
+                className="flowchart-link-arrow"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="8"
+                markerHeight="8"
+                markerUnits="userSpaceOnUse"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1.2 L 9 5 L 0 8.8 Z" />
+              </marker>
+              <marker
+                id="flowchart-link-arrow-hot"
+                className="flowchart-link-arrow flowchart-link-arrow--hot"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="8"
+                markerHeight="8"
+                markerUnits="userSpaceOnUse"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1.2 L 9 5 L 0 8.8 Z" />
+              </marker>
+            </defs>
             {flowLinks.map((link) => {
               const predSide = link.type === 'SS' || link.type === 'SF' ? 'start' : 'finish';
               const succSide = link.type === 'FS' || link.type === 'SS' ? 'start' : 'finish';
@@ -2720,6 +2763,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
                   <path
                     d={path}
                     className={`flowchart-link${selected ? ' flowchart-link--selected' : ''}${hot ? ' flowchart-link--hot' : ''}`}
+                    markerEnd={selected || hot ? 'url(#flowchart-link-arrow-hot)' : 'url(#flowchart-link-arrow)'}
                   />
                   <path
                     d={path}
@@ -2740,6 +2784,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
             {drag?.kind === 'link' ? (
               <path
                 className="flowchart-link flowchart-link--draft"
+                markerEnd="url(#flowchart-link-arrow-hot)"
                 d={(schedule ? curve : orderCurve)(
                   endpoint(boxes.get(drag.fromId) ?? { id: '', x: drag.x, y: drag.y, w: 0, h: 0 }, 'finish'),
                   { x: drag.x, y: drag.y },

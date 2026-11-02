@@ -346,7 +346,13 @@ function alignActiveMind(mind: MindMapDocumentV1, flow: FlowchartDocumentV1): Ma
   if (changed.size) {
     const grain = isTimeGrain(flow.timeGrain) ? flow.timeGrain : 'day';
     const origin = flow.originDate && /^\d{4}-\d{2}-\d{2}$/.test(flow.originDate) ? flow.originDate : todayYmd();
-    flow.items = reflowChangedScheduleLanes(flow.items, tree, nominalScheduleLayout(grain, origin), changed);
+    flow.items = reflowChangedScheduleLanes(
+      flow.items,
+      tree,
+      nominalScheduleLayout(grain, origin),
+      changed,
+      flow.links,
+    );
   }
 
   return {
@@ -633,7 +639,7 @@ export function documentsFromGeneratedOutline(input: {
   const scheduled = propagateSchedule(seeded.flow.items, links, flowchartParentOf(seeded.flow.items, seeded.mind.tree));
   const grain = seeded.flow.timeGrain ?? 'day';
   const origin = seeded.flow.originDate && /^\d{4}-\d{2}-\d{2}$/.test(seeded.flow.originDate) ? seeded.flow.originDate : todayYmd();
-  const items = arrangeScheduleLanes(scheduled, seeded.mind.tree, nominalScheduleLayout(grain, origin));
+  const items = arrangeScheduleLanes(scheduled, seeded.mind.tree, nominalScheduleLayout(grain, origin), links);
   return {
     mapName,
     mind: seeded.mind,
