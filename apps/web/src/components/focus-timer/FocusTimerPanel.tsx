@@ -109,7 +109,7 @@ export function FocusTimerPanel({
     void timer.saveComment(text);
   };
   const detached = variant === 'float' || variant === 'pip';
-  const phaseLabel = !silent && state.phase === 'rest' ? 'On Break' : 'Focused';
+  const phaseLabel = !silent && state.phase === 'rest' ? 'On Break' : 'FOCUSING';
 
   const enterMini = () => {
     setHistoryOpen(false);
@@ -447,7 +447,7 @@ export function FocusTimerPanel({
       </div>
       <div className="aimlink-focus-readouts">
         <div>
-          <span>{!silent && state.phase === 'rest' ? 'On Break' : 'Focused'}</span>
+          <span>{!silent && state.phase === 'rest' ? 'On Break' : 'FOCUSING'}</span>
           <strong className="aimlink-focus-dial__remain">{formatClock(elapsed)}</strong>
         </div>
         <div>

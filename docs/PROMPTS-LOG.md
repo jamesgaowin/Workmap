@@ -11601,3 +11601,576 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `apps/web/src/components/flowchart/FlowchartEditor.tsx`
 - `apps/web/src/lib/flowchart-layout.ts`
 
+
+### 2026-11-02（aim.link 官网与 Guide 营销刷新）
+
+**用户原意 / 摘录**
+- 作为市场营销专家，回顾近期功能开发，选取合适内容和配图，优化 workmap-website；增减 Guide 模块内容。
+- 确认：对外品牌 **1B aim.link**（Work Map / Focusing 等为能力名）；配图 **2A** 从本地产品实机截图入库。
+- 实施计划：首页卖点对齐 AI Work Map / Focusing / Flow map / PDCA；Guide 下架旧站空壳能力并新增 Focusing / Flow map / Work Map & AI 等文档。
+
+**Assistant（实现前）**
+- 仅改 `Workmap-website`；从本地 `localhost:5173` 截 Todo / Focusing / Work Map / Flow map 等入 `public/images/marketing` 与 `public/images/docs/*`；重写 Home/Service/index SEO；修剪 `sidebar.json` 并重写核心 Markdown。
+
+**Assistant（实现后）**
+- 首页 Why Choose / Features tabs / Hero 配图已换为 v2 卖点与实机截图；去掉不可核验的 2,000+/SOC2 与旧合作伙伴墙。
+- Guide 侧栏改为 Get started / Daily work / Maps & projects / Workspace；新增 Focusing、Work Map & AI、Flow map；PDCA/Definitions/Quick Start 对齐五角色术语。
+- 本地 `http://127.0.0.1:5174/` 与 `/guide/focusing` 预览通过；营销图 HTTP 200。
+
+**关联**
+- `/Users/macbook/Workmap-website`
+- `src/pages/Home.jsx`、`src/docs/sidebar.json`、`public/images/marketing/*`
+
+### 2026-11-02（官网截图重拍 + 公开链接 workmap.aim.link）
+
+**用户原意 / 摘录**
+- 之前截图完全不行；需针对性展示新开发/优化功能的优点与用途，从市场宣传角度选取页面与内容；公开链接是 workmap.aim.link。
+
+**Assistant（实现后）**
+- 用 CDP 1440×900 重截：AI Work Map 首页（带示例提示）、Flow map Schedule（尊界 V900 排期）、Focusing 全幅表盘、Highway WBS；替换 `public/images/marketing/*` 与 Guide 配图。
+- 全站 CTA / Quick Start 改为 `https://workmap.aim.link/signin`；首页 Hero 主图改为 Flow map；Features 文案改为卖点导向。
+
+### 2026-11-02（官网主推 WBS + Flow；英文画布截图）
+
+**用户原意 / 摘录**
+- 重中之重宣传 WBS map 与 Flow map 在规划/安排项目工作中的用途，设计细节优点要体现；截图不应出现中文，可自行拆解典型项目展示；截图应在已打开的 Chrome 上取网页全屏局部区域。
+
+**Assistant（实现后）**
+- Computer Use / 窗口截屏缺 Accessibility + Screen Recording，无法直接操作本机 Chrome；改用同源 `localhost:5173` CDP，生成英文演示图 **B2B SaaS Product Launch (8-Week WBS)**，裁切画布区域（排除侧栏中文文件名）得到 WBS / Flow Schedule / Flow Sequence。
+- 首页叙事改为 WBS + Flow（Schedule/Sequence）细节卖点；Guide work-map / flow-map 同步；CTA 仍为 workmap.aim.link。
+- 待用户开启 Cursor 的辅助功能与屏幕录制后，可改从 Chrome 窗口精确取景。
+
+**关联**
+- `Workmap-website/src/pages/Home.jsx`
+- `public/images/marketing/wbs-map.png` / `flow-schedule.png` / `flow-sequence.png`
+
+### 2026-11-02（Flow 截图勿拼接 + 合适时间轴；权限已开）
+
+**用户原意 / 摘录**
+- 截图不应拼接，采取合适的时间轴比例来截 flow map。
+- 系统的截图权限开放给你了 / 重启已开启截图权限，你继续。
+
+**Assistant（实现前）**
+- 禁止把窄裁切贴到空白 1440×900 底板；Flow Schedule 调到 Week 颗粒（适配 8 周英文演示图）；Computer Use 仍缺 Screen Recording，改用 shell `screencapture`（已可用）+ IDE browser CDP 单帧裁切画布。
+
+**Assistant（实现后）**
+- 英文图 **B2B SaaS Product Launch (8-Week WBS)**：Schedule 时间轴 **Week**（W45–W51）单帧 1219×818 入库 `flow-schedule.png` / `flow-map.png`；Sequence / WBS 同尺寸单帧，无底板拼接。
+- 同步 Guide：`docs/flow-map/1.png`、`2.png`，`docs/work-map/1.png`。
+- Cursor Computer Use 的 Screen Recording 仍为 false（仅辅助功能 true）；shell 级 `screencapture` 已可截全屏。
+
+**关联**
+- `Workmap-website/public/images/marketing/{flow-schedule,flow-sequence,flow-map,wbs-map,work-map}.png`
+
+### 2026-11-02（官网本地服务挂了 / 权限已勾选）
+
+**用户原意 / 摘录**
+- 已经勾选权限的，你更新后的网站本地服务挂了。
+
+**Assistant（实现后）**
+- Workmap app `localhost:5173` 仍在；`Workmap-website` 未监听 → 已重启 `npm run dev -- --host 127.0.0.1 --port 5174`，首页与营销图 HTTP 200。
+- Computer Use 检测仍报缺少 Screen Recording（可能勾选了其他进程或需再完全退出 Cursor）；已尝试打开系统「屏幕录制」设置页。
+
+**关联**
+- `http://127.0.0.1:5174/`
+
+### 2026-11-02（勾选权限后续截图优化）
+
+**用户原意 / 摘录**
+- 按你说的操作了，继续截图优化网站。
+
+**Assistant（实现前）**
+- Computer Use 仍缺 Screen Recording：实际需要勾选 sidecar **「Cursor Computer Use」**（`co.anysphere.cursor-computer-use`，路径 `~/.cursor/computer-use-sidecar/Cursor Computer Use.app`），仅勾选主应用 Cursor 不够。
+- 继续用 CDP 单帧裁切（不拼接）刷新营销图；重启 5173/5174。
+
+**Assistant（实现后）**
+- 已更新：`ai-work-map`、`wbs-map`/`work-map`、`flow-schedule`/`flow-map`（Week）、`flow-sequence`、`focusing`、`focusing-overlay`；Guide 对应图已同步。
+- 官网 `http://127.0.0.1:5174/` 与营销图 HTTP 200。
+- 已打开系统屏幕录制设置并唤起 sidecar，便于勾选 **Cursor Computer Use**。
+
+**关联**
+- `Workmap-website/public/images/marketing/*`
+
+### 2026-11-02（你自己重启吧 + 屏幕录制已勾选截图）
+
+**用户原意 / 摘录**
+- 展示系统设置：Cursor / Cursor Computer Use 已开屏幕录制；「你自己重启吧」。
+
+**Assistant（实现后）**
+- 已重启 `localhost:5173`（Workmap）与 `127.0.0.1:5174`（官网）。
+- Computer Use Screen Recording = true；用 Chrome 窗口 `screencapture -l` 单帧裁切（Week Schedule / Sequence / WBS / AI home）覆盖 marketing + Guide 图，无底板拼接。
+
+**关联**
+- `Workmap-website/public/images/marketing/{flow-schedule,flow-sequence,wbs-map,flow-map,ai-work-map}.png`
+
+### 2026-11-02（Guide 截图未更新 + Flow 案例不够典型）
+
+**用户原意 / 摘录**
+- guide部分的截图还未更新。web上flow map的截图不够典型，找一个更完整连续的流程为案例。
+
+**Assistant（实现前）**
+- 改用 **Canada T2 Tax Filing Process Template**（Gathering → Preparation → Review/Filing）作连续英文案例；单帧 `screencapture -l` 裁切，不拼接。
+- 同步刷新 Guide：`flow-map`、`work-map`、`quick-start`、`todo`、`focusing`、`definitions` 与 marketing 对应图。
+
+**Assistant（实现后）**
+- Flow **Schedule（Day 粒度，T2 连续日程）** → `marketing/flow-schedule.png`、`flow-map.png`、`docs/flow-map/1.png`；**Sequence** → `flow-sequence.png`、`docs/flow-map/2.png`。
+- WBS / AI home / Todo / Focusing 已覆盖对应 marketing + Guide 路径；`work-map.md` 配图文案改为 T2。
+- T2 跨约数周，Day 比 Week 更能看清连续阶段；Week 试拍视口过空已弃用。
+
+**关联**
+- `Workmap-website/public/images/marketing/{flow-schedule,flow-sequence,wbs-map,work-map,ai-work-map,todo,focusing*}.png`
+- `Workmap-website/public/images/docs/{flow-map,work-map,quick-start,todo,focusing,definitions}/`
+
+### 2026-11-02（用用户截图优化官网三项能力宣传）
+
+**用户原意 / 摘录**
+- 用我截的这些图，根据我历次给你的提示词总结这三个功能的优点和细节，重新优化网站的宣传内容。
+- 附图：Focusing 表盘/全幅、Flow Sequence、Flow Schedule（Week）、WBS map（Project_Plan_Generated）。
+
+**Assistant（实现前）**
+- 三能力对齐历次营销约束：**1B aim.link** 品牌；能力名 **WBS map / Flow map / Focusing**；CTA `workmap.aim.link`；英文实机图、不拼接。
+- 用用户 PNG 覆盖 marketing + Guide 配图；重写 Home 卖点/Tabs/流程叙事与 SEO。
+
+**Assistant（实现后）**
+- 图库已换为用户截图：`wbs-map`、`flow-schedule`/`flow-map`、`flow-sequence`、`focusing`、`focusing-overlay`（及 Guide 同步）。
+- 首页改为「Three capabilities」：WBS（分解+AI revise）/ Flow Schedule+Sequence（时间轴与左→右连续流程）/ Focusing（FOCUS·BREAK·时刻笔记）；Hero 用 Week Schedule；底部展示 Focusing 表盘。
+- `index.html` SEO 与 Guide 配图说明已同步。
+
+**关联**
+- `Workmap-website/src/pages/Home.jsx`
+- `Workmap-website/public/images/marketing/*`
+
+### 2026-11-02（官网 Focusing 改为可交互浮窗）
+
+**用户原意 / 摘录**
+- 把 focusing 的页面交互直接做到网站上，可以调节时间、暂停重启、重置、comment 等交互，只是不需要记录数据。包括可以迷你模式，完整模式采用浮窗放在 focusing 的介绍模块。这样就不需要用截图了。
+
+**Assistant（实现前）**
+- 在 `Workmap-website` 自包含实现营销用 Focusing 浮窗（对齐产品表盘/滑条/Start·Pause·Reset/Comment 与 full↔mini），本地计时、不落库。
+- Focusing 介绍 Tab 右侧用完整浮窗；底部 CTA 用迷你表盘；去掉 Focusing 截图依赖。
+
+**Assistant（实现后）**
+- 新增 `src/components/FocusingDemo.jsx` + `.css`：60 分钟滑轨调 FOCUS/BREAK、表盘、Start/Pause/Resume/Reset、Comment 本地列表、full↔mini。
+- `Home.jsx` Focusing feature Tab 嵌入完整浮窗；底部「Focus on the minute」嵌入迷你演示（无模式切换）。
+- 文案注明 live demo、不保存数据。
+
+**关联**
+- `Workmap-website/src/components/FocusingDemo.*`
+- `Workmap-website/src/pages/Home.jsx`
+- REQ-FOCUS-001（产品行为参照；营销站仅演示）
+
+### 2026-11-02（Focusing 迷你透明固定浮窗 / 完整去背景框）
+
+**用户原意 / 摘录**
+- mini 模式采用跟应用内一样的透明背景的浮窗，直接浮动在网页上，不随页面滚动而滚动。
+- 完整模式也不需要另设背景图框。
+
+**Assistant（实现前）**
+- 迷你对齐应用 dock：透明底、`position: fixed`、右下角；完整模式去掉外层米色背景框，仅保留浮窗本身。
+- 单一 FocusingDemo 经 portal 挂到 `document.body`，避免 full↔mini 丢状态。
+
+**Assistant（实现后）**
+- Mini：透明固定浮窗（表盘 + hover 控件 + comment），不随滚动。
+- Full：跟踪介绍模块 slot 定位，无额外背景图框；底部 CTA 去掉第二套迷你演示。
+- 从迷你展开时切回 Focusing Tab。
+
+**关联**
+- `Workmap-website/src/components/FocusingDemo.*`
+- `Workmap-website/src/pages/Home.jsx`
+
+### 2026-11-02（Focusing 演示图标对齐应用内）
+
+**用户原意 / 摘录**
+- 两种模式的 focusing 的 icon 等元素完全用应用内的。
+
+**Assistant（实现前）**
+- 营销 FocusingDemo 改用与应用相同的 lucide 图标（Play/Pause/Shrink/Expand/RotateCcw/Clock）与透明 icon 按钮样式；表盘几何与文案（Todo / Focused·On Break / Remaining / POST / Note this moment）对齐 FocusTimerPanel。
+
+**Assistant（实现后）**
+- FocusingDemo 已换 lucide 图标与应用同款交互文案；表盘梯度/指针几何对齐 FocusDial；迷你角标 Expand，完整顶栏 Clock + Shrink。
+
+**关联**
+- `Workmap-website/src/components/FocusingDemo.jsx`
+- `Workmap/apps/web/src/components/focus-timer/FocusTimerPanel.tsx`
+
+### 2026-11-02（Hero 用裁切后的 WBS + Flow 截图）
+
+**用户原意 / 摘录**
+- hero 用图用我截的 wps 和 flow 两张图，裁切掉左侧栏。注意前置的图还需要稍微放大点。hero 图放在 Built for teams in 模块的上方。
+
+**Assistant（实现前）**
+- 从 `wbs-map.png` / `flow-schedule.png` 裁掉左侧 History 栏生成 `hero-wbs` / `hero-flow`；Hero 叠图移到 Built for teams in 上方；前置 Flow 略放大。
+
+**Assistant（实现后）**
+- 新增 `public/images/marketing/hero-wbs.png`、`hero-flow.png`（左裁 ~200px）。
+- Home Hero：标题+CTA → 叠图（后 WBS、前 Flow 约 58% 宽）→ Built for teams in；去掉旧 SVG 底图。
+
+**关联**
+- `Workmap-website/src/pages/Home.jsx`
+- `Workmap-website/src/index.css`
+- `Workmap-website/public/images/marketing/hero-*.png`
+
+### 2026-11-02（Hero 改用用户已裁切图）
+
+**用户原意 / 摘录**
+- hero 图用这两个裁剪好的，不用再行裁剪。
+
+**Assistant（实现前）**
+- 直接替换 `hero-wbs.png` / `hero-flow.png` 为用户附件，不再二次裁切。
+
+**Assistant（实现后）**
+- 已覆盖 marketing hero 两图；Home 缓存参数改为 `?v=user-crop`。
+
+**关联**
+- `Workmap-website/public/images/marketing/hero-{wbs,flow}.png`
+
+### 2026-11-02（Hero 文案换行加粗 + 去掉 Sequence + 裁切配图）
+
+**用户原意 / 摘录**
+- 介绍句换行突出三个功能，功能名称加粗；“Three capabilities. One work map.” 强制两行；去掉 Flow.Sequence 小模块；WBS/Flow 配图用已裁切版。
+
+**Assistant（实现前）**
+- 改 Home 文案结构；删 whyCards/featureTabs 的 Sequence；配图指向 hero-wbs/hero-flow；Focusing tab 索引改为 2。
+
+**Assistant（实现后）**
+- Hero 三能力分行 + 名称加粗；Features 标题两行；无 Sequence 模块；marketing WBS/Flow 图已同步用户裁切版。
+
+**关联**
+- `Workmap-website/src/pages/Home.jsx`
+- `Workmap-website/public/images/marketing/{hero-wbs,hero-flow,wbs-map,flow-*}.png`
+
+### 2026-11-02（Focusing 完整模式内嵌 + 迷你放大图标外置）
+
+**用户原意 / 摘录**
+- focusing 完整模式不需要驻留，固化在页面中即可；mini 模式的放大 icon 移到表盘外右上角。
+
+**Assistant（实现前）**
+- 完整模式改为页面文档流内嵌，不再 fixed/portal；迷你仍 fixed 透明浮窗；Expand 移到表盘外右上角。
+
+**Assistant（实现后）**
+- `wm-focus-host--embedded` 内嵌 Focusing 介绍栏；mini portal + `wm-focus-mini__expand` 在表盘外右上角。
+
+**关联**
+- `Workmap-website/src/components/FocusingDemo.*`
+- `Workmap-website/src/pages/Home.jsx`
+
+### 2026-11-02（Capabilities 标题 + 截图清晰度）
+
+**用户原意 / 摘录**
+- “Three capabilities. / One work map.” 第二行改为 Workmap.aim.link；该模块 WBS/Flow 配图不要再裁剪，简单圆角；网站截图渲染偏模糊需优化。
+
+**Assistant（实现前）**
+- 改 Features 标题第二行；feature 图去掉 aspectRatio+cover 裁切，仅圆角；截图升采样为清晰 PNG，减弱 scale 动画导致的发糊。
+
+**Assistant（实现后）**
+- 标题为 Three capabilities. / Workmap.aim.link；product-shot 样式 contain+12px 圆角；资源 1.5× LANCZOS PNG；Hero 去掉 scale 动画与 drop-shadow 滤镜。
+
+**关联**
+- `Workmap-website/src/pages/Home.jsx`
+- `Workmap-website/src/index.css`
+- `Workmap-website/public/images/marketing/hero-*.png`
+
+### 2026-11-02（Focusing 介绍栏顶部对齐防跳动）
+
+**用户原意 / 摘录**
+- focusing 模块的介绍内容靠上对齐，这样切换阅读时不会出现跳动。
+
+**Assistant（实现前 / 后）**
+- Features 双栏 `alignItems` 由 `center` 改为 `flex-start`，切换到 Focusing 高面板时左侧文案不再垂直居中跳动。
+
+**关联**
+- `Workmap-website/src/pages/Home.jsx`
+
+### 2026-11-02（Hero 三能力文案合并一行）
+
+**用户原意 / 摘录**
+- decompose on WBS map / arrange on Flow map / and focus with Focusing— 三行合并一行。
+
+**Assistant（实现后）**
+- Hero 介绍中三能力改为同一行，功能名仍加粗；“one plan, three capabilities.” 保留换行。
+
+**关联**
+- `Workmap-website/src/pages/Home.jsx`
+
+### 2026-11-02（Hero 文案三行结构）
+
+**用户原意 / 摘录**
+- aim.link helps teams 单独一行；one plan, three capabilities. 改为 three capabilities for project plan. 也单独一行。
+
+**Assistant（实现后）**
+- Hero 为三行：helps teams / 三能力一句 / three capabilities for project plan.
+
+**关联**
+- `Workmap-website/src/pages/Home.jsx`
+
+### 2026-11-02（Hero 图 1.5× + 前置图触摸交互）
+
+**用户原意 / 摘录**
+- hero 图放大到现在的 1.5 倍，增加鼠标触摸前置的交互。
+
+**Assistant（实现后）**
+- Hero 叠图容器约 1.5×（max-width 1380、min-height 加大）；前置 Flow 支持 hover/touch 抬起放大、可拖拽微调位置。
+
+**关联**
+- `Workmap-website/src/pages/Home.jsx`
+- `Workmap-website/src/index.css`
+
+### 2026-11-02（Hero 双图再放大 + 均可触摸前置）
+
+**用户原意 / 摘录**
+- 两张图都需进一步放大，两张图都需支持触摸时放大和前置。
+
+**Assistant（实现后）**
+- WBS/Flow 均加大占比；悬停/触摸/拖拽时放大、抬起并 z-index 前置，互斥激活。
+
+**关联**
+- `Workmap-website/src/pages/Home.jsx`
+- `Workmap-website/src/index.css`
+
+### 2026-11-02（去掉 Hero 拖拽 + 解释/缓解截图模糊）
+
+**用户原意 / 摘录**
+- 拖拽功能不必。图片为何仍然是模糊的？
+
+**Assistant（实现后）**
+- 去掉拖拽；原图仅 1024 JPEG，大屏 Retina 拉伸+旋转/缩放致糊。现导出 2×(2048) 锐化 PNG，去掉倾斜旋转、缩小 hover scale，Hero 容器限制宽度以贴近 2× 像素密度。若仍糊需提供 ≥2000px 宽原图。
+
+**关联**
+- `Workmap-website/public/images/marketing/hero-*.png`
+- `Workmap-website/src/pages/Home.jsx` / `index.css`
+
+### 2026-11-02（Slogan 上留白 1/3 + 高清 PNG 原图）
+
+**用户原意 / 摘录**
+- 主 slogan 上部留空减小到现在的 1/3；重新上传 png 原图，不必压缩，保证清晰。
+
+**Assistant（实现后）**
+- Hero `paddingTop`：`10rem` → `calc(10rem / 3)`。
+- 聊天附件仍被压成 1024 JPEG；改从本机 `Pictures/picture for website/` 复制 **3290×1916** 真 PNG（未重编码）到 marketing/hero-*。
+
+**关联**
+- `~/Pictures/picture for website/{wbs-map,flow-map}.png`
+- `Workmap-website/public/images/marketing/hero-*.png`
+- `Workmap-website/src/pages/Home.jsx`
+
+### 2026-11-02（文案：Make every minute count）
+
+**用户原意 / 摘录**
+- Focus on the minute that matters. 改为 Make every minute count。
+
+**Assistant（实现后）**
+- 替换 Home 对应 slogan 文案。
+
+**关联**
+- `Workmap-website/src/pages/Home.jsx`
+
+### 2026-11-02（Make each minute account → Make every minute count）
+
+**用户原意 / 摘录**
+- Make each minute account 表达有错，也改成 Make every minute count。
+
+**Assistant（实现后）**
+- Home whyCards Focusing desc 已替换；Guide focusing.md 已是正确文案。
+
+**关联**
+- `Workmap-website/src/pages/Home.jsx`
+
+### 2026-11-02（Guide 还原为仓库上一版）
+
+**用户原意 / 摘录**
+- guide 部分还原成之前的版本。
+
+**Assistant（实现后）**
+- `git restore` 恢复已改 Guide 文档与 sidebar；删除本轮新增的 flow-map/work-map/focusing 文档与 docs 配图目录。Home/营销图未动。
+
+**关联**
+- `Workmap-website/src/docs/**`
+- `Workmap-website/public/images/docs/**`
+
+### 2026-11-02（登录 workmap.aim.link + 三模块 Guide）
+
+**用户原意 / 摘录**
+- 登录地址更新 workmap.aim.link，增加三个新设计模块的 guide。
+
+**Assistant（实现后）**
+- 站点 CTA 已指向 `https://workmap.aim.link/signin`；Quick Start 登录改为 workmap.aim.link。
+- 新增/重写 Guide：**WBS Map**、**Flow Map**、**Focusing**；sidebar 已挂载；配图来自高清 marketing / Pictures。
+
+**关联**
+- `Workmap-website/src/docs/project-management/{wbs-map,flow-map}.md`
+- `Workmap-website/src/docs/task-collaboration/focusing.md`
+- `Workmap-website/src/docs/sidebar.json`
+
+### 2026-11-02（Focusing 配图减半 + Guide 去掉未上线模块）
+
+**用户原意 / 摘录**
+- focusing 的配图需减小到现在一半尺寸。对照现有功能，把没有的模块的 guide 去掉。
+
+**Assistant（实现后）**
+- Focusing 配图像素减半并限制展示 max-width。
+- sidebar 仅保留 Workmap v2 已有能力：Todo/Focusing/任务协作基础、WBS/Flow、Project、Timeline、Team 部分设置；去掉 Gantt、Process Map、Automation、Approvals、日历报表等未上线 legacy 模块。
+
+**关联**
+- `Workmap-website/src/docs/sidebar.json`
+- `Workmap-website/public/images/docs/focusing/*`
+
+### 2026-11-02（Focusing 截图左侧裁纯色）
+
+**用户原意 / 摘录**
+- focusing 的截图左侧需要裁剪一点，纯色背景。
+
+**Assistant（实现后）**
+- 对 `public/images/docs/focusing/1.png`、`2.png` 裁去左侧多余纯色留白，并清理左缘，保证纯色背景起边。
+
+**关联**
+- `Workmap-website/public/images/docs/focusing/`
+
+### 2026-11-02（Focusing 裁剪过多导致不对称）
+
+**用户原意 / 摘录**
+- 裁剪过多，导致图片不对称。
+
+**Assistant（实现后）**
+- 从高清原图重出：1.png 仅去掉左侧非纯色毛边（约 4px）；2.png 恢复完整画幅并仅微调使左右留白对称，避免过度裁切。
+
+**关联**
+- `Workmap-website/public/images/docs/focusing/`
+
+### 2026-11-02（Focusing demo 提示改为注册保存 comment）
+
+**用户原意 / 摘录**
+- 「Live demo — nothing is saved」改为去注册即可保存 comment，并加上链接到 Workmap 注册页。
+
+**Assistant（实现后）**
+- FocusingDemo 底部文案改为 “Register to save comments”，链接 `https://workmap.aim.link/sign_up`（打开注册视图）。
+
+**关联**
+- `Workmap-website/src/components/FocusingDemo.jsx`
+- `Workmap-website/src/components/FocusingDemo.css`
+
+### 2026-11-02（Focusing demo 文案定稿）
+
+**用户原意 / 摘录**
+- Sign up to save comment. / Make every minutes count.
+
+**Assistant（实现后）**
+- FocusingDemo 底部改为两行：Sign up（链至 `/sign_up`）to save comment. + Make every minutes count.
+
+**关联**
+- `Workmap-website/src/components/FocusingDemo.jsx`
+
+### 2026-11-02（Focusing mini 底部同步 Sign up 文案）
+
+**用户原意 / 摘录**
+- mini 模式的底部也加上一样的内容和交互。
+
+**Assistant（实现后）**
+- 抽出 `DemoSignUpNote`，full / mini 共用；mini 加 `wm-focus-demo-note--mini` 适配窄浮层。
+
+**关联**
+- `Workmap-website/src/components/FocusingDemo.jsx`
+- `Workmap-website/src/components/FocusingDemo.css`
+
+### 2026-11-02（网站打开默认 Focusing mini）
+
+**用户原意 / 摘录**
+- 网站打开后默认 mini 模式。
+
+**Assistant（实现后）**
+- `Home.jsx` 中 `focusCompact` 初始值改为 `true`。
+
+**关联**
+- `Workmap-website/src/pages/Home.jsx`
+
+### 2026-11-02（Focusing mini 全站右下角驻留）
+
+**用户原意 / 摘录**
+- 默认 mini 模式，但没有全站驻留，只有切到该模块才有。应该全站都浮在右下角。
+
+**Assistant（实现后）**
+- 新增 `FocusingFloatProvider`，在 App 级挂载单一 FocusingDemo；默认 mini 全站 fixed 右下角。
+- Home Focusing 模块提供 `#wm-focusing-embed`；展开时切到 Focusing tab 并 portal 全屏进槽；离开该 tab 自动收回 mini。
+
+**关联**
+- `Workmap-website/src/context/FocusingFloatContext.jsx`
+- `Workmap-website/src/App.jsx`
+- `Workmap-website/src/pages/Home.jsx`
+- `Workmap-website/src/components/FocusingDemo.jsx`
+
+### 2026-11-02（mini 顶部 Enter Flow 标题）
+
+**用户原意 / 摘录**
+- 在 mini 模式的顶部加个标题 Enter Flow，字体样式采用计时的数字的样式。
+
+**Assistant（实现后）**
+- mini 顶部增加 `Enter Flow`，样式对齐 `.wm-focus-mini__elapsed strong`（字号/字重/颜色/tabular-nums）。
+
+**关联**
+- `Workmap-website/src/components/FocusingDemo.jsx`
+- `Workmap-website/src/components/FocusingDemo.css`
+
+### 2026-11-02（计时上方 Focused → FOCUSING）
+
+**用户原意 / 摘录**
+- 计时上方的 focused，改为 FOCUSING。
+
+**Assistant（实现后）**
+- mini / full 读数标签在 focus 阶段由 Focused 改为 FOCUSING。
+
+**关联**
+- `Workmap-website/src/components/FocusingDemo.jsx`
+
+### 2026-11-02（mini 扩展 icon 下移 + 触摸显示）
+
+**用户原意 / 摘录**
+- 扩展为完整版的 icon 需要下移一点，并触摸显示。
+
+**Assistant（实现后）**
+- expand 按钮下移至标题下方；默认隐藏，hover / focus-within / 触摸打开（`is-open`）时显示。
+
+**关联**
+- `Workmap-website/src/components/FocusingDemo.css`
+- `Workmap-website/src/components/FocusingDemo.jsx`
+
+### 2026-11-02（首次点扩展只滚动不展开 — 修复）
+
+**用户原意 / 摘录**
+- 现在点第一次扩展，只是滚动切换到了 focusing 的模块，并未直接变成扩展模式。
+
+**Assistant（实现后）**
+- 根因：展开时 compact=false，但 tab 尚未切到 Focusing，旧的「非 Focusing 则收回 mini」effect 抢先把 compact 设回 true。
+- 改为 useLayoutEffect 先切 Focusing tab；仅在「离开 Focusing tab」时收回 mini；embed 槽等待时间放宽。
+
+**关联**
+- `Workmap-website/src/pages/Home.jsx`
+- `Workmap-website/src/components/FocusingDemo.jsx`
+
+### 2026-11-02（mini 增加时长滑块，无数字/tag）
+
+**用户原意 / 摘录**
+- mini 模式也增加调整计时长度的标尺滑块，放在表盘下方、输入框上方；不显示设置时长数字和 tag；滑动直接控制表盘指针。
+
+**Assistant（实现后）**
+- DurationSlider 增加 `hideLabels`；mini 在 dial 与 comment 之间渲染 bare 滑块；拖动仍走 `handleDurationChange` 驱动表盘红/绿指针。
+
+**关联**
+- `Workmap-website/src/components/FocusingDemo.jsx`
+- `Workmap-website/src/components/FocusingDemo.css`
+
+### 2026-11-02（应用内 + 独立端 Focusing：Focused → FOCUSING，并重新打包）
+
+**用户原意 / 摘录**
+- 应用内的 focusing，文案中的 focused 也改成 FOCUSING，迷你模式和完整模式都改。独立端也改了重新构建打下包。
+
+**Assistant（实现前）**
+- 改 `FocusTimerPanel`（网页应用与 focus-desktop 共用）；再 `tauri build` 打 Mac 包。
+
+**Assistant（实现后）**
+- （打包结果见同条后续或下一条）
+
+**关联**
+- `apps/web/src/components/focus-timer/FocusTimerPanel.tsx`
+- `apps/focus-desktop`
+
+**打包结果**
+- Mac：`apps/focus-desktop/src-tauri/target/release/bundle/macos/Focusing.app`
+- DMG：`apps/focus-desktop/src-tauri/target/release/bundle/dmg/Focusing_0.1.0_aarch64.dmg`
