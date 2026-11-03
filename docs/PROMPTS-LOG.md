@@ -12174,3 +12174,34 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 **打包结果**
 - Mac：`apps/focus-desktop/src-tauri/target/release/bundle/macos/Focusing.app`
 - DMG：`apps/focus-desktop/src-tauri/target/release/bundle/dmg/Focusing_0.1.0_aarch64.dmg`
+
+### 2026-11-02（Focusing Windows 包）
+
+**用户原意 / 摘录**
+- windows 的包也打一下。
+
+**Assistant（实现后）**
+- 用 `cargo-xwin` 交叉编译 `x86_64-pc-windows-msvc`；本机无 makensis，未打 NSIS 安装包，交付单文件 exe（需 WebView2）。
+- 产物：`apps/focus-desktop/src-tauri/target/x86_64-pc-windows-msvc/release/focusing.exe`
+- 便于分发目录：`apps/focus-desktop/dist-windows/Focusing.exe` + `WebView2Loader.dll`
+
+**关联**
+- `apps/focus-desktop`
+
+### 2026-11-03（Focusing 标尺分钟单位小写 m）
+
+**用户原意 / 摘录**
+- focusing 的完整模式的界面文案中，调节时长的标尺上的分钟数单位改为小写字母 m，应用内、独立版、网站展示版都修订。
+
+**Assistant（实现前）**
+- 标尺标签父级 `text-transform: uppercase` 把数字后的 `m` 显示成 `M`。分钟单位单独包一层并设为小写。应用内与桌面/Android 独立端共用 `FocusDurationSlider`；营销站改 `FocusingDemo`。
+
+**Assistant（实现后）**
+- 完整模式标尺显示为 **FOCUS 25m** / **BREAK 5m**（单位小写）。迷你模式仍不显示时长数字。本地营销站完整模式已核对单位为小写 m。应用页需登录后才能看到完整计时面板，样式类已在开发服务中生效。已安装的桌面/Android 包要等下次构建才带上这处文案。
+
+**关联**
+- `apps/web/src/components/focus-timer/FocusDurationSlider.tsx`
+- `apps/web/src/styles/focus-timer.scss`
+- `Workmap-website/src/components/FocusingDemo.jsx`
+- `Workmap-website/src/components/FocusingDemo.css`
+- **REQ-FOCUS-001**

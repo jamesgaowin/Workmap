@@ -132,6 +132,7 @@
 - **补充约束（2026-11-02）**：停靠 Focusing（完整侧栏与右下角迷你）右上角提供 **Close**；独立浮窗/画中画以**关闭窗口**为关闭 UI（不再自动停靠回来）。关闭后计时与会话继续；顶栏主菜单右侧出现 **Open Focusing** 图标，点按重新停靠。若关闭期间发生阶段提醒（工作/休息到点），顶栏图标显示红点，打开 Focusing 后清除。
 - **补充约束（2026-11-02）**：顶栏 **Search** 独立于右侧图标簇（位于主导航与图标之间），固定宽度、大圆角（胶囊）以凸显；**Open Focusing** 使用固定宽度占位槽，显隐时搜索框与其余图标位置不抖动。
 - **补充约束（2026-11-02）**：迷你与完整模式正计时阶段标签统一为 **FOCUSING**（休息仍为 **On Break**）；网页应用、桌面独立端与营销站演示一致。
+- **补充约束（2026-11-03）**：完整模式时长标尺上的分钟单位为小写 **m**（如 **25m**、**5m**）。**Focus** / **Break** 标签仍按大写展示。网页应用、桌面与 Android 独立端、营销站完整模式演示一致。
 - **补充约束（2026-10-23）**：Android 独立端用 Expo 打包装同一套 Focusing 界面。本机记录放在应用内 SQLite，离线可计时；登录后的同步与桌面版相同。安装包为 `apps/focus-android/android/app/build/outputs/apk/release/app-release.apk`，包名 **com.workmap.focusing**。Google 登录回调为 **focusing://auth/callback**。
 
 ### REQ-PROJ-001 — Web：创建项目、项目成员与责任人（对齐 legacy 流程）
@@ -232,6 +233,7 @@
 
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
+| 2026-11-03 | **REQ-FOCUS-001**：完整模式时长标尺分钟单位改为小写 **m**（网页、独立端共用组件、营销站演示） | `PROMPTS-LOG.md` 2026-11-03（Focusing 标尺分钟单位小写 m） |
 | 2026-11-02 | **REQ-FOCUS-001**：正计时标签 **Focused** → **FOCUSING**（迷你/完整；网页与独立端）；已重打 Mac app/dmg | `PROMPTS-LOG.md` 2026-11-02（应用内 + 独立端 Focusing：Focused → FOCUSING） |
 | 2026-11-02 | **营销站 / Guide**：登录 workmap.aim.link；新增 WBS / Flow / Focusing 三模块 Guide | `PROMPTS-LOG.md` 2026-11-02（登录 workmap.aim.link + 三模块 Guide） |
 | 2026-11-02 | **营销站**：Slogan 上留白约 1/3；Hero/Features 换本机 3290×1916 未压缩 PNG | `PROMPTS-LOG.md` 2026-11-02（Slogan 上留白 1/3 + 高清 PNG 原图） |

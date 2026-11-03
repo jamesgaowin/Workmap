@@ -523,6 +523,11 @@ body.aimlink-focus-pip-body,
   color: #7d9a8a;
 }
 
+.aimlink-focus-range__unit {
+  text-transform: lowercase;
+  letter-spacing: 0;
+}
+
 .aimlink-focus-range__track {
   position: relative;
   height: 28px;
