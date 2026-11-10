@@ -233,6 +233,15 @@
 
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
+| 2026-11-09 | **营销站页脚**：独立记账应用名称从 Receiptap 改回 Vouchap | `PROMPTS-LOG.md` 2026-11-09（记账应用名称恢复 Vouchap） |
+| 2026-11-05 | **营销站页脚友情链接**：换成新的 Portalflow 蓝紫盾 | `PROMPTS-LOG.md` 2026-11-05（营销站友情链接换新的蓝紫盾） |
+| 2026-11-04 | **营销站页脚友情链接**：主品牌改为 Portalflow，图标用蓝紫盾；说明里 Receiptap 是记账独立版 | `PROMPTS-LOG.md` 2026-11-04（营销站友情链接改为 Portalflow 盾牌） |
+| 2026-11-04 | **营销站页脚**：Receiptap 友情链接图标加 22% 圆角 | `PROMPTS-LOG.md` 2026-11-04（营销站友情链接 Logo 加圆角） |
+| 2026-11-04 | **营销站**：去掉首页末段 Platform partner（“Vertical apps such as Vouchap…”）。页脚 Receiptap 友情链接保留 | `PROMPTS-LOG.md` 2026-11-04（营销站去掉 Platform partner 模块） |
+| 2026-11-04 | **营销站页脚友情链接**：Vouchap 改为 Receiptap，图标换新，说明改为 receipt bookkeeping | `PROMPTS-LOG.md` 2026-11-04（营销站友情链接改为 Receiptap） |
+| 2026-11-04 | **营销站 Hero**：三条能力 bullet 左端对齐，整块仍居中 | `PROMPTS-LOG.md` 2026-11-04（营销站 Hero bullet 左端对齐） |
+| 2026-11-04 | **营销站 Hero**：副标题改为四行 “empowers teams with AI to”，突出 **aim.link** 与 **AI** | `PROMPTS-LOG.md` 2026-11-04（营销站 Hero 副标题改为四行） |
+| 2026-11-04 | **营销站**：Platform partner 从「Why Choose」中移到首页末段，位于 Footer 内 Vouchap 友情链接上方 | `PROMPTS-LOG.md` 2026-11-04（营销站 Platform partner 移到页尾） |
 | 2026-11-03 | **REQ-FOCUS-001**：完整模式时长标尺分钟单位改为小写 **m**（网页、独立端共用组件、营销站演示） | `PROMPTS-LOG.md` 2026-11-03（Focusing 标尺分钟单位小写 m） |
 | 2026-11-02 | **REQ-FOCUS-001**：正计时标签 **Focused** → **FOCUSING**（迷你/完整；网页与独立端）；已重打 Mac app/dmg | `PROMPTS-LOG.md` 2026-11-02（应用内 + 独立端 Focusing：Focused → FOCUSING） |
 | 2026-11-02 | **营销站 / Guide**：登录 workmap.aim.link；新增 WBS / Flow / Focusing 三模块 Guide | `PROMPTS-LOG.md` 2026-11-02（登录 workmap.aim.link + 三模块 Guide） |

@@ -5,6 +5,132 @@
 
 ---
 
+### 2026-11-09（记账应用名称恢复 Vouchap）
+
+**用户原意 / 摘录**  
+- 综合权衡后，client 端仍用 Vouchap。应用商店继续用原来的 id。代码库和各处项目名称恢复 Vouchap。应用 logo 用本次上传的图，Android 前后景已分开提供。
+
+**Assistant（实现前）**  
+- Workmap 营销站页脚仍把独立记账应用写成 Receiptap。
+
+**Assistant（实现后）**  
+- 页脚标题和说明改为 Vouchap。Portalflow 仍是事务所工作区。图标未换。
+
+**关联**  
+- `Workmap-website/src/components/Footer.jsx`
+
+### 2026-11-05（营销站友情链接换新的蓝紫盾）
+
+**用户原意 / 摘录**  
+- 更新了 Portalflow 的 logo。应用内用 1（黑金），网站上用 2（蓝紫），包括 Workmap 网站友情链接。
+
+**Assistant（实现前）**  
+- 页脚友情链接用的是上一版蓝紫盾。换成新上传的蓝紫盾，缓存版本改为 20261106。
+
+**Assistant（实现后）**  
+- `public/assets/partner-vouchap.png` 与页脚 `?v=20261106` 已更新。
+
+**关联**  
+- `Workmap-website/src/components/Footer.jsx`
+
+### 2026-11-04（营销站友情链接改为 Portalflow 盾牌）
+
+**用户原意 / 摘录**  
+- vouchap 网站主题名称是 Portalflow。Receiptap 只是其中一个能力的独立版，类似 Workmap 里的 Focusing。Portalflow 用以前的盾牌 logo：应用内黑金，网站蓝紫。从图库里找。
+
+**Assistant（实现前）**  
+- 蓝紫盾在 `logo-prev.png`，黑金盾在 `logo2-prev.png`。页脚友情链接改为 Portalflow 蓝紫盾，文案点出 Receiptap 是记账独立版。
+
+**Assistant（实现后）**  
+- `Workmap-website` 页脚图标与文案已换成 Portalflow。
+
+**关联**  
+- `Workmap-website/src/components/Footer.jsx`
+
+### 2026-11-04（营销站友情链接 Logo 加圆角）
+
+**用户原意 / 摘录**  
+- 网站上用新 logo 的需要加圆角处理。
+
+**Assistant（实现前）**  
+- 页脚 Receiptap 图标是直角方图。给图片加 22% 圆角。
+
+**Assistant（实现后）**  
+- `Workmap-website/src/components/Footer.jsx` 友情链接图标 `borderRadius: 22%`。
+
+**关联**  
+- `Workmap-website/src/components/Footer.jsx`
+
+### 2026-11-04（营销站去掉 Platform partner 模块）
+
+**用户原意 / 摘录**  
+- Platform partner / Vertical apps such as Vouchap run on the aim.link platform. workmap-website 的这个模块去掉。
+
+**Assistant（实现前）**  
+- 这段在首页末尾、页脚友情链接上方。只删这一节，页脚 Receiptap 链接保留。
+
+**Assistant（实现后）**  
+- `Workmap-website/src/pages/Home.jsx` 已去掉 Platform partner 整节。
+
+**关联**  
+- `Workmap-website/src/pages/Home.jsx`
+
+### 2026-11-04（营销站友情链接改为 Receiptap）
+
+**用户原意 / 摘录**  
+- workmap-website 中的友情链接也需要更新。
+
+**Assistant（实现前）**  
+- 页脚友情链接仍是 Vouchap 图标和 “receipts & tax workflow”。改为 Receiptap 新图标，文案改为记账，链接仍指向 vouchap.com。
+
+**Assistant（实现后）**  
+- `Workmap-website/src/components/Footer.jsx` 与 `public/assets/partner-vouchap.png` 已换成 Receiptap 标记和记账说明。
+
+**关联**  
+- `Workmap-website/src/components/Footer.jsx`
+
+### 2026-11-04（营销站 Hero bullet 左端对齐）
+
+**用户原意 / 摘录**  
+- bullet 应该左端对齐。
+
+**Assistant（实现前）**  
+- 三行能力句在居中段落里各自居中，圆点不齐。改为列表，整块仍居中，列表文字左对齐，使圆点左端对齐。首行 slogan 保持居中。
+
+**Assistant（实现后）**  
+- `Workmap-website/src/pages/Home.jsx`：Hero 副标题拆成居中首行 + 左对齐 `ul`。桌面与手机宽度下三条圆点左端对齐，列表整块仍居中。
+
+**关联**  
+- `Workmap-website/src/pages/Home.jsx`
+
+### 2026-11-04（营销站 Hero 副标题改为四行，突出 aim.link 与 AI）
+
+**用户原意 / 摘录**  
+- 将 “aim.link helps teams / decompose on WBS map… / three capabilities for project plan.” 改为四行：aim.link empowers teams with AI to: • Map out tasks on WBS map • Schedule workflows on Flow map • Stay in the flow with Focusing。突出产品名和 AI。
+
+**Assistant（实现前）**  
+- 只改首页 Hero 副标题 `Workmap-website/src/pages/Home.jsx`。aim.link 与 AI 加粗，AI 用现有 `text-gradient`；三行能力名保持加粗。不改 meta description。
+
+**Assistant（实现后）**  
+- Hero 副标题已换成四行。桌面与手机宽度都是四行：`aim.link` 与三项产品名加粗，`AI` 用渐变。手机宽度无溢出；桌面右侧仍会被既有 Focusing 浮窗挡住一部分。
+
+**关联**  
+- `Workmap-website/src/pages/Home.jsx`
+
+### 2026-11-04（营销站 Platform partner 移到页尾、Vouchap 友情链接上方）
+
+**用户原意 / 摘录**  
+- aim.link 网站上 Platform partner 模块移放在最后，Vouchap 友情链接的上方。
+
+**Assistant（实现前）**  
+- Platform partner 现嵌在首页「Why Choose aim.link?」轮播下方；Vouchap 友情链接在全站 Footer 顶部。计划从 Why Choose 中拆出，放到首页最后一个区块，紧挨 Footer 里的 Vouchap 卡片之上。文案去掉「see the footer」，因为链接就在下方。
+
+**Assistant（实现后）**  
+- `Workmap-website/src/pages/Home.jsx`：Platform partner 改为首页末段。未改 Footer 的 Vouchap 卡片。
+
+**关联**  
+- `Workmap-website/src/pages/Home.jsx`
+
 ### 2026-09-07（aim.link-v2 更名为 Workmap）
 
 **用户原意 / 摘录**  
