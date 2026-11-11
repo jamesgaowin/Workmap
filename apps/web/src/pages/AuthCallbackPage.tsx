@@ -13,10 +13,20 @@ export function AuthCallbackPage() {
     const finish = async () => {
       try {
         const params = new URLSearchParams(window.location.search);
-        const qpError = params.get('error_description') ?? params.get('error');
+        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        const qpError = params.get('error_description') ?? params.get('error')
+          ?? hashParams.get('error_description') ?? hashParams.get('error');
         const redirectTo = params.get('redirect');
+        const emailHint = params.get('email') ?? hashParams.get('email');
         if (qpError) {
-          setError(decodeURIComponent(qpError.replace(/\+/g, ' ')));
+          const msg = decodeURIComponent(qpError.replace(/\+/g, ' '));
+          // Already-verified / reused invite links → sign-in (not register), prefill email when present.
+          const q = new URLSearchParams();
+          if (emailHint) q.set('email', emailHint);
+          if (redirectTo) q.set('redirect', redirectTo);
+          const qs = q.toString();
+          navigate(`/signin${qs ? `?${qs}` : ''}`, { replace: true });
+          setError(msg);
           return;
         }
 
@@ -83,10 +93,13 @@ export function AuthCallbackPage() {
   }, [navigate]);
 
   if (error) {
+    const email = new URLSearchParams(window.location.search).get('email')
+      ?? new URLSearchParams(window.location.hash.replace(/^#/, '')).get('email');
+    const signInHref = email ? `/signin?email=${encodeURIComponent(email)}` : '/signin';
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-neutral-100 px-4">
         <p className="max-w-md text-center text-sm text-red-600">{error}</p>
-        <a href="/signin" className="text-sm font-medium text-brand hover:underline">
+        <a href={signInHref} className="text-sm font-medium text-brand hover:underline">
           Back to sign in
         </a>
       </div>

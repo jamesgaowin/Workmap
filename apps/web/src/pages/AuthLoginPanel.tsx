@@ -39,12 +39,18 @@ export type AuthLoginPanelProps = {
   initialNav?: 'login' | 'register' | 'forgot';
   /** Optional route to continue after login/callback flow. */
   postAuthRedirect?: string | null;
+  /** Prefill email (e.g. invite / already-verified confirm → sign-in). */
+  initialEmail?: string | null;
 };
 
 const EMAIL_RE =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 
-export function AuthLoginPanel({ initialNav = 'login', postAuthRedirect = null }: AuthLoginPanelProps) {
+export function AuthLoginPanel({
+  initialNav = 'login',
+  postAuthRedirect = null,
+  initialEmail = null,
+}: AuthLoginPanelProps) {
   const navigate = useNavigate();
   const [form] = Form.useForm();
   const [view, setView] = useState<View>(() =>
@@ -66,6 +72,12 @@ export function AuthLoginPanel({ initialNav = 'login', postAuthRedirect = null }
     window.addEventListener('resize', onR);
     return () => window.removeEventListener('resize', onR);
   }, []);
+
+  useEffect(() => {
+    const email = (initialEmail ?? '').trim();
+    if (!email) return;
+    form.setFieldsValue({ email });
+  }, [form, initialEmail]);
 
   useEffect(() => {
     setErrText(null);

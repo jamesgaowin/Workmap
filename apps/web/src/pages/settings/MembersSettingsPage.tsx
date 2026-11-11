@@ -21,7 +21,7 @@ type Row = {
 };
 
 export function MembersSettingsPage() {
-  const { workspaceId, session } = useWorkspace();
+  const { workspaceId, workspaces, session } = useWorkspace();
   const [rows, setRows] = useState<Row[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [capsJson, setCapsJson] = useState<Record<string, string>>({});
@@ -125,10 +125,26 @@ export function MembersSettingsPage() {
     }
     setInviteLoading(true);
     try {
-      const result = await createWorkspaceInvitation(workspaceId, email, inviteRole);
-      const url = `${window.location.origin}/invite/${encodeURIComponent(result.invitation_token)}`;
-      await navigator.clipboard.writeText(url);
-      message.success('Invitation created. Invite link copied.');
+      const workspaceName =
+        workspaces.find((w) => w.id === workspaceId)?.name || 'a workspace';
+      const inviterName =
+        (session.user.user_metadata?.full_name as string | undefined)?.trim() ||
+        session.user.email?.split('@')[0] ||
+        'Someone';
+      const result = await createWorkspaceInvitation(workspaceId, email, inviteRole, {
+        workspaceName,
+        inviterName,
+      });
+      try {
+        await navigator.clipboard.writeText(result.invite_url);
+      } catch {
+        /* clipboard optional */
+      }
+      message.success(
+        result.email_sent
+          ? 'Invitation sent by email. Invite link also copied.'
+          : 'Invitation created. Invite link copied (email skipped for existing accounts).',
+      );
       setInviteEmail('');
       setInviteRole('member');
       await loadInvitations();

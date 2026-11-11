@@ -42,7 +42,18 @@ export function HandleInvitationsPage() {
       } = await supabase.auth.getSession();
       if (!session?.user?.id) {
         const redirect = `/handle-invitations${token ? `?token=${encodeURIComponent(token)}` : ''}`;
-        navigate(`/signin?redirect=${encodeURIComponent(redirect)}`, { replace: true });
+        let emailQ = '';
+        if (token) {
+          try {
+            const byToken = await getWorkspaceInvitationByToken(token);
+            if (byToken?.invited_email) {
+              emailQ = `&email=${encodeURIComponent(byToken.invited_email)}`;
+            }
+          } catch {
+            /* ignore — still send user to sign-in */
+          }
+        }
+        navigate(`/signin?redirect=${encodeURIComponent(redirect)}${emailQ}`, { replace: true });
         return;
       }
       setUserId(session.user.id);

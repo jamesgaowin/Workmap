@@ -5,3 +5,12 @@
 # Optional secret WORKMAP_AI_ALLOWED_ORIGINS=comma-separated origins (else *).
 [functions.workmap-ai]
 verify_jwt = true
+
+# Invite email: same mechanism as Adaven apps (Auth SMTP + Invite template).
+# Optional secret INVITE_EMAIL_ALLOWED_ORIGINS=comma-separated origins (else *).
+[functions.send-invitation-email]
+verify_jwt = true
+
+# Invite registration: invitation row is the auth gate (anonymous invitees).
+[functions.register-with-invitation]
+verify_jwt = false

@@ -5,6 +5,40 @@
 
 ---
 
+### 2026-11-10（邀请注册免二次验证；已注册再邀请发信；确认失败进登录并预填邮箱）
+
+**用户原意 / 摘录**  
+- 1、被邀请用户通过链接跳转注册页（固定email不可改）后，又进入验证码的过程，这个注册不需再次验证。  
+- 2、已经注册的email，被再次邀请时再次发送邀请邮件，是否会有问题？已经验证的user再次点确认，跳转到登录页（而非注册页）并预填email。
+
+**Assistant（实现前）**  
+- 邀请深链进注册后走普通 `signUp` + OTP；已注册再邀请时 `inviteUserByEmail` 失败则 `emailSent=false`；确认失败时 invite 类型曾指向 `/register`。
+
+**Assistant（实现后）**  
+- Adaven：`register-with-invitation` 按 pending 邀请建/确认账号，注册页锁定邮箱且不进 OTP；Auth 邀请确认成功进 `fromInvite` 补全；已注册再邀请改发 magic link；确认失败进登录并预填邮箱。  
+- Workmap：邀请未登录跳转 `/signin` 预填 email；同步部署同名 Edge Function。
+
+**关联**  
+- `docs/PRD.md` · REQ-INVITE-001  
+- Adaven `packages/platform-ui` Register/EmailConfirm；`platform-edge` send/register-with-invitation
+
+### 2026-11-10（几个应用的邀请部分都需要补全，包括 workmap，全部同一套机制）
+
+**用户原意 / 摘录**  
+- 几个应用的邀请部分都需要补全，包括 workmap，全部同一套机制。
+
+**Assistant（实现前）**  
+- Portalflow / Vouchap / Wholestore 已有 `send-invitation-email`（校验 `space_invitations` + `inviteUserByEmail`）；Workmap Members 仅创建 `workspace_invitations` 并复制链接，未发邮件；Vouchap 邀请模板缺可靠 ConfirmationURL。
+
+**Assistant（实现后）**  
+- 共享函数支持 `kind=space|workspace`；四项目已部署；Workmap `createWorkspaceInvitation` 创建后 invoke；四项目 Invite 模板统一为 ConfirmationURL 主按钮；Workmap allow list 增加 `/invite/**`。
+
+**关联**  
+- `docs/PRD.md` · REQ-INVITE-001  
+- `supabase/functions/send-invitation-email/`  
+- `apps/web/src/lib/workspace-invitations.ts`  
+- Adaven-platform `packages/platform-edge/functions/send-invitation-email/`
+
 ### 2026-11-09（记账应用名称恢复 Vouchap）
 
 **用户原意 / 摘录**  

@@ -17,7 +17,9 @@ import { supabase } from '@/lib/supabase';
 export function SignInPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectTo = new URLSearchParams(location.search).get('redirect');
+  const search = new URLSearchParams(location.search);
+  const redirectTo = search.get('redirect');
+  const initialEmail = search.get('email');
   const initialNav =
     location.pathname === '/forgot_password' || location.pathname === '/forgot-password'
       ? ('forgot' as const)
@@ -44,7 +46,12 @@ export function SignInPage() {
   return (
     <ConfigProvider locale={enUS}>
       <div className="aimlink-auth-shell aimlink-signin-root" style={{ minWidth: '970px' }}>
-        <AuthLoginPanel key={`${location.pathname}${location.search}`} initialNav={initialNav} postAuthRedirect={redirectTo} />
+        <AuthLoginPanel
+          key={`${location.pathname}${location.search}`}
+          initialNav={initialNav}
+          postAuthRedirect={redirectTo}
+          initialEmail={initialEmail}
+        />
       </div>
     </ConfigProvider>
   );

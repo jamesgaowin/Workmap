@@ -40,11 +40,20 @@ export type PendingWorkspaceInvitation = {
   created_at: string;
 };
 
+export type CreateWorkspaceInvitationResult = {
+  invitation_id: string;
+  invitation_token: string;
+  expires_at: string;
+  invite_url: string;
+  email_sent: boolean;
+};
+
 export async function createWorkspaceInvitation(
   workspaceId: string,
   invitedEmail: string,
   invitedRole: WorkspaceInvitationRole,
-): Promise<{ invitation_id: string; invitation_token: string; expires_at: string }> {
+  options?: { workspaceName?: string; inviterName?: string },
+): Promise<CreateWorkspaceInvitationResult> {
   const { data, error } = await supabase.rpc('create_workspace_invitation', {
     p_workspace_id: workspaceId,
     p_invited_email: invitedEmail,
@@ -62,7 +71,50 @@ export async function createWorkspaceInvitation(
   if (!row?.invitation_id || !row?.invitation_token || !row?.expires_at) {
     throw new Error('Could not create invitation.');
   }
-  return row as { invitation_id: string; invitation_token: string; expires_at: string };
+
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://workmap.aim.link';
+  const inviteUrl = `${origin}/invite/${encodeURIComponent(row.invitation_token)}`;
+  const normalizedEmail = invitedEmail.toLowerCase().trim();
+
+  let emailSent = false;
+  try {
+    const { data: edgeData, error: edgeError } = await supabase.functions.invoke(
+      'send-invitation-email',
+      {
+        body: {
+          email: normalizedEmail,
+          inviteUrl,
+          invitationId: row.invitation_id,
+          spaceName: options?.workspaceName || 'a workspace',
+          inviterName: options?.inviterName || 'Someone',
+          kind: 'workspace',
+        },
+      },
+    );
+    if (edgeError) {
+      console.warn('Failed to send invitation email:', edgeError.message);
+    } else if (edgeData && (edgeData as { success?: boolean }).success === false) {
+      console.warn(
+        'Failed to send invitation email:',
+        (edgeData as { error?: string }).error || 'Email not sent',
+      );
+    } else {
+      emailSent = (edgeData as { emailSent?: boolean })?.emailSent !== false;
+    }
+  } catch (err) {
+    console.warn('Failed to send invitation email:', err);
+  }
+
+  return {
+    invitation_id: row.invitation_id as string,
+    invitation_token: row.invitation_token as string,
+    expires_at: row.expires_at as string,
+    invite_url: inviteUrl,
+    email_sent: emailSent,
+  };
 }
 
 export async function listWorkspaceInvitations(workspaceId: string): Promise<WorkspaceInvitationRow[]> {

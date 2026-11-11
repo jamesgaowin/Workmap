@@ -137,11 +137,20 @@
 
 ### REQ-PROJ-001 — Web：创建项目、项目成员与责任人（对齐 legacy 流程）
 
-- **描述**：在 **`apps/web`** 实现与 **旧版 Aim.link 桌面 Web** 产品顺序一致的闭环：**创建项目** → **将已有 workspace 成员加入项目**（`project_access_grants`，UI 角色名见 REQ-DOMAIN-001 对应表）→ **指定 Project Manager（人选）**（`projects.primary_responsible_user_id`；与 **`access_level = project_manager`** 的 **Project Manager（席位）**不同）→ **创建任务并指派 Assignee**（`tasks.assignee_user_id`）。每个 workspace 通过迁移/触发器具备默认 **`task`** 任务蓝本（展示名 **Task**，**Open → Done**，兼容历史 `general`），新建项目时客户端将蓝本关联到 **`project_task_blueprints`**。**项目设置（Modal）**须维护 **`project_task_blueprints`**：多选 **Task types for this project**（工作区内 **`task_blueprints`**），保存时同步关联行；**至少保留一种**类型；**不得移除**仍有任务引用（`tasks.blueprint_id`）的类型。**任务详情抽屉**中可切换的类型集合 = 上述关联 ∩（若 **`project_rules.allowed_task_blueprint_ids`** 非空则再与其求交）。**不**在首版实现「通过邮箱邀请新 Auth 用户进 workspace」（需后续 Edge / Admin API）。
+- **描述**：在 **`apps/web`** 实现与 **旧版 Aim.link 桌面 Web** 产品顺序一致的闭环：**创建项目** → **将已有 workspace 成员加入项目**（`project_access_grants`，UI 角色名见 REQ-DOMAIN-001 对应表）→ **指定 Project Manager（人选）**（`projects.primary_responsible_user_id`；与 **`access_level = project_manager`** 的 **Project Manager（席位）**不同）→ **创建任务并指派 Assignee**（`tasks.assignee_user_id`）。每个 workspace 通过迁移/触发器具备默认 **`task`** 任务蓝本（展示名 **Task**，**Open → Done**，兼容历史 `general`），新建项目时客户端将蓝本关联到 **`project_task_blueprints`**。**项目设置（Modal）**须维护 **`project_task_blueprints`**：多选 **Task types for this project**（工作区内 **`task_blueprints`**），保存时同步关联行；**至少保留一种**类型；**不得移除**仍有任务引用（`tasks.blueprint_id`）的类型。**任务详情抽屉**中可切换的类型集合 = 上述关联 ∩（若 **`project_rules.allowed_task_blueprint_ids`** 非空则再与其求交）。Workspace 邮箱邀请见 **REQ-INVITE-001**（与 Portalflow / Vouchap / Wholestore 同一套 Edge Function + Auth Invite 模板）。
 - **验收**：`supabase db push` 含 `20260409140000_workspace_default_blueprint_project_lead.sql`；登录后 **`/app/projects`** 可建项、加人、设 lead、建任务并选 assignee；`apps/web/README.md` 流程说明一致；项目设置可多选任务类型且保存后任务抽屉类型下拉与新建任务解析（**`pickTaskBlueprintOpenState`**）一致。
 - **来源**：`PROMPTS-LOG.md` 2026-04-09（项目与责任人全流程）；2026-04-30（项目设置：任务类型与 **`project_task_blueprints`**）。
 - **补充约束（2026-05-02）**：**Project settings → Task types for this project**（**`linkedBlueprintIds`**）须在 **`Select`** **`options`** 中为「仍挂在 **`project_task_blueprints`** 上但 **`task_blueprints.retired_at`** 已设」的类型保留可读 **`label`**（实现：**`ProjectDetailPage`** 合并活跃蓝本 + 已关联退役蓝本查询；退役项 **`label`** 后缀 **` (Inactive)`**），禁止仅因 **`retired_at`** 不在选项集中而导致控件展示 uuid。
 - **补充约束（2026-05-02）**：**Project settings** 浮窗采用 **左侧页签 + 右侧内容区**（对标 legacy **`saas-pc4.0`** **`project.setting`** 分段配置）；页签至少包含 **General / Task types / Access**。**不在**该浮窗内展示或编辑 **`projects.project_rules`** 原始 **JSON**；保存项目基本信息时**不得**用空对象覆盖 **`project_rules`**（其它功能如任务表列布局仍通过专用写入路径更新 **`project_rules`**）。
+
+
+### REQ-INVITE-001 — Workspace 邀请邮件（与 Adaven 应用同一机制）
+
+- **描述**：Members 发起 **`workspace_invitations`** 后，客户端调用 Edge Function **`send-invitation-email`**（`kind=workspace`），校验邀请人 / pending / 邮箱后走 **`inviteUserByEmail`**，使用项目 Auth SMTP 与 **Invite user** 模板（主 CTA 为 **`{{ .ConfirmationURL }}`**，`redirectTo` 为 `/invite/{token}`）。已注册用户不发 Auth 邀请信（`emailSent=false`），仍可复制链接或登录后在 **Handle invitations** 处理。与 Portalflow / Vouchap / Wholestore 的 **`space_invitations` + `kind=space`** 共用同一函数实现。
+- **验收**：Workmap / Portalflow / Vouchap / Wholestore 均已部署同名 Function；Workmap Members 创建邀请后新邮箱可收到邀请信；邀请链接可接受；失败不阻断邀请行创建。
+- **来源**：`PROMPTS-LOG.md` 2026-11-10（几个应用的邀请部分都需要补全，包括 workmap，全部同一套机制）。
+
+- **补充约束（2026-11-10）**：邀请注册（锁定邮箱）**不得**再要求邮箱 OTP；已注册邮箱再邀请可再发邮件（Auth Invite 不可用时改为 Magic Link，`redirectTo` 为邀请深链）；已验证用户再次点击确认链失败时进入 **登录页并预填 email**，不进入注册页。
 
 ### REQ-WEB-UI-001 — Web 主壳与项目列表对标 旧版 Aim.link 桌面 Web（首阶段）
 
@@ -233,6 +242,8 @@
 
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
+| 2026-11-10 | **REQ-INVITE-001**：邀请注册免 OTP；已注册再邀请发 Magic Link；确认失败进登录预填 email | `PROMPTS-LOG.md` 2026-11-10（邀请注册免二次验证） |
+| 2026-11-10 | 新增 **REQ-INVITE-001**：Workspace / Space 邀请邮件统一为 Edge Function + Auth Invite 模板；Workmap Members 创建后发信 | `PROMPTS-LOG.md` 2026-11-10（邀请机制补全） |
 | 2026-11-09 | **营销站页脚**：独立记账应用名称从 Receiptap 改回 Vouchap | `PROMPTS-LOG.md` 2026-11-09（记账应用名称恢复 Vouchap） |
 | 2026-11-05 | **营销站页脚友情链接**：换成新的 Portalflow 蓝紫盾 | `PROMPTS-LOG.md` 2026-11-05（营销站友情链接换新的蓝紫盾） |
 | 2026-11-04 | **营销站页脚友情链接**：主品牌改为 Portalflow，图标用蓝紫盾；说明里 Receiptap 是记账独立版 | `PROMPTS-LOG.md` 2026-11-04（营销站友情链接改为 Portalflow 盾牌） |
