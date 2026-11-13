@@ -29,8 +29,8 @@ import blueLeft from '@/assets/home/blueLeft.svg';
 /** BEM prefix for auth panel styles (`login-panel.scss`). */
 const loginPanelPrefix = 'aimlink-login-panel';
 
-const TERMS_OF_SERVICE_URL = 'https://aim.link/terms';
-const PRIVACY_POLICY_URL = 'https://aim.link/privacy';
+const TERMS_OF_SERVICE_URL = 'https://www.aim.link/terms';
+const PRIVACY_POLICY_URL = 'https://www.aim.link/privacy';
 
 type View = 'login' | 'register' | 'register-done' | 'forgot' | 'forgot-sent';
 

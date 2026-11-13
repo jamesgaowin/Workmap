@@ -5,6 +5,45 @@
 
 ---
 
+### 2026-11-13（协议联系邮箱与发布日期）
+
+**用户原意 / 摘录**  
+- 协议内的联系 email 都用 legal@aim.link，发布日期写成 11 月 11 日。
+
+**Assistant（实现后）**  
+- Privacy / Terms：生效日 **November 11, 2026**；联系邮箱统一 **legal@aim.link**。
+
+**关联**  
+- `docs/PRD.md` · REQ-LEGAL-001  
+- Workmap-website `src/pages/Privacy.jsx`、`Terms.jsx`
+
+### 2026-11-13（协议页排版：段落间距过大）
+
+**用户原意 / 摘录**  
+- 两个协议的排版，段落间距过大，不连续完整。
+
+**Assistant（实现后）**  
+- 覆盖全局 `section { padding: 6rem 0 }`；收紧 Privacy / Terms 章节、段落、列表与摘要卡间距，使正文连续可读。
+
+**关联**  
+- `docs/PRD.md` · REQ-LEGAL-001  
+- Workmap-website `src/pages/Privacy.jsx`、`Terms.jsx`
+
+### 2026-11-13（四应用通用隐私协议与用户协议）
+
+**用户原意 / 摘录**  
+- 综合四个应用的功能内容，拟一套通用可用的隐私协议和用户协议，更新在 aim.link 的网站上，各个应用都引用这同一套。
+
+**Assistant（实现后）**  
+- **Workmap-website** 重写 `/privacy`、`/terms`：覆盖 aim.link Workmap、Portalflow、Vouchap、Wholestore；权威 URL **https://www.aim.link/privacy**、**https://www.aim.link/terms**。  
+- Adaven 各应用 `termsUrl` / `privacyUrl`、同意弹层、商店隐私链接统一指向上述 URL；vouchap-website `/privacy` `/terms` 301 到 aim.link；Workmap Web 注册外链同步为 www.aim.link。
+
+**关联**  
+- `docs/PRD.md` · REQ-LEGAL-001 / REQ-AUTH-001  
+- Workmap-website `src/pages/Privacy.jsx`、`Terms.jsx`  
+- Adaven-platform bootstrap / EngagementConsentModal / store.config  
+- vouchap-website `next.config.mjs` redirects
+
 ### 2026-11-10（邀请注册免二次验证；已注册再邀请发信；确认失败进登录并预填邮箱）
 
 **用户原意 / 摘录**  
