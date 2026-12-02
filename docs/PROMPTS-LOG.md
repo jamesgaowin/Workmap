@@ -12404,3 +12404,35 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 - `Workmap-website/src/components/FocusingDemo.jsx`
 - `Workmap-website/src/components/FocusingDemo.css`
 - **REQ-FOCUS-001**
+
+### 2026-12-02（Adaven-CRM Workmap 订单 product-ops failed）
+
+**用户原意 / 摘录**
+- Workmap 应用有问题，其他的未出现；运营后台「全部订单 · Workmap」加载失败：`product-ops failed`。
+
+**Assistant（实现前）**
+- 对照 Portalflow 既往 PGRST schema wipe：Hub `product-ops` 对 Workmap（`aimlink`）走 `crm.workspace_orders`；若 `authenticator.pgrst.db_schemas` 丢失 `crm`，则仅 Workmap 失败。
+
+**Assistant（实现后）**
+- 线上已恢复：`ALTER ROLE authenticator SET pgrst.db_schemas = 'public, graphql_public, workmap, crm'` + `NOTIFY pgrst reload`；REST 已能读 `crm.workspace_orders` / `sku_edition`。
+- 新增迁移 `supabase/migrations/20261202210000_reassert_postgrest_schemas.sql` 便于以后再 wipe 时重放。
+
+**关联**
+- `REQ-BILLING-001`
+- Adaven-CRM Hub `product-ops`（product_id=`aimlink`）
+
+### 2026-12-02（Flow Map 全屏浮窗不出）
+
+**用户原意 / 摘录**
+- Flow Map 全屏模式下，缩略节点展示浮窗、一级任务切换 section 的菜单浮窗等都出不来。
+
+**Assistant（实现前）**
+- 怀疑 Fullscreen API：`createPortal(..., document.body)` 挂在 `requestFullscreen` 元素之外，全屏时不可见。
+
+**Assistant（实现后）**
+- 新增 `fullscreenSafePortalRoot`：全屏时 portal 到 `document.fullscreenElement`。
+- Flow Map：`SectionPicker`、缩略 tip、名称 `@` 提及菜单改用该 root；Mind Map 同类 portal 一并修复。
+
+**关联**
+- `apps/web/src/lib/fullscreen-portal.ts`
+- `FlowchartEditor.tsx` / `FlowchartNameField.tsx` / `MindMapEditorPage.tsx`

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { MentionPicker } from '@/components/mind-map/TokenPickers';
+import { fullscreenSafePortalRoot } from '@/lib/fullscreen-portal';
 import { isKeyboardEventFromImeComposition } from '@/lib/keyboard-ime';
 import { findMentionAnchor, getCaretPortalStyle, memberLabel, memberMatchesQuery } from '@/lib/label-mentions';
 import type { WorkspaceMemberMention } from '@/lib/workmap';
@@ -170,7 +171,7 @@ export function FlowchartNameField({
                 insertMember(member);
               }}
             />,
-            document.body,
+            fullscreenSafePortalRoot(),
           )
         : null}
     </div>

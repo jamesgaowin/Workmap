@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Trash2, LayoutGrid, Maximize2, Minimize2, Search, Download, X, Keyboard, ChevronLeft, ChevronRight } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { fullscreenSafePortalRoot } from '@/lib/fullscreen-portal';
 import { message } from 'antd';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import {
@@ -3390,7 +3391,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
                 setSectionDraft('');
               }}
             />,
-            document.body,
+            fullscreenSafePortalRoot(editorRef.current),
           )
         : null}
       {labelTip
@@ -3401,7 +3402,7 @@ export function FlowchartEditor({ mindMapId, title }: { mindMapId: string; title
             >
               <FlowchartLabelTip name={labelTip.name} members={members} />
             </div>,
-            document.body,
+            fullscreenSafePortalRoot(editorRef.current),
           )
         : null}
     </div>

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
+import { fullscreenSafePortalRoot } from '@/lib/fullscreen-portal';
 import {
   ReactFlow, BaseEdge,
   Handle, Position, useNodesState, useEdgesState, useViewport, useReactFlow, useStore,
@@ -1265,7 +1266,7 @@ function MindNode({ id, data, selected }: NodeProps) {
                 insertMember(m);
               }}
             />,
-            document.body
+            fullscreenSafePortalRoot()
           )}
 
           {/* # date picker portal */}
@@ -1292,7 +1293,7 @@ function MindNode({ id, data, selected }: NodeProps) {
                 requestAnimationFrame(() => inputRef.current?.focus());
               }}
             />,
-            document.body
+            fullscreenSafePortalRoot()
           )}
         </div>
       ) : (
@@ -3973,7 +3974,7 @@ export function MindMapEditorPage({
                 });
               }}
             />,
-            document.body
+            fullscreenSafePortalRoot()
           )}
 
           {/* # 日期选择 */}
@@ -4027,7 +4028,7 @@ export function MindMapEditorPage({
               onInputFocus={() => setTextDatePickerFocused(true)}
               autoFocusInput={false}
             />,
-            document.body
+            fullscreenSafePortalRoot()
           )}
         </div>
         )}

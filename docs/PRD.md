@@ -248,6 +248,8 @@
 
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
+| 2026-12-02 | Flow Map / Mind Map：**Fullscreen** 下 portal 浮层（section 菜单、缩略 tip、@/# 选择）改挂 `fullscreenSafePortalRoot`，避免挂 `document.body` 不可见 | `PROMPTS-LOG.md` 2026-12-02（Flow Map 全屏浮窗不出） |
+| 2026-12-02 | **REQ-BILLING-001**：Workmap 库 PostgREST `pgrst.db_schemas` 被清空导致 Hub `product-ops` 无法读 `crm.*`；已 reassert `public, graphql_public, workmap, crm` 并加迁移 `20261202210000_reassert_postgrest_schemas.sql` | `PROMPTS-LOG.md` 2026-12-02（Adaven-CRM Workmap 订单 product-ops failed） |
 | 2026-11-13 | **REQ-LEGAL-001**：协议联系邮箱统一 **legal@aim.link**；生效日 **November 11, 2026** | `PROMPTS-LOG.md` 2026-11-13（协议联系邮箱与发布日期） |
 | 2026-11-13 | **REQ-LEGAL-001**：协议页去掉全局 section 大间距，段落/列表更紧凑连续 | `PROMPTS-LOG.md` 2026-11-13（协议页排版：段落间距过大） |
 | 2026-11-13 | 新增 **REQ-LEGAL-001**：**Workmap / Portalflow / Vouchap / Wholestore** 共用 aim.link 隐私政策与用户协议；Web 外链改为 **www.aim.link** | `PROMPTS-LOG.md` 2026-11-13（四应用通用隐私协议与用户协议） |
