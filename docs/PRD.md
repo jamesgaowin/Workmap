@@ -248,6 +248,7 @@
 
 | 日期 | 摘要 | 提示词 / 关联 |
 |------|------|----------------|
+| 2026-12-13 | **REQ-BILLING-001**：Workmap 与 Wholestore 的 PostgREST 再次未暴露 `crm`（PGRST106）。Workmap 已把平台 `db_schema` 与角色都恢复为 `public, graphql_public, workmap, crm`。Wholestore 角色已恢复为含 `crm`，但当前账号无权改平台 Exposed schemas，仪表盘仍缺 `crm`，可能再被清掉 | `PROMPTS-LOG.md` 2026-12-13（CRM 再次读不到 Workmap 与 Wholestore） |
 | 2026-12-02 | Flow Map / Mind Map：**Fullscreen** 下 portal 浮层（section 菜单、缩略 tip、@/# 选择）改挂 `fullscreenSafePortalRoot`，避免挂 `document.body` 不可见 | `PROMPTS-LOG.md` 2026-12-02（Flow Map 全屏浮窗不出） |
 | 2026-12-02 | **REQ-BILLING-001**：Workmap 库 PostgREST `pgrst.db_schemas` 被清空导致 Hub `product-ops` 无法读 `crm.*`；已 reassert `public, graphql_public, workmap, crm` 并加迁移 `20261202210000_reassert_postgrest_schemas.sql` | `PROMPTS-LOG.md` 2026-12-02（Adaven-CRM Workmap 订单 product-ops failed） |
 | 2026-11-13 | **REQ-LEGAL-001**：协议联系邮箱统一 **legal@aim.link**；生效日 **November 11, 2026** | `PROMPTS-LOG.md` 2026-11-13（协议联系邮箱与发布日期） |

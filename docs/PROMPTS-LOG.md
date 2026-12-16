@@ -12436,3 +12436,32 @@ Cloudflare 构建日志：在 **`/opt/buildhome/repo`** 执行 **`npm run build`
 **关联**
 - `apps/web/src/lib/fullscreen-portal.ts`
 - `FlowchartEditor.tsx` / `FlowchartNameField.tsx` / `MindMapEditorPage.tsx`
+
+### 2026-12-13（CRM 再次读不到 Workmap 与 Wholestore）
+
+**用户原意 / 摘录**
+- workmap 和 wholestore 两个应用又出现 crm 不能读取的情况了。
+
+**Assistant（实现前）**
+- 对照既有 PGRST schema wipe：Hub `product-ops` 读产品库 `crm.*`。先查线上 `authenticator.pgrst.db_schemas` 与 Management API `postgrest.db_schema`。
+
+**Assistant（实现后）**
+- 两边角色配置都已丢失 `pgrst.db_schemas`。REST 为 PGRST106：Workmap 只暴露 `public, graphql_public, workmap`；Wholestore 只暴露 `public, graphql_public, provider, consumer`。
+- Workmap：角色与平台 `db_schema` 都已设为 `public, graphql_public, workmap, crm`。`crm.workspace_orders` / `sku_edition` 与 `public.workspaces` 返回 200。
+- Wholestore：角色已设为 `public, graphql_public, provider, consumer, crm`，订单与 `provider.skus` 返回 200。平台 `db_schema` 的 PATCH 返回 403（Developer 不能改 API 设置），仪表盘仍不含 `crm`，下次平台回写角色时可能再丢。
+- Portalflow、Hub 当时仍能读；其平台 exposed list 比线上角色更窄，未改。
+
+**关联**
+- `REQ-BILLING-001`
+- Adaven-CRM Hub `product-ops`（`aimlink` / `wholestore`）
+
+### 2026-12-16（各仓库提交并推送）
+
+**用户原意 / 摘录**
+- 各个代码仓库都 commit push 一下。
+
+**Assistant（实现前）**
+- 本仓库没有产品代码改动。待提交的是 2026-12-13 的 CRM schema 记录和本条。
+
+**Assistant（实现后）**
+- 提交并推送上述文档。无 PRD 新需求。
